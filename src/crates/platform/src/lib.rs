@@ -37,8 +37,8 @@ pub mod windows_session;
 pub use accounts::{AccountService, CollectionGate, WebSignInDesk};
 pub use navigation::session_url;
 pub use os::gemini::{gemini_accessibility, GeminiTasks};
-#[cfg(target_os = "macos")]
 pub use os::gemini::{gemini_chat, gemini_task_origin, install_gemini};
+pub const GEMINI_DESKTOP: bool = matches!(os::OS, agent_hud_agents::Os::MacOs);
 #[cfg(target_os = "macos")]
 pub use os::registered_applications;
 

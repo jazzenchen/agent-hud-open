@@ -23,7 +23,7 @@ pub fn entry(arguments: &[String]) -> Option<i32> {
         Some(client) => command.env(STARTED_BY, client.id()),
         None => command.env_remove(STARTED_BY),
     };
-    if cfg!(target_os = "macos") && arguments.iter().any(|arg| arg == "--gemini-desktop") {
+    if agent_hud_runtime::GEMINI_DESKTOP && arguments.iter().any(|arg| arg == "--gemini-desktop") {
         command.env(STARTED_BY, "geminiDesktop");
     }
     Some(serve(command))

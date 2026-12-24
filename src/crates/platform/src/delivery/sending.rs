@@ -270,7 +270,6 @@ impl LocalClients {
             },
             // Its ACP server for the sessions Agent HUD started with it;
             // its language server, while that switch is on, for the rest.
-            #[cfg(target_os = "macos")]
             Provider::Antigravity if self.gemini_antigravity(&request.session_id) => {
                 if request.model.is_some()
                     || !request.images.is_empty()

@@ -86,7 +86,11 @@ export function geminiCall(
   const name = tool.name;
   // Gemini caches the original tool schema across reconnects. In that case
   // require the outgoing text prefix to occur verbatim in the Task request.
-  const hint = task_hint ?? Array.from(String(args.text ?? "").trim()).slice(0, 96).join("");
+  const hint =
+    task_hint ??
+    Array.from(String(args.text ?? "").trim())
+      .slice(0, 96)
+      .join("");
   const params =
     name === "list_sessions"
       ? {}

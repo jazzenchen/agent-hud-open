@@ -8,17 +8,18 @@ impl Messaging {
             return json!({"tools":[]});
         }
         let mut tools = Self::listed();
-        #[cfg(not(target_os = "macos"))]
-        for tool in tools["tools"].as_array_mut().into_iter().flatten() {
-            if tool["name"] == "start_session" {
-                if let Some(clients) =
-                    tool["inputSchema"]["properties"]["client"]["enum"].as_array_mut()
-                {
-                    clients.retain(|c| c != "gemini");
+        if !agent_hud_platform::GEMINI_DESKTOP {
+            for tool in tools["tools"].as_array_mut().into_iter().flatten() {
+                if tool["name"] == "start_session" {
+                    if let Some(clients) =
+                        tool["inputSchema"]["properties"]["client"]["enum"].as_array_mut()
+                    {
+                        clients.retain(|c| c != "gemini");
+                    }
                 }
-            }
-            if let Some(description) = tool["description"].as_str() {
-                tool["description"]=json!(description.replace("Gemini Desktop, ","").replace("For Gemini Desktop on macOS, a new session uses Task. Leave the folder empty and keep the window open. ","").replace(" (including answer for completed Gemini Desktop chats)",""));
+                if let Some(description) = tool["description"].as_str() {
+                    tool["description"]=json!(description.replace("Gemini Desktop, ","").replace("For Gemini Desktop on macOS, a new session uses Task. Leave the folder empty and keep the window open. ","").replace(" (including answer for completed Gemini Desktop chats)",""));
+                }
             }
         }
         match preferences.replies {

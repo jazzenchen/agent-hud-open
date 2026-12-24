@@ -5,13 +5,8 @@ use super::*;
 
 impl LocalClients {
     pub fn embedded_cascade(&self) -> Option<String> {
-        #[cfg(target_os = "macos")]
-        {
-            let id = crate::os::gemini::embedded::current()?;
-            return gemini::available(None).then_some(id);
-        }
-        #[cfg(not(target_os = "macos"))]
-        None
+        let id = crate::os::gemini::embedded::current()?;
+        gemini::available(None).then_some(id)
     }
     pub fn gemini_antigravity(&self, session: &str) -> bool {
         self.embedded_cascade().as_deref() == Some(antigravity_cascade_id(session))

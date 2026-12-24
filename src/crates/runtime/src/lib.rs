@@ -42,12 +42,11 @@ pub use agent_hud_platform::local_tools;
 pub use agent_hud_platform::open_link_in;
 pub use agent_hud_platform::packaged;
 #[cfg(target_os = "macos")]
-pub use agent_hud_platform::{gemini_chat, gemini_task_origin, install_gemini};
-#[cfg(target_os = "macos")]
 pub use agent_hud_platform::registered_applications;
 #[cfg(target_os = "windows")]
 pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
+pub use agent_hud_platform::{gemini_chat, gemini_task_origin, install_gemini, GEMINI_DESKTOP};
 pub use open::{open_cached_session, CachedOpen};
 /// An agent's name as the windows show it, by its id.
 pub fn agent_name(id: &str) -> Option<&'static str> {

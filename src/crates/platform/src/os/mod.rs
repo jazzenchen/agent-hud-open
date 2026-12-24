@@ -34,6 +34,43 @@ pub use target::registered_applications;
 pub(crate) use target::*;
 #[cfg(not(target_os = "macos"))]
 pub(crate) mod gemini {
+    use crate::delivery::Failure;
+    use serde_json::Value;
+    use std::sync::{Arc, RwLock, Weak};
+
+    const UNSUPPORTED: &str = "Gemini Desktop requires macOS";
+    pub fn install_gemini(
+        _: Weak<RwLock<Option<Arc<Value>>>>,
+        _: agent_hud_core::conversation_feed::Sink,
+    ) {
+    }
+    pub fn gemini_chat(_: &Value, _: &Value) -> Result<Value, String> {
+        Err(UNSUPPORTED.into())
+    }
+    pub fn gemini_task_origin(_: &str, _: &str) -> Result<String, String> {
+        Err(UNSUPPORTED.into())
+    }
+    pub(crate) fn available(_: Option<&str>) -> bool {
+        false
+    }
+    pub(crate) fn bound(_: &str, _: &str) -> bool {
+        false
+    }
+    pub(crate) fn submit(
+        _: Option<&str>,
+        _: &str,
+        _: Option<&str>,
+    ) -> Result<(String, String), Failure> {
+        Err(Failure::Unsupported(UNSUPPORTED.into()))
+    }
+    pub(crate) mod embedded {
+        pub(crate) fn current() -> Option<String> {
+            None
+        }
+        pub(crate) fn send(_: &str, _: &str) -> Result<(), super::Failure> {
+            Err(super::Failure::Unsupported(super::UNSUPPORTED.into()))
+        }
+    }
     pub fn gemini_accessibility(_: bool) -> bool {
         false
     }

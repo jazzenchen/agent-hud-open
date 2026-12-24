@@ -30,7 +30,6 @@ pub(crate) async fn native_request(
     let collection = Arc::clone(&service.collection);
     let wake = Arc::clone(&service.wake);
     tauri::async_runtime::spawn_blocking(move || {
-        #[cfg(target_os = "macos")]
         if method == "gemini_chat" {
             if !in_settings || app.state::<AppState>().demo {
                 return Err("Gemini Chat requires local Settings".into());

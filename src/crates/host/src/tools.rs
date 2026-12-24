@@ -179,7 +179,6 @@ fn handle(
             params,
             std::time::SystemTime::now(),
         );
-        #[cfg(target_os = "macos")]
         let params = if let Some(hint) = params["geminiTaskHint"].as_str() {
             if !matches!(
                 params["name"].as_str(),

@@ -387,32 +387,15 @@ mod tests {
             [Claude, Antigravity, DeepSeek]
         );
         assert_eq!(with(Provider::over_acp), [Kimi]);
-        assert_eq!(
-            with(|p| p.abilities().starts == Starts::Agents),
-            [
-                Claude,
-                Codex,
-                Antigravity,
-                DeepSeek,
-                Kimi,
-                #[cfg(target_os = "macos")]
-                Gemini
-            ]
-        );
-        assert_eq!(
-            super::super::starts::started().collect::<Vec<_>>(),
-            [
-                Claude,
-                Codex,
-                Antigravity,
-                DeepSeek,
-                Kimi,
-                Pi,
-                OpenCode,
-                #[cfg(target_os = "macos")]
-                Gemini
-            ]
-        );
+        let mut agents = vec![Claude, Codex, Antigravity, DeepSeek, Kimi];
+        let mut started = agents.clone();
+        started.extend([Pi, OpenCode]);
+        if crate::GEMINI_DESKTOP {
+            agents.push(Gemini);
+            started.push(Gemini);
+        }
+        assert_eq!(with(|p| p.abilities().starts == Starts::Agents), agents);
+        assert_eq!(super::super::starts::started().collect::<Vec<_>>(), started);
     }
 
     /// Every other client takes a message, and may be started, as before
@@ -428,7 +411,7 @@ mod tests {
                 Takes::App,
                 false,
                 false,
-                if cfg!(target_os = "macos") {
+                if crate::GEMINI_DESKTOP {
                     Starts::Agents
                 } else {
                     Starts::Nobody
