@@ -35,8 +35,24 @@ impl LocalClients {
         on: &dyn Fn(&agent_hud_agents::brand::Switch) -> bool,
         chosen: &dyn Fn(&agent_hud_agents::brand::Brand) -> agent_hud_agents::brand::Choice,
     ) -> Option<&'static str> {
-        use agent_hud_agents::brand::{Ask, Can};
+        use agent_hud_agents::{
+            antigravity,
+            brand::{Ask, Can, Choice},
+            split,
+        };
         let brand = agent_hud_agents::brand::by_id(provider.as_str())?;
+        // Newer IDE conversations can be recorded in the desktop app's
+        // shared store. Let the pinned IDE try to open such a GUI session;
+        // message_session verifies the exact conversation on that service.
+        // The separate CLI store and the language-server switch still apply.
+        let engine = if provider == Provider::Antigravity
+            && engine == Some(antigravity::AGENT.id)
+            && chosen(brand) == Choice::Ide
+        {
+            Some(split::ANTIGRAVITY_IDE)
+        } else {
+            engine
+        };
         let here = crate::brand::Here {
             os: crate::brand::OS,
             record: &[],

@@ -163,7 +163,7 @@ fn filetime_to_unix_seconds(ft: windows_sys::Win32::Foundation::FILETIME) -> Opt
     i64::try_from(unix).ok()
 }
 
-fn creation_unix_seconds(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<i64> {
+pub(super) fn creation_unix_seconds(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<i64> {
     use windows_sys::Win32::{Foundation::FILETIME, System::Threading::GetProcessTimes};
     let mut created = FILETIME {
         dwLowDateTime: 0,

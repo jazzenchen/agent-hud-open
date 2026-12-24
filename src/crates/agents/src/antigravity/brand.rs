@@ -1,5 +1,6 @@
 //! Antigravity as a brand: its command line (`agy`), its desktop app and
-//! its IDE, each of which keeps its conversations in a folder of its own.
+//! its IDE. The CLI keeps separate conversations. Newer Windows IDE builds
+//! can use the desktop app's conversation folder.
 //!
 //! A new session starts with `agy acp` (owner, 2026-12-05): Google's terms
 //! allow other apps to run its unmodified command line, and its support's

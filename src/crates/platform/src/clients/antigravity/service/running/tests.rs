@@ -10,7 +10,42 @@ fn process(pid: u32, executable: &str, command: &str) -> crate::os::ProcessInfo 
         pid,
         executable: executable.into(),
         command: command.into(),
+        parent_executable: None,
     }
+}
+
+#[test]
+fn shared_data_folder_does_not_make_the_ide_a_second_desktop_service() {
+    let data = "agy --app_data_dir antigravity --csrf_token fixture";
+    let mut ide = process(1, r"C:\Users\test\.gemini\bin\agy.exe", data);
+    ide.parent_executable =
+        Some(r"C:\Users\test\AppData\Local\Programs\Antigravity IDE\Antigravity IDE.exe".into());
+    let mut desktop = process(
+        2,
+        r"C:\Users\test\AppData\Local\Programs\antigravity\resources\bin\language_server.exe",
+        data,
+    );
+    desktop.parent_executable =
+        Some(r"C:\Users\test\AppData\Local\Programs\antigravity\Antigravity.exe".into());
+    let mut cli = process(
+        3,
+        r"C:\Users\test\AppData\Local\agy\bin\agy.exe",
+        "agy --csrf_token fixture",
+    );
+    cli.parent_executable = Some(r"C:\Program Files\PowerShell\7\pwsh.exe".into());
+
+    let found = parse_servers(vec![ide, desktop, cli]);
+    assert_eq!(
+        found
+            .iter()
+            .map(|server| (server.pid, server.client))
+            .collect::<Vec<_>>(),
+        [
+            (2, "antigravity"),
+            (1, "antigravity-ide"),
+            (3, "antigravity-cli")
+        ]
+    );
 }
 
 #[test]
