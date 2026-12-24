@@ -10,6 +10,10 @@ fn a_local_route_is_free_and_a_relay_route_unpriced() {
     assert_eq!(cost("codex", "gpt-oss:20b#ollama", &tokens), Some(0));
     assert_eq!(cost("claude", "qwen3-coder:30b#local", &tokens), Some(0));
     assert_eq!(
+        cost("claude", "claude-sonnet-4-5#rapid-mlx", &tokens),
+        Some(0)
+    );
+    assert_eq!(
         cost("codex", "gpt-6-sol#ollama", &tokens),
         Some(0),
         "a catalog model served locally is still free"

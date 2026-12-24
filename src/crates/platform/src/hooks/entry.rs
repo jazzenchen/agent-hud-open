@@ -289,7 +289,10 @@ pub(super) fn handle_around(
             // is only when the session starts.
             if source == "claude" {
                 let starting = payload["hook_event_name"] == "SessionStart";
-                event.data["endpoint"] = super::endpoint::claude(&env, starting);
+                let model = payload["model"]
+                    .as_str()
+                    .or_else(|| payload["model"]["id"].as_str());
+                event.data["endpoint"] = super::endpoint::claude(&env, model, starting);
             }
         }
         super::origins::note_turn(data, &event, &session, home.as_deref(), &env, &parents);
