@@ -351,9 +351,8 @@ mod tests {
         }
     }
 
-    /// A client is what it is on every system: where its hooks do not run
-    /// (Windows), Cursor still takes messages through them, and so takes
-    /// none there, rather than reading as one whose own app takes them.
+    /// Hook providers still use the stop hook on Windows. A supported
+    /// launch contract does not give Cursor an idle wake-up route.
     #[test]
     fn a_client_takes_messages_the_same_way_on_every_system() {
         use agent_hud_agents::{brand::by_id, Os};
@@ -365,7 +364,7 @@ mod tests {
             let qoder = of_brand(by_id("qoder").unwrap(), Client::Cli, os);
             assert_eq!(qoder.idle, Idle::Rewake, "{os:?}");
         }
-        assert!(!super::super::targets::takes_messages_on(
+        assert!(super::super::targets::takes_messages_on(
             "cursor",
             Os::Windows
         ));

@@ -218,6 +218,8 @@ pub enum Launch {
     Process,
     /// A PowerShell line in `commandWindows`, beside the POSIX command.
     PowerShell,
+    /// Cursor pipes a JSON string to a PowerShell pipeline in the command field.
+    PowerShellPipeline,
     /// `exec` and `args` in place of the handler's command.
     ExecArgs,
 }

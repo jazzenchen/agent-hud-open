@@ -2,8 +2,8 @@
 //! what Agent HUD puts into them, and the words of their switch for other
 //! agents' messages.
 //!
-//! Their hooks run on macOS and Linux (WorkBuddy's, ZCode's and Qoder's
-//! also on Windows: `buddy::brand`, `zcode::brand`, `qoder::brand`). A stop
+//! Their hooks run on macOS and Linux (Cursor's, WorkBuddy's, ZCode's and Qoder's
+//! also on Windows: `cursor::brand`, `buddy::brand`, `zcode::brand`, `qoder::brand`). A stop
 //! hook hands a waiting message over when a turn ends, so an idle session
 //! takes one only after its next turn; none of them starts a session or
 //! stops a turn.

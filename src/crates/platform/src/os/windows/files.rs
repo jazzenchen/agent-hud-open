@@ -40,13 +40,22 @@ pub(crate) fn small_file(_path: &Path, _limit: u64) -> Option<Vec<u8>> {
     None
 }
 
-/// A private file opened at its end for appending. No hook that appends
-/// (Cursor's) is launched on Windows yet, so writers do not overlap here.
+/// A private append-only handle for overlapping completion hooks.
 pub(crate) fn private_append(path: &Path) -> io::Result<fs::File> {
-    use std::io::{Seek, SeekFrom};
-    let mut file = acl::private_file(path, false)?;
-    file.seek(SeekFrom::End(0))?;
-    Ok(file)
+    acl::append_file(path)
+}
+
+#[cfg(test)]
+#[test]
+fn overlapping_cursor_log_handles_append_in_write_order() {
+    use std::io::Write;
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("turns.jsonl");
+    let mut a = private_append(&path).unwrap();
+    let mut b = private_append(&path).unwrap();
+    b.write_all(b"second\n").unwrap();
+    a.write_all(b"first\n").unwrap();
+    assert_eq!(fs::read(path).unwrap(), b"second\nfirst\n");
 }
 
 /// A hook payload from stdin, or Err after five seconds or past `limit` bytes.
@@ -103,7 +112,7 @@ fn complete_json(bytes: &[u8]) -> bool {
     serde_json::from_slice::<serde::de::IgnoredAny>(bytes).is_ok()
 }
 
-/// The client's hook entry names the executable directly; no shell quoting.
+/// Render the handler using the client's Windows launch contract.
 pub(crate) fn hook_configuration(
     source: &str,
     flag: &str,

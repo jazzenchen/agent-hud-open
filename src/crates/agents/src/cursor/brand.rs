@@ -2,8 +2,15 @@
 //!
 //! Its hook document says a stop hook's follow-up message continues the
 //! session; its terms and that document do not agree on automated use.
-use crate::brand::hooked::{agents_switch, FILES, FITTINGS_WITH_TOOLS, STOP};
-use crate::brand::{Brand, Engine, Kind, Sessions, Switch};
+use crate::brand::hooked::{agents_switch, FILES};
+use crate::brand::{Brand, Can, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way};
+
+/// Turn-end delivery only. Cursor's Windows runner pipes JSON through PowerShell.
+static STOP: Way = Way::new(Means::Hooks, &[Can::TurnEnd, Can::Status]);
+const FITTINGS_WITH_TOOLS: &[Fit] = &[
+    Fit::everywhere(Fitting::Hooks),
+    Fit::everywhere(Fitting::Tools),
+];
 
 pub static AGENTS: Switch = agents_switch!(
     "cursor.agents",

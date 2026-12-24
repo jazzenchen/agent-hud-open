@@ -32,6 +32,23 @@ pub fn windows_hook_handler(source: &str, flag: &str, executable: &str) -> Resul
             "type": "process", "command": executable, "args": [flag, source]
         })),
         Some(Launch::ExecArgs) => Ok(json!({"exec": executable, "args": [flag, source]})),
+        Some(Launch::PowerShellPipeline) => {
+            // Cursor supplies the left-hand side of this pipeline. Windows
+            // PowerShell otherwise turns non-ASCII stdin into question marks.
+            // Keep the flag and source last so the existing ownership checks
+            // can find, update and remove just our commands.
+            let mut path = String::new();
+            for ch in executable.chars() {
+                if matches!(ch, '\'' | '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{201b}') {
+                    path.push(ch);
+                }
+                path.push(ch);
+            }
+            let command = format!(
+                "& {{ $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & '{path}' @args }} {flag} {source}"
+            );
+            Ok(json!({"command": command}))
+        }
         Some(Launch::PowerShell) => Ok(json!({
             "type": "command",
             "command": format!("'{}' {flag} {source}", executable.replace('\'', "'\\''")),
@@ -53,6 +70,15 @@ pub fn patch_configuration_for_windows(
     let launch = hooks.launch.windows.value();
     if launch.is_none() && executable.is_some() {
         return Err(format!("{source} has no verified Windows hook launch contract; its configuration was not changed"));
+    }
+    // Cursor uses flat, untyped handlers. Let the existing version-1
+    // patcher preserve other hooks, timeout values and unknown fields.
+    if matches!(launch, Some(Launch::PowerShellPipeline)) {
+        let handler = executable
+            .map(|path| windows_hook_handler(source, flag, path))
+            .transpose()?;
+        let command = handler.as_ref().and_then(|h| h["command"].as_str());
+        return patch_configuration(source, flag, current, command);
     }
     // A client launched with `exec` lists its handlers under the event; the
     // others group them.
@@ -172,6 +198,49 @@ fn powershell(executable: &str, flag: &str, source: &str) -> String {
 mod tests {
     use super::*;
     use base64::Engine;
+
+    #[test]
+    fn cursor_flat_hooks_round_trip_without_touching_other_handlers() {
+        let flag = "--completion-hook";
+        let other = json!({"command": "other.exe", "timeout": 30});
+        let current = json!({"version": 1, "hooks": {"stop": [other.clone()], "extra": []}});
+        let patch = |value: &Value, path| {
+            patch_configuration_for_windows("cursor", flag, value, path).unwrap()
+        };
+        let path = r"C:\Users\O'Brien\中文 & HUD\agent-hud.exe";
+        let installed = patch(&current, Some(path));
+        assert_eq!(installed["hooks"]["stop"][0], other);
+        let handler = windows_hook_handler("cursor", flag, path).unwrap();
+        let line = handler["command"].as_str().unwrap();
+        assert!(line.contains(r"'C:\Users\O''Brien\中文 & HUD\agent-hud.exe'"));
+        assert!(line.ends_with(" --completion-hook cursor"));
+        for event in [
+            "stop",
+            "beforeSubmitPrompt",
+            "postToolUse",
+            "afterAgentResponse",
+        ] {
+            let group = installed["hooks"][event].as_array().unwrap();
+            assert_eq!(
+                group.last().unwrap(),
+                &json!({"command": line, "timeout": 5})
+            );
+        }
+        assert_eq!(installed, patch(&installed, Some(path)));
+        let moved = patch(&installed, Some(r"D:\New\agent-hud.exe"));
+        assert!(!moved.to_string().contains("Brien"));
+        assert_eq!(patch(&moved, None), current);
+        assert!(patch_configuration_for_windows(
+            "cursor",
+            flag,
+            &json!({"version": 2}),
+            Some(path)
+        )
+        .is_err());
+        assert!(
+            patch_configuration_for_windows("cursor", flag, &current, Some("bad\npath")).is_err()
+        );
+    }
 
     #[test]
     fn remote_callbacks_use_the_same_windows_launch_contract() {
