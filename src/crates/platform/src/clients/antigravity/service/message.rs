@@ -79,9 +79,16 @@ pub fn message_session(cascade_id: &str) -> Result<MessageSession, MessageError>
         ));
     }
     let service = service().map_err(MessageError::Unavailable)?;
-    let endpoints = service
+    let mut endpoints = service
         .discover(true, false)
         .map_err(MessageError::Unavailable)?;
+    // Desktop and newer IDE versions share a conversation store. When the
+    // person pins a GUI client, only that client's verified service may open
+    // the conversation. Automatic mode still prefers its loaded owner.
+    let choice = crate::brand::chosen(&agent_hud_agents::antigravity::brand::BRAND);
+    if let Some(client) = super::selected_gui_client(choice) {
+        endpoints.retain(|endpoint| endpoint.client == client);
+    }
     let endpoint = pick_service(
         &endpoints,
         cascade_id,

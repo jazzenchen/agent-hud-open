@@ -22,7 +22,7 @@ mod start_windows;
 #[cfg(unix)]
 pub(crate) use start_unix::start_endpoint;
 #[cfg(windows)]
-pub(crate) use start_windows::desktop_start_endpoint;
+pub(crate) use start_windows::app_start_endpoint;
 
 use answers::answer_error;
 pub(crate) use conversations::{Conversations, Outcome};
@@ -30,6 +30,16 @@ pub use kept::follow_routes;
 use kept::{check_open, service};
 
 pub use message::{message_session, MessageError, MessageSession};
+
+/// The explicitly chosen GUI client, if the person pinned either app.
+pub(crate) fn selected_gui_client(choice: agent_hud_agents::brand::Choice) -> Option<&'static str> {
+    use agent_hud_agents::{antigravity, brand::Choice, split};
+    match choice {
+        Choice::Desktop => Some(antigravity::AGENT.id),
+        Choice::Ide => Some(split::ANTIGRAVITY_IDE),
+        Choice::Smart | Choice::Cli => None,
+    }
+}
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Endpoint {

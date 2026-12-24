@@ -162,6 +162,18 @@ fn client(process: &crate::os::ProcessInfo) -> Option<&'static str> {
     if !server && !cli {
         return None;
     }
+    // Newer IDE builds launch an agy service with the desktop app's shared
+    // data folder. The executable that launched the service identifies the
+    // application; the data folder by itself does not.
+    if let Some(parent) = process.parent_executable.as_deref() {
+        let name = parent.rsplit(['\\', '/']).next().unwrap_or_default();
+        if name.eq_ignore_ascii_case("Antigravity IDE.exe") {
+            return Some(split::ANTIGRAVITY_IDE);
+        }
+        if name.eq_ignore_ascii_case("Antigravity.exe") {
+            return Some(antigravity::AGENT.id);
+        }
+    }
     Some(match data_dir {
         Some("antigravity-cli") => split::ANTIGRAVITY_CLI,
         Some("antigravity-ide") => split::ANTIGRAVITY_IDE,

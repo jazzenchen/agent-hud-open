@@ -284,6 +284,8 @@ pub(crate) struct ProcessInfo {
     pub pid: u32,
     pub executable: String,
     pub command: String,
+    /// A verified same-user parent image, when the host can determine it.
+    pub parent_executable: Option<String>,
 }
 
 pub(crate) fn capabilities() -> serde_json::Value {

@@ -219,6 +219,7 @@ pub(super) fn processes(
                 pid,
                 executable: names.get(&pid)?.to_string(),
                 command: command.into(),
+                parent_executable: None,
             })
         })
         .collect())

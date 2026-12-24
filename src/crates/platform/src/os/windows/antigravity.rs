@@ -31,7 +31,7 @@ impl Drop for Handle {
 }
 
 pub(super) fn processes() -> Result<Vec<ProcessInfo>, String> {
-    processes_where(is_wanted, is_antigravity_image)
+    processes_where(is_wanted, is_antigravity_image, true)
 }
 
 /// This user's processes whose image file is one of `names` (lowercase,
@@ -43,12 +43,13 @@ pub(super) fn processes_named(names: &[&str]) -> Result<Vec<ProcessInfo>, String
         let file = String::from_utf16_lossy(&file[..len]).to_ascii_lowercase();
         names.contains(&file.as_str())
     };
-    processes_where(named, |_| true)
+    processes_where(named, |_| true, false)
 }
 
 fn processes_where(
     wanted: impl Fn(&[u16]) -> bool,
     allow_image: fn(&str) -> bool,
+    read_parent: bool,
 ) -> Result<Vec<ProcessInfo>, String> {
     let me = token_user(unsafe { GetCurrentProcess() })
         .ok_or("Antigravity process discovery unavailable")?;
@@ -63,8 +64,9 @@ fn processes_where(
     let mut more = unsafe { Process32FirstW(snapshot.0, &mut entry) } != 0;
     while more {
         if entry.th32ProcessID != 0 && wanted(&entry.szExeFile) {
+            let parent_pid = read_parent.then_some(entry.th32ParentProcessID);
             if let Some(process) =
-                same_user_process_with_filter(entry.th32ProcessID, &me, allow_image)
+                same_user_process_with_filter(entry.th32ProcessID, &me, allow_image, parent_pid)
             {
                 found.push(process);
             }
@@ -110,13 +112,14 @@ fn is_antigravity_image(executable: &str) -> bool {
 /// describe the same process even if its PID is reused right after.
 #[cfg(test)]
 fn same_user_process(pid: u32, me: &[u64]) -> Option<ProcessInfo> {
-    same_user_process_with_filter(pid, me, is_antigravity_image)
+    same_user_process_with_filter(pid, me, is_antigravity_image, None)
 }
 
 fn same_user_process_with_filter(
     pid: u32,
     me: &[u64],
     allow_image: fn(&str) -> bool,
+    parent_pid: Option<u32>,
 ) -> Option<ProcessInfo> {
     let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if process.is_null() {
@@ -132,11 +135,33 @@ fn same_user_process_with_filter(
         return None;
     }
     let command = command_line(process.0)?;
+    let parent_executable = parent_pid
+        .filter(|parent| *parent != 0 && *parent != pid)
+        .and_then(|parent| same_user_parent_image(parent, process.0, me));
     (!executable.is_empty() && !command.is_empty()).then_some(ProcessInfo {
         pid,
         executable,
         command,
+        parent_executable,
     })
+}
+
+/// Read only the parent's image, without its command line or environment.
+/// A parent that started after the child is a reused PID, not its owner.
+fn same_user_parent_image(pid: u32, child: HANDLE, me: &[u64]) -> Option<String> {
+    let parent = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if parent.is_null() {
+        return None;
+    }
+    let parent = Handle(parent);
+    let owner = token_user(parent.0)?;
+    if unsafe { EqualSid(sid(&owner), sid(me)) } == 0
+        || super::process::creation_unix_seconds(parent.0)?
+            > super::process::creation_unix_seconds(child)?
+    {
+        return None;
+    }
+    image_path(parent.0).filter(|path| !path.is_empty())
 }
 
 /// TOKEN_USER in a u64 buffer so the struct and the SID after it stay aligned.
@@ -371,7 +396,7 @@ mod tests {
             same_user_process(std::process::id(), &me).is_none(),
             "unrelated test runner image is skipped before reading command line"
         );
-        let info = same_user_process_with_filter(std::process::id(), &me, |_| true)
+        let info = same_user_process_with_filter(std::process::id(), &me, |_| true, None)
             .expect("this process is readable");
         let exe = std::env::current_exe().unwrap();
         assert!(info.executable.eq_ignore_ascii_case(&exe.to_string_lossy()));

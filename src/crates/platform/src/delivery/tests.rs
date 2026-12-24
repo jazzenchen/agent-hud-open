@@ -1375,3 +1375,18 @@ fn reach_follows_the_engine_chosen_alone() {
     let desktop_session = (Provider::Claude, SESSION, Some("claude-desktop"));
     assert_eq!(clients.refused_by(desktop_session, &off, &desktop), None);
 }
+
+#[test]
+fn pinned_antigravity_ide_can_try_a_shared_gui_session_but_not_a_cli_session() {
+    use agent_hud_agents::brand::{Brand, Choice, Switch};
+    let fixture = Fixture::new();
+    let clients = fixture.service(Provider::Antigravity);
+    let ide = |_: &Brand| Choice::Ide;
+    let on = |_: &Switch| true;
+    let off = |_: &Switch| false;
+    let shared = (Provider::Antigravity, SESSION, Some("antigravity"));
+    let cli = (Provider::Antigravity, SESSION, Some("antigravity-cli"));
+    assert_eq!(clients.refused_by(shared, &on, &ide), None);
+    assert!(clients.refused_by(shared, &off, &ide).is_some());
+    assert!(clients.refused_by(cli, &on, &ide).is_some());
+}
