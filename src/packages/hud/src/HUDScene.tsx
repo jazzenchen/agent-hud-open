@@ -10,9 +10,9 @@ import { useReducedMotion } from "motion/react";
 import type { Snapshot } from "@agent-hud/protocol";
 export { HUDArtwork as HUDLogo } from "./HUDArtwork";
 import { DockMemory, type Direction } from "./bots/mark-director";
+import { HUDDock } from "./scene/HUDDock";
 import { HUDExpandedSurface } from "./scene/HUDExpandedSurface";
 import { HUDInstructions } from "./scene/HUDInstructions";
-import { HUDMarkStrip } from "./scene/HUDMarkStrip";
 import { FlightLayer } from "./scene/FlightLayer";
 import type { HUDFlightCommand } from "./scene/flight-queue";
 import { SceneGlow } from "./scene/DockGlow";
@@ -32,11 +32,9 @@ import { useDomTyping } from "./scene/useDomTyping";
 import { useEditHold } from "./scene/useEditHold";
 import { useHeldFrame } from "./scene/useHeldFrame";
 import { MeasuringCopy } from "./scene/MeasuringCopy";
-import { DockEnds } from "./ends/DockEnds";
 import { useDockEnds } from "./ends/useDockEnds";
 import { useEndPanels } from "./ends/useEndPanels";
 import { useInspectView } from "./inspect/useClipEnd";
-import { RestingStrip } from "./scene/RestingStrip";
 import { useRest } from "./scene/useRest";
 import { HoverFloor, SceneBackdrop } from "./scene/SceneFloors";
 import { usePanelHandoffs } from "./scene/usePanelHandoffs";
@@ -512,75 +510,52 @@ export function HUDScene({
           >
             {panelBody(snapshot, bodyMaxHeight)}
           </HUDExpandedSurface>
-          <HUDGroundProvider look={dockGround}>
-            <RestingStrip
-              strip={strip}
-              grab={grab}
-              draggable={Boolean(movable)}
-              dragVisual={dragVisual}
-              considerDrag={considerDrag}
-              suppressDragClick={suppressDragClick}
-              nativePointer={nativePointer}
-              followMark={followMark}
-              entered={entered}
-              domExited={domExited}
-              openAtTop={openAtTop}
-              vendorUnderPointer={vendorUnderPointer}
-              hovered={hovered}
-              pin={pin}
-              rest={rest}
-            >
-              <HUDMarkStrip
-                id={id}
-                config={config}
-                edge={edge}
-                strip={strip}
-                metrics={metrics}
-                vendors={vendors}
-                cardVisible={cardVisible}
-                light={{ dock: dockLight, panel: light }}
-                marginStyle={marginStyle}
-                dragVisual={dragVisual}
-                hovered={hovered}
-                pointerInside={pointerInside}
-                open={open}
-                enclosed={open && !detached}
-                sender={sender}
-                focusedVendor={focusedVendor}
-                botDirections={botDirections}
-                dockMemory={dockMemory}
-                nativePointer={nativePointer}
-                reduceMotion={reduceMotion}
-                setHovered={setHovered}
-                forceOpen={forceOpen}
-                pin={pin}
-                rest={rest}
-              />
-            </RestingStrip>
-            <DockEnds
-              ends={ends}
-              geometry={endRects}
-              counts={counts}
-              fade={news.ends.fade}
-              clip={panels.clip}
-              config={config}
-              edge={edge}
-              strip={strip}
-              frame={frame}
-              cardVisible={cardVisible}
-              showing={Boolean(endView)}
-              dragging={dragging}
-              light={dockLight}
-              reduceMotion={reduceMotion}
-              nativePointer={nativePointer}
-              scene={scene}
-              collapsed={state.phase === "collapsed"}
-              pointerInside={pointerInside}
-              entered={entered}
-              domExited={domExited}
-              forceOpen={forceOpen}
-            />
-          </HUDGroundProvider>
+          <HUDDock
+            ground={dockGround}
+            id={id}
+            config={config}
+            edge={edge}
+            strip={strip}
+            frame={frame}
+            grab={grab}
+            metrics={metrics}
+            vendors={vendors}
+            cardVisible={cardVisible}
+            light={{ dock: dockLight, panel: light }}
+            marginStyle={marginStyle}
+            draggable={Boolean(movable)}
+            dragVisual={dragVisual}
+            dragging={dragging}
+            considerDrag={considerDrag}
+            suppressDragClick={suppressDragClick}
+            nativePointer={nativePointer}
+            followMark={followMark}
+            entered={entered}
+            domExited={domExited}
+            openAtTop={openAtTop}
+            vendorUnderPointer={vendorUnderPointer}
+            hovered={hovered}
+            pointerInside={pointerInside}
+            open={open}
+            detached={detached}
+            sender={sender}
+            focusedVendor={focusedVendor}
+            botDirections={botDirections}
+            dockMemory={dockMemory}
+            reduceMotion={reduceMotion}
+            setHovered={setHovered}
+            forceOpen={forceOpen}
+            pin={pin}
+            rest={rest}
+            scene={scene}
+            ends={ends}
+            geometry={endRects}
+            counts={counts}
+            fade={news.ends.fade}
+            clip={panels.clip}
+            showing={Boolean(endView)}
+            collapsed={state.phase === "collapsed"}
+          />
           <FlightLayer
             {...panels.flight}
             mode={config.mode}
