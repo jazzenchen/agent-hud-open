@@ -160,11 +160,11 @@ impl Planner {
         &mut self,
         app: &tauri::AppHandle,
     ) -> Result<Option<Vec<HudMonitor>>, String> {
-        if super::rebuild::take() {
+        if let Some(resume) = super::rebuild::take() {
             // Every window ends now, and `apply` builds them again after the pause.
             reconcile(app, &HashSet::new());
             self.configured.clear();
-            self.paused_until = Some(Instant::now() + super::rebuild::PAUSE);
+            self.paused_until = Some(resume);
         }
         let displays = display_catalog(app)?;
         let monitors: Vec<HudMonitor> = displays

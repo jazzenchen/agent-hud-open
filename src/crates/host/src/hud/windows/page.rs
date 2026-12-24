@@ -41,13 +41,11 @@ pub(super) fn watch_page(
         .map_err(|error| error.to_string())
 }
 
-/// Which failures leave the page gone. A GPU or utility process that ends is
-/// started again by WebView2, and a frame's process is not the page's.
+/// Only a renderer failure can be recovered by reloading the same control.
 fn lost(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<&'static str> {
     match kind {
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Some("process ended"),
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => Some("stopped responding"),
-        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => Some("browser process ended"),
         _ => None,
     }
 }
@@ -132,6 +130,28 @@ fn register(
     hud: isize,
     on_event: OnEvent,
 ) -> windows::core::Result<()> {
+    // The large transparent canvas must not inherit system Acrylic (#327).
+    // HUD glass lives on separate, clipped windows. Older Windows versions
+    // reject this attribute and retain their normal transparent window.
+    if hud != 0 {
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMSBT_NONE, DWMWA_SYSTEMBACKDROP_TYPE,
+        };
+        let none = DWMSBT_NONE;
+        // SAFETY: this callback runs on the owning UI thread with a live
+        // window. DWM reads exactly one DWM_SYSTEMBACKDROP_TYPE.
+        let result = unsafe {
+            DwmSetWindowAttribute(
+                HWND(hud as *mut _),
+                DWMWA_SYSTEMBACKDROP_TYPE,
+                std::ptr::from_ref(&none).cast(),
+                std::mem::size_of_val(&none) as u32,
+            )
+        };
+        if let Err(error) = result {
+            hud_log::record("hud-backdrop", &format!("set-none-failed={}", error.code()));
+        }
+    }
     let webview = unsafe { platform.controller().CoreWebView2() }?;
     let mut token = 0i64;
     let failed = Arc::clone(&on_event);
@@ -142,12 +162,12 @@ fn register(
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
         unsafe { args.ProcessFailedKind(&mut kind) }?;
         note_failure(&args, kind, hud);
-        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED
-            && super::super::rebuild::ask()
-        {
-            hud_log::record("hud-rebuild", "after=gpu-process-exited");
-        }
-        if let Some(reason) = lost(kind) {
+        let browser_lost = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
+        if browser_lost || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED {
+            if super::super::rebuild::ask(browser_lost) {
+                hud_log::record("hud-rebuild", &format!("after={}", kind_name(kind)));
+            }
+        } else if let Some(reason) = lost(kind) {
             failed(PageEvent::Lost(reason));
         }
         Ok(())

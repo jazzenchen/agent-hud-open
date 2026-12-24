@@ -142,7 +142,7 @@ unsafe extern "system" fn window_proc(
             super::hud_log::system_message(message, wp, lp);
             // DWM started its composition over, as after a graphics driver
             // reset: HUD windows can lose their see-through (Open #296).
-            if message == WM_DWMCOMPOSITIONCHANGED && crate::hud::rebuild::ask() {
+            if message == WM_DWMCOMPOSITIONCHANGED && crate::hud::rebuild::ask(false) {
                 super::hud_log::record("hud-rebuild", "after=dwm-composition-changed");
             }
             DefWindowProcW(window, message, wp, lp)
