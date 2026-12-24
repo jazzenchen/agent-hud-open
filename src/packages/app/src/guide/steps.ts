@@ -1,7 +1,6 @@
 // The tour's steps in Settings (owner, 2026-12-12): the Overview, how
-// approvals go, and the agents. Hooks, plugins and HUD tools go into every
-// agent by themselves, so no step turns them on. A product build adds its
-// own after these (`ProductGuide.steps`), before the Star.
+// approvals go, the agents and how to review automatic setup.
+// A product build adds its own after these (`ProductGuide.steps`), before the Star.
 import type { SettingsStep } from "./plan";
 
 /** Marks English text as a catalog key; the guide translates it where it
@@ -35,6 +34,15 @@ export const openSettingsSteps: SettingsStep[] = [
     title: t("Your agents"),
     body: t(
       "A row each, with its quota and its switch. Open one to choose its app and which accounts the panel shows.",
+    ),
+  },
+  {
+    id: "agent-integrations",
+    page: "hooks-settings",
+    anchor: "agent-integrations",
+    title: "Hooks & Plugins",
+    body: t(
+      "At launch, Agent HUD can add hooks, plugins and MCP tools for live status, approvals and messages. Review them here. Before uninstalling, choose Remove all integrations to clean up and pause setup.",
     ),
   },
 ];

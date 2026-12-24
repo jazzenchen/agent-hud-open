@@ -130,6 +130,8 @@ export interface HUDConfig {
   /** How often the dock's tail lets its oldest message go, in seconds;
    * 0 keeps them until the person lets them go. */
   messageFadeSeconds: number;
+  /** Allow the inspector to receive browser picks through native messaging. */
+  browserIntegration: boolean;
   /** A bubble at the dock's tail for each copy, which opens the window that
    * sends copies into a session. */
   clipboardBubble: boolean;

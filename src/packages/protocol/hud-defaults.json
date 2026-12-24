@@ -53,6 +53,7 @@
   "hoverDelayMs": 400,
   "collapseDelayMs": 200,
   "messageFadeSeconds": 5,
+  "browserIntegration": false,
   "clipboardBubble": false,
   "clipboardFadeSeconds": 5,
   "clipboardShortcut": "Alt+KeyZ",

@@ -59,6 +59,7 @@
   "Refresh, select only this event for turn-log and enable it. This example needs no access to prompts or replies.": "Atualize, selecione apenas este evento para turn-log e ative o plugin. Este exemplo dispensa acesso a prompts e respostas.",
   "Remote hooks": "Hooks remotos",
   "Remove Agent HUD integrations and pause automatic setup. Approvals, messages and remote controls may stop working. Shared skills still in use will stay.": "As integrações do Agent HUD serão removidas e a configuração automática será pausada. Aprovações, mensagens e controle remoto podem parar de funcionar. Habilidades compartilhadas em uso serão mantidas.",
+  "At launch, Agent HUD can add hooks, plugins and MCP tools for live status, approvals and messages. Review them here. Before uninstalling, choose Remove all integrations to clean up and pause setup.": "Ao iniciar, o Agent HUD pode adicionar hooks, plugins e ferramentas MCP para status em tempo real, aprovações e mensagens. Confira aqui. Antes de desinstalar, escolha “Remover todas as integrações” para removê-las e pausar a configuração.",
   "Remove all integrations": "Remover todas as integrações",
   "Remove integration": "Remover integração",
   "Remove this registration and its hooks from settings.json?": "Remover o registro e seus hooks de settings.json?",

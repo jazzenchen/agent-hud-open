@@ -51,9 +51,15 @@ These are adapter implementations, not evidence that every client has been insta
 
 ## Activation and platform status
 
-The hook owner starts disabled. `connection.clientHooks` distinguishes supported transport, actual listener state, requested setting, installation eligibility, and installation state. Listening alone does not prove that client settings point at this app.
+### Distributed desktop app
 
-Configuration uses explicit `install_plan` / `apply_plan` with a host-delegated canonical executable. It preserves third-party hook entries, permissions and symlinks, rejects a stale plan, and refuses transient `target`/disk-image/translocated executables. A build of this repository alone has no delegated canonical hook executable, so Settings explains that installation is unavailable; why, and how to give your own build one: [Build from source](build-from-source.md), under "Client hooks and HUD tools". No existing client configuration or original socket is acquired automatically. The old explicit `--install-completion-hook` and `--install-pi-observer` entry points report an unsupported-installation error instead of launching the UI or claiming success; the Pi observer extension itself has not been ported.
+At launch, Agent HUD checks enabled agents it finds on this computer. It can add or update supported hooks, plugins, session observers and MCP entries in those clients' own configuration. These integrations provide live status, approval prompts and agent messaging. The launch check respects paused agents. Quitting Agent HUD leaves the integrations in place.
+
+Before uninstalling, open **Settings → Hooks & Plugins** to review the entries. Choose **Remove all integrations** and confirm to remove Agent HUD's entries and pause automatic setup for those agents. Shared skills still needed by another client stay installed. Use **Resume** to allow setup again. [Browser integration](agent-messages.md#the-inspector) has a separate switch.
+
+### Building this repository alone
+
+The core starts with client hooks disabled. Hook installation requires a canonical executable supplied by the host. An Open build on its own lacks that delegation. See [Build from source](build-from-source.md) under “Client hooks and HUD tools”. The desktop host runs the [launch check](../src/crates/host/src/launch_check.rs) after delegating ownership. `connection.clientHooks` reports the transport, listener, requested setting, eligibility and installation separately. An active listener alone cannot tell you which executable a client will run.
 
 The inbox keeps the latest record of each kind per session, a running-turn observation (`Begin` events) included, which keeps the title its session's first prompt gave. It initially reconciles its history, then reads changed JSON files from filesystem notifications; directory/overflow notifications retain a full reconciliation fallback. A fixture with 2,000 records read one record for a single-file update, with no full scan.
 

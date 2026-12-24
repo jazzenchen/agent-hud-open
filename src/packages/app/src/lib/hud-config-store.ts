@@ -24,6 +24,7 @@ const globalKeys = [
   "hoverDelayMs",
   "collapseDelayMs",
   "messageFadeSeconds",
+  "browserIntegration",
   "clipboardBubble",
   "clipboardFadeSeconds",
   "clipboardShortcut",

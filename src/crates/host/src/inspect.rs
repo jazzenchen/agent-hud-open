@@ -68,21 +68,18 @@ pub(crate) fn install(app: &tauri::AppHandle, demo: bool) -> Result<(), String> 
             .join("tmp")
     };
     content::prune(&pictures, KEEP_DAYS);
-    if !demo {
-        if let Ok(executable) = std::env::current_exe() {
-            hosts::install(&executable);
-        }
-    }
     app.manage(Inspect {
         draft: Mutex::new(Draft::default()),
         folder,
         pictures,
         watch: Mutex::new((!demo).then(|| watch::start(app.clone())).flatten()),
-        browser: Mutex::new((!demo).then(|| browser::listen(app, &data)).flatten()),
+        browser: Mutex::new(None),
     });
     if !demo {
         if let Some(presentation) = app.try_state::<agent_hud_hud::presentation::Presentation>() {
-            shortcut::apply(app, &presentation.view());
+            let view = presentation.view();
+            app.state::<Inspect>().apply_browser(app, &view, true);
+            shortcut::apply(app, &view);
         }
     }
     Ok(())
@@ -90,11 +87,13 @@ pub(crate) fn install(app: &tauri::AppHandle, demo: bool) -> Result<(), String> 
 
 /// The display settings changed: the shortcut follows them.
 pub(crate) fn settings_changed(app: &tauri::AppHandle, view: &Value) {
-    if app
-        .try_state::<Inspect>()
-        .is_some_and(|inspect| inspect.watch_running())
-    {
-        shortcut::apply(app, view);
+    if let Some(inspect) = app.try_state::<Inspect>() {
+        if crate::demo::leaves_clients_alone(app).is_ok() {
+            inspect.apply_browser(app, view, false);
+        }
+        if inspect.watch_running() {
+            shortcut::apply(app, view);
+        }
     }
 }
 
@@ -131,6 +130,23 @@ impl Inspect {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .is_some()
+    }
+
+    fn apply_browser(&self, app: &tauri::AppHandle, view: &Value, startup: bool) {
+        let enabled = hosts::enabled(view);
+        let mut server = self.browser.lock().unwrap_or_else(PoisonError::into_inner);
+        if !startup && enabled == server.is_some() {
+            return;
+        }
+        if enabled {
+            let Ok(data) = agent_hud_runtime::local_tools_directory() else {
+                return;
+            };
+            *server = browser::listen(app, &data);
+        } else {
+            *server = None;
+        }
+        hosts::apply(server.is_some());
     }
 
     pub(crate) fn stop(&self) {

@@ -26,6 +26,9 @@ export function ExperimentalPane({
     t = useT();
   const { fadeSlide } = displayControls({ config, update, t });
   const bubble = config.clipboardBubble;
+  const browserSupported = ["macos", "linux"].includes(
+    snapshot.connection.platform,
+  );
   // The window lab, for trying the system's glass; the glass itself is in
   // Display.
   const glass = useGlassAvailable();
@@ -33,9 +36,13 @@ export function ExperimentalPane({
     <Page>
       <Section
         title={t("Inspector")}
-        footer={t(
-          "A pick from the browser extension opens the inspector even when Show after each copy is off.",
-        )}
+        footer={
+          browserSupported && config.browserIntegration
+            ? t(
+                "A pick from the browser extension opens the inspector even when Show after each copy is off.",
+              )
+            : undefined
+        }
       >
         <ToggleRow
           title={t("Show after each copy")}
@@ -53,7 +60,14 @@ export function ExperimentalPane({
             t={t}
           />
         )}
-        <BrowserRow active={active} t={t} />
+        {browserSupported && (
+          <BrowserRow
+            active={active}
+            t={t}
+            enabled={config.browserIntegration}
+            change={(browserIntegration) => update({ browserIntegration })}
+          />
+        )}
       </Section>
       {glass && (
         <Section title={t("Glass")}>
