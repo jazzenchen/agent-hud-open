@@ -246,8 +246,8 @@ pub(super) fn bound(event: &mut HookEvent) {
 }
 
 /// The platform supplies only bounded local bytes; the client's descriptor
-/// owns its final-message schema and completion identity (CodeBuddy's today).
-pub(super) fn enrich(event: &mut HookEvent, payload: &Value) {
+/// owns its final-message schema and completion identity.
+pub(super) fn enrich(event: &mut HookEvent, payload: &Value, transcript: Option<&Path>) {
     if event.kind == "session-observation" {
         if let Some(prompt) = payload["prompt"].as_str().filter(|s| !s.trim().is_empty()) {
             event.data["prompt"] = json!(prompt);
@@ -276,12 +276,14 @@ pub(super) fn enrich(event: &mut HookEvent, payload: &Value) {
     if !enriches {
         return;
     }
-    let Some(path) = payload["transcript_path"]
-        .as_str()
-        .or_else(|| payload["transcriptPath"].as_str())
-    else {
+    let Some(path) = transcript else {
         return;
     };
+    if event.source == agent_hud_agents::antigravity::AGENT.id
+        && !path.symlink_metadata().is_ok_and(|m| m.is_file())
+    {
+        return;
+    }
     let Ok(mut file) = File::open(path) else {
         return;
     };
@@ -291,7 +293,7 @@ pub(super) fn enrich(event: &mut HookEvent, payload: &Value) {
     if !metadata.is_file() {
         return;
     }
-    if !crate::os::owned_by_user(std::path::Path::new(path), &metadata) {
+    if !crate::os::owned_by_user(path, &metadata) {
         return;
     }
     let start = metadata.len().saturating_sub(1024 * 1024);

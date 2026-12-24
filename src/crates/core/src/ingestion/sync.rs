@@ -72,7 +72,14 @@ impl AgentHudCore {
         let Some(old_path) = self.session_map.get(&map_key).cloned() else {
             return Ok(None);
         };
-        if old_path == path || !old_path.to_string_lossy().contains("#hud-session-") {
+        if old_path == path {
+            return Ok(None);
+        }
+        // Antigravity's two streams describe one session. Its database may
+        // already own the calls and metadata and won't replay them on a switch.
+        let switching = log.observed
+            && crate::log_files::other_transcript(path, &log.source).as_ref() == Some(&old_path);
+        if !switching && !old_path.to_string_lossy().contains("#hud-session-") {
             return Ok(None);
         }
         if !self.logs.contains_key(&old_path) {

@@ -54,7 +54,7 @@ fn completed(payload: &Value, now_ms: i64) -> Option<Completed> {
 }
 
 /// Antigravity's `Stop` payload omits its final assistant message. When the
-/// platform reads the tail of `transcript.jsonl`, fill in the latest completed
+/// platform reads the tail of the selected transcript, fill in the latest completed
 /// `PLANNER_RESPONSE` step's message and step id.
 fn enrich(event: &mut HookEvent, transcript_tail: &[u8]) -> bool {
     if event.kind != "completion" || !event.session_id.starts_with("antigravity:") {

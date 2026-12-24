@@ -1,5 +1,93 @@
 use super::*;
 
+#[test]
+fn antigravity_switches_one_file_per_session_on_either_log_event() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("antigravity/brain");
+    let dir = root.join("one/.system_generated/logs");
+    let compact = dir.join(transcript::COMPACT);
+    let full = dir.join(transcript::FULL);
+    let other = root
+        .join("two/.system_generated/logs")
+        .join(transcript::FULL);
+    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(other.parent().unwrap()).unwrap();
+    fs::write(&compact, "compact").unwrap();
+    fs::write(&other, "full only").unwrap();
+    let roots = [(root, "antigravity")];
+    let mut listing = LogFiles::default();
+    assert!(listing.refresh(&roots, &[]).is_empty());
+    assert_eq!(
+        listing.changed,
+        HashSet::from([compact.clone(), other.clone()])
+    );
+
+    fs::write(&full, "full").unwrap();
+    assert!(listing.stale(&roots, std::slice::from_ref(&compact)));
+    listing.note_changes(Some(HashSet::from([compact.clone()])));
+    assert!(listing.refresh(&roots, &[]).is_empty());
+    assert_eq!(listing.changed, HashSet::from([full.clone()]));
+    assert_eq!(listing.removed, HashSet::from([compact.clone()]));
+
+    // Appending to the compact file cannot cause a second read.
+    fs::write(&compact, "compact has more bytes").unwrap();
+    assert!(!listing.stale(&roots, std::slice::from_ref(&compact)));
+    listing.note_changes(Some(HashSet::from([compact.clone(), full.clone()])));
+    assert!(listing.refresh(&roots, &[]).is_empty());
+    assert!(listing.changed.is_empty());
+    assert!(listing.removed.is_empty());
+
+    // Directory notifications and full reconciliation must make the same choice.
+    for paths in [Some(HashSet::from([dir])), None] {
+        listing.note_changes(paths);
+        assert!(listing.refresh(&roots, &[]).is_empty());
+        assert_eq!(listing.files.len(), 2);
+        assert!(listing.files.contains_key(&full));
+        assert!(listing.files.contains_key(&other));
+    }
+
+    fs::remove_file(&full).unwrap();
+    listing.note_changes(Some(HashSet::from([full.clone()])));
+    assert!(listing.refresh(&roots, &[]).is_empty());
+    assert_eq!(listing.removed, HashSet::from([full.clone()]));
+    assert_eq!(listing.changed, HashSet::from([compact.clone()]));
+
+    // An active log check also catches a missed creation event.
+    fs::write(&full, "new full").unwrap();
+    assert!(listing
+        .refresh(&roots, std::slice::from_ref(&compact))
+        .is_empty());
+    assert_eq!(listing.removed, HashSet::from([compact]));
+    assert_eq!(listing.changed, HashSet::from([full]));
+}
+
+#[cfg(unix)]
+mod unix {
+    use super::*;
+
+    #[test]
+    fn antigravity_never_follows_a_symlink_to_a_full_log() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("antigravity/brain");
+        let dir = root.join("one/.system_generated/logs");
+        let compact = dir.join(transcript::COMPACT);
+        let full = dir.join(transcript::FULL);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&compact, "compact").unwrap();
+        let outside = temp.path().join("outside");
+        fs::write(&outside, "not a transcript").unwrap();
+        std::os::unix::fs::symlink(&outside, &full).unwrap();
+        let roots = [(root, "antigravity")];
+        let mut listing = LogFiles::default();
+        assert!(listing.refresh(&roots, &[]).is_empty());
+        assert_eq!(listing.changed, HashSet::from([compact.clone()]));
+        listing.note_changes(Some(HashSet::from([full])));
+        assert!(listing.refresh(&roots, &[]).is_empty());
+        assert_eq!(listing.files.len(), 1);
+        assert!(listing.files.contains_key(&compact));
+    }
+}
+
 /// The stat-only look between passes reads no file and changes nothing:
 /// it says whether a held log no longer matches the listing.
 #[test]

@@ -32,6 +32,9 @@ impl AgentHudCore {
                 };
                 match fs::metadata(path) {
                     Ok(metadata) if metadata.is_file() => {
+                        if let Some(other) = log_files::other_transcript(path, source) {
+                            self.reads.listing.files.remove(&other);
+                        }
                         self.reads
                             .listing
                             .files
@@ -100,6 +103,13 @@ impl AgentHudCore {
             let Some(mut head) = self.logs.get(path).filter(|head| !head.gone).cloned() else {
                 continue;
             };
+            // Keep the old session visible until the replacement commits.
+            // A large library can take several passes to read.
+            if log_files::other_transcript(path, &head.source)
+                .is_some_and(|other| self.reads.listing.files.contains_key(&other))
+            {
+                continue;
+            }
             head.gone = true;
             let now_ms = self.next_timestamp_ms();
             if let Some(database) = &self.database {
@@ -272,8 +282,8 @@ impl AgentHudCore {
             log.live.settle();
             log.length = metadata.length;
             log.modified = modified;
-            let adopted_vpath = match self.adopt_mapped_session(&path, &mut log) {
-                Ok(vpath) => vpath,
+            let adopted_path = match self.adopt_mapped_session(&path, &mut log) {
+                Ok(previous) => previous,
                 Err(error) => {
                     errors.push(error);
                     None
@@ -336,6 +346,7 @@ impl AgentHudCore {
                     .filter(|existing| {
                         !existing.gone
                             && existing.path != path
+                            && adopted_path.as_ref() != Some(&existing.path)
                             && !existing.path.to_string_lossy().contains("#hud-session-")
                     })
                     .is_none_or(|existing| log.usage.total() >= existing.usage.total());
@@ -355,8 +366,8 @@ impl AgentHudCore {
                     } else {
                         false
                     };
-                    if let Some(old_vpath) = &adopted_vpath {
-                        let old_str = old_vpath.to_string_lossy();
+                    if let Some(old_path) = &adopted_path {
+                        let old_str = old_path.to_string_lossy();
                         if log.source_state["hasInference"] == true {
                             metering::move_contribution(
                                 &transaction,
@@ -445,9 +456,10 @@ impl AgentHudCore {
                 self.island_events
                     .record_turns(&log, &facts, self.database.as_ref());
             }
-            if let Some(old_vpath) = adopted_vpath {
-                self.logs.remove(&old_vpath);
-                self.parser_cache.remove(&old_vpath);
+            if let Some(old_path) = adopted_path {
+                self.logs.remove(&old_path);
+                self.parser_cache.remove(&old_path);
+                self.meter_changed(&old_path);
             }
             if facts_changed || projection_changed || coverage_changed {
                 self.usage_projection = None;

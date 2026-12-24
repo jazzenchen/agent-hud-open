@@ -4,6 +4,36 @@ use serde_json::json;
 use std::path::PathBuf;
 
 #[test]
+fn managed_and_desktop_transcripts_share_the_session_and_step_identity() {
+    let id = "3cf2b221-f0d4-479a-a3ea-0fded6c3cb92";
+    let answer = "发布计划".repeat(2200);
+    let step = json!({
+        "type": "PLANNER_RESPONSE", "step_index": 111, "status": "DONE",
+        "source": "MODEL", "created_at": "2026-12-24T06:41:37Z", "content": answer,
+    });
+    for (folder, client) in [("antigravity-agent-hud", "CLI"), ("antigravity", "Desktop")] {
+        let dir = PathBuf::from(format!(
+            "/home/.gemini/{folder}/brain/{id}/.system_generated/logs"
+        ));
+        let full = dir.join(FULL);
+        let compact = dir.join(COMPACT);
+        for candidate in [&compact, &full] {
+            assert_eq!(preferred_path(candidate, |p| p == full), full);
+            assert_eq!(preferred_path(candidate, |_| false), compact);
+            let mut log = Log::new(candidate.clone(), "antigravity");
+            log.parse(&step);
+            assert_eq!(log.id, format!("antigravity:{id}"));
+            assert_eq!(log.client.as_deref(), Some(client));
+        }
+        let unrelated = dir.join("other.jsonl");
+        assert_eq!(preferred_path(&unrelated, |_| true), unrelated);
+    }
+    let items = (ITEMS.read)(&step, 0);
+    assert_eq!(items[0].id, "step-111:text");
+    assert_eq!(items[0].text.as_deref(), Some(answer.as_str()));
+}
+
+#[test]
 fn cleans_user_request_tags_and_metadata() {
     let raw = "<USER_REQUEST>\nFix the tests\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nnow\n</ADDITIONAL_METADATA>";
     assert_eq!(clean_user_content(raw), "Fix the tests");

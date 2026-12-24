@@ -214,7 +214,17 @@ impl AgentHudCore {
     pub fn remind_paths(&mut self, paths: Vec<PathBuf>) -> usize {
         let mut accepted = HashSet::new();
         for path in paths {
-            let Ok(real) = path.canonicalize() else {
+            // The hook may name the compact stream even when only the full
+            // stream exists. Resolve its directory, then validate the file
+            // under the configured root before queuing a read.
+            let canonical = path.canonicalize().ok();
+            let Some(real) = canonical.clone().or_else(|| {
+                let name = path.file_name()?.to_str()?;
+                if !agent_hud_agents::antigravity::transcript::is_transcript_name(name) {
+                    return None;
+                }
+                Some(path.parent()?.canonicalize().ok()?.join(name))
+            }) else {
                 continue;
             };
             for (root, source) in &self.provider_roots {
@@ -231,6 +241,22 @@ impl AgentHudCore {
                             Ok(tail) => root.join(tail),
                             Err(_) => continue,
                         }
+                    };
+                    let mapped = if *source == "antigravity" {
+                        let selected = log_files::antigravity_path(&mapped);
+                        if !selected.symlink_metadata().is_ok_and(|m| m.is_file()) {
+                            continue;
+                        }
+                        if let Some(other) = log_files::other_transcript(&selected, source) {
+                            self.reads.pending.remove(&other);
+                            self.reads.forced.remove(&other);
+                            accepted.remove(&other);
+                        }
+                        selected
+                    } else if canonical.is_some() {
+                        mapped
+                    } else {
+                        continue;
                     };
                     self.reads.pending.insert(mapped.clone());
                     self.reads.forced.insert(mapped.clone());

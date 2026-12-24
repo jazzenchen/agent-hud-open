@@ -1,7 +1,7 @@
 //! Walking a source root for the logs it holds, and naming a reported path
 //! the way its configured root does.
 use super::source_paths::{accepts_source, hides_files};
-use super::{stamp_cached, ArchiveCache, FileStamp};
+use super::{antigravity_path, stamp_cached, transcript, ArchiveCache, FileStamp};
 use std::{
     collections::HashMap,
     fs,
@@ -135,6 +135,7 @@ fn walk_antigravity(
         files: &mut HashMap<PathBuf, FileStamp>,
         archives: &mut ArchiveCache,
     ) {
+        let candidate = antigravity_path(&candidate);
         if let Ok(meta) = fs::symlink_metadata(&candidate) {
             if !meta.is_symlink() && meta.is_file() && accepts_source(&candidate, source) {
                 files.insert(
@@ -165,7 +166,10 @@ fn walk_antigravity(
         if let Ok(entries) = fs::read_dir(brain_dir) {
             for entry in entries.flatten() {
                 insert_if_accepted(
-                    entry.path().join(".system_generated/logs/transcript.jsonl"),
+                    entry
+                        .path()
+                        .join(".system_generated/logs")
+                        .join(transcript::COMPACT),
                     source,
                     files,
                     archives,
@@ -180,12 +184,13 @@ fn walk_antigravity(
         return;
     }
     if path.components().any(|c| c.as_os_str() == "brain") {
-        for rel in [
-            ".system_generated/logs/transcript.jsonl",
-            "logs/transcript.jsonl",
-            "transcript.jsonl",
-        ] {
-            insert_if_accepted(path.join(rel), source, files, archives);
+        for rel in [".system_generated/logs", "logs"] {
+            insert_if_accepted(
+                path.join(rel).join(transcript::COMPACT),
+                source,
+                files,
+                archives,
+            );
         }
         return;
     }
@@ -207,6 +212,14 @@ pub(super) fn owned_path(
     path: &Path,
     roots: &[(PathBuf, &'static str)],
 ) -> Option<(PathBuf, &'static str)> {
+    let listed = |path: PathBuf, root: &Path, source: &'static str| {
+        let path = if source == "antigravity" && path != root {
+            antigravity_path(&path)
+        } else {
+            path
+        };
+        Some((path, source))
+    };
     if let Some(raw) = path
         .to_str()
         .and_then(|s| s.strip_suffix("-wal").or_else(|| s.strip_suffix("-shm")))
@@ -232,14 +245,14 @@ pub(super) fn owned_path(
             {
                 return Some((root.clone(), *source));
             }
-            return Some((path.into(), *source));
+            return listed(path.into(), root, source);
         }
         let canonical = real_name(root);
         if path == canonical {
             return Some((root.clone(), *source));
         }
         if let Ok(tail) = path.strip_prefix(&canonical) {
-            return Some((root.join(tail), *source));
+            return listed(root.join(tail), root, source);
         }
     }
     None

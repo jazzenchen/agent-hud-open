@@ -1,5 +1,6 @@
 //! LogFiles.swift's listing ownership: event paths update files/subtrees; a dropped
 //! event, absent watcher, initial read or 300-second deadline reconciles every root.
+use agent_hud_agents::antigravity::transcript;
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -26,6 +27,25 @@ pub(crate) use stamp::stamp;
 use stamp::{stamp_cached, stamp_readonly};
 use walk::{owned_path, walk, walk_root};
 
+/// A watcher or hook can name either stream, including the one just removed.
+/// A symlink is never an eligible replacement for a client's transcript.
+pub(crate) fn antigravity_path(path: &Path) -> PathBuf {
+    transcript::preferred_path(path, |full| {
+        fs::symlink_metadata(full).is_ok_and(|meta| meta.is_file())
+    })
+}
+
+pub(crate) fn other_transcript(path: &Path, source: &str) -> Option<PathBuf> {
+    if source != "antigravity" {
+        return None;
+    }
+    match path.file_name()?.to_str()? {
+        transcript::COMPACT => Some(path.with_file_name(transcript::FULL)),
+        transcript::FULL => Some(path.with_file_name(transcript::COMPACT)),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct FileStamp {
     pub source: &'static str,
@@ -51,6 +71,23 @@ pub(super) struct LogFiles {
 }
 
 impl LogFiles {
+    /// A conversation can open before the first walk or while the ledger
+    /// still points to the previous stream. Use the new text immediately,
+    /// without statting every already indexed conversation on every poll.
+    pub(crate) fn conversation_path<'a>(
+        &self,
+        path: &'a Path,
+        source: &str,
+    ) -> std::borrow::Cow<'a, Path> {
+        if source == "antigravity" && !self.files.contains_key(path) {
+            let selected = antigravity_path(path);
+            if selected != path && selected.symlink_metadata().is_ok_and(|m| m.is_file()) {
+                return std::borrow::Cow::Owned(selected);
+            }
+        }
+        std::borrow::Cow::Borrowed(path)
+    }
+
     pub fn note_changes(&mut self, paths: Option<HashSet<PathBuf>>) {
         if !self.external_changes {
             self.changes = paths;
@@ -78,6 +115,10 @@ impl LogFiles {
             let Some((path, source)) = owned_path(path, roots) else {
                 return false;
             };
+            if other_transcript(&path, source).is_some_and(|other| self.files.contains_key(&other))
+            {
+                return true;
+            }
             let metadata = if roots.iter().any(|(root, _)| root == &path) {
                 fs::metadata(&path)
             } else {
@@ -130,6 +171,9 @@ impl LogFiles {
             // A failed subtree read cannot prove that cached files disappeared.
             if !errors.is_empty() {
                 for (path, file) in &self.files {
+                    if other_transcript(path, file.source).is_some_and(|p| files.contains_key(&p)) {
+                        continue;
+                    }
                     files.entry(path.clone()).or_insert(*file);
                 }
             }
@@ -231,6 +275,14 @@ impl LogFiles {
             }
         }
         for (path, source) in recheck {
+            // A single event must switch the pair atomically. Both streams can
+            // keep growing after the full one has been created.
+            if let Some(other) = other_transcript(&path, source) {
+                if self.files.remove(&other).is_some() {
+                    self.changed.remove(&other);
+                    self.removed.insert(other);
+                }
+            }
             let metadata = if roots.iter().any(|(root, _)| root == &path) {
                 fs::metadata(&path)
             } else {

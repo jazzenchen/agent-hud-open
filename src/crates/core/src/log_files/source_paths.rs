@@ -86,7 +86,8 @@ pub(crate) fn accepts_source(path: &Path, source: &str) -> bool {
         "hermes" | "zcode" | "devin" | "grok-bot" | "cursor" | "droid" | "cline" | "roo-code"
         | "goose" | "gemini" => false,
         "antigravity" => {
-            name == "transcript.jsonl" && path.components().any(|p| p.as_os_str() == "brain")
+            agent_hud_agents::antigravity::transcript::is_transcript_name(&name)
+                && path.components().any(|p| p.as_os_str() == "brain")
         }
         // Under `logs/sessions` only the runtime event segments; transcripts elsewhere.
         "qoder" => {

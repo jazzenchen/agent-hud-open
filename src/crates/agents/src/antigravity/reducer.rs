@@ -1,6 +1,8 @@
 //! Antigravity's transcript lines read into a log: its session, usage, turns
 //! and calls.
-use super::transcript::{clean_user_content, client_from_path, session_id_from_path, tool_name};
+use super::transcript::{
+    clean_user_content, client_from_path, is_transcript_name, session_id_from_path, tool_name,
+};
 use crate::transcript::{
     at,
     live::{last_paragraph, newer, Call, Work},
@@ -27,10 +29,11 @@ fn tool_work(name: &str) -> Work {
 
 impl Log {
     pub fn antigravity(&mut self, v: &Value) {
-        if self
+        if !self
             .path
             .file_name()
-            .is_none_or(|name| name != "transcript.jsonl")
+            .and_then(|s| s.to_str())
+            .is_some_and(is_transcript_name)
         {
             return;
         }

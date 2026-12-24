@@ -81,8 +81,9 @@ pub(crate) fn reader_version(path: &Path, source: &str) -> u16 {
     } else if source == "hermes" {
         // 2: calls carry the route their billing provider names.
         2
-    } else if source == "antigravity" {
-        // 2: trajectory_metadata_blob cwd, parent_id, role, duration_ms, archived.
+    } else if source == "antigravity" && accepts(path, source) {
+        // Only its databases use v2 for trajectory_metadata_blob. JSONL
+        // checkpoints use the ordinary line reader, including after restart.
         2
     } else if source == "openclaw" {
         // 2: a deleted session is told from an archived one.

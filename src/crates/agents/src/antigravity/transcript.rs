@@ -1,4 +1,4 @@
-//! Antigravity JSONL transcript rules (`brain/<id>/.system_generated/logs/transcript.jsonl`):
+//! Antigravity JSONL transcript rules (`brain/<id>/.system_generated/logs/`):
 //! where its sessions live, turn boundaries, and conversation items.
 use crate::transcript::{
     items::{Items, LineItem, LineKind, LineRole, ToolCall},
@@ -6,7 +6,32 @@ use crate::transcript::{
     turns::{has, TurnStart, Turns},
 };
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+pub const FULL: &str = "transcript_full.jsonl";
+pub const COMPACT: &str = "transcript.jsonl";
+
+pub fn is_transcript_name(name: &str) -> bool {
+    matches!(name, FULL | COMPACT)
+}
+
+/// Both files describe the same steps. Choose a single stream before parsing
+/// so that counters, turn IDs and text always come from the same source.
+pub fn preferred_path(path: &Path, is_file: impl Fn(&Path) -> bool) -> PathBuf {
+    if !path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .is_some_and(is_transcript_name)
+    {
+        return path.to_owned();
+    }
+    let full = path.with_file_name(FULL);
+    if is_file(&full) {
+        full
+    } else {
+        path.with_file_name(COMPACT)
+    }
+}
 
 /// Infers the Antigravity client surface (`Desktop`, `IDE`, or `CLI`) from a
 /// storage path (`~/.gemini/antigravity`, `~/.gemini/antigravity-ide`, or
@@ -90,7 +115,7 @@ pub static TURNS: Turns = Turns {
 };
 
 /// Visible user prompts, assistant thinking, assistant text, and tool calls in
-/// an Antigravity `transcript.jsonl` step.
+/// an Antigravity transcript step.
 pub static ITEMS: Items = Items {
     native: crate::transcript::native::LINES,
     read: read_items,

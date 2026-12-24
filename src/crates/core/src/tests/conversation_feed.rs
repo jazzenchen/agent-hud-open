@@ -581,6 +581,109 @@ fn a_command_and_an_edit_carry_their_actions_and_a_later_read_their_results() {
     );
 }
 
+#[test]
+fn antigravity_switches_existing_sessions_without_losing_calls_or_replaying_compact_text() {
+    let home = tempfile::tempdir().unwrap();
+    let brain = home.path().join(".gemini/antigravity-agent-hud/brain");
+    let dir = brain.join(ID).join(".system_generated/logs");
+    std::fs::create_dir_all(&dir).unwrap();
+    let compact = dir.join("transcript.jsonl");
+    let full = dir.join("transcript_full.jsonl");
+    let now = Utc::now().to_rfc3339();
+    let rows = |content: &str, input: u64| {
+        [
+            json!({"step_index":110, "type":"USER_INPUT", "source":"USER_EXPLICIT",
+               "created_at":now, "status":"DONE", "content":"Explore"}),
+            json!({"step_index":111, "type":"PLANNER_RESPONSE", "source":"MODEL", "status":"DONE",
+               "created_at":now, "input_tokens":input, "output_tokens":20, "content":content}),
+        ]
+    };
+    let open = || {
+        let mut core = fixture(home.path());
+        core.provider_roots = vec![(brain.clone(), "antigravity")];
+        core
+    };
+    write(&compact, &rows("<truncated 20564 bytes>", 100), false);
+    assert_eq!(
+        open().request("snapshot", json!({})).unwrap()["totals"]["total"],
+        120
+    );
+    // The client's separate database already supplied metadata and usage.
+    let db = rusqlite::Connection::open(home.path().join("app/ingestion.sqlite")).unwrap();
+    db.execute(
+        "UPDATE ingestion_logs SET payload=json_set(payload, '$.cwd','/project',
+         '$.archived',json('true'),'$.source_state.hasInference',json('true'))",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    let answer = "项目进度".repeat(2200);
+    write(&full, &rows(&answer, 800), false);
+    let mut core = open();
+    assert_eq!(core.conversation_sources()[0].path, full);
+    core.reads.time = Some(std::time::Duration::ZERO);
+    core.request("refresh", json!({})).unwrap();
+    assert!(!core.logs[&compact].gone);
+    assert_eq!(core.conversation_sources()[0].path, full);
+    core.reads.time = None;
+    let key = ("antigravity".to_owned(), format!("antigravity:{ID}"));
+    let check = |core: &AgentHudCore, path: &Path| {
+        assert_eq!(core.session_map[&key], path);
+        assert_eq!(core.selected().len(), 1);
+        assert_eq!(core.logs.len(), 1);
+        let head = &core.logs[path];
+        assert_eq!(head.cwd.as_deref(), Some("/project"));
+        assert!(head.archived && !head.gone);
+        assert_eq!(head.usage.total(), 120);
+        let db = core.database.as_ref().unwrap();
+        let calls: (i64, String) = db
+            .query_row(
+                "SELECT count(*),min(contribution) FROM usage_meter_event",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(calls, (1, path.to_string_lossy().into_owned()));
+    };
+    assert_eq!(
+        core.request("refresh", json!({})).unwrap()["totals"]["total"],
+        120
+    );
+    check(&core, &full);
+    let store = Arc::new(Store::default());
+    ConversationFeed::default().poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
+    let facts = store.take();
+    assert!(
+        matches!(&facts[0], Fact::TurnStarted { turn, prompt: Some(prompt), .. }
+        if turn == "step-110" && prompt == "Explore")
+    );
+    let items = texts(&facts);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].2, answer);
+    assert_eq!(items[0].3.as_deref(), Some("step-110"));
+
+    // Hooks can point to either name before the file watcher sees the change.
+    std::fs::remove_file(&full).unwrap();
+    assert_eq!(core.remind_paths(vec![full.clone()]), 1);
+    core.read_reminded_logs();
+    check(&core, &compact);
+    write(&full, &rows(&answer, 800), false);
+    assert_eq!(core.remind_paths(vec![compact, full.clone()]), 1);
+    core.read_reminded_logs();
+    check(&core, &full);
+    drop(core);
+    let mut core = open();
+    // An unchanged JSONL checkpoint already accounts for this session.
+    // The directory must be ready even before a budget to read logs again.
+    core.reads.time = Some(std::time::Duration::ZERO);
+    core.request("snapshot", json!({})).unwrap();
+    assert!(!core.reads.pending.contains(&full));
+    check(&core, &full);
+}
+
 /// Antigravity writes a step's time as `created_at`. A turn read from its log,
 /// on the first read or a later one, starts when its prompt was written, so a
 /// reader can show it before any reply.

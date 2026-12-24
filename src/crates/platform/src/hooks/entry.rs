@@ -1,5 +1,6 @@
 use super::PAYLOAD_LIMIT;
 use crate::os::ProcessAncestor;
+use agent_hud_agents::antigravity;
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -9,6 +10,23 @@ use std::{
 fn hook_flag(flag: &str) -> bool {
     flag.starts_with("--") && flag.ends_with("-hook")
 }
+
+/// The stop preview, inbox event and collector reminder refer to one stream,
+/// even when Antigravity's callback names its compact copy.
+fn transcript_path(source: &str, payload: &Value) -> Option<PathBuf> {
+    let path = payload["transcript_path"]
+        .as_str()
+        .or_else(|| payload["transcriptPath"].as_str())
+        .filter(|p| !p.is_empty() && p.len() <= 32 * 1024 && !p.contains('\0'))?;
+    if source == antigravity::AGENT.id {
+        return Some(antigravity::transcript::preferred_path(
+            Path::new(path),
+            |full| full.symlink_metadata().is_ok_and(|m| m.is_file()),
+        ));
+    }
+    Some(path.into())
+}
+
 fn unavailable_installer(arguments: &[String]) -> Option<&'static str> {
     arguments.iter().skip(1).find_map(|argument| match argument.as_str() {
         "--install-completion-hook" => Some("Hook installation is unavailable: this build has no delegated fixed hook-owner executable. No client settings were changed.\n"),
@@ -224,7 +242,8 @@ pub(super) fn handle_around(
     if let Ok(Some(mut event)) =
         agent_hud_agents::parse_event(source, flag, &payload, super::now_ms())
     {
-        super::completion::enrich(&mut event, &payload);
+        let transcript = transcript_path(&event.source, &payload);
+        super::completion::enrich(&mut event, &payload, transcript.as_deref());
         super::completion::bound(&mut event);
         let turn = matches!(event.kind.as_str(), "session-observation" | "completion")
             && crate::delivery::Provider::parse(source).is_some_and(|p| p.uses_hook_channel());
@@ -239,11 +258,7 @@ pub(super) fn handle_around(
                 event.data["pids"] = json!(pids);
             }
         }
-        if let Some(path) = payload["transcript_path"]
-            .as_str()
-            .or_else(|| payload["transcriptPath"].as_str())
-            .filter(|p| !p.is_empty() && p.len() <= 32 * 1024 && !p.contains('\0'))
-        {
+        if let Some(path) = &transcript {
             event.data["transcriptPath"] = json!(path);
         }
         if event.kind == "origin" {
@@ -278,10 +293,7 @@ pub(super) fn handle_around(
         }
         // A turn's tokens, for a client that keeps them nowhere else (Cursor).
         let _ = super::turn_log::append(data, &event);
-        let transcript_path = payload["transcript_path"]
-            .as_str()
-            .or_else(|| payload["transcriptPath"].as_str());
-        let mut nudge = json!({"transcript_path":transcript_path});
+        let mut nudge = json!({"transcript_path":transcript});
         // A client that runs its hooks where Agent HUD's folder is read-only
         // (TRAE's sandbox) hands the event to the running app instead.
         if !recorded {
@@ -349,6 +361,37 @@ mod tests {
             .filter_map(|entry| std::fs::read(entry.path()).ok())
             .filter_map(|bytes| serde_json::from_slice(&bytes).ok())
             .collect()
+    }
+
+    #[test]
+    fn antigravity_stop_uses_one_transcript_for_preview_and_reminder() {
+        let root = tempfile::tempdir().unwrap();
+        let compact = root.path().join(antigravity::transcript::COMPACT);
+        let full = root.path().join(antigravity::transcript::FULL);
+        let response = |text: &str| {
+            json!({"type":"PLANNER_RESPONSE","status":"DONE","step_index":111,"content":text})
+                .to_string()
+        };
+        let stop = |data: &str, path: &Path| {
+            let records = run(
+                &root.path().join(data),
+                "--completion-hook",
+                antigravity::AGENT.id,
+                json!({"conversationId":"s1","fullyIdle":true,"terminationReason":"NO_TOOL_CALL","transcriptPath":path}),
+            );
+            let event = records.iter().find(|r| r["kind"] == "completion").unwrap();
+            assert_eq!(event["data"]["turnId"], "step-111");
+            event["data"].clone()
+        };
+        std::fs::write(&compact, response("<truncated 123 bytes>")).unwrap();
+        std::fs::write(&full, response(&"文".repeat(5000))).unwrap();
+        let preview = stop("both", &compact);
+        assert_eq!(preview["transcriptPath"], json!(full));
+        assert_eq!(preview["message"], "文".repeat(4096));
+        std::fs::remove_file(&full).unwrap();
+        let fallback = stop("fallback", &full);
+        assert_eq!(fallback["transcriptPath"], json!(compact));
+        assert_eq!(fallback["message"], "<truncated 123 bytes>");
     }
 
     #[test]

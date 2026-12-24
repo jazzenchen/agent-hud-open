@@ -57,7 +57,11 @@ impl AgentHudCore {
                 Some(Location {
                     source: log.source.clone(),
                     session: log.id.clone(),
-                    path: path.clone(),
+                    path: self
+                        .reads
+                        .listing
+                        .conversation_path(path, &log.source)
+                        .into_owned(),
                     updated,
                     end,
                 })

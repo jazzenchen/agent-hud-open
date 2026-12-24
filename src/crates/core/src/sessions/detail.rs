@@ -215,10 +215,14 @@ impl AgentHudCore {
             .transpose()?
             .unwrap_or(100)
             .min(200) as usize;
+        let selected_path = self
+            .reads
+            .listing
+            .conversation_path(log.origin_path.as_deref().unwrap_or(&path), &source);
         let paths = earlier
             .iter()
             .map(PathBuf::as_path)
-            .chain([log.origin_path.as_deref().unwrap_or(&path)])
+            .chain([selected_path.as_ref()])
             .collect::<Vec<_>>();
         let page = conversation::segmented_page(
             &paths,
@@ -294,10 +298,10 @@ impl crate::AgentHudCore {
             .filter(|log| log.id == id && !log.gone)
             .max_by_key(|log| crate::usage::segment(log))
             .ok_or_else(|| tr!("Session was not found; refresh first"))?;
-        let path = log
-            .origin_path
-            .as_ref()
-            .unwrap_or(&log.path)
+        let path = self
+            .reads
+            .listing
+            .conversation_path(log.origin_path.as_deref().unwrap_or(&log.path), &log.source)
             .canonicalize()
             .map_err(|e| e.to_string())?;
         let allowed = self
