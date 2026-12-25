@@ -19,6 +19,7 @@ export const languages = [
   ["es", "Español"],
   ["pt-BR", "Português (Brasil)"],
   ["tr", "Türkçe"],
+  ["ru", "Русский"],
 ] as const;
 
 export type Language = (typeof languages)[number][0];

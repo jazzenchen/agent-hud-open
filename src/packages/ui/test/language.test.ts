@@ -44,7 +44,9 @@ test("languageOfTag normalizes BCP 47 and POSIX tags", () => {
     ["de-DE", "de"],
     ["es-419", "es"],
     ["tr-TR", "tr"],
-    ["ru-RU", null],
+    ["ru-RU", "ru"],
+    ["ru_RU.UTF-8", "ru"],
+    ["it-IT", null],
     ["", null],
   ];
   for (const [tag, expected] of cases) {
@@ -54,8 +56,10 @@ test("languageOfTag normalizes BCP 47 and POSIX tags", () => {
 
 test("resolveLanguage prioritizes explicit settings and falls back through system tags", () => {
   assert.equal(resolveLanguage("ja-JP", ["zh-CN"]), "ja");
-  assert.equal(resolveLanguage("ru-RU", ["fr-FR"]), "en");
-  assert.equal(resolveLanguage("system", ["ru-RU", "zh-TW", "en"]), "zh-Hant");
+  assert.equal(resolveLanguage("ru-RU", ["fr-FR"]), "ru");
+  assert.equal(resolveLanguage("it-IT", ["fr-FR"]), "en");
+  assert.equal(resolveLanguage("system", ["it-IT", "zh-TW", "en"]), "zh-Hant");
+  assert.equal(resolveLanguage("system", ["ru-RU", "en-US"]), "ru");
   assert.equal(resolveLanguage("", ["es-MX", "en-US"]), "es");
   assert.equal(resolveLanguage(undefined, "de-AT"), "de");
   assert.equal(resolveLanguage(null, ["it-IT"]), "en");
@@ -84,6 +88,7 @@ test("locale and spacing helpers match each language script", () => {
   assert.equal(locale("zh-Hant"), "zh-TW");
   assert.equal(locale("en"), "en-US");
   assert.equal(locale("pt-BR"), "pt-BR");
+  assert.equal(locale("ru"), "ru");
   assert.equal(locale("ja"), "ja");
 
   assert.equal(isChinese("zh-Hans"), true);

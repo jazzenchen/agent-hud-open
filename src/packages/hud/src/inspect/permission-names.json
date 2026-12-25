@@ -142,5 +142,21 @@
     "bypassPermissions": "Ignorar permissões",
     "full-access": "Acesso total",
     "kimi:yolo": "YOLO"
+  },
+  "ru": {
+    "default": "Спрашивать перед правками",
+    "acceptEdits": "Принимать правки",
+    "plan": "Режим плана",
+    "read-only": "Только чтение",
+    "auto": "Авто",
+    "kimi:default": "Сначала спрашивать",
+    "kimi:auto": "Авто",
+    "antigravity:default": "По умолчанию",
+    "accept-edits": "Принимать правки",
+    "antigravity:plan": "План",
+    "claude:auto": "Авторежим",
+    "bypassPermissions": "Без подтверждений",
+    "full-access": "Полный доступ",
+    "kimi:yolo": "YOLO"
   }
 }

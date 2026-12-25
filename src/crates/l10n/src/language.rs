@@ -18,10 +18,11 @@ pub enum Language {
     Es,
     PtBr,
     Tr,
+    Ru,
 }
 
 impl Language {
-    pub const ALL: [Language; 10] = [
+    pub const ALL: [Language; 11] = [
         Language::En,
         Language::ZhHans,
         Language::ZhHant,
@@ -32,6 +33,7 @@ impl Language {
         Language::Es,
         Language::PtBr,
         Language::Tr,
+        Language::Ru,
     ];
 
     /// The code settings, snapshots and catalogs use.
@@ -47,6 +49,7 @@ impl Language {
             Language::Es => "es",
             Language::PtBr => "pt-BR",
             Language::Tr => "tr",
+            Language::Ru => "ru",
         }
     }
 
@@ -73,6 +76,7 @@ impl Language {
             "es" => Language::Es,
             "pt" => Language::PtBr,
             "tr" => Language::Tr,
+            "ru" => Language::Ru,
             _ => return None,
         })
     }
@@ -118,12 +122,14 @@ impl Language {
             Language::Es => include_str!("../../../packages/protocol/locales/es.json"),
             Language::PtBr => include_str!("../../../packages/protocol/locales/pt-BR.json"),
             Language::Tr => include_str!("../../../packages/protocol/locales/tr.json"),
+            Language::Ru => include_str!("../../../packages/protocol/locales/ru.json"),
         }
     }
 
     /// The language's catalog, read the first time it is asked for.
     pub(crate) fn catalog(self) -> &'static HashMap<String, String> {
-        static CATALOGS: [OnceLock<HashMap<String, String>>; 10] = [const { OnceLock::new() }; 10];
+        static CATALOGS: [OnceLock<HashMap<String, String>>; Language::ALL.len()] =
+            [const { OnceLock::new() }; Language::ALL.len()];
         CATALOGS[self.index() as usize]
             .get_or_init(|| serde_json::from_str(self.source()).expect("checked-in locale catalog"))
     }
@@ -133,6 +139,17 @@ impl Language {
         let n = count.unsigned_abs();
         match self {
             Language::ZhHans | Language::ZhHant | Language::Ja | Language::Ko => "other",
+            Language::Ru => {
+                let mod10 = n % 10;
+                let mod100 = n % 100;
+                if mod10 == 1 && mod100 != 11 {
+                    "one"
+                } else if (2..=4).contains(&mod10) && !(12..=14).contains(&mod100) {
+                    "few"
+                } else {
+                    "many"
+                }
+            }
             Language::Fr | Language::PtBr if n <= 1 => "one",
             Language::Fr if n != 0 && n.is_multiple_of(1_000_000) => "many",
             Language::Es | Language::PtBr if n != 0 && n.is_multiple_of(1_000_000) => "many",

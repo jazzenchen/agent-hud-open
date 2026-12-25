@@ -87,7 +87,8 @@ pub fn add_catalogs(sources: &[(Language, &'static str)]) {
 }
 
 fn extra(language: Language) -> Option<&'static HashMap<String, String>> {
-    static EXTRA: [OnceLock<HashMap<String, String>>; 9] = [const { OnceLock::new() }; 9];
+    static EXTRA: [OnceLock<HashMap<String, String>>; Language::ALL.len()] =
+        [const { OnceLock::new() }; Language::ALL.len()];
     let catalog = EXTRA[language.index() as usize].get_or_init(|| {
         let sources = EXTRA_SOURCES.lock().map(|s| s.clone()).unwrap_or_default();
         let mut catalog = HashMap::new();
@@ -196,6 +197,8 @@ mod tests {
         assert_eq!(Language::from_tag("pt-PT"), Some(Language::PtBr));
         assert_eq!(Language::from_tag("ja-JP"), Some(Language::Ja));
         assert_eq!(Language::from_tag("tr-TR"), Some(Language::Tr));
+        assert_eq!(Language::from_tag("ru-RU"), Some(Language::Ru));
+        assert_eq!(Language::from_tag("ru_RU.UTF-8"), Some(Language::Ru));
         assert_eq!(Language::from_tag("it-IT"), None);
     }
 
@@ -235,9 +238,30 @@ mod tests {
         assert_eq!(Language::En.plural(0), "other");
         assert_eq!(Language::Fr.plural(0), "one");
         assert_eq!(Language::Ja.plural(1), "other");
+        assert_eq!(Language::Ru.plural(1), "one");
+        assert_eq!(Language::Ru.plural(21), "one");
+        assert_eq!(Language::Ru.plural(2), "few");
+        assert_eq!(Language::Ru.plural(4), "few");
+        assert_eq!(Language::Ru.plural(23), "few");
+        assert_eq!(Language::Ru.plural(0), "many");
+        assert_eq!(Language::Ru.plural(5), "many");
+        assert_eq!(Language::Ru.plural(11), "many");
+        assert_eq!(Language::Ru.plural(14), "many");
+        assert_eq!(Language::Ru.plural(25), "many");
         assert_eq!(
             tr_count_in(Language::En, "{{count}} hidden", 2, &[]),
             "2 hidden"
         );
+    }
+
+    #[test]
+    fn every_language_catalog_and_extra_lookup_is_in_bounds() {
+        for language in Language::ALL {
+            assert!(!language.catalog().is_empty());
+            assert_eq!(
+                tr_in(language, "__nonexistent_l10n_probe_key__"),
+                "__nonexistent_l10n_probe_key__"
+            );
+        }
     }
 }

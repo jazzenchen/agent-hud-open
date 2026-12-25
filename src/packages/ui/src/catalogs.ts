@@ -15,6 +15,7 @@ const loaders: Record<Exclude<Language, "en">, () => Promise<Catalog>> = {
   es: () => import("@agent-hud/protocol/locales/es.json"),
   "pt-BR": () => import("@agent-hud/protocol/locales/pt-BR.json"),
   tr: () => import("@agent-hud/protocol/locales/tr.json"),
+  ru: () => import("@agent-hud/protocol/locales/ru.json"),
 };
 
 // English's catalog holds only its counted forms; the keys are its text.
