@@ -31,6 +31,7 @@ pub(super) const CODEX: &str = "com.openai.codex";
 const CLAUDE: &str = "com.anthropic.claudefordesktop";
 const ANTIGRAVITY: &str = "com.google.antigravity";
 const DEEPSEEK: &str = "com.deepseek.dsh";
+const GEMINI: &str = "com.google.GeminiMacOS";
 const BROWSERS: &[&str] = &["msedge.exe", "chrome.exe", "firefox.exe", "brave.exe"];
 
 /// The program names that stand for an app's macOS bundle identifier.
@@ -41,6 +42,7 @@ fn programs(bundle_id: &str) -> &'static [&'static str] {
         DEEPSEEK => &["DeepSeek Harness.exe", "DSH NEXT.exe"],
         CLAUDE => &["Claude.exe"],
         ANTIGRAVITY => &["Antigravity.exe", "Antigravity IDE.exe"],
+        GEMINI => &["Gemini.exe"],
         "com.exafunction.windsurf" => &["Windsurf.exe"],
         "com.todesktop.230313mzl4w4u92" => &["Cursor.exe"],
         "com.trae.app" => &["Trae.exe"],
@@ -53,6 +55,14 @@ fn programs(bundle_id: &str) -> &'static [&'static str] {
 
 pub(crate) fn app_running(bundle_id: &str) -> bool {
     !running::processes(programs(bundle_id)).is_empty()
+}
+
+pub(super) fn main_windows(bundle_id: &str) -> Vec<windows_sys::Win32::Foundation::HWND> {
+    let pids: Vec<u32> = running::processes(programs(bundle_id))
+        .into_iter()
+        .map(|(pid, _)| pid)
+        .collect();
+    window::of(&pids)
 }
 
 /// A copy of the app found without a package query: running, or behind a
@@ -97,6 +107,25 @@ pub(super) fn installed_in(home: &Path, env: &Environment, bundle_id: &str) -> V
     }
     let mut found = Vec::new();
     match bundle_id {
+        GEMINI => {
+            let squirrel = local.join("Google").join("Gemini");
+            let launcher = squirrel.join("Gemini.exe");
+            if launcher.is_file() {
+                found.push(launcher);
+            }
+            for entry in std::fs::read_dir(&squirrel).into_iter().flatten().flatten() {
+                if entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|name| name.starts_with("app-"))
+                {
+                    let exe = entry.path().join("Gemini.exe");
+                    if exe.is_file() {
+                        found.push(exe);
+                    }
+                }
+            }
+        }
         CLAUDE => {
             let squirrel = local.join("AnthropicClaude");
             let launcher = squirrel.join("Claude.exe");
