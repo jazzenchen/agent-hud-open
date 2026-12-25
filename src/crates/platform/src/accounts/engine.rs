@@ -12,12 +12,13 @@ use std::{
         mpsc::{self, Receiver},
         Arc, Mutex, PoisonError,
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 pub(super) struct Engine {
     child: Arc<Mutex<Child>>,
-    input: ChildStdin,
+    /// None once a dropped engine has closed its input.
+    input: Option<ChildStdin>,
     /// Each complete stdout line as written; None once the output ends.
     lines: Receiver<Option<Vec<u8>>>,
     /// The first bytes the engine wrote to stderr, for a failure's reason.
@@ -27,6 +28,10 @@ pub(super) struct Engine {
 }
 /// How much of an engine's stderr is kept: enough for a failure's reason.
 const STDERR_LIMIT: usize = 64 * 1024;
+/// How long a dropped engine has to end by itself, and how often it is asked
+/// whether it has. An engine saves its own files as it exits.
+const GOODBYE: Duration = Duration::from_secs(2);
+const GOODBYE_STEP: Duration = Duration::from_millis(20);
 impl Engine {
     pub fn start(
         context: &AccountContext,
@@ -137,7 +142,7 @@ impl Engine {
         }
         Ok(Self {
             child,
-            input,
+            input: Some(input),
             lines,
             stderr,
             ended: false,
@@ -161,7 +166,10 @@ impl agent_hud_agents::account::Engine for Engine {
     fn send(&mut self, value: &Value) -> Result<(), String> {
         let mut bytes = serde_json::to_vec(value).unwrap();
         bytes.push(b'\n');
-        self.input
+        let Some(input) = self.input.as_mut() else {
+            return Err(tr!("Account engine request failed"));
+        };
+        input
             .write_all(&bytes)
             .map_err(|_| tr!("Account engine request failed"))
     }
@@ -200,8 +208,26 @@ impl agent_hud_agents::account::Engine for Engine {
 }
 impl Drop for Engine {
     fn drop(&mut self) {
+        // The end of its input tells an engine reading JSON lines to stop.
+        self.input = None;
+        let deadline = Instant::now() + GOODBYE;
+        while Instant::now() < deadline {
+            {
+                let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
+                if !matches!(child.try_wait(), Ok(None)) {
+                    return;
+                }
+            }
+            // Kept drained so an engine never waits on a full stdout pipe.
+            while self.lines.try_recv().is_ok() {}
+            std::thread::sleep(GOODBYE_STEP);
+        }
         let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
         let _ = child.kill();
         let _ = child.wait();
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "engine_tests_unix.rs"]
+mod unix_tests;
