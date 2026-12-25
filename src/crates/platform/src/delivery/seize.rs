@@ -143,9 +143,9 @@ impl LocalClients {
         let limit_ms = minutes.saturating_mul(60_000);
         let waiting = self.waiting_files();
         for (provider, session, note) in notes {
-            let has_waiting = waiting
-                .iter()
-                .any(|(_, kept)| kept.target.provider == provider && kept.target.session_id == session);
+            let has_waiting = waiting.iter().any(|(_, kept)| {
+                kept.target.provider == provider && kept.target.session_id == session
+            });
             let running = match provider {
                 Provider::Claude => self.claude_sessions.turn(&session).is_some(),
                 Provider::Codex => codex::running(&self.paths.codex_data, &session),
@@ -207,7 +207,11 @@ impl LocalClients {
     // Never seize again or wake the desktop app for a thread we already run.
     fn before_send(&self, target: &SessionTarget, by: By) -> Seize {
         if self.managed_claude(target) {
-            self.touch_taken(target.provider, &target.session_id, millis(SystemTime::now()));
+            self.touch_taken(
+                target.provider,
+                &target.session_id,
+                millis(SystemTime::now()),
+            );
             return if self.claude_sessions.turn(&target.session_id).is_some() {
                 Seize::AfterTurn
             } else {
@@ -215,7 +219,11 @@ impl LocalClients {
             };
         }
         if self.own_codex(target) {
-            self.touch_taken(target.provider, &target.session_id, millis(SystemTime::now()));
+            self.touch_taken(
+                target.provider,
+                &target.session_id,
+                millis(SystemTime::now()),
+            );
             return match target.thread_id.as_deref() {
                 Some(id) if codex::running(&self.paths.codex_data, id) => Seize::AfterTurn,
                 _ => Seize::No,
