@@ -74,7 +74,7 @@ fn minimax_code_distinguishes_a_busy_session_from_an_unavailable_one() {
     ).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("workspace");
-    std::fs::create_dir(&folder).unwrap();
+    std::fs::create_dir(&folder).unwrap(); // plain directory
     db.execute(
         "INSERT INTO local_runtime_sessions VALUES ('mvs_busy', ?1, NULL, 0), ('mvs_archived', ?1, NULL, 1), ('mvs_child', ?1, 'mvs_busy', 0)",
         [folder.to_str().unwrap()],
