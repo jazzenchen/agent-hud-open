@@ -41,6 +41,8 @@ impl Messaging {
                 .unwrap_or(0);
             // Live facts that name this message as the turn that ended are
             // final even while the session's next turn already runs.
+            // Gemini Desktop UIA does not populate `liveFacts.turnStartedAt`/`endedAt`,
+            // so completion is gated by `found.done` from stored turns below.
             let ours = live["delivered"].as_str() == Some(message.id.as_str());
             if message.to.client != "gemini"
                 && ((!ours && session["state"] == "running")

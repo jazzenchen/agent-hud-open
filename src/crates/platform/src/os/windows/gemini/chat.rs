@@ -252,6 +252,13 @@ pub(super) fn run(id: Option<&str>, text: &str, ack: Accepted<'_>) -> Result<(),
 }
 
 fn transact(params: &Value, remote: Option<(Option<&str>, Accepted<'_>)>) -> Result<Value, String> {
+    if params["action"] == "preview" {
+        let hwnd = super::main_window()?;
+        let _com = uia::ComGuard::init()?;
+        let auto = uia::automation()?;
+        let view = View::read(&auto, hwnd)?;
+        return view.target();
+    }
     let _guard = SEND
         .try_lock()
         .map_err(|_| crate::delivery::undelivered::GEMINI_BUSY.to_string())?;
@@ -263,10 +270,6 @@ fn transact(params: &Value, remote: Option<(Option<&str>, Accepted<'_>)>) -> Res
     let _com = uia::ComGuard::init()?;
     let auto = uia::automation()?;
     let mut view = View::read(&auto, hwnd)?;
-
-    if params["action"] == "preview" {
-        return view.target();
-    }
 
     let message = params["text"]
         .as_str()
@@ -347,7 +350,12 @@ fn transact(params: &Value, remote: Option<(Option<&str>, Accepted<'_>)>) -> Res
                 return Err(UNCERTAIN.into());
             }
         };
-        if accepted_session.is_none() && (cur.running || cur.conversation_id.is_some()) {
+        let accepted = if new {
+            cur.running || cur.conversation_id.is_some()
+        } else {
+            cur.running || cur.copy_buttons > before_copies || cur.draft_empty()
+        };
+        if accepted_session.is_none() && accepted {
             if let Some(cid) = cur.conversation_id.as_deref() {
                 let session_id = format!("gemini:{cid}");
                 super::route::emit_turn_started(&session_id, &turn, message, started_at_ms);

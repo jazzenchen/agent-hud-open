@@ -6,12 +6,16 @@ use agent_hud_core::conversation_feed::{Batch, Fact, Item, Kind, Role, Sink};
 use serde_json::Value;
 use std::{
     path::PathBuf,
-    sync::{mpsc, Arc, OnceLock, RwLock, Weak},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc, Arc, OnceLock, RwLock, Weak,
+    },
     time::SystemTime,
 };
 
 type Snapshot = Weak<RwLock<Option<Arc<Value>>>>;
 static HOST: OnceLock<(Snapshot, Sink)> = OnceLock::new();
+static FACT_OFFSET: AtomicU64 = AtomicU64::new(1);
 
 pub fn install_gemini(latest: Snapshot, sink: Sink) {
     let _ = HOST.set((latest, sink));
@@ -61,10 +65,14 @@ fn deliver_facts(session: &str, end_offset: u64, facts: Vec<Fact>) {
     });
 }
 
+fn next_offset() -> u64 {
+    FACT_OFFSET.fetch_add(1, Ordering::Relaxed)
+}
+
 pub(super) fn emit_turn_started(session: &str, turn: &str, prompt: &str, at_ms: i64) {
     deliver_facts(
         session,
-        1,
+        next_offset(),
         vec![Fact::TurnStarted {
             turn: turn.to_owned(),
             prompt: Some(prompt.to_owned()),
@@ -97,7 +105,7 @@ pub(super) fn emit_turn_finished(session: &str, turn: &str, answer: Option<Strin
         at_ms,
         outcome: Some(outcome.into()),
     });
-    deliver_facts(session, 2, facts);
+    deliver_facts(session, next_offset(), facts);
 }
 
 pub(crate) fn submit(
