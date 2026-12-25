@@ -14,6 +14,7 @@ pub(super) const ULTRA_20X: &str = "Google AI Ultra 20x";
 
 pub static CATALOG: Catalog = Catalog {
     provider: "antigravity",
+    vendor: None,
     plans: &[
         Plan {
             id: "antigravity.plus",

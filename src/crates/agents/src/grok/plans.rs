@@ -6,6 +6,7 @@ use crate::plans::{Catalog, Plan};
 
 pub static CATALOG: Catalog = Catalog {
     provider: "grok-bot",
+    vendor: Some("xAI"),
     plans: &[
         Plan {
             id: "grok.supergrok",
