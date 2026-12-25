@@ -5,7 +5,6 @@ import { Fragment } from "react";
 import type { Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import { Section, type SettingsPaneProps } from "../SettingsPrimitives";
-import { CoordinatorRow } from "./CoordinatorRow";
 import { AgentMessagesRow } from "./AgentMessagesRow";
 import { ToolSwitchRow } from "./rows";
 import type { AgentPluginContext, AgentPluginItem } from "./types";
@@ -42,7 +41,6 @@ export function ToolsSection({
         onChange={(value) => void tools.set(value)}
       />
       <AgentMessagesRow snapshot={snapshot} action={action} t={t} />
-      <CoordinatorRow snapshot={snapshot} action={action} />
       {groups.map((item) => (
         <Fragment key={item.id}>
           {item.render({

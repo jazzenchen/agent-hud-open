@@ -3,8 +3,9 @@ An assistant outside the supported coding clients may coordinate existing
 sessions through the local app channel. It does not acquire an existing
 Claude Code or Codex identity, and does not need a model API key.
 
-In the local Agent HUD Settings, enable Agent messages, then choose specific
-sessions and a coordinator name in **External coordinator** and click **Grant selected sessions**.
+In the local Agent HUD Settings, open **Agents** and find the **External
+coordinator** section. Turn on **Enable agent messaging**, then choose specific
+sessions and a coordinator name and click **Grant selected sessions**.
 The native host generates a random bearer token valid for 30 minutes.
 Issuing a grant replaces the old grant. Revoke it in Settings at any time.
 The grant is held in memory and is lost when the app closes.
