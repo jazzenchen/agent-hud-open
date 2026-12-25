@@ -10,10 +10,12 @@ pub(crate) mod uia;
 
 use agent_hud_core::l10n::tr;
 pub use chat::{gemini_chat, gemini_task_origin};
+pub(crate) use chat::open_conversation;
 pub use route::install_gemini;
 pub(crate) use route::{available, bound, submit};
 use serde_json::Value;
 use std::time::{Duration, Instant};
+pub(crate) use tasks::ensure_uia_cache_dir;
 pub use tasks::GeminiTasks;
 
 const OPEN: &str = "Open Settings → Usage limits in Gemini Desktop and refresh again.";

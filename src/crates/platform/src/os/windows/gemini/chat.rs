@@ -211,6 +211,33 @@ pub fn gemini_task_origin(_hint: &str, _call: &str) -> Result<String, String> {
     Ok(format!("gemini:{cid}"))
 }
 
+pub(crate) fn open_conversation(id: &str) -> bool {
+    let want = id.strip_prefix("gemini:").unwrap_or(id);
+    if !agent_hud_agents::gemini::valid_id(want) {
+        return false;
+    }
+    let Ok(hwnd) = super::main_window() else {
+        return false;
+    };
+    let _ = super::super::apps::bring_window_forward(hwnd);
+    let Ok(_com) = uia::ComGuard::init() else {
+        return false;
+    };
+    let Ok(auto) = uia::automation() else {
+        return false;
+    };
+    let Ok(view) = View::read(&auto, hwnd) else {
+        return false;
+    };
+    if view.conversation_id.as_deref() == Some(want) {
+        return true;
+    }
+    if let Some((_, _, link)) = view.sidebar_links.iter().find(|(cid, _, _)| cid == want) {
+        return uia::invoke(link).is_ok();
+    }
+    false
+}
+
 type Accepted<'a> = &'a dyn Fn(Result<(String, String), crate::delivery::Failure>);
 
 pub(super) fn run(id: Option<&str>, text: &str, ack: Accepted<'_>) -> Result<(), String> {
