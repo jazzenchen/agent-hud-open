@@ -11,6 +11,7 @@ mod engines;
 #[cfg(test)]
 mod engines_tests;
 mod files;
+pub(crate) mod gemini;
 mod holder;
 mod junction;
 pub(crate) mod pipe;

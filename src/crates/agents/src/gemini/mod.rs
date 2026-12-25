@@ -26,8 +26,8 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 static FILES: Way = Way::new(Means::Files, &[Can::Status]).on(&[Os::MacOs]);
-static CHAT: Way =
-    Way::new(Means::Accessibility, &[Can::TurnEnd, Can::Idle, Can::Start]).on(&[Os::MacOs]);
+static CHAT: Way = Way::new(Means::Accessibility, &[Can::TurnEnd, Can::Idle, Can::Start])
+    .on(&[Os::MacOs, Os::Windows]);
 pub static BRAND: Brand = Brand {
     id: ID,
     name: NAME,
@@ -60,12 +60,12 @@ pub static AGENT: Agent = Agent {
     hooks: None,
     observer: None,
     channel: Some(&crate::Channel {
-        name: "Gemini Desktop Usage limits via macOS Accessibility",
+        name: "Gemini Desktop Usage limits via Accessibility",
         carries: &[crate::Carries::Quota],
         support: PerOs {
             macos: Support::Unverified(()),
-            windows: Support::Unsupported("Gemini for Mac"),
-            linux: Support::Unsupported("Gemini for Mac"),
+            windows: Support::Unverified(()),
+            linux: Support::Unsupported("Gemini Desktop"),
         },
     }),
     program: None,
