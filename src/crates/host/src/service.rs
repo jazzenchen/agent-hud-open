@@ -15,6 +15,18 @@ mod collector;
 pub(crate) mod fair;
 use fair::Fair;
 
+struct NoopConversationSink;
+
+impl agent_hud_runtime::conversation_feed::ConversationSink for NoopConversationSink {
+    fn deliver(&self, _: agent_hud_runtime::conversation_feed::Batch) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn positions(&self) -> Result<std::collections::HashMap<std::path::PathBuf, u64>, String> {
+        Ok(std::collections::HashMap::new())
+    }
+}
+
 pub(crate) struct Service {
     pub(crate) backend: Arc<Fair<Backend>>,
     pub(crate) latest_snapshot: Arc<RwLock<Option<Arc<serde_json::Value>>>>,
@@ -179,13 +191,16 @@ impl Service {
             .runtime
             .set_session_replies(Some(replies));
         let stopped = Arc::new(AtomicBool::new(false));
-        if let Some(sink) = extension
+        let sink = extension
             .as_ref()
-            .and_then(|product| product.conversation_sink())
-        {
-            if !app.state::<crate::AppState>().demo {
-                agent_hud_runtime::install_gemini(Arc::downgrade(&latest_snapshot), sink.clone());
-            }
+            .and_then(|product| product.conversation_sink());
+        if !app.state::<crate::AppState>().demo {
+            let gemini_sink = sink
+                .clone()
+                .unwrap_or_else(|| Arc::new(NoopConversationSink));
+            agent_hud_runtime::install_gemini(Arc::downgrade(&latest_snapshot), gemini_sink);
+        }
+        if let Some(sink) = sink {
             let directory = Arc::downgrade(&backend);
             let stop = Arc::clone(&stopped);
             std::thread::Builder::new()

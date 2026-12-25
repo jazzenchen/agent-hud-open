@@ -8,7 +8,8 @@ use windows::Win32::System::Com::{
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationInvokePattern,
     IUIAutomationTreeWalker, IUIAutomationValuePattern, UIA_ButtonControlTypeId,
-    UIA_InvokePatternId, UIA_TextControlTypeId, UIA_ValuePatternId, UIA_CONTROLTYPE_ID,
+    UIA_InvokePatternId, UIA_ListItemControlTypeId, UIA_TextControlTypeId, UIA_ValuePatternId,
+    UIA_CONTROLTYPE_ID,
 };
 
 const GEMINI_HOST: &str = "gemini.google.com";
@@ -133,6 +134,17 @@ pub fn read_usage_pane(
                 if !trimmed.is_empty() {
                     labels.push(trimmed.to_string());
                 }
+            }
+            Some(ct) if ct == UIA_ListItemControlTypeId => {
+                let s = name(&node);
+                let trimmed = s.trim();
+                if trimmed.contains('%')
+                    || trimmed.contains("重置时间")
+                    || trimmed.contains("Resets")
+                {
+                    labels.push(trimmed.to_string());
+                }
+                stack.extend(children(&walker, &node).into_iter().rev());
             }
             Some(ct) if ct == UIA_ButtonControlTypeId => {
                 let s = name(&node);

@@ -42,9 +42,14 @@ pub(crate) fn usage(refresh: bool) -> Result<Value, String> {
     loop {
         let snap = uia::read_usage_pane(&auto, &root, deadline)?;
         let value = snap.labels.join(" ");
-        let looks_like_usage = value.contains("Current usage") && value.contains("Weekly limit");
+        let looks_like_usage = (value.contains("Current usage") && value.contains("Weekly limit"))
+            || (value.contains("当前用量") && value.contains("每周限额"));
         if looks_like_usage && (!refresh || pressed || snap.reload.is_none()) {
-            if !refresh || !pressed || value.contains("Updated just now") {
+            if !refresh
+                || !pressed
+                || value.contains("Updated just now")
+                || value.contains("刚刚更新")
+            {
                 return Ok(Value::String(value));
             }
         }
