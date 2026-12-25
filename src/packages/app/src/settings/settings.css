@@ -490,16 +490,19 @@
   color: var(--foreground);
   font-family: var(--font-sans);
   position: relative;
+  isolation: isolate;
 }
 /* The picture behind the whole window, when the person chose one on General:
  * under the sidebar and the page alike, so one picture runs behind both. It
  * takes no clicks, and is drawn whole: how much of it shows is the ground
- * laid over it below, not the picture thinning out. */
+ * laid over it below, not the picture thinning out. Negative z-index inside
+ * the isolated window keeps both layers behind every child without turning
+ * fixed overlays (window caption, guide card, toasts) into flex items. */
 .apple-app::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -2;
   pointer-events: none;
   background-image: var(--app-background-image, none);
   background-size: cover;
@@ -512,14 +515,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
   background: var(--background);
   opacity: calc(1 - var(--app-background-opacity, 0) * 0.72);
-}
-.apple-app > * {
-  position: relative;
-  z-index: 2;
 }
 /* The picture the person chose, as a small copy beside its row. */
 .settings-picture-row {

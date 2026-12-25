@@ -1110,37 +1110,41 @@ html[data-colorblind="on"] [data-theme="light"] {
   --level-critical: #c2410c;
 }
 /* The picture the person chose on General, behind this window as it is behind
- * the settings window: it takes no clicks. */
-.statistics-window {
+ * the settings window: it takes no clicks. Only drawn when a picture is loaded,
+ * so a see-through Statistics window without one keeps its native glass. */
+html[data-app-background="on"] .statistics-window {
   position: relative;
+  isolation: isolate;
   background: transparent;
 }
-.statistics-window::before {
+html[data-app-background="on"] .statistics-window::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -2;
   pointer-events: none;
   background-image: var(--app-background-image, none);
   background-size: cover;
   background-position: center;
 }
-/* The app's own ground, laid over the picture: this is what the transparency
- * slider turns, so the words always keep a ground to read against. */
-.statistics-window::after {
+/* Over an opaque window, lay the app's own ground over the picture so the
+ * transparency slider turns the veil while text keeps a ground to read against.
+ * Over a see-through window, skip the opaque veil and fade the picture itself
+ * so the system's glass/transparency still shows through. */
+html[data-app-background="on"]:not([data-see-through])
+  .statistics-window::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
   background: var(--background);
   opacity: calc(1 - var(--app-background-opacity, 0) * 0.72);
 }
-.statistics-window > * {
-  position: relative;
-  z-index: 2;
+html[data-app-background="on"][data-see-through] .statistics-window::before {
+  opacity: calc(var(--app-background-opacity, 0) * 0.72);
 }
-.statistics-toolbar {
+html[data-app-background="on"]:not([data-see-through]) .statistics-toolbar {
   background: color-mix(
     in srgb,
     var(--background) calc((1 - var(--app-background-opacity, 0) * 0.55) * 100%),

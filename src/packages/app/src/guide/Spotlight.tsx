@@ -17,15 +17,25 @@ export function useAnchorBox(anchor: string | null): Box | null {
     if (!anchor) return;
     const names = anchor.split(" ");
     let element: Element | null = null;
-    const observer = new ResizeObserver(() => measure());
+    let frame = 0;
+    const observer = new ResizeObserver(() => schedule());
     function measure() {
       if (!element?.isConnected) return setBox(null);
       const { left, top, width, height } = element.getBoundingClientRect();
-      setBox({ left, top, width, height });
+      setBox((previous) =>
+        previous &&
+        previous.left === left &&
+        previous.top === top &&
+        previous.width === width &&
+        previous.height === height
+          ? previous
+          : { left, top, width, height },
+      );
     }
     // A page draws its rows once its data arrives, and draws them again when
-    // it changes, so the element is looked for until the ring goes.
+    // it changes, so the element is looked for as soon as the DOM updates.
     function find() {
+      frame = 0;
       const found =
         names
           .map((name) => document.querySelector(`[data-guide="${name}"]`))
@@ -46,12 +56,17 @@ export function useAnchorBox(anchor: string | null): Box | null {
       }
       measure();
     }
+    function schedule() {
+      if (!frame) frame = window.requestAnimationFrame(find);
+    }
     find();
-    const timer = window.setInterval(find, 500);
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", measure);
     document.addEventListener("scroll", measure, true);
     return () => {
-      window.clearInterval(timer);
+      if (frame) window.cancelAnimationFrame(frame);
+      mutations.disconnect();
       observer.disconnect();
       window.removeEventListener("resize", measure);
       document.removeEventListener("scroll", measure, true);

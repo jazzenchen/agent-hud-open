@@ -65,6 +65,8 @@ export function useAppearance(snapshot: Snapshot | null) {
         "--app-background-image",
         image ? `url("${image}")` : "none",
       );
+      if (image) document.documentElement.dataset.appBackground = "on";
+      else delete document.documentElement.dataset.appBackground;
       setLoadedImage(image);
     };
     if (!reference) {

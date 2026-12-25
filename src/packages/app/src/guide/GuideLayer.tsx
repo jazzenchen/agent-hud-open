@@ -55,7 +55,9 @@ export function GuideLayer({
   setPage: (page: string) => void;
 }) {
   const t = useT();
-  const record = snapshot?.settings.guide;
+  const savedRecord = snapshot?.settings.guide;
+  const [pending, setPending] = useState<GuideRecord | null>(null);
+  const record = pending ?? savedRecord;
   const effectiveHudVisible =
     hudVisible ?? snapshot?.settings.hudVisible !== false;
   const stepId = record?.step ?? "";
@@ -64,10 +66,29 @@ export function GuideLayer({
   const [ring, setRing] = useState<string | null>(null);
   const box = useAnchorBox(step?.anchor ?? ring);
   const action = settingsProps?.action;
-  const write = (next: GuideRecord) =>
-    void action?.("set_setting", { key: "guide", value: next }).catch((error) =>
-      console.warn("The guide's record could not be saved", error),
+  const write = (next: GuideRecord) => {
+    setPending(next);
+    const target = steps.find((item) => item.id === (next.step ?? ""));
+    if (target) setPage(target.page);
+    void action?.("set_setting", { key: "guide", value: next }).catch(
+      (error) => {
+        setPending((current) => (current === next ? null : current));
+        console.warn("The guide's record could not be saved", error);
+      },
     );
+  };
+
+  useEffect(() => {
+    if (
+      pending &&
+      savedRecord &&
+      (["since", "seen", "step", "star"] as const).every(
+        (key) => pending[key] === savedRecord[key],
+      )
+    ) {
+      setPending(null);
+    }
+  }, [pending, savedRecord]);
 
   // Each step opens its row's page once; the person may wander off after.
   useEffect(() => {

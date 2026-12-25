@@ -246,22 +246,35 @@ export function ColorblindRow({
   action,
 }: Pick<SettingsPaneProps, "snapshot" | "action">) {
   const t = useT();
+  const saved = snapshot.settings.colorblindMode ?? "off";
+  const [pending, setPending] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
+  useEffect(() => {
+    if (pending !== null && saved === pending) setPending(null);
+  }, [pending, saved]);
+  const value = pending ?? saved;
   return (
     <>
       <Row title={t("Colour-blind mode")}>
         <Segments
           label={t("Colour-blind mode")}
-          value={snapshot.settings.colorblindMode ?? "off"}
+          value={value}
           options={[
             ["off", t("Off")],
             ["on", t("On")],
           ]}
-          change={(value) => {
+          change={(next) => {
             setProblem("");
-            void action("set_setting", { key: "colorblindMode", value }).catch(
-              () => setProblem(t("This setting could not be saved.")),
-            );
+            setPending(next);
+            document.documentElement.dataset.colorblind = next;
+            void action("set_setting", {
+              key: "colorblindMode",
+              value: next,
+            }).catch(() => {
+              setPending((current) => (current === next ? null : current));
+              document.documentElement.dataset.colorblind = saved;
+              setProblem(t("This setting could not be saved."));
+            });
           }}
         />
       </Row>

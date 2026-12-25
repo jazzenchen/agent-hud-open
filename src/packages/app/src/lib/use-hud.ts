@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -35,6 +35,37 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // In-flight `set_setting` writes are applied to the local snapshot right away
+  // so toggles, segments and guide steps respond immediately even while the
+  // backend lock is busy with a background collection pass.
+  const confirmedSnapshot = useRef<Snapshot | null>(null);
+  const confirmedRevision = useRef(0);
+  const optimisticSeq = useRef(0);
+  const optimisticSettings = useRef(
+    new Map<string, { value: unknown; seq: number; done: boolean }>(),
+  );
+  const applyOptimistic = useCallback((base: Snapshot | null) => {
+    if (!base || optimisticSettings.current.size === 0) return base;
+    const patch: Record<string, unknown> = {};
+    for (const [key, entry] of optimisticSettings.current) {
+      patch[key] = entry.value;
+    }
+    return {
+      ...base,
+      settings: { ...base.settings, ...patch },
+    } as Snapshot;
+  }, []);
+  const acceptSnapshot = useCallback(
+    (value: Snapshot) => {
+      confirmedSnapshot.current = value;
+      confirmedRevision.current += 1;
+      for (const [key, entry] of optimisticSettings.current) {
+        if (entry.done) optimisticSettings.current.delete(key);
+      }
+      setSnapshot(applyOptimistic(value));
+    },
+    [applyOptimistic],
+  );
   useEffect(() => {
     const boot = async () => {
       try {
@@ -54,7 +85,7 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
     try {
       const next = (await nativeRequest("refresh")) as Snapshot;
       if (!isTauri()) {
-        setSnapshot(next);
+        acceptSnapshot(next);
         setError(null);
       }
     } catch (err) {
@@ -72,7 +103,7 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
     const receive = (value: Snapshot) => {
       if (disposed) return;
       revision += 1;
-      setSnapshot(value);
+      acceptSnapshot(value);
       setLoading(false);
       setError(null);
     };
@@ -152,7 +183,7 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
       try {
         const next = (await nativeRequest("snapshot")) as Snapshot;
         if (!disposed) {
-          setSnapshot(next);
+          acceptSnapshot(next);
           setError(null);
         }
       } catch (err) {
@@ -173,17 +204,67 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
   }, [demo, ownsPolling, active]);
   const act = useCallback(
     async (method: NativeMethod, params: Record<string, unknown> = {}) => {
-      const result = await nativeRequest(method, params);
-      if (
-        !isTauri() &&
-        result &&
-        typeof result === "object" &&
-        "schemaVersion" in result
-      )
-        setSnapshot(result as Snapshot);
-      return result;
+      const settingKey =
+        method === "set_setting" && typeof params.key === "string"
+          ? params.key
+          : null;
+      const seq = settingKey ? ++optimisticSeq.current : 0;
+      const startRev = confirmedRevision.current;
+      if (settingKey) {
+        optimisticSettings.current.set(settingKey, {
+          value: params.value,
+          seq,
+          done: false,
+        });
+        setSnapshot((previous) =>
+          previous
+            ? ({
+                ...previous,
+                settings: {
+                  ...previous.settings,
+                  [settingKey]: params.value,
+                },
+              } as Snapshot)
+            : previous,
+        );
+      }
+      try {
+        const result = await nativeRequest(method, params);
+        if (settingKey) {
+          const entry = optimisticSettings.current.get(settingKey);
+          if (entry && entry.seq === seq) {
+            if (confirmedRevision.current > startRev) {
+              optimisticSettings.current.delete(settingKey);
+              if (confirmedSnapshot.current) {
+                setSnapshot(applyOptimistic(confirmedSnapshot.current));
+              }
+            } else {
+              entry.done = true;
+            }
+          }
+        }
+        if (
+          !isTauri() &&
+          result &&
+          typeof result === "object" &&
+          "schemaVersion" in result
+        )
+          acceptSnapshot(result as Snapshot);
+        return result;
+      } catch (failure) {
+        if (settingKey) {
+          const entry = optimisticSettings.current.get(settingKey);
+          if (entry && entry.seq === seq) {
+            optimisticSettings.current.delete(settingKey);
+            if (confirmedSnapshot.current) {
+              setSnapshot(applyOptimistic(confirmedSnapshot.current));
+            }
+          }
+        }
+        throw failure;
+      }
     },
-    [],
+    [acceptSnapshot, applyOptimistic],
   );
   useEffect(() => {
     const listener = () => {

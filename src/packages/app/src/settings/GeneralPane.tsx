@@ -49,18 +49,23 @@ export function GeneralPane({
   const mac = usesMacWords(snapshot);
   const { pending, error, run } = usePending();
   const [savedKey, setSavedKey] = useState("");
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  /** One save at a time; a failure shows in the card of the setting that
-   * failed. */
+  /** Optimistic settings save directly without blocking sibling controls. */
   const save = (key: string, value: unknown) => {
-    if (pending) return;
     setSavedKey(key);
-    void run(() => action("set_setting", { key, value }));
+    setSaveError(null);
+    void action("set_setting", { key, value }).catch((failure) => {
+      setSaveError(
+        failure instanceof Error ? failure.message : String(failure),
+      );
+    });
   };
   const setting = (key: string) => (value: unknown) => save(key, value);
+  const activeError = saveError ?? error;
   const problem = (keys: string[]) =>
-    error && keys.includes(savedKey) ? (
-      <Notice tone="error">{error}</Notice>
+    activeError && keys.includes(savedKey) ? (
+      <Notice tone="error">{activeError}</Notice>
     ) : null;
 
   const settings = snapshot.settings;
