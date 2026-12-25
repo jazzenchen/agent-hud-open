@@ -49,14 +49,14 @@ export function can(client: ClientRow, feature: Feature) {
   return (client.features ?? []).includes(feature);
 }
 
-type Switched = "answer" | "autoApprove" | "takeOver";
+type Switched = "answer" | "autoApprove";
 const switches: Record<
   Switched,
   {
-    main: "answerInHud" | "autoApprove" | "takeOver";
+    main: "answerInHud" | "autoApprove";
     fallback: boolean;
-    on: "answerOn" | "autoApproveOn" | "takeOverOn";
-    off: "answerOff" | "autoApproveOff" | "takeOverOff";
+    on: "answerOn" | "autoApproveOn";
+    off: "answerOff" | "autoApproveOff";
   }
 > = {
   answer: {
@@ -71,17 +71,7 @@ const switches: Record<
     on: "autoApproveOn",
     off: "autoApproveOff",
   },
-  takeOver: {
-    main: "takeOver",
-    fallback: true,
-    on: "takeOverOn",
-    off: "takeOverOff",
-  },
 };
-
-/** The agents whose sessions a message may take over (the runtime's
- * `Sessions::take`; Antigravity's are not taken yet). */
-export const TAKEN_OVER = ["claude", "codex"];
 
 /** Whether a switched feature is on for the client `id`: its own page,
  * otherwise the switch for every agent. */

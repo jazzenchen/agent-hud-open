@@ -97,6 +97,7 @@ impl LocalClients {
                 }
             }
         }
+        self.release_idle(now);
         self.sweep_plugin(now)
     }
     pub(super) fn refresh_receipt(

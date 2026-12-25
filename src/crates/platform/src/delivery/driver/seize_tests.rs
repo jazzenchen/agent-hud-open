@@ -198,29 +198,53 @@ fn a_turn_is_waited_for_and_never_cut_off() {
 }
 
 #[test]
-fn an_agents_message_a_steer_and_a_switch_that_is_off_take_nothing() {
+fn an_agents_message_and_a_switch_that_is_off_take_nothing() {
     let held = Held::new();
     let app = App::start();
     app.is(&held.registry, "idle");
     held.send("agent", By::Agent).unwrap();
     assert!(app.runs());
-    let settings = held.fixture.root.join("data/settings.json");
-    for off in [
-        json!({"takeOver": false}),
-        json!({"takeOver": true, "takeOverOff": ["claude", "claude-desktop"]}),
-    ] {
-        atomic_json(&settings, &json!({"settings": off})).unwrap();
-        let id = format!("off-{}", off.as_object().unwrap().len());
-        held.send(&id, By::Here).unwrap();
-        // It goes into the program that has the session, as ever.
-        assert!(app.runs() && held.left(&id));
-    }
     assert!((held.commands)().is_empty());
-    let on = json!({"takeOver": false, "takeOverOn": ["claude", "claude-desktop"]});
-    atomic_json(&settings, &json!({"settings": on})).unwrap();
+
+    let settings = held.fixture.root.join("data/settings.json");
+    atomic_json(&settings, &json!({"settings": {"takeOver": false}})).unwrap();
+    held.send("off", By::Here).unwrap();
+    assert!(app.runs() && held.left("off"));
+    assert!((held.commands)().is_empty());
+
+    atomic_json(&settings, &json!({"settings": {"takeOver": true}})).unwrap();
     held.disconnect();
     held.send("on", By::Here).unwrap();
     assert!(!app.runs());
+    assert_eq!((held.commands)(), resumed());
+}
+
+#[test]
+fn idle_taken_over_session_is_released_after_configured_minutes() {
+    let held = Held::new();
+    let app = App::start();
+    app.is(&held.registry, "idle");
+    held.disconnect();
+    held.send("seize-for-release", By::Here).unwrap();
+    assert!(!app.runs());
+    assert!(!held._drivers.taken_notes().is_empty());
+
+    // Before 2 minutes (default), stays taken over.
+    let soon = SystemTime::now() + Duration::from_secs(60);
+    held.clients.release_idle(soon);
+    assert!(!held._drivers.taken_notes().is_empty());
+
+    // When autoReleaseMinutes is 0 (disabled), stays taken over even after 10 minutes.
+    let settings = held.fixture.root.join("data/settings.json");
+    atomic_json(&settings, &json!({"settings": {"autoReleaseMinutes": 0}})).unwrap();
+    let later = SystemTime::now() + Duration::from_secs(600);
+    held.clients.release_idle(later);
+    assert!(!held._drivers.taken_notes().is_empty());
+
+    // With default (2 minutes), released once idle >= 2 minutes.
+    atomic_json(&settings, &json!({"settings": {"autoReleaseMinutes": 2}})).unwrap();
+    held.clients.release_idle(later);
+    assert!(held._drivers.taken_notes().is_empty());
 }
 
 #[test]

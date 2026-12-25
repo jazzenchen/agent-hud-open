@@ -37,7 +37,6 @@ mod reviewer;
 pub(crate) mod rewake;
 mod statusline;
 mod switches;
-pub(crate) use switches::stored_settings;
 mod transcript;
 mod turn_log;
 // The callback channel: a Unix socket, or a named pipe on Windows.

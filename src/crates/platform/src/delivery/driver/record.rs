@@ -62,3 +62,35 @@ pub(in crate::delivery) fn remove(receipts: &Path, provider: Provider, session: 
 pub(in crate::delivery) fn noted(starts: &Path, provider: Provider, session: &str) -> bool {
     read(starts, provider, session).is_some()
 }
+
+/// All takeover notes currently recorded in `receipts`.
+pub(in crate::delivery) fn list(receipts: &Path) -> Vec<(Provider, String, Note)> {
+    let Ok(entries) = std::fs::read_dir(receipts) else {
+        return Vec::new();
+    };
+    let mut rows = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(stem) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let Some(rest) = stem
+            .strip_prefix("takeover-")
+            .and_then(|s| s.strip_suffix(".json"))
+        else {
+            continue;
+        };
+        let Some((kind, session)) = rest.split_once('-') else {
+            continue;
+        };
+        let provider = match kind {
+            "Claude" => Provider::Claude,
+            "Codex" => Provider::Codex,
+            _ => continue,
+        };
+        if let Ok(note) = serde_json::from_value::<Note>(read_json(&path)) {
+            rows.push((provider, session.to_string(), note));
+        }
+    }
+    rows
+}

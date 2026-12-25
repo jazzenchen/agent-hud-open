@@ -153,6 +153,9 @@ export interface AppSettings {
   /** A session another program has is taken over for the person's own
    * message (on when unset), unless its agent is in one of the next two. */
   takeOver?: boolean;
+  /** Idle minutes before a taken-over session is automatically handed back
+   * (0 disables auto hand-back; defaults to 2 when unset). */
+  autoReleaseMinutes?: number;
   /** Clients whose sessions are taken over, whatever `takeOver` says. */
   takeOverOn?: string[];
   /** Clients whose sessions are never taken over for a message. */

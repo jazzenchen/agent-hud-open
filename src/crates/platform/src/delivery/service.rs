@@ -159,7 +159,7 @@ impl LocalClients {
         let _ = crate::hooks::record_delivery(data, provider, session, surface, at_ms);
     }
     /// Agent HUD's data folder, which the hooks' processes share.
-    pub(super) fn data(&self) -> &std::path::Path {
+    pub fn data(&self) -> &std::path::Path {
         self.deliveries.as_deref().unwrap_or(&self.paths.receipts)
     }
     /// The session keys (`hook_session_key`) whose queue a delivery hook

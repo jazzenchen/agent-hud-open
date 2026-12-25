@@ -12,7 +12,6 @@ import {
   forAll,
   ownSwitch,
   switchForAll,
-  TAKEN_OVER,
 } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments, ToggleRow } from "../SettingsControls";
@@ -57,13 +56,12 @@ export function BrandMessages({
   const all = forAll(settings, "autoApprove")
     ? t("Allow automatically")
     : t("Ask every time");
-  const takes = ownSwitch(settings, "takeOver", ids);
-  const follow = (feature: "autoApprove" | "takeOver", value: string) =>
+  const follow = (value: string) =>
     void perform(async () => {
       const pairs =
         value === ALL
-          ? followAll(settings, feature, ids)
-          : switchForAll(settings, feature, ids, value === "on");
+          ? followAll(settings, "autoApprove", ids)
+          : switchForAll(settings, "autoApprove", ids, value === "on");
       for (const [key, list] of pairs)
         await action("set_setting", { key, value: list });
     });
@@ -156,30 +154,7 @@ export function BrandMessages({
               ]}
               width="auto"
               disabled={pending}
-              change={(value) => follow("autoApprove", value)}
-            />
-          </Row>
-        </Section>
-      )}
-      {TAKEN_OVER.includes(row.id) && row.here && (
-        <Section>
-          <Row title={t("Take over when I send a message")}>
-            <Menu
-              label={t("Take over when I send a message")}
-              value={takes === null ? ALL : takes ? "on" : "off"}
-              options={[
-                [
-                  ALL,
-                  t("Same as every agent · {{value}}", {
-                    value: forAll(settings, "takeOver") ? t("On") : t("Off"),
-                  }),
-                ],
-                ["on", t("On")],
-                ["off", t("Off")],
-              ]}
-              width="auto"
-              disabled={pending}
-              change={(value) => follow("takeOver", value)}
+              change={follow}
             />
           </Row>
         </Section>

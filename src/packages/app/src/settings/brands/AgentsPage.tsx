@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMessagesRow } from "../agent-plugins/AgentMessagesRow";
 import { usePerform } from "../agents/use-perform";
-import { Menu, Segments, ToggleRow } from "../SettingsControls";
+import { Menu, Segments } from "../SettingsControls";
 import { Collapsible, Notice, Page, Row, Section } from "../SettingsPrimitives";
 import { CustomAgentReports } from "./CustomAgentReports";
 import { GeminiAccess } from "./GeminiAccess";
@@ -166,16 +166,6 @@ export function AgentsPage({
             }
           />
         </Row>
-        <ToggleRow
-          anchor="take-over"
-          title={t("Take over when I send a message")}
-          subtitle={t(
-            "If another program has the session open, Agent HUD waits for its current turn, closes it there and goes on with it. Sessions open in the Codex app stay there. Messages between agents never do this.",
-          )}
-          checked={settings.takeOver !== false}
-          disabled={pending}
-          change={(on) => void perform(() => set("takeOver", on))}
-        />
       </Section>
       <Collapsible title={t("Messages between agents")}>
         <AgentMessagesRow snapshot={snapshot} action={action} t={t} />

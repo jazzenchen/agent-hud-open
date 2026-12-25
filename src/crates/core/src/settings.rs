@@ -198,6 +198,10 @@ impl crate::AgentHudCore {
                 if value
                     .as_u64()
                     .is_some_and(|v| [1, 3, 5, 10, 30, 60].contains(&v)) => {}
+            "autoReleaseMinutes"
+                if value
+                    .as_u64()
+                    .is_some_and(|v| [0, 1, 2, 5, 10, 30].contains(&v)) => {}
             // Clients turned on or off on their own page for answering in the
             // HUD and approving automatically, each once (`agents::switches`).
             "answerOn" | "answerOff" | "autoApproveOn" | "autoApproveOff" | "takeOverOn"

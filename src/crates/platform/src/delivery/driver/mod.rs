@@ -430,6 +430,11 @@ impl SessionDrivers {
                 })
             )
     }
+
+    /// Every session with an active takeover note, for idle auto-release.
+    pub(in crate::delivery) fn taken_notes(&self) -> Vec<(Provider, String, record::Note)> {
+        record::list(&self.receipts)
+    }
 }
 
 /// Whether `agent` archives its sessions, by what it says of them.

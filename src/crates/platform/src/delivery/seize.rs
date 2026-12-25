@@ -1,6 +1,5 @@
-//! Taking a session over for the person's own message (Settings → Agents,
-//! "Take over when I send a message", `agents::switches::TAKE_OVER`): the
-//! words go to Agent HUD's side of it, whatever had it open.
+//! Taking a session over for the person's own message: the words go to
+//! Agent HUD's side of it, whatever had it open.
 //!
 //! - Nothing has it open: it is taken, and the message goes in.
 //! - A program has it alone in a process of its own (Claude Code in a
@@ -23,15 +22,19 @@ use super::driver::Seize;
 use super::journal::{read_attempt, write_attempt, Attempt};
 use super::undelivered::TAKE_OVER_FAILED;
 use super::*;
-use agent_hud_agents::{split, switches::TAKE_OVER};
+use serde_json::Value;
 use std::{
+    collections::HashMap,
     fs,
     path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
-        OnceLock, PoisonError, Weak,
+        Mutex, OnceLock, PoisonError, Weak,
     },
 };
+
+/// Default idle minutes before a taken-over session is automatically released.
+pub const DEFAULT_AUTO_RELEASE_MINUTES: u64 = 2;
 
 /// Why a message waits here: the turn in progress in the program that has its
 /// session open has to end first.
@@ -49,6 +52,8 @@ pub(super) struct Seizing {
     parts: OnceLock<(Weak<LocalClients>, Weak<SessionDrivers>)>,
     /// Whether a thread looks at what waits.
     looking: AtomicBool,
+    /// Last active timestamp (ms) for each taken-over session, for idle auto-release.
+    last_active: Mutex<HashMap<(Provider, String), u64>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -62,8 +67,8 @@ struct Kept {
 
 impl LocalClients {
     /// From now on the person's messages take sessions over through
-    /// `drivers`, where the switch is on; and what waited for a turn's end
-    /// when the app quit is looked at again.
+    /// `drivers`; and what waited for a turn's end when the app quit is
+    /// looked at again.
     pub fn take_over_with(self: &Arc<Self>, drivers: &Arc<SessionDrivers>) {
         let parts = (Arc::downgrade(self), Arc::downgrade(drivers));
         if self.seizing.parts.set(parts).is_ok() && !self.waiting_files().is_empty() {
@@ -81,7 +86,7 @@ impl LocalClients {
         let Some(drivers) = self.drivers() else {
             return Seize::No;
         };
-        match self.takes_over(provider) {
+        match self.takes_over() {
             true => drivers.may_seize(provider, session),
             false => Seize::No,
         }
@@ -91,11 +96,86 @@ impl LocalClients {
         self.seizing.parts.get()?.1.upgrade()
     }
 
-    /// The switch, for every client of `provider`'s agent.
-    fn takes_over(&self, provider: Provider) -> bool {
-        let settings = crate::hooks::stored_settings(self.data());
-        let ids = split::ids(provider.as_str());
-        ids.iter().all(|id| TAKE_OVER.on_for(&settings, id))
+    /// Reads the `settings` object from `<data>/settings.json`.
+    fn stored_settings(&self) -> Value {
+        fs::read(self.data().join("settings.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .and_then(|mut root| Some(root.get_mut("settings")?.take()))
+            .unwrap_or(Value::Null)
+    }
+
+    /// Whether auto-takeover on send is enabled (default: true).
+    fn takes_over(&self) -> bool {
+        self.stored_settings()["takeOver"].as_bool().unwrap_or(true)
+    }
+
+    /// Idle minutes before a taken-over session is automatically released (0 = off, default: 2).
+    fn auto_release_minutes(&self) -> u64 {
+        self.stored_settings()["autoReleaseMinutes"]
+            .as_u64()
+            .unwrap_or(DEFAULT_AUTO_RELEASE_MINUTES)
+    }
+
+    fn touch_taken(&self, provider: Provider, session: &str, now_ms: u64) {
+        let mut map = self
+            .seizing
+            .last_active
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        map.insert((provider, session.to_string()), now_ms);
+    }
+
+    /// Releases taken-over sessions that have been idle longer than `autoReleaseMinutes`.
+    pub(super) fn release_idle(&self, now: SystemTime) {
+        let minutes = self.auto_release_minutes();
+        if minutes == 0 {
+            return;
+        }
+        let Some(drivers) = self.drivers() else {
+            return;
+        };
+        let notes = drivers.taken_notes();
+        if notes.is_empty() {
+            return;
+        }
+        let now_ms = millis(now);
+        let limit_ms = minutes.saturating_mul(60_000);
+        let waiting = self.waiting_files();
+        for (provider, session, note) in notes {
+            let has_waiting = waiting
+                .iter()
+                .any(|(_, kept)| kept.target.provider == provider && kept.target.session_id == session);
+            let running = match provider {
+                Provider::Claude => self.claude_sessions.turn(&session).is_some(),
+                Provider::Codex => codex::running(&self.paths.codex_data, &session),
+                _ => false,
+            };
+            if running || has_waiting {
+                self.touch_taken(provider, &session, now_ms);
+                continue;
+            }
+            let last = {
+                let mut map = self
+                    .seizing
+                    .last_active
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                *map.entry((provider, session.clone())).or_insert(note.at_ms)
+            };
+            if now_ms.saturating_sub(last) >= limit_ms {
+                let gate = self.gate(provider, &session);
+                let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
+                if drivers.release(provider, &session).is_ok() {
+                    let mut map = self
+                        .seizing
+                        .last_active
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner);
+                    map.remove(&(provider, session));
+                }
+            }
+        }
     }
 
     /// What `request` does to its session first. One that comes while others
@@ -127,6 +207,7 @@ impl LocalClients {
     // Never seize again or wake the desktop app for a thread we already run.
     fn before_send(&self, target: &SessionTarget, by: By) -> Seize {
         if self.managed_claude(target) {
+            self.touch_taken(target.provider, &target.session_id, millis(SystemTime::now()));
             return if self.claude_sessions.turn(&target.session_id).is_some() {
                 Seize::AfterTurn
             } else {
@@ -134,6 +215,7 @@ impl LocalClients {
             };
         }
         if self.own_codex(target) {
+            self.touch_taken(target.provider, &target.session_id, millis(SystemTime::now()));
             return match target.thread_id.as_deref() {
                 Some(id) if codex::running(&self.paths.codex_data, id) => Seize::AfterTurn,
                 _ => Seize::No,
@@ -174,6 +256,7 @@ impl LocalClients {
             eprintln!("{} {session} was not taken over: {why}", provider.as_str());
             return Err(not_taken_over(why));
         }
+        self.touch_taken(provider, session, millis(SystemTime::now()));
         if provider != Provider::Claude || self.claude_sessions.owns(session) {
             return Ok(());
         }
