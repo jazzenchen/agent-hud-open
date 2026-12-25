@@ -1,4 +1,8 @@
 {
+  "External local quota file": "Внешний локальный файл квот",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Внешний файл квот Claude отсутствует, недействителен или слишком стар. Сетевые запросы не используются.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Внешние квоты Claude устарели. Ожидание локального источника; сетевые запросы не используются.",
+  "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.": "Читает только локальный файл ~/.agenthud/external-quota/claude.json. Без входа в Claude и без сетевых запросов.",
   " · worth {{worth}}": " · эквивалент {{worth}}",
   "(untitled session)": "(сессия без названия)",
   "+{{count}} resets_few": "+{{count, number}} сброса",

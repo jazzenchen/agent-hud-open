@@ -1,4 +1,8 @@
 {
+  "External local quota file": "External local quota file",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "External Claude quota file is missing, invalid or too old. No network fallback is used.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "External Claude quota is stale. Waiting for the local producer; no network fallback is used.",
+  "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.": "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.",
   "+{{count}} resets_one": "+{{count, number}} reset",
   "+{{count}} resets_other": "+{{count, number}} resets",
   "A message to a {{client}} session cannot choose its model; the session goes on in its own. Leave model out, or start a new session in that model with start_session.": "A message to a {{client}} session cannot choose its model; the session goes on in its own. Leave model out, or start a new session in that model with start_session.",

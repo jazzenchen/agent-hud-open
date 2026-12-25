@@ -101,7 +101,10 @@ fn the_app_is_shown_the_ways_and_each_windows_kind() {
     assert_eq!(status["quotaAccounts"], "apart");
     let sources = &status["quotaSources"];
     assert_eq!(sources["choice"], "cli");
-    assert_eq!(sources["choices"], json!(["auto", "cli", "desktop"]));
+    assert_eq!(
+        sources["choices"],
+        json!(["auto", "cli", "desktop", "external-file"])
+    );
     assert_eq!(sources["engineChoice"], "cli");
     assert_eq!(sources["engineChoices"], json!(["smart", "desktop", "cli"]));
     assert_eq!(sources["ways"][0]["engines"], json!(["cli"]));
@@ -119,6 +122,46 @@ fn the_app_is_shown_the_ways_and_each_windows_kind() {
         .collect();
     assert_eq!(kinds, ["fiveHours", "week", "fiveHours", "week"]);
     assert_eq!(projection.accounts.len(), 2);
+}
+
+/// Selecting an external local source keeps the exclusive selection, drops the
+/// previous account and asks only for a new reading on that source.
+#[test]
+fn external_claude_source_replaces_previous_account_and_is_not_an_engine() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = service(&directory);
+    shown(&service);
+    service.update_sources(&snapshot(
+        json!({"quotaSource": {"claude": "external-file"}}),
+    ));
+    use agents::account::Host;
+    assert_eq!(
+        service.context.quota_source("claude").as_deref(),
+        Some("external-file")
+    );
+    {
+        let state = service.shared.state.lock().unwrap();
+        assert!(!state.entries.contains_key("claude"));
+        assert!(state.force.contains("claude"));
+    }
+    let facts = agents::account_provider("claude").unwrap();
+    let status = agents::account::ways::status(
+        facts,
+        agents::account::QuotaReading::Full,
+        Some("external-file"),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(status["choice"], "external-file");
+    assert_eq!(status["engineChoice"], "smart");
+    let way = status["ways"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|way| way["id"] == "external-file")
+        .unwrap();
+    assert!(way["engines"].as_array().unwrap().is_empty());
+    assert_eq!(way["allowed"], true);
 }
 
 /// Asked for as one: each kind of window once with the tightest account's

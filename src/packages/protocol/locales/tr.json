@@ -1,4 +1,8 @@
 {
+  "External local quota file": "Harici yerel kota dosyası",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Harici Claude kota dosyası eksik, geçersiz veya çok eski. Ağ üzerinden yedek sorgu yapılmaz.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Harici Claude kota verisi güncel değil. Yerel kaynak bekleniyor; ağ üzerinden yedek sorgu yapılmaz.",
+  "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.": "Yalnızca yerel ~/.agenthud/external-quota/claude.json dosyasını okur. Claude oturumu veya ağ üzerinden yedek sorgu kullanılmaz.",
   " · worth {{worth}}": " · değeri {{worth}}",
   "(untitled session)": "(adsız oturum)",
   "+{{count}} resets_one": "+{{count, number}} sıfırlama",
