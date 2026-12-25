@@ -78,12 +78,13 @@ impl AgentMessages {
         backend: Weak<Fair<Backend>>,
         published: Published,
         product: Option<Delivery>,
+        fallback_turns: Option<Arc<dyn Turns>>,
         data: PathBuf,
         requests: agent_hud_runtime::Requests,
     ) -> Result<Arc<Self>, String> {
         let (delivery, own) = match product {
             Some(delivery) => (delivery, None),
-            None => own_delivery(app, data, requests)?,
+            None => own_delivery(app, data, requests, fallback_turns)?,
         };
         let places = Places {
             codex_data: delivery.starts.codex_data.clone(),

@@ -59,8 +59,7 @@ pub(crate) const SLACK_MS: i64 = 5_000;
 /// The store, for a client whose conversations it holds: Agent HUD hands a
 /// store no DeepSeek Harness items, so those are read from pages.
 pub(crate) fn stored<'a>(host: &Host<'a>, client: &str) -> Option<&'a dyn Turns> {
-    host.conversations
-        .filter(|_| matches!(client, "claude" | "codex" | "antigravity" | "gemini"))
+    host.conversations.filter(|store| store.handles(client))
 }
 
 /// The caller's current prompt, as `is_message` reads it.

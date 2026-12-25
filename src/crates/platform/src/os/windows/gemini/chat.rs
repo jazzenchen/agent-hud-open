@@ -5,7 +5,7 @@ use super::uia;
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use windows::Win32::UI::Accessibility::{
     IUIAutomation, IUIAutomationElement, UIA_ButtonControlTypeId, UIA_DocumentControlTypeId,
     UIA_EditControlTypeId, UIA_HyperlinkControlTypeId, UIA_TextControlTypeId,
@@ -329,24 +329,53 @@ fn transact(params: &Value, remote: Option<(Option<&str>, Accepted<'_>)>) -> Res
     uia::invoke(submit)?;
 
     let turn = uuid::Uuid::new_v4().to_string();
-    let deadline = Instant::now() + Duration::from_secs(90);
-    let mut accepted = false;
+    let started_at_ms = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as i64;
+    let deadline = Instant::now() + Duration::from_secs(180);
+    let mut accepted_session: Option<String> = None;
 
     while Instant::now() < deadline {
         sleep(Duration::from_millis(600));
-        let cur = View::read(&auto, hwnd).map_err(|_| UNCERTAIN)?;
-        if !accepted && (cur.running || cur.conversation_id.is_some()) {
-            if let (Some((_, ack)), Some(cid)) = (remote, cur.conversation_id.as_deref()) {
-                ack(Ok((format!("gemini:{cid}"), turn.clone())));
-                accepted = true;
+        let cur = match View::read(&auto, hwnd) {
+            Ok(v) => v,
+            Err(_) => {
+                if let Some(session_id) = accepted_session.as_deref() {
+                    super::route::emit_turn_finished(session_id, &turn, None);
+                }
+                return Err(UNCERTAIN.into());
+            }
+        };
+        if accepted_session.is_none() && (cur.running || cur.conversation_id.is_some()) {
+            if let Some(cid) = cur.conversation_id.as_deref() {
+                let session_id = format!("gemini:{cid}");
+                super::route::emit_turn_started(&session_id, &turn, message, started_at_ms);
+                if let Some((_, ack)) = remote {
+                    ack(Ok((session_id.clone(), turn.clone())));
+                }
+                accepted_session = Some(session_id);
             }
         }
         if !cur.running && cur.copy_buttons > before_copies && !cur.reply_lines.is_empty() {
+            let reply = cur.reply_lines.join("\n");
+            let session_id = accepted_session
+                .clone()
+                .or_else(|| cur.conversation_id.as_deref().map(|cid| format!("gemini:{cid}")));
+            if let Some(session_id) = session_id.as_deref() {
+                if accepted_session.is_none() {
+                    super::route::emit_turn_started(session_id, &turn, message, started_at_ms);
+                }
+                super::route::emit_turn_finished(session_id, &turn, Some(reply.clone()));
+            }
             return Ok(json!({
-                "reply": cur.reply_lines.join("\n"),
+                "reply": reply,
                 "target": cur.target()?,
             }));
         }
+    }
+    if let Some(session_id) = accepted_session.as_deref() {
+        super::route::emit_turn_finished(session_id, &turn, None);
     }
     Err(UNCERTAIN.into())
 }

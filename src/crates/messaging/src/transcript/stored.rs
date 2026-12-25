@@ -10,6 +10,12 @@ const TURNS: usize = 50;
 /// collects (`ProductExtension::conversation_sink`). Agent HUD keeps none of
 /// its own: without one, every answer is read from transcript pages.
 pub trait Turns: Send + Sync {
+    /// Whether this store holds turns for `client`; others fall back to paged
+    /// transcript reads.
+    fn handles(&self, client: &str) -> bool {
+        matches!(client, "claude" | "codex" | "antigravity" | "gemini")
+    }
+
     /// One session's turns, oldest first: the last `limit` turns when
     /// `since_ms` is None, else the first `limit` that started at or after
     /// `since_ms`. With `replies`, each turn's assistant text too. None when
