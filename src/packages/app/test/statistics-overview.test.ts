@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { StatisticsResponse } from "@agent-hud/protocol";
 import {
+  DAY,
   addDays,
   cacheHit,
   dayKey,
@@ -56,6 +57,7 @@ function response(
         : {}) as Record<string, number>,
     })),
     providers: [],
+    planUse: [],
     models: [],
     available: {
       providers: [{ id: "claude", name: "Claude Code" }],
@@ -121,32 +123,49 @@ test("the cache hit rate is cache reads over all input, and none without input",
   assert.equal(cacheHit(tokens(0)), null);
 });
 
+const use = (provider: string, usd: number, partial = false) => ({
+  provider,
+  tokens: 1,
+  usd,
+  series: [],
+  unpriced: false,
+  partial,
+});
+
 test("the plans' return prices the plans for as long as the range", () => {
-  const data = response(0, [], {
-    providers: [
-      {
-        id: "claude",
-        name: "Claude Code",
-        tokens: tokens(0),
-        selectedTokens: 0,
-        cost: {
-          amounts: { USD: 300 },
-          pricedTokens: 0,
-          unpricedTokens: 0,
-          unpricedModels: [],
-        },
-        models: [],
-        topSessions: [],
-        series: [],
-      },
-    ],
-  });
+  const data = response(0, [], { planUse: [use("claude", 300)] });
   const plan = planReturn(data, new Map([["claude", 200]]), {
     from: 0,
-    to: 15 * 86_400_000,
+    to: 15 * DAY,
   });
-  assert.deepEqual(plan, { value: 300, price: 100, ratio: 3 });
+  assert.deepEqual(plan, { value: 300, price: 100, ratio: 3, partial: false });
   assert.equal(planReturn(data, new Map(), { from: 0, to: 1 }), null);
+});
+
+test("the plans' return is a lower bound where one of its plans' worth is", () => {
+  const prices = new Map([
+    ["claude", 200],
+    ["grok-bot", 30],
+  ]);
+  const span = { from: 0, to: 30 * DAY };
+  const returned = (planUse: StatisticsResponse["planUse"]) =>
+    planReturn(response(0, [], { planUse }), prices, span);
+  // $415 + $45 on $200 + $30 of plans.
+  assert.deepEqual(returned([use("claude", 415), use("grok-bot", 45, true)]), {
+    value: 460,
+    price: 230,
+    ratio: 2,
+    partial: true,
+  });
+  // An unpriced plan, or one with no calls in the range, changes nothing.
+  assert.deepEqual(
+    returned([
+      use("claude", 400),
+      use("cursor", 50, true),
+      { ...use("grok-bot", 0, true), tokens: 0 },
+    ]),
+    { value: 400, price: 200, ratio: 2, partial: false },
+  );
 });
 
 test("the heatmap shows the asked weeks and marks the days before the record", () => {

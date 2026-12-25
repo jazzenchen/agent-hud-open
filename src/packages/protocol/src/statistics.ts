@@ -79,6 +79,22 @@ export interface StatisticsProvider extends StatisticsTotal {
   sessionCount?: number;
   lastAt?: string | null;
 }
+/** What a priced plan's calls in the range were worth, by the plan value's
+ * rules: every client the plan covers, without calls through a relay or a
+ * coding plan. */
+export interface StatisticsPlanUse {
+  /** The provider whose accounts are on the plan (`PlanValueAccount.provider`). */
+  provider: string;
+  tokens: number;
+  usd: number;
+  /** `usd` by bucket. */
+  series: number[];
+  /** Some calls have no price in US dollars. */
+  unpriced: boolean;
+  /** `usd` is a lower bound: unpriced calls, logs still read, or a ledger
+   * that begins inside the range. */
+  partial: boolean;
+}
 export interface StatisticsCoverage {
   state: "complete" | "partial" | "unavailable";
   partial: boolean;
@@ -114,6 +130,7 @@ export interface StatisticsResponse {
   totals: StatisticsTotal;
   buckets: StatisticsBucket[];
   providers: StatisticsProvider[];
+  planUse: StatisticsPlanUse[];
   models: StatisticsModel[];
   available: {
     providers: { id: string; name: string }[];

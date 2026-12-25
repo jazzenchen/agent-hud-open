@@ -4,6 +4,7 @@ use super::activity::Activity;
 use super::coverage::coverage;
 use super::load::Data;
 use super::periods::{overlaps, periods};
+use super::plan_use::PlanUse;
 use super::query::{
     model_id, provider_name, tokens_json, Context, Query, Total, COMPARED_DAYS, DAY,
 };
@@ -92,6 +93,7 @@ pub(super) fn build(
     let mut recent_models = vec![BTreeMap::<&str, Total>::new(); 3];
     let mut heat = vec![vec![BTreeMap::<&str, u64>::new(); 24]; 7];
     let mut activity = Activity::new(periods.len(), previous_from, &roots);
+    let mut plan_use = PlanUse::new(query, periods.len());
     for bucket in rows {
         let (id, region) = &known[&(bucket.source.as_str(), bucket.model.as_str())];
         let id = id.as_str();
@@ -162,6 +164,7 @@ pub(super) fn build(
             .partition_point(|(_, end)| *end <= bucket.at.max(periods[0].0))
             .min(periods.len() - 1);
         columns[column].add(bucket, count, cost.as_ref());
+        plan_use.add(column, bucket, priced.total(), cost.as_ref());
         activity.within(column, bucket, contribution, id, count, cost.as_ref());
         *column_models[column].entry(id).or_default() += count;
         series
@@ -249,7 +252,7 @@ pub(super) fn build(
         })
         .collect::<Vec<_>>();
     Ok(
-        json!({"kind":"statistics","dataRevision":ctx.revision,"generatedAt":Utc::now().to_rfc3339(),"query":query.json(),"totals":total.json(),"buckets":buckets,"providers":providers,"models":main_models,"available":{"providers":ctx.available.iter().map(|id|json!({"id":id,"name":provider_name(id)})).collect::<Vec<_>>(),"models":data.models.values().map(|model|json!({"id":model.id,"provider":model.source,"name":model.name})).collect::<Vec<_>>()},"coverage":coverage(query,data,ctx,query.from,query.to),"recent":recent,"heatmap":{"from":iso(heat_from),"to":iso(query.to),"tokens":heat_tokens,"intensity":intensity,"models":heat,"coverage":coverage(query,data,ctx,heat_from,query.to)},"sessionCount":activity.session_count(),"previous":activity.previous_json()}),
+        json!({"kind":"statistics","dataRevision":ctx.revision,"generatedAt":Utc::now().to_rfc3339(),"query":query.json(),"totals":total.json(),"buckets":buckets,"providers":providers,"planUse":plan_use.json(query,data,ctx),"models":main_models,"available":{"providers":ctx.available.iter().map(|id|json!({"id":id,"name":provider_name(id)})).collect::<Vec<_>>(),"models":data.models.values().map(|model|json!({"id":model.id,"provider":model.source,"name":model.name})).collect::<Vec<_>>()},"coverage":coverage(query,data,ctx,query.from,query.to),"recent":recent,"heatmap":{"from":iso(heat_from),"to":iso(query.to),"tokens":heat_tokens,"intensity":intensity,"models":heat,"coverage":coverage(query,data,ctx,heat_from,query.to)},"sessionCount":activity.session_count(),"previous":activity.previous_json()}),
     )
 }
 

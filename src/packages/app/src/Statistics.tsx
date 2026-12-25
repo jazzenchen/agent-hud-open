@@ -34,7 +34,6 @@ import {
 import {
   planPrices,
   planReturn,
-  usd,
   rangeSpan,
 } from "./statistics/dashboard/model";
 import { snapshotLanguage, systemTimeZone } from "@agent-hud/ui/format";
@@ -199,7 +198,11 @@ export default function Statistics({
             plan={returned}
             compared={compared}
             days={spanDays(shownSpan)}
-            agentHasPlan={!providers || providers.some((id) => prices.has(id))}
+            agentHasPlan={
+              !providers ||
+              providers.some((id) => prices.has(id)) ||
+              Boolean(data?.planUse.some((use) => prices.has(use.provider)))
+            }
             pending={pending.range}
             theme={theme}
           />
@@ -250,12 +253,7 @@ export default function Statistics({
           names={names}
           range={
             data && {
-              value: new Map(
-                data.providers.map((provider) => [
-                  provider.id,
-                  usd(provider.cost?.amounts) ?? 0,
-                ]),
-              ),
+              use: data.planUse,
               days: spanDays(shownSpan),
               words: rangeWords,
             }
