@@ -1,0 +1,28 @@
+{
+  "name": {
+    "message": "Agent HUD"
+  },
+  "description": {
+    "message": "Выберите элемент или область на странице и отправьте их в сессию агента через Agent HUD."
+  },
+  "action": {
+    "message": "Выбрать элемент или область для Agent HUD"
+  },
+  "hint": {
+    "message": "Нажмите на элемент или выделите область · Esc — отмена"
+  },
+  "sent": {
+    "message": "Добавлено в черновик Agent HUD"
+  },
+  "notRunning": {
+    "message": "Agent HUD не запущен, либо браузер пока не может к нему подключиться. Откройте Agent HUD один раз после установки расширения."
+  },
+  "failed": {
+    "message": "Не отправлено: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  }
+}
