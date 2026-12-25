@@ -108,14 +108,6 @@ export function cacheHit(tokens: StatisticsTokens): number | null {
   return input > 0 ? tokens.cacheRead / input : null;
 }
 
-/** The US dollars in a cost, or null when it has none. */
-export function usd(
-  amounts: Record<string, number> | undefined,
-): number | null {
-  const value = amounts?.USD;
-  return typeof value === "number" ? value : null;
-}
-
 /** Each model's agent, from the response's catalog. */
 export function modelAgents(data: StatisticsResponse): Map<string, string> {
   return new Map(
@@ -143,23 +135,33 @@ export function planPrices(
   return prices;
 }
 
-/** What the subscribed agents' calls in the range were worth at API prices,
- * and their plans' price for as long as the range: the plans' monthly price
- * over 30 days. Null without a priced plan among the agents shown. */
+export interface PlanReturn {
+  value: number;
+  price: number;
+  ratio: number;
+  /** The worth is a lower bound. */
+  partial: boolean;
+}
+
+/** What the plans' calls in the range were worth at API prices, and the
+ * plans' price for as long as the range: their monthly price over 30 days.
+ * Null without a priced plan that was used. */
 export function planReturn(
   data: StatisticsResponse,
   prices: Map<string, number>,
   span: { from: number; to: number },
-): { value: number; price: number; ratio: number } | null {
+): PlanReturn | null {
   let value = 0;
   let monthly = 0;
-  for (const provider of data.providers) {
-    const price = prices.get(provider.id);
-    if (!price) continue;
+  let partial = false;
+  for (const plan of data.planUse) {
+    const price = prices.get(plan.provider);
+    if (!price || !plan.tokens) continue;
     monthly += price;
-    value += usd(provider.cost?.amounts) ?? 0;
+    value += plan.usd;
+    partial ||= plan.partial;
   }
   if (!monthly) return null;
   const price = (monthly * Math.max(span.to - span.from, DAY)) / (30 * DAY);
-  return { value, price, ratio: value / price };
+  return { value, price, ratio: value / price, partial };
 }

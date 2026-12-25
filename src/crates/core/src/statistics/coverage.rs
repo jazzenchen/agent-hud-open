@@ -3,6 +3,7 @@
 use super::build::build;
 use super::load::Data;
 use super::periods::{floor, overlaps};
+use super::plan_use::mark_partial;
 use super::query::{Context, Query, DAY};
 use super::{day_start, local_date};
 use crate::iso;
@@ -128,6 +129,7 @@ pub(super) fn refresh_times(value: &mut Value, query: &Query, data: &Data, ctx: 
     value["heatmap"]["from"] = json!(iso(query.to - 7 * DAY));
     value["heatmap"]["to"] = json!(iso(query.to));
     value["coverage"] = coverage(query, data, ctx, query.from, query.to);
+    mark_partial(&mut value["planUse"], query, data, ctx);
     value["heatmap"]["coverage"] = coverage(query, data, ctx, query.to - 7 * DAY, query.to);
 }
 

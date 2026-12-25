@@ -2,7 +2,7 @@ import { moneyShort, percent1 } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import type { StatisticsResponse } from "@agent-hud/protocol";
 import { compact, type StatsTheme } from "../StatsTheme";
-import { cacheHit, change, DAY, modelAgents } from "./model";
+import { cacheHit, change, DAY, type PlanReturn } from "./model";
 import { useTweens } from "../motion";
 import { Figure } from "./FigureTile";
 import type { Pending } from "./pending";
@@ -29,7 +29,7 @@ export function Figures({
   theme,
 }: {
   data: StatisticsResponse | null;
-  plan: { value: number; price: number; ratio: number } | null;
+  plan: PlanReturn | null;
   /** The plans' monthly prices by agent, for the return's trend. */
   prices: Map<string, number>;
   /** "the 7 days before"; null where a comparison would mislead. */
@@ -49,7 +49,6 @@ export function Figures({
     return t("{{change}} vs {{compared}}", { change: text, compared });
   };
   const buckets = data?.buckets ?? [];
-  const agents = data ? modelAgents(data) : new Map<string, string>();
   const bucketDays = (data?.query.bucketMinutes ?? 1440) / 1440;
   const monthly = [...prices.values()].reduce((sum, price) => sum + price, 0);
   const tokens = data?.totals.selectedTokens ?? null;
@@ -118,7 +117,7 @@ export function Figures({
         label={t("Subscriptions returned")}
         value={
           plan
-            ? `${ratioNow >= 10 ? Math.round(ratioNow) : ratioNow.toFixed(1)}×`
+            ? `${plan.partial ? "≥" : ""}${ratioNow >= 10 ? Math.round(ratioNow) : ratioNow.toFixed(1)}×`
             : "—"
         }
         hint={t(
@@ -136,11 +135,11 @@ export function Figures({
                 : t("No priced plan for this agent")
               : null
         }
-        series={buckets.map((bucket) => {
+        series={buckets.map((_, index) => {
           if (!monthly) return null;
-          const value = Object.entries(bucket.modelCostsUSD ?? {})
-            .filter(([model]) => prices.has(agents.get(model) ?? ""))
-            .reduce((sum, [, amount]) => sum + amount, 0);
+          const value = (data?.planUse ?? [])
+            .filter((use) => prices.has(use.provider))
+            .reduce((sum, use) => sum + (use.series[index] ?? 0), 0);
           return value / ((monthly * bucketDays) / 30);
         })}
         pending={pending}

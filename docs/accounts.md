@@ -384,7 +384,8 @@ this Mac over the last 30 days at API list prices (calls through a relay or a
 coding plan left out), and that as a multiple of the monthly price, marked "≥"
 while logs are still read, when the ledger begins inside the 30 days, or when
 some calls are unpriced or priced in another currency. Several accounts of one
-provider share its calls, so none of them gets a value. Advice appears only
+provider share its calls, so none of them gets a value. The page prices its own
+range by the same rules (`planUse` in the statistics response). Advice appears only
 from readings taken under the current tier, for tiers with a stated multiple:
 a higher tier when the longest window (a day or more) reached 95% in at least
 2 of its last 4 completed cycles, the cheapest that would have held the busiest

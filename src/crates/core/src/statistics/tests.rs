@@ -303,3 +303,154 @@ fn a_followed_load_reads_what_a_whole_load_would() {
     paths.retain(|path| path != "/logs/b.jsonl");
     same(&mut kept, &paths, 5);
 }
+
+/// A month of calls: a plan is worth what the clients it covers spent through
+/// their own sign-in, and a lower bound where part of that is not known.
+#[test]
+fn a_plans_use_follows_the_plan_values_rules() {
+    let to = 1_790_000_000_000i64 / QUARTER * QUARTER;
+    let from = to - 30 * DAY;
+    pricing::set_route_prices(HashMap::from([(
+        "relay.example.com".to_string(),
+        pricing::RoutePrices {
+            currency: "USD".into(),
+            models: HashMap::from([("claude-opus-4-5".to_string(), [2_000_000, 0, 0, 0])]),
+        },
+    )]));
+    let bucket = |source: &str, model: &str, input: u64, output: u64| load::Bucket {
+        contribution: format!("/logs/{source}.jsonl"),
+        source: source.into(),
+        model: model.into(),
+        at: to - 2 * QUARTER,
+        tokens: Usage {
+            input,
+            output,
+            ..Usage::default()
+        },
+    };
+    const M: u64 = 1_000_000;
+    let data = |rows: Vec<load::Bucket>, first: i64| Data {
+        revision: 0,
+        from,
+        rows,
+        models: BTreeMap::new(),
+        bounds: HashMap::from([
+            ("claude".to_string(), (first, to)),
+            ("grok-cli".to_string(), (to - DAY, to)),
+        ]),
+        unknown: Vec::new(),
+        recached: Vec::new(),
+        recached_from: from,
+        kept: Default::default(),
+    };
+    let rows = || {
+        vec![
+            // 10M × $5 + 1M × $25 = $75 on the Claude plan.
+            bucket("claude", "claude-opus-4-5", 10 * M, M),
+            // 10M × $2 = $20, paid to the relay.
+            bucket("claude", "claude-opus-4-5#relay.example.com", 10 * M, 0),
+            // 15M × $2 + 2.5M × $6 = $45 on SuperGrok, whose account is Grok Bot's.
+            bucket("grok-cli", "grok-4.5", 15 * M, 2_500_000),
+        ]
+    };
+    let context = |pending| Context {
+        pending,
+        available: BTreeSet::from(["claude".to_string(), "grok-cli".to_string()]),
+        observed: Some(to),
+        storage: None,
+        revision: 0,
+        regions: pricing::PriceRegions::default(),
+    };
+    let ask = |extra: Value| {
+        let mut params = json!({"from": iso(from), "to": iso(to), "timeZone": "UTC"});
+        for (key, value) in extra.as_object().unwrap() {
+            params[key.as_str()] = value.clone();
+        }
+        Query::parse(&params).unwrap()
+    };
+    let report = |query: &Query, data: &Data, ctx: &Context| {
+        build(query, data, ctx, |_| None, |_| None, |_| None).unwrap()
+    };
+    let plan = |report: &Value, provider: &str| {
+        report["planUse"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["provider"] == provider)
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let all = ask(json!({}));
+    let ctx = context(Vec::new());
+    let known = data(rows(), from - DAY);
+    let answer = report(&all, &known, &ctx);
+
+    let claude = plan(&answer, "claude");
+    assert_eq!(claude["usd"], 75.0, "without the relay's $20");
+    assert_eq!(claude["tokens"], 11 * M);
+    let series = claude["series"].as_array().unwrap();
+    assert_eq!(series.len(), answer["buckets"].as_array().unwrap().len());
+    assert_eq!(series.last().unwrap(), 75.0);
+    assert_eq!(
+        answer["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == "claude")
+            .unwrap()["cost"]["amounts"]["USD"],
+        95.0,
+        "the client's own cost still counts every call"
+    );
+    let grok = plan(&answer, "grok-bot");
+    assert_eq!(grok["usd"], 45.0, "Grok Build spends SuperGrok");
+    // Grok's own record is a day old, but the ledger covers the range.
+    assert_eq!(
+        (&claude["partial"], &grok["partial"]),
+        (&json!(false), &json!(false))
+    );
+    assert_eq!(plan(&answer, "codex")["tokens"], 0);
+
+    // The page's agent filter: a plan is asked for by any client it covers.
+    let only = report(&ask(json!({"providers": ["grok-cli"]})), &known, &ctx);
+    assert_eq!(plan(&only, "grok-bot")["usd"], 45.0);
+    assert!(plan(&only, "claude").is_null());
+
+    // Lower bounds: a ledger that begins inside the range, for every plan...
+    let short = report(&all, &data(rows(), from + 10 * DAY), &ctx);
+    assert_eq!(plan(&short, "claude")["partial"], true);
+    // ...but not one that begins on its first day;
+    let first_day = report(&all, &data(rows(), from + DAY), &ctx);
+    assert_eq!(plan(&first_day, "claude")["partial"], false);
+    // a client's logs still being read, for its plan only;
+    let reading = context(vec![("claude".to_string(), Some(from + DAY))]);
+    let mut answer = report(&all, &known, &reading);
+    assert_eq!(plan(&answer, "claude")["partial"], true);
+    assert_eq!(plan(&answer, "grok-bot")["partial"], false);
+    // which a kept answer drops once they are read;
+    refresh_times(&mut answer, &all, &known, &ctx);
+    assert_eq!(plan(&answer, "claude")["partial"], false);
+    let older = context(vec![("claude".to_string(), Some(from - DAY))]);
+    assert_eq!(
+        plan(&report(&all, &known, &older), "claude")["partial"],
+        false
+    );
+    // and a call with no price, unless it went through a relay.
+    let mut unpriced = rows();
+    unpriced.push(bucket("grok-cli", "no-such-model", M, 0));
+    unpriced.push(bucket("claude", "no-such-model#relay.example.com", M, 0));
+    let answer = report(&all, &data(unpriced, from - DAY), &ctx);
+    assert_eq!(plan(&answer, "grok-bot")["partial"], true);
+    assert_eq!(plan(&answer, "claude")["partial"], false);
+    // A price in yuan is not converted, so it leaves the dollars short too.
+    pricing::set_user_prices(pricing::UserPrices {
+        custom: HashMap::from([("yuan-model".to_string(), ("CNY".into(), [1_000_000; 4]))]),
+        ..Default::default()
+    });
+    let mut yuan = rows();
+    yuan.push(bucket("grok-cli", "yuan-model", M, 0));
+    let grok = plan(&report(&all, &data(yuan, from - DAY), &ctx), "grok-bot");
+    assert_eq!(
+        (&grok["usd"], &grok["partial"]),
+        (&json!(45.0), &json!(true))
+    );
+}

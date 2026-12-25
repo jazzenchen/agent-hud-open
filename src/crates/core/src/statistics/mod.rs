@@ -6,6 +6,7 @@ mod build;
 mod coverage;
 mod load;
 mod periods;
+mod plan_use;
 mod query;
 use build::build;
 use coverage::{refresh_times, unavailable};

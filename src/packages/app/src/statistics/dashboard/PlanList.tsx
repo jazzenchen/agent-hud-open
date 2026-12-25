@@ -1,6 +1,10 @@
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import { listCost, listPrice, moneyShort } from "@agent-hud/ui/format";
-import type { BillingAccount, PlanValueResponse } from "@agent-hud/protocol";
+import type {
+  BillingAccount,
+  PlanValueResponse,
+  StatisticsPlanUse,
+} from "@agent-hud/protocol";
 import { vendorKey } from "@agent-hud/hud/model";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { number, row, truncate, type StatsTheme } from "../StatsTheme";
@@ -29,9 +33,9 @@ export function PlanList({
   balances: BillingAccount[];
   /** Agents' names by id, for the balances. */
   names: Map<string, string>;
-  /** The page's range: each agent's worth in it at API prices, its days,
+  /** The page's range: what each plan's calls in it were worth, its days,
    * and how to say it ("in the last 7 days"). */
-  range: { value: Map<string, number>; days: number; words: string } | null;
+  range: { use: StatisticsPlanUse[]; days: number; words: string } | null;
   /** The vendor another window asked for, ringed for a moment. */
   highlighted: string | null;
   /** The range's answer, while a filter change waits for it. */
@@ -51,7 +55,10 @@ export function PlanList({
     border: `1px solid ${theme.divider}`,
   } as const;
   const accounts = (data?.accounts ?? []).filter(
-    (account) => !agents || agents.includes(account.provider),
+    (account) =>
+      !agents ||
+      agents.includes(account.provider) ||
+      range?.use.some((use) => use.provider === account.provider),
   );
   return (
     <Panel
@@ -86,6 +93,9 @@ export function PlanList({
             </div>
           ))}
         {accounts.map((account) => {
+          const use = range?.use.find(
+            (entry) => entry.provider === account.provider,
+          );
           // An agent with one plan is valued over the page's range, its
           // price for as many days; otherwise over the plan's last 30 days.
           const own =
@@ -93,8 +103,12 @@ export function PlanList({
             account.plan &&
             accounts.filter((other) => other.provider === account.provider)
               .length === 1
-              ? (range.value.get(account.provider) ?? 0)
+              ? (use?.usd ?? 0)
               : null;
+          const partial =
+            own !== null
+              ? Boolean(use?.tokens && use.partial)
+              : account.partial;
           const ratio =
             own !== null && account.plan
               ? own / ((account.plan.monthlyUSD * range!.days) / 30)
@@ -132,7 +146,7 @@ export function PlanList({
                     <Tween
                       value={ratio}
                       format={(value) =>
-                        `${own === null && account.partial ? "≥" : ""}${value >= 10 ? Math.round(value) : value.toFixed(1)}×`
+                        `${partial ? "≥" : ""}${value >= 10 ? Math.round(value) : value.toFixed(1)}×`
                       }
                     />
                   )}
