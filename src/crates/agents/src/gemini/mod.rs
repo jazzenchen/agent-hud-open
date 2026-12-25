@@ -16,16 +16,19 @@ pub fn window_access(settings: &Value) -> bool {
 
 pub const BUNDLE: &str = "com.google.GeminiMacOS";
 pub const CACHE_PATH: &str = "Library/Caches/com.google.GeminiMacOS/Gemini";
+pub const WINDOWS_UIA_CACHE_FILE: &str = "gemini-uia-sessions.json";
 const CACHE: Location = Location::home(&[], &[CACHE_PATH], "");
+const WINDOWS_CACHE: Location =
+    Location::home(&["LOCALAPPDATA"], &["AppData/Local"], "AgentHUD/gemini");
 const NAME: &str = "Gemini Desktop";
 const ID: &str = "gemini";
 static DISCOVERY: Discovery = Discovery {
-    storage: &[CACHE],
+    storage: &[CACHE, WINDOWS_CACHE],
     bundles: &[BUNDLE],
     session_target: Some(target),
     ..Discovery::NONE
 };
-static FILES: Way = Way::new(Means::Files, &[Can::Status]).on(&[Os::MacOs]);
+static FILES: Way = Way::new(Means::Files, &[Can::Status]).on(&[Os::MacOs, Os::Windows]);
 static CHAT: Way = Way::new(Means::Accessibility, &[Can::TurnEnd, Can::Idle, Can::Start])
     .on(&[Os::MacOs, Os::Windows]);
 pub static BRAND: Brand = Brand {
@@ -78,7 +81,10 @@ pub static AGENT: Agent = Agent {
             reads_as: ID,
             location: CACHE,
         }]),
-        windows: Support::Unsupported("Gemini for Mac"),
+        windows: Support::Unverified(&[Source {
+            reads_as: ID,
+            location: WINDOWS_CACHE,
+        }]),
         linux: Support::Unsupported("Gemini for Mac"),
     },
     discovery: &DISCOVERY,
@@ -145,6 +151,83 @@ pub fn read(db: &Connection, path: &Path, cursor: &Value) -> rusqlite::Result<Pa
         cursor: None,
         watermark: Some(json!({"seen":seen})),
     })
+}
+
+/// Reads the JSON session snapshot written by the Windows UIA probe.
+pub fn read_uia_snapshot(path: &Path, cursor: &Value) -> rusqlite::Result<Page> {
+    let text = std::fs::read_to_string(path).map_err(|_| rusqlite::Error::InvalidQuery)?;
+    let doc: Value = serde_json::from_str(&text).map_err(|_| rusqlite::Error::InvalidQuery)?;
+    let rows = doc["sessions"].as_array().ok_or(rusqlite::Error::InvalidQuery)?;
+    let mut records = Vec::new();
+    let mut seen = Map::new();
+    for item in rows {
+        let Some(raw) = item["id"].as_str() else {
+            continue;
+        };
+        if !valid_id(raw) {
+            continue;
+        }
+        let at = item["at"].as_i64().unwrap_or(0);
+        if at <= 0 {
+            continue;
+        }
+        let title = item["title"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned);
+        let stamp = json!([at, title]);
+        let changed = cursor["seen"].get(raw) != Some(&stamp);
+        seen.insert(raw.to_string(), stamp);
+        if !changed {
+            continue;
+        }
+        records.push(Record {
+            id: format!("gemini:{raw}"),
+            title,
+            title_fallback: Some(format!("Gemini Chat · {}", &raw[10..])),
+            at,
+            updated: Some(at),
+            key: "header".into(),
+            model: "Gemini Desktop".into(),
+            cwd: None,
+            parent: None,
+            there: None,
+            duration_ms: None,
+            usage: Usage::default(),
+        });
+    }
+    Ok(Page {
+        records,
+        cursor: None,
+        watermark: Some(json!({"seen": seen})),
+    })
+}
+
+#[test]
+fn windows_uia_snapshot_roundtrip() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(WINDOWS_UIA_CACHE_FILE);
+    std::fs::write(
+        &file,
+        serde_json::to_string(&json!({
+            "updated_at_ms": 1766640000000i64,
+            "active_id": "c_cd564e4fa6cd6143",
+            "running": false,
+            "sessions": [
+                {"id": "c_cd564e4fa6cd6143", "title": "Windows Gemini UIA", "at": 1766640000000i64},
+                {"id": "invalid_id", "title": "Ignored", "at": 1766639000000i64}
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let page = read_uia_snapshot(&file, &Value::Null).unwrap();
+    assert_eq!(page.records.len(), 1);
+    assert_eq!(page.records[0].id, "gemini:c_cd564e4fa6cd6143");
+    assert_eq!(page.records[0].title.as_deref(), Some("Windows Gemini UIA"));
+    let again = read_uia_snapshot(&file, &page.watermark.unwrap()).unwrap();
+    assert!(again.records.is_empty());
 }
 
 #[test]

@@ -178,6 +178,12 @@ impl NativePlatform {
     /// The core resolves a known session and validates source membership before this call.
     pub fn navigate_session(&self, target: &serde_json::Value) -> Result<bool, String> {
         if target["kind"] == "gemini-conversation" {
+            if target["id"]
+                .as_str()
+                .is_some_and(os::gemini::open_conversation)
+            {
+                return Ok(true);
+            }
             return Ok(navigation::session_url(target)
                 .is_some_and(|url| os::open_url_in_app(agent_hud_agents::gemini::BUNDLE, &url)));
         }

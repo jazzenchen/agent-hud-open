@@ -84,6 +84,9 @@ pub(crate) mod gemini {
         }
     }
 
+    pub(crate) fn open_conversation(_: &str) -> bool {
+        false
+    }
     pub(crate) fn usage(_: bool) -> Result<serde_json::Value, String> {
         Err("Gemini Desktop usage is available only on macOS".into())
     }

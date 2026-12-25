@@ -50,7 +50,9 @@ pub(crate) fn accepts(path: &Path, source: &str) -> bool {
         }
         "zcode" => name == "db.sqlite",
         "devin" | "goose" => name == "sessions.db",
-        "gemini" => name == "ChatInfo2.store",
+        "gemini" => {
+            name == "ChatInfo2.store" || name == agent_hud_agents::gemini::WINDOWS_UIA_CACHE_FILE
+        }
         "alma" => name == "chat_threads.db",
         _ if opencode(source).is_some_and(|store| name == store.database) => true,
         // Cursor's session headers, and the turn log its `stop` hook keeps.
@@ -70,7 +72,11 @@ pub(crate) fn is_sqlite(path: &Path, source: &str) -> bool {
         || source == "droid"
         || opencode_legacy(path, source)
         || agent_hud_agents::hooks::turn_log::accepts(path)
-        || agent_hud_agents::cline::transcript::accepts(path, source))
+        || agent_hud_agents::cline::transcript::accepts(path, source)
+        || (source == "gemini"
+            && path
+                .file_name()
+                .is_some_and(|n| n == agent_hud_agents::gemini::WINDOWS_UIA_CACHE_FILE)))
 }
 
 pub(crate) fn reader_version(path: &Path, source: &str) -> u16 {
