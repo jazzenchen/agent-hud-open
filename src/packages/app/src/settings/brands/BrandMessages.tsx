@@ -7,12 +7,7 @@ import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
-import {
-  followAll,
-  forAll,
-  ownSwitch,
-  switchForAll,
-} from "../agents/features";
+import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Notice, Row, Section } from "../SettingsPrimitives";
