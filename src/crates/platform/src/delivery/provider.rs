@@ -15,6 +15,8 @@ pub enum Provider {
     ZCode,
     Qoder,
     Kimi,
+    #[serde(rename = "minimax-code")]
+    MiniMaxCode,
     /// Pi and OpenCode take a message through Agent HUD's observer in them
     /// (its mailbox), at once even while the session is idle.
     Pi,
@@ -34,6 +36,7 @@ impl Provider {
             Self::ZCode => "zcode",
             Self::Qoder => "qoder",
             Self::Kimi => "kimi",
+            Self::MiniMaxCode => "minimax-code",
             Self::Pi => "pi",
             Self::OpenCode => "opencode",
         }
@@ -56,13 +59,14 @@ impl Provider {
             "zcode" => Some(Self::ZCode),
             "qoder" | "qoder-cn" | "qoder-work" => Some(Self::Qoder),
             "kimi" => Some(Self::Kimi),
+            "minimax-code" => Some(Self::MiniMaxCode),
             "pi" => Some(Self::Pi),
             "opencode" => Some(Self::OpenCode),
             _ => None,
         }
     }
     /// Every client, in the order clients are offered.
-    pub const ALL: [Provider; 13] = [
+    pub const ALL: [Provider; 14] = [
         Self::Claude,
         Self::Codex,
         Self::Antigravity,
@@ -73,6 +77,7 @@ impl Provider {
         Self::ZCode,
         Self::Qoder,
         Self::Kimi,
+        Self::MiniMaxCode,
         Self::Pi,
         Self::OpenCode,
         Self::Gemini,
@@ -341,9 +346,10 @@ mod tests {
             ZCode => 7,
             Qoder => 8,
             Kimi => 9,
-            Pi => 10,
-            OpenCode => 11,
-            Gemini => 12,
+            MiniMaxCode => 10,
+            Pi => 11,
+            OpenCode => 12,
+            Gemini => 13,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);
@@ -385,7 +391,7 @@ mod tests {
             with(|p| p.abilities().model_per_message),
             [Claude, Antigravity, DeepSeek]
         );
-        assert_eq!(with(Provider::over_acp), [Kimi]);
+        assert_eq!(with(Provider::over_acp), [Kimi, MiniMaxCode]);
         let mut agents = vec![Claude, Codex, Antigravity, DeepSeek, Kimi];
         let mut started = agents.clone();
         started.extend([Pi, OpenCode]);
@@ -423,6 +429,7 @@ mod tests {
             Cursor | Trae | WorkBuddy | ZCode | Qoder | Kimi => {
                 (Takes::StopHook, false, false, Starts::Nobody)
             }
+            MiniMaxCode => (Takes::App, false, false, Starts::Nobody),
             Pi | OpenCode => (Takes::Observer, false, false, Starts::Person),
         };
         for provider in Provider::ALL {
@@ -435,7 +442,7 @@ mod tests {
                 }
                 assert_eq!(is, (takes, steer, model, starts), "{provider:?} {client:?}");
                 let idle = match (provider, client) {
-                    (Kimi, Cli) => Idle::Acp,
+                    (Kimi, Cli) | (MiniMaxCode, _) => Idle::Acp,
                     (Qoder, Cli) => Idle::Rewake,
                     _ if takes == Takes::StopHook => Idle::Nothing,
                     _ => Idle::Same,

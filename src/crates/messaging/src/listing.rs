@@ -176,6 +176,18 @@ impl Messaging {
         }
         match client {
             "gemini" => (json!(self.clients.takes_words(Provider::Gemini,id)), "Gemini Desktop Chat · macOS Accessibility".into()),
+            "minimax-code" => {
+                use agent_hud_core::l10n::tr_in;
+                if !self.clients.wakes_over_acp(Provider::MiniMaxCode) {
+                    return (json!(false), tr_in(language, "MiniMax Code ACP is not available."));
+                }
+                if wake::idle_folder(rows.0).is_none()
+                    || self.clients.acp_running(Provider::MiniMaxCode, id)
+                {
+                    return (json!(false), tr_in(language, "Wait until the MiniMax Code session is idle."));
+                }
+                (json!(true), tr_in(language, "Send to this existing MiniMax Code session."))
+            }
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),
             // The person's own message takes it over first.

@@ -294,3 +294,24 @@ Experimental: its switches sit on Settings → Experimental (`src/packages/app/s
 With Open alone, the host builds its own senders from the app's data folder: receipts in `local-client-receipts/` (starts in `local-client-receipts/starts/`), the Claude Code plugin's channel folder, the Harness plugin's `deepseek-channel/`, and `StartConfig::find` for the clients. It follows started Claude jobs into the desktop app itself, at the start and at each 5-second look.
 
 A product build may hand over its own senders with `ProductExtension::delivery() -> Option<Delivery>`: its `LocalClients`, its `StartConfig`, where start receipts and the journal go, a `follow` for started Claude jobs, and optionally a store of conversation turns (`agent_hud_messaging::Turns`). Agent messages then share one sender owner with the product's own senders, so each session's messages keep their order. A store is read before transcript pages for Claude Code, Codex and Antigravity; Harness is always read from pages.
+
+### MiniMax Code: continue a local session on Windows
+
+Install MiniMax Code's own CLI (mcode 0.8.5 or later) and use the same
+profile and data directory as the desktop app. Agent HUD does not install
+the CLI. If it is not on PATH, set its path in Settings → Agents → MiniMax
+Code. If the server needs a sign-in, run the CLI's own `mcode acp login`.
+
+Under Statistics → Sessions, open an idle MiniMax Code session and use
+Message a session. Agent HUD asks MiniMax Code's official ACP server to
+load the exact session in its original workspace. It sends only text you
+submit from this window. It does not start a session, accept agent or
+remote sends, or retry a busy or uncertain submission. The reply remains
+in the same conversation in MiniMax Code.
+
+This is a deliberate Windows addition beyond the Swift reference. The
+composer is on the session page because the source build's clipboard
+bubble has no Windows adapter. The usage reader indexes token counts and
+session metadata, not credentials or message bodies.
+
+See [MiniMax Code's documented ACP interface](https://github.com/MiniMax-AI/minimax-code#programmatic-surfaces-cli-sdks-and-acp).

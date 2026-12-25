@@ -28,7 +28,7 @@ Deliberate differences:
 - Next keeps its own settings and database, reads legacy preferences once and never writes Open's database. The one-time import of quota history reads `usage-ledger.sqlite` from the Application Support folder named by the `AgentHUDDataDirectory` key in the Info.plist of the installed `Agent HUD.app` (in `/Applications` or `~/Applications`); with no such key it reads Agent HUD Open's folder. An in-place update replaces that bundle with the app built on Next, so a product that updates an earlier app in place must declare the same key, or the import misses the earlier app's ledger.
 - Demo mode only through `--demo`.
 - The LAN token-usage and session service, which Open does not have.
-- The Windows and Linux adapters.
+- The Windows and Linux adapters. Windows can also [send manual text to an existing MiniMax Code session](../agent-messages.md#minimax-code-continue-a-local-session-on-windows) through its own ACP server from the Sessions page.
 - Decided 2026-10-20:
   - during the preview, client hooks default off and install only with a delegated fixed executable, so a preview build never rewrites existing client hooks;
   - the Settings window opens at launch with a Dock icon (since 2026-10-21 the HUD shows from the first run, as in Open; hiding it stays an extra choice);

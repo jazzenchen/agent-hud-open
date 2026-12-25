@@ -80,7 +80,11 @@ impl LocalClients {
             chosen,
         };
         let ask = Ask {
-            what: &[Can::TurnEnd],
+            what: if provider == Provider::MiniMaxCode {
+                &[Can::Idle]
+            } else {
+                &[Can::TurnEnd]
+            },
             engine,
             ours: self.to_server(provider, session_id),
         };

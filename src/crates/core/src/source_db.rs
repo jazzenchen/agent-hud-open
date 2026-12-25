@@ -49,6 +49,7 @@ pub(crate) fn accepts(path: &Path, source: &str) -> bool {
             path.extension().is_some_and(|e| e == "db") && name != "conversation_summaries.db"
         }
         "zcode" => name == "db.sqlite",
+        "minimax-code" => name == "runtime-state.sqlite",
         "devin" | "goose" => name == "sessions.db",
         "gemini" => name == "ChatInfo2.store",
         "alma" => name == "chat_threads.db",
