@@ -44,15 +44,15 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
-    <item>
-      <title>0.7.20</title>
-      <pubDate>Fri, 25 Dec 2026 10:57:10 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.20</link>
-      <sparkle:version>537</sparkle:version>
-      <sparkle:shortVersionString>0.7.20</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.20
+        <item>
+            <title>0.7.21</title>
+            <pubDate>Sat, 26 Dec 2026 01:48:58 +0800</pubDate>
+            <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.21</link>
+            <sparkle:version>538</sparkle:version>
+            <sparkle:shortVersionString>0.7.21</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"># Agent HUD 0.7.21
 
 ## Compatibility
 
@@ -64,13 +64,15 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-- Fix the Settings window layout on Windows where window caption buttons shifted left and the setup tour squeezed the content column.
-- Keep Statistics window glass and transparency intact when no background picture is chosen, and blend the picture cleanly when glass is on.
-- Make Settings toggles, segments, colour-blind mode and setup tour steps respond immediately without waiting on background collection.
+- Add Russian localization across Agent HUD and the browser extension, add localized READMEs for all 11 supported languages, and fix an out-of-bounds lookup in the extra localization catalog.
+- Price plans on the Usage page by the plan value rules: mark partial ranges with `≥`, leave out relay and coding-plan calls, and credit cross-client usage such as Grok CLI under SuperGrok.
+- Add an `autoReleaseMinutes` setting for idle takeover hand-back, Workbench settings, a quiet session ownership indicator, and workspace timeline updates.
+- Let dropped account engines exit cleanly on EOF before killing them, preventing leftover `.claude.json.tmp.*` files on macOS.
+- Move license validation and support links from Lemon Squeezy to Agent HUD's own license service.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.20/Agent-HUD-0.7.20-arm64.dmg" length="66039676" type="application/octet-stream" sparkle:edSignature="LRjxbXg3GFlcgZwN4KZBCXKtWRZ2kseF4WqREsr64Qa9reLcmO+13knY5cZM0ZFaeR11nV5ZU8Fn8h/XbIvuCQ==" />
-      <agenthudMacOnly>false</agenthudMacOnly>
-      <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
-    </item>
+            <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.21/Agent-HUD-0.7.21-arm64.dmg" length="66316945" type="application/octet-stream" sparkle:edSignature="Po8Z4C8j21kyi/O28I5EBX4p3iyDdTsDgx70m32IhGJoQlYSuKeLt9nwhDsMiUy3gaScdEpElKRcYCrdHMQmBQ==" />
+            <agenthudMacOnly>false</agenthudMacOnly>
+            <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
+        </item>
   </channel>
 </rss>
