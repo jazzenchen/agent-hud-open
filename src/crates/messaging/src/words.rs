@@ -40,6 +40,7 @@ fn client(client: &str) -> &'static str {
         "pi" => "Pi",
         "opencode" => "OpenCode",
         "grok-bot" => "Grok Bot",
+        "external-coordinator" => "External coordinator",
         _ => "Codex",
     }
 }
@@ -96,7 +97,21 @@ pub fn compose(
     // a title is often the opening of the sender's own prompt, and a
     // recipient that read it in this line took it for an instruction to
     // itself (Windows test, 2026-12-06; owner, 2026-12-06).
-    let title = "";
+    let title = if from.client == "external-coordinator" {
+        from.title
+            .as_deref()
+            .filter(|name| {
+                !name.is_empty()
+                    && name.len() <= 32
+                    && name
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'_' | b'-'))
+            })
+            .map(|name| format!(" ({name})"))
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
     let tool = reply_tool(language, to_client);
     let sender = client(&from.client);
     let label = match reply_to {

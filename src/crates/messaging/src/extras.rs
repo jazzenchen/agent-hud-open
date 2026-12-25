@@ -269,9 +269,23 @@ pub(crate) fn party_any(snapshot: &Value, extras: &[Value], client: &str, id: &s
     Party {
         client: client.into(),
         session_id: id.into(),
-        title: find_in_any(snapshot, extras, client, id)
-            .and_then(|session| session["title"].as_str())
-            .map(str::to_owned),
+        title: if client == "external-coordinator" {
+            id.strip_prefix("external-coordinator:")
+                .and_then(|rest| rest.rsplit_once(':'))
+                .map(|(name, _)| name)
+                .filter(|name| {
+                    !name.is_empty()
+                        && name.len() <= 32
+                        && name
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'_' | b'-'))
+                })
+                .map(str::to_owned)
+        } else {
+            find_in_any(snapshot, extras, client, id)
+                .and_then(|session| session["title"].as_str())
+                .map(str::to_owned)
+        },
     }
 }
 

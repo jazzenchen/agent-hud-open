@@ -99,6 +99,13 @@ impl Messaging {
         };
         let to = target["id"].as_str().unwrap_or_default();
         let client = target["source"].as_str().unwrap_or_default();
+        if caller.client == "external-coordinator" &&
+            (arguments["expected_source"].as_str() != Some(client)
+                || target["archived"] == true || steer || reply_to.is_some())
+        {
+            return Err("External coordinator target or delivery is not authorized".into());
+        }
+
         // A message still being handed into this session goes in first.
         if self.delivering_to(client, to) {
             return Ok(Prepared::Wait);
@@ -209,11 +216,14 @@ impl Messaging {
         let id = message_id();
         // A message the agent left queued that Agent HUD steers itself
         // (`steers_itself`), and queues after all should that turn end first.
-        let itself = !steer && self.steers_itself(client, to, target, replied.as_ref(), language);
+        let external = caller.client == "external-coordinator";
+        let itself = !external
+            && !steer
+            && self.steers_itself(client, to, target, replied.as_ref(), language);
         let steer = steer || itself;
         // Another agent's words never read as the user's in the middle of a
         // turn: a steer carries Agent HUD's label even under "Send as me".
-        let (form, ask) = self.shape(arguments, steer);
+        let (form, ask) = self.shape(arguments, steer || external);
         // A steer the agent chose itself ends with its own last line, which
         // asks for no reply, in place of the reply line.
         let own_steer = steer && self.preferences.steering == Steering::OnOwn;

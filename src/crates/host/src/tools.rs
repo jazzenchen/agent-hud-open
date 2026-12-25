@@ -19,7 +19,11 @@ use std::{
 use tauri::Manager;
 
 mod caller;
+mod coordinator_grant;
+mod coordinator_owner;
 use caller::with_caller;
+use coordinator_grant::CLIENT as COORDINATOR_CLIENT;
+pub(crate) use coordinator_owner::{coordinator_owner, CoordinatorGrants};
 enum ChannelState {
     Disabled,
     Listening(Server),
@@ -165,6 +169,25 @@ fn handle(
     if !active.load(Ordering::Acquire) {
         return Err("Local tools are disabled".into());
     }
+    if method == "coordinator_call" {
+        let snapshot = published.as_deref().ok_or("Application data is loading")?;
+        let grants = app.state::<CoordinatorGrants>();
+        let operation = grants
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .ok_or("No owner-approved coordinator grant")?
+            .authorize(&params, snapshot, std::time::Instant::now())?;
+        if params["name"] == "list_sessions" {
+            return Ok(operation);
+        }
+        return owners
+            .messages
+            .get()
+            .ok_or("Application data is loading")?
+            .call(&operation, &|_| false);
+    }
     if HOST_METHODS.contains(&method) {
         if method == "host_tools" {
             return Ok(AgentMessages::tools(
@@ -200,6 +223,17 @@ fn handle(
         } else {
             params
         };
+        // The external identity is issued only on the authenticated route.
+        if params["caller"]["client"] == COORDINATOR_CLIENT
+            || params["caller"]["sessionId"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("external-coordinator:"))
+            || params["call"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("external-coordinator:"))
+        {
+            return Err("External coordinators require an owner-approved grant".into());
+        }
         if SessionActions::answers(&params) {
             // It waits for the person, and takes none of the messages' lock.
             let on = published
