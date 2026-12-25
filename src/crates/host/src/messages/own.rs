@@ -19,6 +19,7 @@ pub(super) fn own_delivery(
     app: &tauri::AppHandle,
     data: PathBuf,
     requests: agent_hud_runtime::Requests,
+    conversations: Option<Arc<dyn agent_hud_messaging::Turns>>,
 ) -> Result<(Delivery, Option<Arc<Own>>), String> {
     let home = agent_hud_runtime::home_directory()?;
     let config = StartConfig::find(&home);
@@ -72,7 +73,7 @@ pub(super) fn own_delivery(
                 .unwrap_or_else(PoisonError::into_inner)
                 .follow(&follower.starts, &receipt, waiting);
         }),
-        conversations: None,
+        conversations,
         exchanges: None,
     };
     Ok((delivery, Some(own)))

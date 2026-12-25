@@ -164,7 +164,10 @@ impl Messaging {
             .and_then(|p| p.call.as_deref())
             .filter(|call| self.clients.bound_reply(client, to, call));
         // A Task reply must never become an ordinary send after expiry.
-        if client == "gemini" && replied.is_some() && origin.is_none() {
+        if client == "gemini"
+            && replied.as_ref().is_some_and(|p| p.call.is_some())
+            && origin.is_none()
+        {
             return Ok(refused_as(
                 reason::UNREACHABLE,
                 "Gemini Task binding unavailable. Nothing sent.",
