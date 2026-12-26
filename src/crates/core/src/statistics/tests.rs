@@ -137,6 +137,7 @@ fn a_range_counts_its_sessions_compares_with_the_stretch_before_and_prices_each_
         storage: None,
         revision: 0,
         regions: pricing::PriceRegions::default(),
+        custom_plan_providers: BTreeSet::new(),
     };
     let report = build(
         &query,
@@ -360,6 +361,7 @@ fn a_plans_use_follows_the_plan_values_rules() {
         storage: None,
         revision: 0,
         regions: pricing::PriceRegions::default(),
+        custom_plan_providers: BTreeSet::new(),
     };
     let ask = |extra: Value| {
         let mut params = json!({"from": iso(from), "to": iso(to), "timeZone": "UTC"});

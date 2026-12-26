@@ -60,7 +60,8 @@ export function PlanValueSection({
   const accounts = (query.data?.accounts ?? []).filter((account) =>
     agentShown(account.provider, layout, focusVendor),
   );
-  const usd = (amount: number) => listPrice(amount, "USD", language);
+  const priceText = (amount: number, currency: string) =>
+    listPrice(amount, currency, language);
   return (
     <section
       className="hud-source-plan-value"
@@ -130,11 +131,22 @@ export function PlanValueSection({
                 color: colors.secondary,
               }}
             >
-              {account.plan
-                ? t("{{price}}/mo", { price: usd(account.plan.monthlyUSD) })
-                : account.free
+              {account.monthlyPrice
+                ? account.monthlyPrice.amount === 0
                   ? t("Free")
-                  : t("No monthly list price")}
+                  : t("{{price}}/mo", {
+                      price: priceText(
+                        account.monthlyPrice.amount,
+                        account.monthlyPrice.currency,
+                      ),
+                    })
+                : account.plan
+                  ? t("{{price}}/mo", {
+                      price: priceText(account.plan.monthlyUSD, "USD"),
+                    })
+                  : account.free
+                    ? t("Free")
+                    : t("No monthly list price")}
               {" · "}
               {worth
                 ? t("API value {{worth}}", { worth })

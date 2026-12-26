@@ -1,3 +1,4 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import { listCost, listPrice, moneyShort } from "@agent-hud/ui/format";
 import type {
@@ -72,6 +73,26 @@ export function PlanList({
           range: range?.words ?? t("in the last {{days}} days", { days: 30 }),
         },
       )}
+      actions={
+        isTauri() ? (
+          <button
+            type="button"
+            onClick={() => void invoke("hud_show_main", { page: "prices" })}
+            style={{
+              background: "none",
+              border: "none",
+              padding: 0,
+              font: "inherit",
+              fontSize: 11,
+              color: theme.secondary,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {t("Edit price")}
+          </button>
+        ) : undefined
+      }
     >
       {data && !accounts.length && !balances.length && (
         <span style={{ fontSize: 12, color: theme.secondary }}>
@@ -96,26 +117,53 @@ export function PlanList({
           const use = range?.use.find(
             (entry) => entry.provider === account.provider,
           );
+          const effective = account.monthlyPrice
+            ? account.monthlyPrice
+            : account.plan
+              ? {
+                  currency: "USD" as const,
+                  amount: account.plan.monthlyUSD,
+                  origin: "catalog" as const,
+                }
+              : null;
+          const currency = effective?.currency ?? "USD";
+          const useInCurrency = !use
+            ? undefined
+            : use.tokens === 0
+              ? 0
+              : use.amounts && currency in use.amounts
+                ? use.amounts[currency]
+                : currency === "USD" &&
+                    !(use.amounts && Object.keys(use.amounts).length > 0)
+                  ? use.usd
+                  : undefined;
           // An agent with one plan is valued over the page's range, its
           // price for as many days; otherwise over the plan's last 30 days.
           const own =
             range &&
-            account.plan &&
+            effective &&
+            effective.amount > 0 &&
+            useInCurrency !== undefined &&
             accounts.filter((other) => other.provider === account.provider)
               .length === 1
-              ? (use?.usd ?? 0)
+              ? useInCurrency
               : null;
           const partial =
             own !== null
-              ? Boolean(use?.tokens && use.partial)
+              ? Boolean(
+                  use?.tokens &&
+                  (use.partialByCurrency && currency in use.partialByCurrency
+                    ? use.partialByCurrency[currency]
+                    : use.partial),
+                )
               : account.partial;
           const ratio =
-            own !== null && account.plan
-              ? own / ((account.plan.monthlyUSD * range!.days) / 30)
+            own !== null && effective && effective.amount > 0
+              ? own / ((effective.amount * range!.days) / 30)
               : account.ratio;
           const worth =
             own !== null
-              ? `${moneyShort(own, "USD", language)} ${range!.words}`
+              ? `${moneyShort(own, currency, language)} ${range!.words}`
               : account.value
                 ? listCost(account.value.amounts, language) || "—"
                 : null;
@@ -160,14 +208,16 @@ export function PlanList({
                   overflowWrap: "anywhere",
                 }}
               >
-                {account.plan
-                  ? t("{{price}}/mo", {
-                      price: listPrice(
-                        account.plan.monthlyUSD,
-                        "USD",
-                        language,
-                      ),
-                    })
+                {effective
+                  ? effective.amount === 0
+                    ? t("Free")
+                    : t("{{price}}/mo", {
+                        price: listPrice(
+                          effective.amount,
+                          effective.currency,
+                          language,
+                        ),
+                      })
                   : account.free
                     ? t("Free")
                     : t("No monthly list price")}
