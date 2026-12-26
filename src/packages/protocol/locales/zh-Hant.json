@@ -2080,5 +2080,7 @@
   "Monthly price": "月費價格",
   "0 is free; used for plan value and return ratios.": "0 表示免費；用於計算訂閱價值與回報倍數。",
   "Subscriptions": "訂閱方案",
-  "Monthly subscription prices used for plan value and return ratios.": "用於計算各訂閱端價值與回報倍數的自訂月費。"
+  "Monthly subscription prices used for plan value and return ratios.": "用於計算各訂閱端價值與回報倍數的自訂月費。",
+  "Start silently": "靜默啟動",
+  "Keep Settings closed at launch and run in the background.": "啟動時不開啟設定視窗，直接在背景與系統匣執行。"
 }

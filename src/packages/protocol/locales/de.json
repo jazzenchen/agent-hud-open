@@ -2123,5 +2123,7 @@
   "Monthly price": "Monatspreis",
   "0 is free; used for plan value and return ratios.": "0 ist kostenlos; wird für Planwert und Renditeverhältnis verwendet.",
   "Subscriptions": "Abonnements",
-  "Monthly subscription prices used for plan value and return ratios.": "Monatliche Abopreise für Planwert und Renditeverhältnis."
+  "Monthly subscription prices used for plan value and return ratios.": "Monatliche Abopreise für Planwert und Renditeverhältnis.",
+  "Start silently": "Im Hintergrund starten",
+  "Keep Settings closed at launch and run in the background.": "Einstellungen beim Start geschlossen lassen und im Hintergrund ausführen."
 }

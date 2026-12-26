@@ -9,23 +9,48 @@ mod preference;
 
 pub(crate) struct Appearance(Mutex<Preference>);
 
+fn saved_settings(demo: bool) -> Option<Value> {
+    (!demo)
+        .then(agent_hud_runtime::local_tools_directory)
+        .transpose()
+        .ok()
+        .flatten()
+        .and_then(|directory| std::fs::read(directory.join("settings.json")).ok())
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+}
+
 impl Appearance {
     pub(crate) fn load(demo: bool) -> Self {
         // No Runtime or provider reads: only the same saved preference Core
         // will load. A missing/invalid file has Core's System default.
-        let saved = (!demo)
-            .then(agent_hud_runtime::local_tools_directory)
-            .transpose()
-            .ok()
-            .flatten()
-            .and_then(|directory| std::fs::read(directory.join("settings.json")).ok())
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+        let saved = saved_settings(demo);
         Self(Mutex::new(Preference::parse(
             saved
                 .as_ref()
                 .and_then(|value| value["settings"]["appearance"].as_str()),
         )))
     }
+}
+
+/// Whether `--silent` or `--background` was passed on the command line.
+pub(crate) fn has_silent_flag(arguments: &[String]) -> bool {
+    arguments
+        .iter()
+        .skip(1)
+        .any(|arg| matches!(arg.as_str(), "--silent" | "--background"))
+}
+
+/// Whether the persisted `silentStart` setting is enabled.
+pub(crate) fn saved_silent_start(demo: bool) -> bool {
+    saved_settings(demo)
+        .and_then(|value| value["settings"]["silentStart"].as_bool())
+        .unwrap_or(false)
+}
+
+/// Whether the Settings window should stay closed at launch (tray and HUD
+/// still start normally). Demo sessions always open their initial window.
+pub(crate) fn silent_start(demo: bool, arguments: &[String]) -> bool {
+    !demo && (has_silent_flag(arguments) || saved_silent_start(demo))
 }
 
 fn preference(app: &tauri::AppHandle) -> Preference {

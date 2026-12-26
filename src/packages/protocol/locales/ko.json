@@ -2080,5 +2080,7 @@
   "Monthly price": "월 요금",
   "0 is free; used for plan value and return ratios.": "0은 무료이며, 요금제 가치와 효율 배수 계산에 사용됩니다.",
   "Subscriptions": "구독",
-  "Monthly subscription prices used for plan value and return ratios.": "요금제 가치와 효율 배수 계산에 사용되는 월 구독 요금입니다."
+  "Monthly subscription prices used for plan value and return ratios.": "요금제 가치와 효율 배수 계산에 사용되는 월 구독 요금입니다.",
+  "Start silently": "조용히 시작",
+  "Keep Settings closed at launch and run in the background.": "시작 시 설정 창을 열지 않고 백그라운드에서 실행합니다."
 }

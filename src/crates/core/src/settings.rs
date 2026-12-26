@@ -8,6 +8,11 @@ impl crate::AgentHudCore {
         self.settings["launchAtLogin"] == true
     }
 
+    /// Whether the Settings window should stay closed on launch.
+    pub fn silent_start_enabled(&self) -> bool {
+        self.settings["silentStart"] == true
+    }
+
     pub fn gemini_window_enabled(&self) -> bool {
         agent_hud_agents::gemini::window_access(&self.settings) && self.agent_on("gemini")
     }
@@ -174,6 +179,7 @@ impl crate::AgentHudCore {
             | "takeOver"
             | "clientHooks"
             | "launchAtLogin"
+            | "silentStart"
             | "hudVisible"
                 if value.is_boolean() => {}
             // Which agents' messages ask for a reply.
@@ -608,6 +614,21 @@ mod tests {
         }
         core.apply_setting("colorblindMode", &json!("off")).unwrap();
         assert_eq!(core.settings["colorblindMode"], "off");
+    }
+
+    #[test]
+    fn silent_start_defaults_to_false_and_persists_boolean_values() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert!(!core.silent_start_enabled());
+        assert!(core.apply_setting("silentStart", &json!("true")).is_err());
+        core.apply_setting("silentStart", &json!(true)).unwrap();
+        let mut reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert!(reopened.silent_start_enabled());
+        reopened
+            .apply_setting("silentStart", &json!(false))
+            .unwrap();
+        assert!(!reopened.silent_start_enabled());
     }
 
     #[test]

@@ -2216,5 +2216,7 @@
   "Monthly price": "Цена в месяц",
   "0 is free; used for plan value and return ratios.": "0 — бесплатно; используется для расчёта ценности и окупаемости подписки.",
   "Subscriptions": "Подписки",
-  "Monthly subscription prices used for plan value and return ratios.": "Ежемесячные цены подписок для расчёта ценности и окупаемости."
+  "Monthly subscription prices used for plan value and return ratios.": "Ежемесячные цены подписок для расчёта ценности и окупаемости.",
+  "Start silently": "Тихий запуск",
+  "Keep Settings closed at launch and run in the background.": "Не открывать окно настроек при запуске и работать в фоне."
 }

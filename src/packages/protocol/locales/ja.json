@@ -2080,5 +2080,7 @@
   "Monthly price": "月額料金",
   "0 is free; used for plan value and return ratios.": "0 は無料です。プラン価値と回収倍率の計算に使用されます。",
   "Subscriptions": "サブスクリプション",
-  "Monthly subscription prices used for plan value and return ratios.": "プラン価値と回収倍率の計算に使う月額料金です。"
+  "Monthly subscription prices used for plan value and return ratios.": "プラン価値と回収倍率の計算に使う月額料金です。",
+  "Start silently": "サイレント起動",
+  "Keep Settings closed at launch and run in the background.": "起動時に設定ウィンドウを開かず、バックグラウンドで実行します。"
 }

@@ -44,7 +44,7 @@ pub(super) fn status(identifier: &str) -> Result<Value, String> {
         json!({"platform":"linux","launchAtLogin":{"supported":path.is_ok(),"enabled":enabled,"status":if enabled {"enabled"} else {"disabled"},"notice":"Uses the desktop's XDG autostart directory; runtime validation is pending."}}),
     )
 }
-pub(super) fn set_login(identifier: &str, value: bool) -> Result<(), String> {
+pub(super) fn set_login(identifier: &str, value: bool, silent: bool) -> Result<(), String> {
     let path = path(identifier)?;
     if let Ok(existing) = fs::read_to_string(&path) {
         if !existing.starts_with(MARKER) {
@@ -76,7 +76,8 @@ pub(super) fn set_login(identifier: &str, value: bool) -> Result<(), String> {
         .replace('%', "%%");
     fs::create_dir_all(path.parent().unwrap())
         .map_err(|_| "The autostart directory is unavailable")?;
-    let content=format!("{MARKER}[Desktop Entry]\nType=Application\nName=Agent HUD\nExec=\"{escaped}\"\nTerminal=false\nX-GNOME-Autostart-enabled=true\n");
+    let args = if silent { " --silent" } else { "" };
+    let content=format!("{MARKER}[Desktop Entry]\nType=Application\nName=Agent HUD\nExec=\"{escaped}\"{args}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n");
     let temporary = path.with_extension(format!("{}.tmp", std::process::id()));
     fs::write(&temporary, content).map_err(|_| "The autostart entry could not be written")?;
     fs::rename(&temporary, &path).map_err(|_| "The autostart entry could not be committed".into())

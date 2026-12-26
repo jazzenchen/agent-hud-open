@@ -229,6 +229,8 @@ export interface AppSettings {
   localKinds?: Record<string, "model" | "gateway">;
   approvalWaitMinutes?: ApprovalWaitMinutes;
   launchAtLogin: boolean;
+  /** Keep Settings closed at launch and start directly in the background/tray. */
+  silentStart?: boolean;
   animations: boolean;
   hudVisible: boolean;
   showMenuBarIcon?: boolean;

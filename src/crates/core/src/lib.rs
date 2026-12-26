@@ -199,6 +199,7 @@ impl AgentHudCore {
         settings["takeOverOn"] = json!([]);
         settings["takeOverOff"] = json!([]);
         settings["customPlanPrices"] = json!({});
+        settings["silentStart"] = json!(false);
         settings[agent_hud_agents::gemini::WINDOW_ACCESS] = json!(false);
         settings[agent_hud_agents::grok::account::CONSENT] = json!(false);
         // The app's own look: no picture behind its windows until one is

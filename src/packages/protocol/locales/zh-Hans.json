@@ -2097,5 +2097,7 @@
   "Monthly price": "月费价格",
   "0 is free; used for plan value and return ratios.": "0 表示免费；用于计算订阅价值与回报倍数。",
   "Subscriptions": "订阅套餐",
-  "Monthly subscription prices used for plan value and return ratios.": "用于计算各订阅端价值与回报倍数的自定义月费。"
+  "Monthly subscription prices used for plan value and return ratios.": "用于计算各订阅端价值与回报倍数的自定义月费。",
+  "Start silently": "静默启动",
+  "Keep Settings closed at launch and run in the background.": "启动时不打开设置窗口，直接在后台和托盘运行。"
 }

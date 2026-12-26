@@ -2123,5 +2123,7 @@
   "Monthly price": "Aylık fiyat",
   "0 is free; used for plan value and return ratios.": "0 ücretsizdir; plan değeri ve getiri oranı hesabında kullanılır.",
   "Subscriptions": "Abonelikler",
-  "Monthly subscription prices used for plan value and return ratios.": "Plan değeri ve getiri oranları için kullanılan aylık abonelik fiyatları."
+  "Monthly subscription prices used for plan value and return ratios.": "Plan değeri ve getiri oranları için kullanılan aylık abonelik fiyatları.",
+  "Start silently": "Sessiz başlat",
+  "Keep Settings closed at launch and run in the background.": "Başlangıçta Ayarlar penceresini kapalı tut ve arka planda çalıştır."
 }
