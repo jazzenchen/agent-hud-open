@@ -179,7 +179,11 @@ pub struct AgentHudCore {
     conversation_calls: HashMap<PathBuf, std::collections::VecDeque<(String, bool)>>,
     workbuddy_metering: agent_hud_agents::buddy::transcript::WorkBuddyMeteringReading,
     /// Cached `plan_value` response keyed by `(statistics.revision, render.accounts, view.generation, hiddenModels)`.
-    plan_value_cache: Option<((u64, u64, u64, std::collections::BTreeSet<String>), i64, Value)>,
+    plan_value_cache: Option<(
+        (u64, u64, u64, std::collections::BTreeSet<String>),
+        i64,
+        Value,
+    )>,
     /// What each listed session's row shows of its breakdown (a key of its
     /// logs' read offsets, and the value), until its logs move.
     session_rows: std::cell::RefCell<HashMap<PathBuf, (u64, Value)>>,

@@ -497,6 +497,7 @@ fn a_plan_that_sells_one_vendors_models_leaves_out_the_others() {
                 &[json!({"client":"Claude","provider":"GLM","product":"plan","region":"china"})],
                 &[],
             ),
+            custom_plan_providers: Default::default(),
         };
         let data = Data {
             revision: 0,

@@ -63,14 +63,16 @@ pub(crate) fn plan_key(provider: &str, reported: &str) -> Option<String> {
 }
 
 /// Whether `catalog`'s plans pay for the calls a client they cover made to
-/// `model`: not those through a route (what follows `#`: a relay or a coding
-/// plan), nor, for plans that sell one vendor's models, those to a model the
-/// price catalog lists under another vendor (Claude Code on DeepSeek's own
-/// API). A model the price catalog does not know counts.
+/// `model`: not those through a third-party route (what follows `#`, unless
+/// routed to the vendor's own subscription endpoint), nor, for plans that
+/// sell one vendor's models, those to a model the price catalog lists under
+/// another vendor (Claude Code on DeepSeek's own API). A model the price
+/// catalog does not know counts.
 pub(crate) fn pays_for(catalog: Option<&Catalog>, source: &str, model: &str) -> bool {
-    !model.contains('#')
+    pricing::counts_toward_plan(source, model)
         && catalog.and_then(|c| c.vendor).is_none_or(|vendor| {
-            pricing::model_for(&format!("{source}-model:{model}"))
+            let base = model.split('#').next().unwrap_or(model);
+            pricing::model_for(&format!("{source}-model:{base}"))
                 .is_none_or(|listed| listed.vendor == vendor)
         })
 }
@@ -320,7 +322,7 @@ impl AgentHudCore {
         let mut models_by_source: BTreeMap<String, Vec<(String, u64)>> = BTreeMap::new();
         if let Some(view) = self.meters.view.as_ref() {
             for ((source, model), tokens) in view.models_between(since, now) {
-                if tokens > 0 {
+                if tokens > 0 && pricing::counts_toward_plan(&source, &model) {
                     models_by_source
                         .entry(source)
                         .or_default()
@@ -375,10 +377,10 @@ impl AgentHudCore {
                         .map(|entries| (*source, entries))
                 })
                 .flat_map(|(source, entries)| {
-                    entries.iter().filter_map(move |(model, tokens)| {
-                        pays_for(catalog, source, model)
-                            .then(|| (model_id(source, model), *tokens))
-                    })
+                    entries
+                        .iter()
+                        .filter(move |(model, _)| pays_for(catalog, source, model))
+                        .map(move |(model, tokens)| (model_id(source, model), *tokens))
                 })
                 .fold(
                     BTreeMap::<String, u64>::new(),

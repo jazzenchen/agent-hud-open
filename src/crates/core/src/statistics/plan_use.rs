@@ -88,7 +88,7 @@ impl PlanUse {
         tokens: u64,
         cost: Option<&pricing::ModelCost>,
     ) {
-        if tokens == 0 {
+        if tokens == 0 || !pricing::counts_toward_plan(&bucket.source, &bucket.model) {
             return;
         }
         for plan in &mut self.0 {
