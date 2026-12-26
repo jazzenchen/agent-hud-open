@@ -367,9 +367,11 @@ fn transact(params: &Value, remote: Option<(Option<&str>, Accepted<'_>)>) -> Res
         }
         if !cur.running && cur.copy_buttons > before_copies && !cur.reply_lines.is_empty() {
             let reply = cur.reply_lines.join("\n");
-            let session_id = accepted_session
-                .clone()
-                .or_else(|| cur.conversation_id.as_deref().map(|cid| format!("gemini:{cid}")));
+            let session_id = accepted_session.clone().or_else(|| {
+                cur.conversation_id
+                    .as_deref()
+                    .map(|cid| format!("gemini:{cid}"))
+            });
             if let Some(session_id) = session_id.as_deref() {
                 if accepted_session.is_none() {
                     super::route::emit_turn_started(session_id, &turn, message, started_at_ms);

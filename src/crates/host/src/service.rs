@@ -146,9 +146,7 @@ impl Service {
         let sink = extension
             .as_ref()
             .and_then(|product| product.conversation_sink());
-        let local_gemini_turns = sink
-            .is_none()
-            .then(|| Arc::new(GeminiTurnStore::default()));
+        let local_gemini_turns = sink.is_none().then(|| Arc::new(GeminiTurnStore::default()));
         // Agent messages, over the product's senders when it has some.
         let messages = messages::AgentMessages::start(
             &app,

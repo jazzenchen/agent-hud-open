@@ -65,7 +65,9 @@ impl ConversationSink for GeminiTurnStore {
                         }
                     }
                 }
-                Fact::Item(item) if item.role == Role::Assistant && !item.text.trim().is_empty() => {
+                Fact::Item(item)
+                    if item.role == Role::Assistant && !item.text.trim().is_empty() =>
+                {
                     let idx = item
                         .turn
                         .as_deref()
