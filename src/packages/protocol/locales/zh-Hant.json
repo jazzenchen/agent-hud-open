@@ -2077,5 +2077,7 @@
   "Send this message to a new {{client}} session without the original conversation history?": "要將這則訊息傳送至新的 {{client}} 工作階段嗎？原對話內容不會帶入。",
   "Waiting for this session. Agent HUD will send the message once it is available.": "正在排隊，原工作階段恢復可用後將自動傳送。",
   "A new session could not be started. The original message is still here.": "無法開啟新工作階段，原訊息已保留。",
-  "Agent HUD does not drive Antigravity CLI here": "Agent HUD 目前無法連線至 Antigravity CLI。"
+  "Agent HUD does not drive Antigravity CLI here": "Agent HUD 目前無法連線至 Antigravity CLI。",
+  "Start silently": "靜默啟動",
+  "Keep Settings closed at launch and run in the background.": "啟動時不開啟設定視窗，直接在背景與系統匣執行。"
 }

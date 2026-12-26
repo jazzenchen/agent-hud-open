@@ -1,13 +1,17 @@
 use serde_json::{json, Value};
 use windows_registry::{Key, CURRENT_USER};
 const KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-fn expected() -> Result<String, String> {
+fn expected(silent: bool) -> Result<String, String> {
     let p = std::env::current_exe().map_err(|_| "The installed executable is unavailable")?;
     let p = p.to_str().ok_or("The executable path is invalid")?;
     if p.contains(['\0', '\n', '\r', '"']) {
         return Err("The executable path cannot be registered".into());
     }
-    Ok(format!("\"{p}\""))
+    Ok(if silent {
+        format!("\"{p}\" --silent")
+    } else {
+        format!("\"{p}\"")
+    })
 }
 fn enabled(identifier: &str) -> bool {
     CURRENT_USER
@@ -16,19 +20,20 @@ fn enabled(identifier: &str) -> bool {
         .is_some_and(|key| entry_enabled(&key, identifier))
 }
 fn entry_enabled(key: &Key, identifier: &str) -> bool {
-    key.get_string(identifier)
-        .ok()
-        .is_some_and(|s| expected().is_ok_and(|current| current == s))
+    key.get_string(identifier).ok().is_some_and(|s| {
+        expected(false).is_ok_and(|plain| plain == s)
+            || expected(true).is_ok_and(|silent| silent == s)
+    })
 }
-pub(super) fn set_login(identifier: &str, enabled: bool) -> Result<(), String> {
+pub(super) fn set_login(identifier: &str, enabled: bool, silent: bool) -> Result<(), String> {
     let k = CURRENT_USER
         .create(KEY)
         .map_err(|_| "The current-user startup registry is unavailable")?;
-    set_entry(&k, identifier, enabled)
+    set_entry(&k, identifier, enabled, silent)
 }
-fn set_entry(key: &Key, identifier: &str, enabled: bool) -> Result<(), String> {
+fn set_entry(key: &Key, identifier: &str, enabled: bool, silent: bool) -> Result<(), String> {
     if enabled {
-        key.set_string(identifier, expected()?)
+        key.set_string(identifier, expected(silent)?)
             .map_err(|_| "The startup entry could not be registered".to_owned())
     } else {
         if key.get_string(identifier).is_ok() {
@@ -114,11 +119,12 @@ mod tests {
         let key = CURRENT_USER.create(&fixture.0).unwrap();
         let public = "app.agenthud.windows";
         let product = "app.agenthud.test";
-        set_entry(&key, public, true).unwrap();
-        set_entry(&key, product, true).unwrap();
+        set_entry(&key, public, true, false).unwrap();
+        set_entry(&key, product, true, true).unwrap();
         assert!(entry_enabled(&key, public));
         assert!(entry_enabled(&key, product));
-        set_entry(&key, public, false).unwrap();
+        assert!(key.get_string(product).unwrap().ends_with(" --silent"));
+        set_entry(&key, public, false, false).unwrap();
         assert!(!entry_enabled(&key, public));
         assert!(entry_enabled(&key, product));
     }

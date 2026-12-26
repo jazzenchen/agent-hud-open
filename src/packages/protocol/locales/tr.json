@@ -2120,5 +2120,7 @@
   "Send this message to a new {{client}} session without the original conversation history?": "Bu mesaj önceki konuşma geçmişi olmadan yeni bir {{client}} oturumuna gönderilsin mi?",
   "Waiting for this session. Agent HUD will send the message once it is available.": "Oturum kullanılabilir olduğunda Agent HUD mesajı gönderecek.",
   "A new session could not be started. The original message is still here.": "Yeni oturum başlatılamadı. İlk mesaj korundu.",
-  "Agent HUD does not drive Antigravity CLI here": "Agent HUD burada Antigravity CLI’ye erişemiyor."
+  "Agent HUD does not drive Antigravity CLI here": "Agent HUD burada Antigravity CLI’ye erişemiyor.",
+  "Start silently": "Sessiz başlat",
+  "Keep Settings closed at launch and run in the background.": "Başlangıçta Ayarlar penceresini kapalı tut ve arka planda çalıştır."
 }

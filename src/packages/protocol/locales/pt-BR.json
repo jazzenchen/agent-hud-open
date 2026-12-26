@@ -2120,5 +2120,7 @@
   "Send this message to a new {{client}} session without the original conversation history?": "Enviar a mensagem para uma nova sessão do {{client}} sem o histórico da conversa original?",
   "Waiting for this session. Agent HUD will send the message once it is available.": "O Agent HUD enviará a mensagem quando esta sessão estiver disponível.",
   "A new session could not be started. The original message is still here.": "Não foi possível iniciar uma nova sessão. A mensagem original foi mantida.",
-  "Agent HUD does not drive Antigravity CLI here": "O Agent HUD não consegue acessar o Antigravity CLI aqui."
+  "Agent HUD does not drive Antigravity CLI here": "O Agent HUD não consegue acessar o Antigravity CLI aqui.",
+  "Start silently": "Iniciar silenciosamente",
+  "Keep Settings closed at launch and run in the background.": "Manter Ajustes fechados ao iniciar e executar em segundo plano."
 }

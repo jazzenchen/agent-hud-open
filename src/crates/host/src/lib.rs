@@ -110,6 +110,8 @@ pub fn run_with_options(
         }
     };
     let initial_window = appearance::defer_main(&mut context.config_mut().app.windows);
+    let silent = appearance::silent_start(demo, &arguments);
+    let saved_silent = appearance::saved_silent_start(demo);
     tauri::Builder::default()
         .manage(appearance::Appearance::load(demo))
         .manage(options.clone())
@@ -171,7 +173,9 @@ pub fn run_with_options(
             }
         })
         .setup(move |app| {
-            appearance::open_initial(app.handle(), initial_window.as_ref())?;
+            if !silent {
+                appearance::open_initial(app.handle(), initial_window.as_ref())?;
+            }
             glass_lab::open_if_asked(app.handle());
             // Hear about the system's shutdown before any background reading
             // starts. Without it the app still runs; helpers just are not held
@@ -179,7 +183,10 @@ pub fn run_with_options(
             if let Err(error) = shell::prepare(app.handle()) {
                 eprintln!("Agent HUD session-end monitor: {error}");
             }
-            app.manage(system::System::new(app.config().identifier.clone()));
+            app.manage(system::System::new(
+                app.config().identifier.clone(),
+                saved_silent,
+            ));
             app.manage(mcp_clients::Clients::default());
             app.manage(launch_check::LaunchCheck::default());
             app.manage(claude_plugin::ClaudePlugin::new(
@@ -213,7 +220,9 @@ pub fn run_with_options(
                 product.setup_native(app.handle())?;
             }
             app.manage(activity::WindowActivity::default());
-            activity::notify(app.handle(), "main");
+            if !silent {
+                activity::notify(app.handle(), "main");
+            }
             if app.state::<AppState>().demo {
                 // The demo goes through the real Core, in a folder of its own.
                 let runtime =

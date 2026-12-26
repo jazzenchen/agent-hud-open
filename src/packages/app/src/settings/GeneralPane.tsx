@@ -28,7 +28,7 @@ import { usesMacWords } from "../lib/host-os";
 
 const appearanceKeys = ["appearance", "language"];
 const usageKeys = ["quotaDisplay", "reindex"];
-const startupKeys = ["launchAtLogin", "showMenuBarIcon"];
+const startupKeys = ["launchAtLogin", "silentStart", "showMenuBarIcon"];
 
 export function GeneralPane({
   snapshot,
@@ -198,6 +198,14 @@ export function GeneralPane({
               change={setting("launchAtLogin")}
             />
             {loginNote && <Notice tone="warning">{loginNote}</Notice>}
+            <ToggleRow
+              title={t("Start silently")}
+              subtitle={t(
+                "Keep Settings closed at launch and run in the background.",
+              )}
+              checked={settings.silentStart === true}
+              change={setting("silentStart")}
+            />
             <ToggleRow
               title={mac ? t("Show menu bar icon") : t("Show tray icon")}
               checked={settings.showMenuBarIcon !== false}

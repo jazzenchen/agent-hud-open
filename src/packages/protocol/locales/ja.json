@@ -2077,5 +2077,7 @@
   "Send this message to a new {{client}} session without the original conversation history?": "元の会話履歴を引き継がずに、新しい {{client}} セッションに送信しますか？",
   "Waiting for this session. Agent HUD will send the message once it is available.": "セッションが利用可能になると Agent HUD が送信します。",
   "A new session could not be started. The original message is still here.": "新しいセッションを開始できませんでした。元のメッセージは保持されています。",
-  "Agent HUD does not drive Antigravity CLI here": "ここでは Agent HUD から Antigravity CLI に接続できません。"
+  "Agent HUD does not drive Antigravity CLI here": "ここでは Agent HUD から Antigravity CLI に接続できません。",
+  "Start silently": "サイレント起動",
+  "Keep Settings closed at launch and run in the background.": "起動時に設定ウィンドウを開かず、バックグラウンドで実行します。"
 }

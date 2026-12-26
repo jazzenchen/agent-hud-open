@@ -2213,5 +2213,7 @@
   "{{what}} from {{app}}": "{{what}} из {{app}}",
   "{{window}} reached 95% in {{ranOut}} of the last {{cycles}} cycles. {{plan}} ({{price}}/mo, {{delta}} more) would have kept the busiest under 80%.": "Окно {{window}} достигало 95% в {{ranOut}} из последних {{cycles}} циклов. Тариф {{plan}} ({{price}}/мес., на {{delta}} дороже) удержал бы самый загруженный цикл ниже 80%.",
   "{{window}}: over the last {{cycles}} cycles no window went past {{busiest}}%. {{plan}} ({{price}}/mo, {{delta}} less) would still have stayed under 80%.": "{{window}}: за последние {{cycles}} циклов ни одно окно не превысило {{busiest}}%. Тариф {{plan}} ({{price}}/мес., на {{delta}} дешевле) всё равно остался бы ниже 80%.",
-  "≈ {{amount}} a day": "≈ {{amount}} в день"
+  "≈ {{amount}} a day": "≈ {{amount}} в день",
+  "Start silently": "Тихий запуск",
+  "Keep Settings closed at launch and run in the background.": "Не открывать окно настроек при запуске и работать в фоне."
 }

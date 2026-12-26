@@ -1,5 +1,15 @@
-use super::{defer_main, ground, ground_alpha, window_transparency, Ground};
+use super::{defer_main, ground, ground_alpha, has_silent_flag, window_transparency, Ground};
 use tauri::utils::config::WindowConfig;
+
+#[test]
+fn silent_flags_are_detected_only_in_arguments() {
+    let args = |items: &[&str]| items.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    assert!(!has_silent_flag(&args(&["Agent HUD"])));
+    assert!(!has_silent_flag(&args(&["--silent"])));
+    assert!(has_silent_flag(&args(&["Agent HUD", "--silent"])));
+    assert!(has_silent_flag(&args(&["Agent HUD", "--background"])));
+    assert!(!has_silent_flag(&args(&["Agent HUD", "--demo"])));
+}
 
 #[test]
 fn initial_settings_keeps_its_visibility_and_geometry_for_immediate_creation() {
