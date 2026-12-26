@@ -36,6 +36,20 @@ export function knowsDayCost(rows: readonly BillingAccount[]): boolean {
   return rows.some((row) => row.metrics?.periods.day?.cost != null);
 }
 
+/** An unlinked relay can have a period for every range, all empty. */
+export function hasBalanceMetrics(account: BillingAccount): boolean {
+  return (
+    account.currency.toLowerCase() !== "credits" &&
+    Object.values(account.metrics?.periods ?? {}).some(
+      (row) =>
+        row.cost ||
+        row.burnRate ||
+        row.replyRate ||
+        row.series.some((point) => point.amount != null),
+    )
+  );
+}
+
 /** What a balance card can show, in picker order. */
 export const balanceMeasures = ["quota", "burn", "cost"] as const;
 export type BalanceMeasure = (typeof balanceMeasures)[number];
@@ -46,14 +60,14 @@ export function balanceColumns(
   selected: BalanceMeasure,
   language: Language,
 ): { name: string; value: string }[] {
-  const isCredits = account.currency.toLowerCase() === "credits";
+  const measured = hasBalanceMetrics(account);
   const metrics = account.metrics?.periods[period];
   const cost = metrics?.cost;
   const burn = metrics?.burnRate;
   const money = (amount: number, currency: string) =>
     moneyAmount(amount, currency, language);
   const t = translator(language);
-  if (!isCredits && selected === "burn") {
+  if (measured && selected === "burn") {
     return [
       {
         name: t("Consumption / day"),
@@ -67,7 +81,7 @@ export function balanceColumns(
       },
     ];
   }
-  if (!isCredits && selected === "cost") {
+  if (measured && selected === "cost") {
     return [
       {
         name: t("Estimated cost"),
@@ -97,19 +111,17 @@ export function balanceColumns(
       },
     ];
   }
-  if (isCredits) {
-    return [
-      {
-        name: account.label || t("Available credits"),
-        value: money(account.amount, account.currency),
-      },
-    ];
-  }
+  const balance = {
+    name:
+      account.label ||
+      (account.currency.toLowerCase() === "credits"
+        ? t("Available credits")
+        : t("Balance")),
+    value: money(account.amount, account.currency),
+  };
+  if (!measured) return [balance];
   return [
-    {
-      name: account.label || t("Balance"),
-      value: money(account.amount, account.currency),
-    },
+    balance,
     {
       name: t("Estimated cost"),
       value: cost ? money(cost.amount, cost.currency) : "—",
