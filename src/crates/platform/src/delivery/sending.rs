@@ -7,6 +7,7 @@ use super::*;
 use agent_hud_agents::brand::Means;
 use std::{fs, path::Path, sync::PoisonError};
 
+mod minimax;
 mod receipts;
 
 impl LocalClients {
@@ -358,6 +359,12 @@ impl LocalClients {
                 Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
             },
+            Provider::MiniMaxCode => self.send_to_minimax(request, asked.by).map(|()| {
+                receipt.state = DeliveryState::Started;
+                receipt.channel = Some(Means::Acp);
+                receipt.reason = None;
+                receipt.clone()
+            }),
             Provider::DeepSeek => match way {
                 Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => self.deepseek(),

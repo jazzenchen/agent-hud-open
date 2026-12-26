@@ -84,7 +84,7 @@ pub(crate) fn accepts_source(path: &Path, source: &str) -> bool {
                         && !name.ends_with(".tmp")))
         }
         "hermes" | "zcode" | "devin" | "grok-bot" | "cursor" | "droid" | "cline" | "roo-code"
-        | "goose" | "gemini" => false,
+        | "goose" | "gemini" | "minimax-code" => false,
         "antigravity" => {
             agent_hud_agents::antigravity::transcript::is_transcript_name(&name)
                 && path.components().any(|p| p.as_os_str() == "brain")
