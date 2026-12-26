@@ -454,3 +454,117 @@ fn a_plans_use_follows_the_plan_values_rules() {
         (&json!(45.0), &json!(true))
     );
 }
+
+/// Claude Code on DeepSeek's own API spends no Claude plan: a plan that sells
+/// one vendor's models leaves another's out, one that sells several counts all.
+#[test]
+fn a_plan_that_sells_one_vendors_models_leaves_out_the_others() {
+    const M: u64 = 1_000_000;
+    // 21:30 in Beijing, when DeepSeek's prices are off their peak.
+    let to = 1_790_000_000_000i64 / QUARTER * QUARTER;
+    let from = to - 30 * DAY;
+    let bucket = |source: &str, model: &str, at: i64, input: u64, output: u64| load::Bucket {
+        contribution: format!("/logs/{source}.jsonl"),
+        source: source.into(),
+        model: model.into(),
+        at,
+        tokens: Usage {
+            input: input * M,
+            output: output * M,
+            ..Usage::default()
+        },
+    };
+    let (today, before) = (to - 2 * QUARTER, to - DAY - 2 * QUARTER);
+    // 10M × $4 + 1M × $20 = $60, and 100M × $0.15 + 10M × $0.60 = $21.
+    let opus = |source: &str, at| bucket(source, "claude-opus-5-5", at, 10, 1);
+    let deepseek = |source: &str, at| bucket(source, "deepseek-flash[1m]", at, 100, 10);
+    let report = |rows: Vec<load::Bucket>| {
+        let query = Query::parse(
+            &json!({"from": iso(from), "to": iso(to), "bucketMinutes": 1440, "timeZone": "UTC"}),
+        )
+        .unwrap();
+        let sources = rows.iter().map(|row| row.source.clone());
+        let ctx = Context {
+            pending: Vec::new(),
+            available: sources.clone().collect(),
+            observed: Some(to),
+            storage: None,
+            revision: 0,
+            // Claude Code reaches GLM on its platform in China, in yuan.
+            regions: pricing::PriceRegions::new(
+                &[json!({"client":"Claude","provider":"GLM","product":"plan","region":"china"})],
+                &[],
+            ),
+        };
+        let data = Data {
+            revision: 0,
+            from,
+            bounds: sources.map(|source| (source, (from - DAY, to))).collect(),
+            rows,
+            models: BTreeMap::new(),
+            unknown: Vec::new(),
+            recached: Vec::new(),
+            recached_from: from,
+            kept: Default::default(),
+        };
+        build(&query, &data, &ctx, |_| None, |_| None, |_| None).unwrap()
+    };
+    let row = |report: &Value, list: &str, key: &str, id: &str| {
+        let rows = report[list].as_array().unwrap();
+        rows.iter().find(|row| row[key] == id).cloned().unwrap()
+    };
+    let plan = |report: &Value, provider: &str| {
+        let plan = row(report, "planUse", "provider", provider);
+        (
+            plan["usd"].as_f64().unwrap(),
+            plan["tokens"].as_u64().unwrap() / M,
+            plan["partial"].as_bool().unwrap(),
+        )
+    };
+
+    // A day of both, after a day on DeepSeek alone.
+    let answer = report(vec![
+        opus("claude", today),
+        deepseek("claude", today),
+        deepseek("claude", before),
+    ]);
+    assert_eq!(plan(&answer, "claude"), (60.0, 11, false));
+    let series = row(&answer, "planUse", "provider", "claude")["series"].clone();
+    let days = series.as_array().unwrap();
+    assert_eq!(days[days.len() - 2..], [json!(0.0), json!(60.0)]);
+    // Everything spent still shows in the totals and on the client.
+    assert_eq!(answer["totals"]["cost"]["amounts"]["USD"], 102.0);
+    let client = row(&answer, "providers", "id", "claude");
+    assert_eq!(client["cost"]["amounts"]["USD"], 102.0);
+
+    // Another vendor's price in yuan does not leave the plan's dollars short.
+    let yuan = report(vec![
+        opus("claude", today),
+        bucket("claude", "glm-5.3", today, 1, 0),
+    ]);
+    assert_eq!(yuan["totals"]["cost"]["amounts"]["CNY"], 8.0);
+    assert_eq!(plan(&yuan, "claude"), (60.0, 11, false));
+
+    // A model the catalog does not know may be the plan's: it still counts.
+    let unknown = report(vec![
+        opus("claude", today),
+        bucket("claude", "no-such-model", today, 1, 0),
+    ]);
+    assert_eq!(plan(&unknown, "claude"), (60.0, 12, true));
+
+    // Codex: 10M × $2 + 1M × $10 = $30. SuperGrok: 10M × $2 + 1M × $6 = $26.
+    let own = report(vec![
+        bucket("codex", "gpt-6-sol", today, 10, 1),
+        deepseek("codex", today),
+        bucket("grok-cli", "grok-4.5", today, 10, 1),
+        deepseek("grok-cli", today),
+    ]);
+    assert_eq!(plan(&own, "codex"), (30.0, 11, false));
+    assert_eq!(plan(&own, "grok-bot"), (26.0, 11, false));
+
+    // These sell several vendors' models, so both calls are the plan's.
+    for provider in ["cursor", "copilot", "antigravity"] {
+        let both = report(vec![opus(provider, today), deepseek(provider, today)]);
+        assert_eq!(plan(&both, provider), (81.0, 121, false), "{provider}");
+    }
+}

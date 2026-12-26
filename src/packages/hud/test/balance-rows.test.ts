@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import "./catalogs.ts";
 import {
   balanceColumns,
+  hasBalanceMetrics,
   knowsDayCost,
   visibleBalances,
 } from "../src/balance-rows.ts";
@@ -109,6 +110,16 @@ test("workbuddy credit balances show total, plan and reward credits as numbers",
   ]);
 });
 
+test("a balance without readings stays visible when another account changes the metric", () => {
+  const standalone = { ...rows[1], standalone: true, label: "My relay" };
+  assert.equal(hasBalanceMetrics(standalone), false);
+  for (const measure of ["quota", "cost", "burn"] as const) {
+    assert.deepEqual(balanceColumns(standalone, "day", measure, "en"), [
+      { name: "My relay", value: "¥9.92" },
+    ]);
+  }
+});
+
 test("a balance that knows no cost for the last 24 hours leaves the card to the agent's own usage", () => {
   // A custom API in DeepSeek Harness: the DeepSeek balance reads 0 and has
   // no cost for the day, though the agent made calls (#295).
@@ -135,4 +146,16 @@ test("a balance that knows no cost for the last 24 hours leaves the card to the 
     },
   };
   assert.equal(knowsDayCost([rows[0], spent]), true);
+  const empty = { ...spent.metrics.periods.day, cost: null };
+  const relay = { ...rows[1], metrics: { periods: { day: empty } } };
+  assert.equal(hasBalanceMetrics(relay), false);
+  assert.deepEqual(balanceColumns(relay, "day", "burn", "en"), [
+    { name: "API balance", value: "¥9.92" },
+  ]);
+  // A quiet day must not hide a longer period, even if the cost is zero.
+  const week = { ...empty, cost: { amount: 0, currency: "CNY" } };
+  const active = { ...relay, metrics: { periods: { day: empty, week } } };
+  assert.equal(hasBalanceMetrics(active), true);
+  assert.equal(knowsDayCost([active]), false);
+  assert.equal(balanceColumns(active, "week", "cost", "en")[0].value, "¥0.00");
 });

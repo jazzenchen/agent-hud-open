@@ -15,7 +15,7 @@ export interface QuotaDay {
   level: number | null;
   /** Cycles that reset during the day, epoch ms. */
   resets: number[];
-  /** Short cycles that ran out (95% or more) and touched the day. */
+  /** Completed short cycles that reached 95% and touched this day or week. */
   ranOut: number;
 }
 
@@ -39,25 +39,34 @@ function usedAt(points: [number, number][], at: number): number {
   return last[1];
 }
 
-/** The window's days from `first` (a local midnight), `count` of them. */
+/** The window's `count` days from `first` (a local midnight), grouped into
+ * weeks for a year so each column stays wide enough to read. */
 export function quotaDays(
   window: QuotaHistoryWindow,
   first: number,
   count: number,
 ): QuotaDay[] {
-  const days: QuotaDay[] = Array.from({ length: count }, (_, index) => ({
-    start: addDays(first, index),
-    end: addDays(first, index + 1),
-    value: null,
-    level: null,
-    resets: [],
-    ranOut: 0,
-  }));
+  const byWeek = count > 120;
+  const long = isLong(window);
+  // Count short cycles directly in each column. Adding daily counts would
+  // count a cycle that crossed midnight twice in the same week.
+  const step = byWeek && !long ? 7 : 1;
+  const days: QuotaDay[] = Array.from(
+    { length: Math.ceil(count / step) },
+    (_, index) => ({
+      start: addDays(first, index * step),
+      end: addDays(first, Math.min(count, (index + 1) * step)),
+      value: null,
+      level: null,
+      resets: [],
+      ranOut: 0,
+    }),
+  );
   const touching = (from: number, to: number) =>
     days.filter((day) => from < day.end && to > day.start);
   for (const reset of window.resets)
     for (const day of touching(reset, reset + 1)) day.resets.push(reset);
-  if (isLong(window)) {
+  if (long) {
     for (const run of window.segments) {
       if (!run.length) continue;
       const from = run[0][0];
@@ -89,19 +98,18 @@ export function quotaDays(
   }
   for (const day of days) {
     if (day.value !== null) day.value = Math.min(100, day.value);
-    if (!isLong(window)) day.level = day.value;
+    if (!long) day.level = day.value;
   }
-  return days;
+  return byWeek && long ? weekly(days) : days;
 }
 
 /** The most a window's days show, for folding quiet windows away. */
 export const busiest = (days: QuotaDay[]) =>
   Math.max(0, ...days.map((day) => day.value ?? 0));
 
-/** Days folded into weeks of seven from the first, for a year's columns: a
- * long window's week is what its days used and how full it stood at the
- * week's end; a short one's, its highest. */
-export function weekly(days: QuotaDay[], long: boolean): QuotaDay[] {
+/** A long window's week is what its days used and how full it stood at
+ * the week's end. */
+function weekly(days: QuotaDay[]): QuotaDay[] {
   const weeks: QuotaDay[] = [];
   for (let index = 0; index < days.length; index += 7) {
     const part = days.slice(index, index + 7);
@@ -113,20 +121,14 @@ export function weekly(days: QuotaDay[], long: boolean): QuotaDay[] {
       start: part[0].start,
       end: part[part.length - 1].end,
       value: read.length
-        ? long
-          ? Math.min(
-              100,
-              read.reduce((sum, day) => sum + (day.value ?? 0), 0),
-            )
-          : Math.max(...read.map((day) => day.value ?? 0))
+        ? Math.min(
+            100,
+            read.reduce((sum, day) => sum + (day.value ?? 0), 0),
+          )
         : null,
-      level: levels.length
-        ? long
-          ? levels[levels.length - 1]
-          : Math.max(...levels)
-        : null,
+      level: levels.at(-1) ?? null,
       resets: part.flatMap((day) => day.resets),
-      ranOut: part.reduce((sum, day) => sum + day.ranOut, 0),
+      ranOut: 0,
     });
   }
   return weeks;

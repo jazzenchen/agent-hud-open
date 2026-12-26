@@ -148,3 +148,92 @@ fn a_free_tier_reads_as_free_with_no_multiple() {
     assert_eq!(cursor["free"], false, "an unknown plan stays unpriced");
     assert!(cursor["plan"].is_null());
 }
+
+/// Claude Code on DeepSeek's or Kimi's own API spends no Claude plan: the
+/// value and the models under it leave those calls out, while Cursor, whose
+/// plans sell several vendors' models, counts them.
+#[test]
+fn a_plan_that_sells_one_vendors_models_is_not_valued_from_the_others() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut core = fixture(temp.path());
+    let account = |provider: &str, plan: &str| json!({"id":format!("{provider}:a"),"provider":provider,"label":"a","plan":plan});
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            account("claude", "pro"),
+            account("codex", "plus"),
+            account("grok-bot", "SuperGrok"),
+            account("cursor", "plus"),
+            account("copilot", "pro"),
+            account("antigravity", "Pro"),
+        ],
+        ..Default::default()
+    });
+    let now = Utc::now().timestamp_millis();
+    // One client's calls an hour ago, by model, in millions of tokens, and
+    // what its plan's account then reads.
+    let mut value = |provider: &str, source: &str, calls: &[(&str, u64, u64)]| {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        crate::database::schema(&db).unwrap();
+        let events = calls
+            .iter()
+            .map(|(model, input, output)| metering::Event {
+                key: (*model).into(),
+                model: (*model).into(),
+                at: now - 3_600_000,
+                usage: Usage {
+                    input: input * 1_000_000,
+                    output: output * 1_000_000,
+                    ..Usage::default()
+                },
+                ..Default::default()
+            })
+            .collect::<Vec<_>>();
+        metering::write(&db, "logs/a.jsonl", source, &events).unwrap();
+        let paths = ["logs/a.jsonl".to_string()];
+        let regions = pricing::PriceRegions::default();
+        core.meters.view = Some(metering::View::load(&db, &paths, now, &regions).unwrap());
+        let answer = core.plan_value(json!({})).unwrap();
+        let accounts = answer["accounts"].as_array().unwrap();
+        let account = accounts.iter().find(|row| row["provider"] == provider);
+        account.cloned().unwrap()
+    };
+    let models = |account: &Value| {
+        let models = account["models"].as_array().unwrap().iter();
+        models.map(|model| model["id"].clone()).collect::<Vec<_>>()
+    };
+    // 10M × $4 + 1M × $20 = $60, and 5M × $3 + 1M × $15 = $30.
+    let opus = ("claude-opus-5-5", 10, 1);
+    let kimi = ("kimi-k3", 5, 1);
+    let deepseek = ("deepseek-flash", 100, 10);
+
+    let claude = value("claude", "claude", &[opus, deepseek, kimi]);
+    assert_eq!(claude["value"]["amounts"], json!({"USD": 60.0}));
+    assert_eq!(claude["value"]["tokens"], 11_000_000);
+    assert_eq!(claude["ratio"], 3.0, "$60 on the $20 plan");
+    assert_eq!(models(&claude), ["claude-model:claude-opus-5-5"]);
+
+    // With no call of its own the plan reads as unused, not as filtered.
+    let unused = value("claude", "claude", &[deepseek]);
+    assert!(unused["value"].is_null() && unused["ratio"].is_null());
+    assert!(models(&unused).is_empty());
+    let why = unused["unavailable"].as_str().unwrap();
+    assert!(why.starts_with("No usage was recorded"), "{why}");
+
+    // A model the catalog does not know may be the plan's: it still counts.
+    let unknown = value("claude", "claude", &[opus, ("no-such-model", 1, 0)]);
+    assert_eq!(unknown["value"]["tokens"], 12_000_000);
+    assert_eq!(unknown["value"]["unpricedTokens"], 1_000_000);
+    assert_eq!(models(&unknown).len(), 2);
+
+    // Codex: 10M × $2 + 1M × $10 = $30. SuperGrok: 10M × $2 + 1M × $6 = $26.
+    let codex = value("codex", "codex", &[("gpt-6-sol", 10, 1), kimi]);
+    assert_eq!(codex["value"]["amounts"], json!({"USD": 30.0}));
+    let grok = value("grok-bot", "grok-cli", &[("grok-4.5", 10, 1), kimi]);
+    assert_eq!(grok["value"]["amounts"], json!({"USD": 26.0}));
+
+    for provider in ["cursor", "copilot", "antigravity"] {
+        let both = value(provider, provider, &[opus, kimi]);
+        assert_eq!(both["value"]["amounts"], json!({"USD": 90.0}), "{provider}");
+        assert_eq!(models(&both).len(), 2, "{provider}");
+    }
+}

@@ -1799,6 +1799,7 @@
   "No APIs yet": "Aún no hay API",
   "Balance on HUD": "Saldo en el HUD",
   "Choose an unused icon. This does not change where requests go or how usage is counted.": "Elige un icono sin usar. Esto no cambia adónde van las solicitudes ni cómo se cuenta el uso.",
+  "This icon already shows a quota or balance. Choose another icon to show this balance.": "Este icono ya muestra una cuota o un saldo. Elige otro icono para mostrar este saldo.",
   "API settings": "Ajustes de API",
   "Not read. Allow reading it on the API page.": "No se ha leído. Permite leerla en la página API.",
   "The APIs and relays your agents go through, and their balances.": "Las API y relés por los que pasan tus agentes, y sus saldos.",

@@ -25,6 +25,7 @@ pub struct FakeClaude {
     claude_config: PathBuf,
     pub calls: Mutex<Vec<Vec<String>>>,
     pub opened: Mutex<Vec<String>>,
+    pub on_open: Mutex<Option<Box<dyn Fn() + Send>>>,
     /// Each launch: its plan and its input.
     pub launches: Mutex<Vec<(CommandPlan, String)>>,
     pub on_launch: Mutex<Option<FakeLaunch>>,
@@ -38,6 +39,7 @@ impl FakeClaude {
             claude_config,
             calls: Mutex::new(Vec::new()),
             opened: Mutex::new(Vec::new()),
+            on_open: Mutex::new(None),
             launches: Mutex::new(Vec::new()),
             on_launch: Mutex::new(None),
             prints: Mutex::new(String::new()),
@@ -153,6 +155,9 @@ impl ProcessRunner for FakeClaude {
     }
     fn open(&self, uri: &str) -> Result<()> {
         self.opened.lock().unwrap().push(uri.into());
+        if let Some(open) = self.on_open.lock().unwrap().as_ref() {
+            open();
+        }
         Ok(())
     }
     fn launch(&self, plan: &CommandPlan, input: &str) -> Result<Launched> {

@@ -46,11 +46,11 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
   const profileOf = (relay: RelaySource) =>
     apis.find((profile) => profile.host === relay.provider);
   const marks = snapshot.settings.apiProfiles?.hud ?? {};
-  const occupied = new Set([
+  const readings = new Set([
     ...snapshot.quotas.map((q) => q.vendor),
     ...snapshot.billing.filter((b) => !b.standalone).map((b) => b.vendor),
-    ...Object.values(marks),
   ]);
+  const occupied = new Set([...readings, ...Object.values(marks)]);
   const markOptions = (selected?: string): [string, string][] => [
     ["off", t("Off")],
     ...snapshot.providers
@@ -255,9 +255,15 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
               {profile && relay.manual && !relay.agents?.length && (
                 <Row
                   title={t("Balance on HUD")}
-                  detail={t(
-                    "Choose an unused icon. This does not change where requests go or how usage is counted.",
-                  )}
+                  detail={
+                    mark && readings.has(mark)
+                      ? t(
+                          "This icon already shows a quota or balance. Choose another icon to show this balance.",
+                        )
+                      : t(
+                          "Choose an unused icon. This does not change where requests go or how usage is counted.",
+                        )
+                  }
                 >
                   <Menu
                     label={t("Balance on HUD")}

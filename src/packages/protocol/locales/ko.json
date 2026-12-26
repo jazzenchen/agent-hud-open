@@ -1764,6 +1764,7 @@
   "No APIs yet": "아직 API가 없습니다",
   "Balance on HUD": "HUD에 잔액 표시",
   "Choose an unused icon. This does not change where requests go or how usage is counted.": "사용하지 않는 아이콘을 선택하세요. 요청 경로와 사용량 집계에는 영향을 주지 않습니다.",
+  "This icon already shows a quota or balance. Choose another icon to show this balance.": "이 아이콘에는 이미 할당량이나 잔액이 표시됩니다. 이 잔액을 표시하려면 다른 아이콘을 선택하세요.",
   "API settings": "API 설정",
   "Not read. Allow reading it on the API page.": "읽지 않았습니다. API 페이지에서 읽기를 허용하세요.",
   "The APIs and relays your agents go through, and their balances.": "에이전트가 거치는 API와 릴레이, 그리고 잔액.",

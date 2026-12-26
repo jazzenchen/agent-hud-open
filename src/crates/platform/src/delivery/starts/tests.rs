@@ -1,4 +1,4 @@
-use super::super::fixtures::{StartFixture, JOB, REQUEST, SESSION};
+use super::super::fixtures::{FakeClaude, StartFixture, JOB, REQUEST, SESSION};
 use super::*;
 use serde_json::json;
 
@@ -570,19 +570,25 @@ fn harness_sessions(fixture: &StartFixture) -> Vec<Value> {
     sessions.push(json!({"id":format!("deepseek:{HARNESS_SESSION}"),"source":"deepseek","cwd":fixture.home().join("project"),"updatedAt":"2026-10-21T10:00:00Z","parentId":null}));
     sessions
 }
-/// A Harness host running Agent HUD's plugin: after `delay` it checks in under
-/// process 777, then writes `answer` over the first start asked of it and
-/// returns what was asked.
-fn harness_host(channel: &Path, delay: Duration, answer: Value) -> std::thread::JoinHandle<Value> {
+/// A running host checks in immediately. A cold host checks in only when
+/// the runner opens the desktop app, however long the start takes to reach it.
+fn harness_host(
+    channel: &Path,
+    on_open: Option<&FakeClaude>,
+    answer: Value,
+) -> std::thread::JoinHandle<Value> {
+    let hosts = channel.join("hosts");
+    let check_in = move || {
+        crate::os::private_directory(&hosts).unwrap();
+        fs::write(hosts.join("777.json"), br#"{"at":1,"desktop":true}"#).unwrap();
+    };
+    if let Some(runner) = on_open {
+        *runner.on_open.lock().unwrap() = Some(Box::new(check_in));
+    } else {
+        check_in();
+    }
     let channel = channel.to_path_buf();
     std::thread::spawn(move || {
-        std::thread::sleep(delay);
-        crate::os::private_directory(&channel.join("hosts")).unwrap();
-        fs::write(
-            channel.join("hosts/777.json"),
-            br#"{"at":1,"desktop":true}"#,
-        )
-        .unwrap();
         for _ in 0..500 {
             // As the plugin does: only `.json` requests (Agent HUD writes
             // each through a `.tmp` beside it first), answered by a rename.
@@ -695,7 +701,7 @@ fn a_harness_start_opens_the_desktop_app_when_no_host_runs() {
     starts.update_offers(&harness_sessions(&fixture));
     let host = harness_host(
         &channel,
-        Duration::from_millis(100),
+        Some(&fixture.fake),
         json!({"takenAt":1,"sessionId":HARNESS_SESSION,"startedAt":2}),
     );
     let receipt = starts.start(harness_request(&fixture)).unwrap();
@@ -724,12 +730,9 @@ fn a_harness_start_reports_what_harness_refused() {
         .with_deepseek_channel(Some(DeepSeekChannel::new(channel.clone())));
     let host = harness_host(
         &channel,
-        Duration::ZERO,
+        None,
         json!({"takenAt":1,"refused":"no such folder"}),
     );
-    while !channel.join("hosts/777.json").exists() {
-        std::thread::sleep(Duration::from_millis(5));
-    }
     starts.update_offers(&harness_sessions(&fixture));
     let receipt = starts.start(harness_request(&fixture)).unwrap();
     host.join().unwrap();

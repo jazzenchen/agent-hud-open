@@ -1,15 +1,16 @@
 //! What each priced plan's calls in the range were worth, by the rules of
 //! the plan value (`plan_value`): the calls of every client the plan covers,
-//! without those sent through a relay or a coding plan, in US dollars, as
+//! without those the plan does not pay for (`pays_for`), in US dollars, as
 //! plan prices are; and whether that is a lower bound.
 use super::load::{Bucket, Data};
 use super::query::{Context, Query, DAY};
+use crate::plan_value::pays_for;
 use crate::pricing;
-use agent_hud_agents::plans;
+use agent_hud_agents::plans::{self, Catalog};
 use serde_json::{json, Value};
 
 struct Plan {
-    provider: &'static str,
+    catalog: &'static Catalog,
     sources: &'static [&'static str],
     tokens: u64,
     pico: i128,
@@ -38,10 +39,10 @@ impl PlanUse {
         };
         Self(
             plans::catalogs()
-                .map(|catalog| (catalog.provider, sources(catalog.provider)))
+                .map(|catalog| (catalog, sources(catalog.provider)))
                 .filter(|(_, sources)| sources.iter().any(asked))
-                .map(|(provider, sources)| Plan {
-                    provider,
+                .map(|(catalog, sources)| Plan {
+                    catalog,
                     sources,
                     tokens: 0,
                     pico: 0,
@@ -60,12 +61,13 @@ impl PlanUse {
         tokens: u64,
         cost: Option<&pricing::ModelCost>,
     ) {
-        // What follows `#` is a route paid for apart from any subscription.
-        if tokens == 0 || bucket.model.contains('#') {
+        if tokens == 0 {
             return;
         }
         for plan in &mut self.0 {
-            if !plan.sources.contains(&bucket.source.as_str()) {
+            if !plan.sources.contains(&bucket.source.as_str())
+                || !pays_for(plan.catalog, &bucket.source, &bucket.model)
+            {
                 continue;
             }
             plan.tokens += tokens;
@@ -89,7 +91,7 @@ impl PlanUse {
                     .iter()
                     .map(|pico| *pico as f64 / 1e12)
                     .collect::<Vec<_>>();
-                json!({"provider":plan.provider,"tokens":plan.tokens,"usd":plan.pico as f64/1e12,
+                json!({"provider":plan.catalog.provider,"tokens":plan.tokens,"usd":plan.pico as f64/1e12,
                     "series":series,"unpriced":plan.unpriced})
             })
             .collect();

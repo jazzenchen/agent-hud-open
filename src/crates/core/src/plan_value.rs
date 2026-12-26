@@ -62,6 +62,19 @@ pub(crate) fn plan_key(provider: &str, reported: &str) -> Option<String> {
         .or_else(|| normalized(reported))
 }
 
+/// Whether `catalog`'s plans pay for the calls a client they cover made to
+/// `model`: not those through a route (what follows `#`: a relay or a coding
+/// plan), nor, for plans that sell one vendor's models, those to a model the
+/// price catalog lists under another vendor (Claude Code on DeepSeek's own
+/// API). A model the price catalog does not know counts.
+pub(crate) fn pays_for(catalog: &Catalog, source: &str, model: &str) -> bool {
+    !model.contains('#')
+        && catalog.vendor.is_none_or(|vendor| {
+            pricing::model_for(&format!("{source}-model:{model}"))
+                .is_none_or(|listed| listed.vendor == vendor)
+        })
+}
+
 fn plan_json(plan: &Plan) -> Value {
     json!({"id":plan.id,"name":plan.name,"monthlyUSD":plan.monthly_usd,"multiple":plan.multiple,"shortMultiple":plan.short_multiple})
 }
@@ -151,7 +164,9 @@ impl AgentHudCore {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|((source, model), tokens)| {
-                    *tokens > 0 && sources.contains(&source.as_str()) && !model.contains('#')
+                    *tokens > 0
+                        && sources.contains(&source.as_str())
+                        && pays_for(catalog, source, model)
                 })
                 .map(|((source, model), tokens)| (model_id(&source, &model), tokens))
                 .fold(
@@ -172,7 +187,9 @@ impl AgentHudCore {
                     "This Mac's usage cannot be told apart between this provider's accounts"
                 ))
             } else if let Some(view) = &self.meters.view {
-                let (spent, oldest) = view.spent(sources, since, now, keep);
+                let (spent, oldest) = view.spent(sources, since, now, |source, model| {
+                    pays_for(catalog, source, model) && keep(source, model)
+                });
                 if spent.tokens == 0 && !models.is_empty() {
                     Some(tr!("Every model it used is hidden by the filter"))
                 } else if spent.tokens == 0 {
