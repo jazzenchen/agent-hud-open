@@ -133,6 +133,7 @@
   "Agent HUD is already running": "Agent HUD 已在執行",
   "Agent HUD is here": "Agent HUD 在這裡",
   "Agent HUD is open source. If it helps you, a Star on GitHub helps more people find it.": "Agent HUD 是開源專案。如果它幫到了你，可以去 GitHub 點個 Star，讓更多人看到它。",
+  "Agent HUD only sends to existing {{client}} sessions by hand on this computer.": "Agent HUD 只支援在本機手動向現有的 {{client}} 工作階段傳送訊息。",
   "Agent HUD opens the thread in the Codex app to deliver it.": "Agent HUD 會在 Codex 桌面版裡開啟這個對話來送達。",
   "Agent HUD plugin": "Agent HUD 外掛",
   "Agent HUD stops reading this account until you add them again.": "重新新增之前，Agent HUD 不再讀取這個帳號。",

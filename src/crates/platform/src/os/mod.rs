@@ -413,6 +413,7 @@ mod tests {
             ),
             ("qoder-work", ".qoderwork/projects"),
             ("devin", ".local/share/devin/cli"),
+            ("minimax-code", ".minimax/v2/sqlite/runtime-state.sqlite"),
             ("kilo", ".local/share/kilo"),
             ("mimocode", ".local/share/mimocode"),
             ("teleagent", ".local/share/TeleAgent"),

@@ -96,7 +96,7 @@ impl Provider {
         of_brand(brand.expect("a brand"), client, crate::os::OS)
     }
     /// Whether Agent HUD drives the client's command line over ACP
-    /// (`agents::acp::Acp`), into its idle sessions and to start one.
+    /// (`agents::acp::Acp`) through the generic idle-wake path, not a manual-only composer.
     pub fn over_acp(self) -> bool {
         self.abilities().idle == Idle::Acp
     }
@@ -171,6 +171,8 @@ fn of_brand(
     };
     let idle = match (kind_of(Can::Idle), turn_end) {
         (None, _) => Idle::Nothing,
+        // Local composers own these sends; nothing belongs in the generic wake queue.
+        (Some(idle), _) if idle.means == Means::Acp && idle.person => Idle::Nothing,
         // A hook that waits in the session hands a message over while it is
         // idle (Qoder's command line), though it is the stop hook's way too.
         (Some(idle), _) if idle.means == Means::Hooks => Idle::Rewake,
@@ -391,7 +393,7 @@ mod tests {
             with(|p| p.abilities().model_per_message),
             [Claude, Antigravity, DeepSeek]
         );
-        assert_eq!(with(Provider::over_acp), [Kimi, MiniMaxCode]);
+        assert_eq!(with(Provider::over_acp), [Kimi]);
         let mut agents = vec![Claude, Codex, Antigravity, DeepSeek, Kimi];
         let mut started = agents.clone();
         started.extend([Pi, OpenCode]);
@@ -442,7 +444,8 @@ mod tests {
                 }
                 assert_eq!(is, (takes, steer, model, starts), "{provider:?} {client:?}");
                 let idle = match (provider, client) {
-                    (Kimi, Cli) | (MiniMaxCode, _) => Idle::Acp,
+                    (Kimi, Cli) => Idle::Acp,
+                    (MiniMaxCode, _) => Idle::Nothing,
                     (Qoder, Cli) => Idle::Rewake,
                     _ if takes == Takes::StopHook => Idle::Nothing,
                     _ => Idle::Same,

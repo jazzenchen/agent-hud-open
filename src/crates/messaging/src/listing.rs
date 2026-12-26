@@ -178,11 +178,11 @@ impl Messaging {
             "gemini" => (json!(self.clients.takes_words(Provider::Gemini,id)), "Gemini Desktop Chat · macOS Accessibility".into()),
             "minimax-code" => {
                 use agent_hud_core::l10n::tr_in;
-                if !self.clients.wakes_over_acp(Provider::MiniMaxCode) {
+                if !self.clients.acp_status(Provider::MiniMaxCode).is_some_and(|status| status.ready) {
                     return (json!(false), tr_in(language, "MiniMax Code ACP is not available."));
                 }
                 if wake::idle_folder(rows.0).is_none()
-                    || self.clients.acp_running(Provider::MiniMaxCode, id)
+                    || self.clients.minimax_message_pending(id)
                 {
                     return (json!(false), tr_in(language, "Wait until the MiniMax Code session is idle."));
                 }

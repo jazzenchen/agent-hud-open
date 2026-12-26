@@ -64,6 +64,8 @@ pub enum Use {
 /// What a rule rests on, which decides how Agent HUD words it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Basis {
+    /// Agent HUD deliberately supports only local manual input for this integration.
+    LocalOnly,
     /// The vendor's terms, or its answers about them.
     Terms,
     /// Its terms limit automated use and its documents do not say whether
@@ -109,7 +111,7 @@ static CLOSED: [Closed; 7] = [
         agent: crate::minimax_code::AGENT.id,
         uses: &[Use::Messages, Use::Wake, Use::Starts],
         by: &[By::Remote, By::Agent],
-        basis: Basis::Unclear,
+        basis: Basis::LocalOnly,
         opened_by: &[],
         policy: "https://github.com/MiniMax-AI/minimax-code#programmatic-surfaces-cli-sdks-and-acp",
         about: None,

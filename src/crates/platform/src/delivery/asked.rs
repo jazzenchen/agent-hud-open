@@ -93,6 +93,9 @@ pub(super) fn closed_notice(access: Access, rule: &Closed) -> String {
             "{agent} does not have this through {}, the route the person turned on for it in Agent HUD (Settings → Messages)",
             (route.name)(agent_hud_core::l10n::Language::En)
         ),
+        Why::Rule(Basis::LocalOnly) => {
+            format!("Agent HUD only sends to existing {agent} sessions by hand on this computer")
+        }
         Why::Rule(Basis::Terms) => {
             format!("Agent HUD has paused this because of {agent}'s terms")
         }

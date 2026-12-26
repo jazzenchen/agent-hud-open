@@ -2,9 +2,15 @@
 use super::*;
 
 impl LocalClients {
+    /// The manual route does not use the generic ACP wake queue's state.
+    pub fn minimax_message_pending(&self, session: &str) -> bool {
+        self.acp
+            .as_ref()
+            .is_some_and(|acp| acp.running(Provider::MiniMaxCode, session))
+    }
+
     pub(super) fn send_to_minimax(&self, request: &SendRequest, by: By) -> Result<()> {
         use crate::acp::AcpError;
-        let provider = request.provider;
         let unsupported = || {
             Failure::Unsupported(
                 "MiniMax Code only takes manual messages into an idle existing session".into(),
@@ -18,11 +24,7 @@ impl LocalClients {
         {
             return Err(unsupported());
         }
-        let acp = self
-            .acp
-            .as_ref()
-            .filter(|_| provider.over_acp())
-            .ok_or_else(unsupported)?;
+        let acp = self.acp.as_ref().ok_or_else(unsupported)?;
         match acp.send_minimax(&request.session_id, &request.text) {
             Ok(()) => Ok(()),
             Err(AcpError::Uncertain(_)) => Err(Failure::AcceptanceUncertain),
