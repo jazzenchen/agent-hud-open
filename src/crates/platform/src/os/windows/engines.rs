@@ -2,9 +2,69 @@ use super::super::{joined_path, path_entries};
 use super::shims::{cmd_target, scoop_target, script_host};
 use super::{app_support, local_app, variable, Environment};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::{Mutex, OnceLock, PoisonError},
+    time::{Duration, Instant, SystemTime},
 };
+
+const STORE_CACHE_TTL: Duration = Duration::from_secs(30);
+const STORE_CACHE_LIMIT: usize = 16;
+
+struct StoreAgyCache {
+    cached_at: Instant,
+    packages_mtime: Option<SystemTime>,
+    dirs: Vec<PathBuf>,
+}
+
+fn store_agy_cache() -> &'static Mutex<HashMap<PathBuf, StoreAgyCache>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, StoreAgyCache>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn cached_store_agy_dirs(local_app_dir: &Path) -> Vec<PathBuf> {
+    let packages_dir = local_app_dir.join("Packages");
+    let packages_mtime = std::fs::metadata(&packages_dir)
+        .and_then(|meta| meta.modified())
+        .ok();
+    let now = Instant::now();
+    {
+        let cache = store_agy_cache()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(entry) = cache.get(local_app_dir) {
+            if entry.packages_mtime == packages_mtime
+                && now.saturating_duration_since(entry.cached_at) < STORE_CACHE_TTL
+                && entry.dirs.iter().all(|dir| dir.is_dir())
+            {
+                return entry.dirs.clone();
+            }
+        }
+    }
+    let dirs: Vec<PathBuf> = find_store_packages(local_app_dir, "")
+        .into_iter()
+        .map(|package| package.join("LocalCache/Local/agy/bin"))
+        .filter(|dir| dir.is_dir())
+        .collect();
+    let mut cache = store_agy_cache()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if cache.len() >= STORE_CACHE_LIMIT {
+        cache.retain(|_, entry| now.saturating_duration_since(entry.cached_at) < STORE_CACHE_TTL);
+        if cache.len() >= STORE_CACHE_LIMIT {
+            cache.clear();
+        }
+    }
+    cache.insert(
+        local_app_dir.to_path_buf(),
+        StoreAgyCache {
+            cached_at: now,
+            packages_mtime,
+            dirs: dirs.clone(),
+        },
+    );
+    dirs
+}
 
 fn program_files(env: &Environment) -> PathBuf {
     variable(env, "ProgramFiles").unwrap_or_else(|| PathBuf::from("C:/Program Files"))
@@ -98,12 +158,7 @@ fn antigravity_cli_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     // what such an app writes under AppData to the package's own copy
     // (`Packages\<package>\LocalCache\Local`), while the app itself reports
     // the usual `AppData\Local\agy\bin`.
-    dirs.extend(
-        find_store_packages(&local_app(home, env), "")
-            .into_iter()
-            .map(|package| package.join("LocalCache/Local/agy/bin"))
-            .filter(|dir| dir.is_dir()),
-    );
+    dirs.extend(cached_store_agy_dirs(&local_app(home, env)));
     for root in roots {
         dirs.push(root.join("bin"));
         dirs.push(root.join("resources/app/bin"));
@@ -285,4 +340,29 @@ pub(crate) fn engine_places(
 
 pub(crate) fn engine_path(home: &Path, env: &Environment) -> String {
     joined_path(executable_dirs(home, env))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn store_agy_dir_cache_tracks_package_install_and_removal() {
+        let temp = tempfile::tempdir().unwrap();
+        let local = temp.path().join("Local");
+        let agy_bin = local.join("Packages/DemoPkg_123/LocalCache/Local/agy/bin");
+        std::fs::create_dir_all(&agy_bin).unwrap();
+
+        let first = cached_store_agy_dirs(&local);
+        assert_eq!(first, vec![agy_bin.clone()]);
+
+        // Repeated call serves the cached directory list.
+        let second = cached_store_agy_dirs(&local);
+        assert_eq!(second, vec![agy_bin.clone()]);
+
+        // Removing the cached directory forces a fresh scan on the next lookup.
+        std::fs::remove_dir_all(&agy_bin).unwrap();
+        let after_remove = cached_store_agy_dirs(&local);
+        assert!(after_remove.is_empty());
+    }
 }

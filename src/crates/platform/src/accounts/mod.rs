@@ -84,12 +84,30 @@ use agents::account::Provider;
 /// (`agents::ACCOUNTS` outside tests).
 type Providers = &'static [&'static Provider];
 
-/// Held for every account reading and every local collection pass, so the two
-/// never read at the same time. A host takes it before any lock that UI
-/// requests also wait on.
-/// Give a queued account read the next turn even when indexing takes longer
-/// than the pass interval and the collector immediately asks again.
-pub type CollectionGate = Arc<parking_lot::FairMutex<()>>;
+/// Held exclusively for every local collection pass (`lock`) and shared across
+/// concurrent provider account readings (`read_account`), so account readings
+/// run in parallel across distinct providers without ever overlapping a local
+/// collection pass. `parking_lot::RwLock` is write-preferring, so a waiting
+/// local pass is never starved by queued account readings.
+#[derive(Default)]
+pub struct CollectionLock(parking_lot::RwLock<()>);
+
+impl CollectionLock {
+    pub fn lock(&self) -> parking_lot::RwLockWriteGuard<'_, ()> {
+        self.0.write()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn try_lock(&self) -> Option<parking_lot::RwLockWriteGuard<'_, ()>> {
+        self.0.try_write()
+    }
+
+    pub(crate) fn read_account(&self) -> parking_lot::RwLockReadGuard<'_, ()> {
+        self.0.read()
+    }
+}
+
+pub type CollectionGate = Arc<CollectionLock>;
 
 struct Entry {
     reading: AccountReading,
@@ -123,8 +141,14 @@ struct Control {
     /// The forced ones the person asked for (`refresh`), and no one else: a
     /// callback, a setting or a sign-in forces a reading without a word here.
     asked: HashSet<String>,
-    /// The provider being read because the person asked, while it is.
-    asking: Option<&'static str>,
+    /// The providers currently being read because the person asked.
+    asking: HashSet<&'static str>,
+    /// Providers currently executing a reading (at most one per provider).
+    in_flight: HashSet<&'static str>,
+    /// Status page URLs currently executing a fetch.
+    pages_in_flight: HashSet<&'static str>,
+    /// When the restart copy was last persisted.
+    last_saved: Option<Instant>,
     enabled: HashSet<String>,
     /// Sources with a turn running that was heard from in the last 300 s.
     running: HashSet<String>,
@@ -221,7 +245,10 @@ impl AccountService {
                 stopped: false,
                 force: HashSet::new(),
                 asked: HashSet::new(),
-                asking: None,
+                asking: HashSet::new(),
+                in_flight: HashSet::new(),
+                pages_in_flight: HashSet::new(),
+                last_saved: None,
                 enabled,
                 running: HashSet::new(),
                 finished: HashMap::new(),

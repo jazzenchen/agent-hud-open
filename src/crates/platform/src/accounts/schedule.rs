@@ -42,7 +42,7 @@ pub(super) fn next_read(facts: &Provider, state: &Control) -> Duration {
 /// With no sample yet, use the same clock in the worker and in Settings.
 pub(super) fn waits_for_refresh(facts: &Provider, state: &Control) -> bool {
     let empty = agent_hud_agents::account::Reading::empty(facts.id);
-    state.asking != Some(facts.id)
+    !state.asking.contains(facts.id)
         && !state.force.contains(facts.id)
         && pace_of(&state.paces, facts.id, &empty).interval().is_none()
 }
