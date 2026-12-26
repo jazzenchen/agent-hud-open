@@ -41,6 +41,7 @@ pub(crate) use apps::{
 pub(crate) use engines::{
     application_installed, application_places, bundle_path, claude_desktop_bases,
     discovered_executable, engine_executable, engine_path, engine_places, executable_dirs,
+    extra_program_watch_dirs, forget_program_caches,
 };
 pub(crate) use process::{
     codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start, terminal_io,

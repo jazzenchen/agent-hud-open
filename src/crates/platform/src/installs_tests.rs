@@ -476,3 +476,105 @@ fn a_codex_older_than_its_queue_needs_is_reminded_of_the_version() {
     reminders::remind(&mut new, "codex", true);
     assert!(new.problem_kind.is_none());
 }
+
+fn cache_test_guard() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+struct ResetManualPaths;
+
+impl Drop for ResetManualPaths {
+    fn drop(&mut self) {
+        set_program_paths(&serde_json::json!({}));
+    }
+}
+
+/// #231: a cached program hit skips rescanning while the file stays in place,
+/// but removing or moving it triggers immediate rediscovery on that lookup.
+#[test]
+fn cached_program_removed_or_moved_is_rediscovered_immediately() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let first = program(&on_path(&temp), "zzcache-move");
+    let look1 = programs(&home, &env, "zzcache-move");
+    assert_eq!(look1.paths(), [first.clone()]);
+
+    let before = program_cache::lookup_count();
+    let look2 = programs(&home, &env, "zzcache-move");
+    assert_eq!(look2.paths(), [first.clone()]);
+    assert_eq!(program_cache::lookup_count(), before);
+
+    // Simulate an update moving the binary to another searched folder.
+    fs::remove_file(&first).unwrap();
+    let moved = program(&home.join(".local/bin"), "zzcache-move");
+    let look3 = programs(&home, &env, "zzcache-move");
+    assert_eq!(look3.paths(), [moved]);
+    assert_eq!(program_cache::lookup_count(), before + 1);
+}
+
+/// Updating or clearing manual `programPaths` immediately invalidates cached
+/// program lookups.
+#[test]
+fn manual_program_path_change_invalidates_cached_lookup() {
+    let _guard = cache_test_guard();
+    let _reset = ResetManualPaths;
+    let (temp, home, env) = fixture();
+    let auto = program(&on_path(&temp), "opencode");
+    let manual = program(&temp.path().join("custom"), "my-opencode");
+
+    set_program_paths(&serde_json::json!({}));
+    let initial = programs(&home, &env, "opencode");
+    assert_eq!(initial.found[0].path, auto);
+
+    set_program_paths(&serde_json::json!({
+        "opencode": manual.to_string_lossy()
+    }));
+    let overridden = programs(&home, &env, "opencode");
+    assert_eq!(sources(&overridden), [(manual, Source::Manual)]);
+
+    set_program_paths(&serde_json::json!({}));
+    let restored = programs(&home, &env, "opencode");
+    assert_eq!(restored.found[0].path, auto);
+}
+
+/// Calling `refresh()` immediately clears cached program lookups so "Check
+/// again" re-reads disk state.
+#[test]
+fn refresh_invalidates_cached_program_lookups() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let bin = program(&on_path(&temp), "zzcache-refresh");
+    assert_eq!(programs(&home, &env, "zzcache-refresh").paths(), [bin]);
+
+    let before = program_cache::lookup_count();
+    let _ = programs(&home, &env, "zzcache-refresh");
+    assert_eq!(program_cache::lookup_count(), before);
+
+    refresh();
+    let _ = programs(&home, &env, "zzcache-refresh");
+    assert_eq!(program_cache::lookup_count(), before + 1);
+}
+
+/// When a program is missing on the first lookup and installed afterward,
+/// the next lookup finds it immediately without waiting for TTL expiry.
+#[test]
+fn program_installed_after_initial_miss_is_found_immediately() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    assert!(programs(&home, &env, "zzcache-install-path").found.is_empty());
+    let installed_on_path = program(&on_path(&temp), "zzcache-install-path");
+    assert_eq!(
+        programs(&home, &env, "zzcache-install-path").paths(),
+        [installed_on_path]
+    );
+
+    assert!(programs(&home, &env, "zzcache-install-newdir").found.is_empty());
+    let installed_in_new_dir = program(&home.join(".local/bin"), "zzcache-install-newdir");
+    assert_eq!(
+        programs(&home, &env, "zzcache-install-newdir").paths(),
+        [installed_in_new_dir]
+    );
+}

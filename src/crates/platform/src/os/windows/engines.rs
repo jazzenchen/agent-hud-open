@@ -23,6 +23,22 @@ fn store_agy_cache() -> &'static Mutex<HashMap<PathBuf, StoreAgyCache>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+pub(crate) fn forget_program_caches() {
+    store_agy_cache()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
+}
+
+pub(crate) fn extra_program_watch_dirs(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
+    match name {
+        "claude" => vec![home.join(".local/share/claude/versions")],
+        "codex" => vec![local_app(home, env).join("OpenAI/Codex/bin")],
+        "agy" => vec![local_app(home, env).join("Packages")],
+        _ => Vec::new(),
+    }
+}
+
 fn is_racy_mtime(mtime: Option<SystemTime>) -> bool {
     let Some(mtime) = mtime else {
         return false;

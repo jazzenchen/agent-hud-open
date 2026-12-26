@@ -144,6 +144,18 @@ pub(crate) fn engine_path(home: &Path, env: &Environment) -> String {
     dirs.extend(path_entries(env));
     joined_path(dirs)
 }
+pub(crate) fn forget_program_caches() {}
+pub(crate) fn extra_program_watch_dirs(
+    home: &Path,
+    _env: &Environment,
+    name: &str,
+) -> Vec<PathBuf> {
+    if name == "claude" {
+        vec![home.join(".local/share/claude/versions")]
+    } else {
+        Vec::new()
+    }
+}
 pub(crate) fn reveal_transcript(path: &Path) -> Result<(), String> {
     super::unix::spawn_script(
         include_str!("../../../scripts/macos/reveal-transcript.sh"),
