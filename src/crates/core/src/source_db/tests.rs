@@ -934,6 +934,76 @@ fn a_cline_task_in_two_editors_counts_once_and_a_session_keeps_its_sub_agent() {
 }
 
 #[test]
+fn minimax_code_uses_the_local_ledger_and_resumes_without_double_counting() {
+    let root = tempfile::tempdir().unwrap();
+    let store = root.path().join("runtime-state.sqlite");
+    let now = chrono::Utc::now().timestamp_millis();
+    let db = Connection::open(&store).unwrap();
+    db.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         CREATE TABLE local_runtime_sessions (
+            session_id TEXT PRIMARY KEY, title TEXT, workspace_dir TEXT, updated_at_ms INTEGER
+         );
+         CREATE TABLE local_runtime_token_usage (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, model TEXT,
+            ts INTEGER NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
+            reasoning_tokens INTEGER NOT NULL, cache_read_tokens INTEGER NOT NULL,
+            cache_write_tokens INTEGER NOT NULL
+         );
+         INSERT INTO local_runtime_sessions VALUES ('s1','A MiniMax session','/repo',NULL);",
+    )
+    .unwrap();
+    let insert = |at| {
+        db.execute(
+            "INSERT INTO local_runtime_token_usage
+              (session_id,model,ts,input_tokens,output_tokens,reasoning_tokens,
+               cache_read_tokens,cache_write_tokens)
+              VALUES ('s1','minimax/MiniMax-M3.1-Flash',?1,15,4,1,30,2)",
+            [at],
+        )
+        .unwrap();
+    };
+    let hud = root.path().join("hud");
+    let source = || SourceRoot {
+        path: store.clone(),
+        provider: "minimax-code",
+    };
+    insert(now - 60_000);
+    let mut backend = AgentHudCore::new(vec![source()], hud.clone());
+    assert_eq!(refresh(&mut backend)["totals"]["total"], 52);
+    assert_eq!(refresh(&mut backend)["totals"]["total"], 52);
+    insert(now - 30_000);
+    assert_eq!(refresh(&mut backend)["totals"]["total"], 104);
+    let listed = backend
+        .request(
+            "sessions",
+            json!({"scope":"all","sources":["minimax-code"]}),
+        )
+        .unwrap();
+    assert_eq!(listed["total"], 1);
+    assert_eq!(listed["items"][0]["id"], "minimax-code:s1");
+    assert_eq!(listed["items"][0]["title"], "A MiniMax session");
+    let iso = |at| {
+        chrono::DateTime::from_timestamp_millis(at)
+            .unwrap()
+            .to_rfc3339()
+    };
+    let stats = backend
+        .request(
+            "statistics",
+            json!({"from":iso(now-86_400_000),"to":iso(now+60_000),"bucketMinutes":1440,
+                   "providers":["minimax-code"],"tokenKinds":["input","output","cacheWrite","reasoning"],
+                   "timeZone":"Asia/Shanghai"}),
+        )
+        .unwrap();
+    assert_eq!(stats["totals"]["selectedTokens"], 44);
+    assert_eq!(stats["providers"][0]["id"], "minimax-code");
+    drop(backend);
+    let mut backend = AgentHudCore::new(vec![source()], hud);
+    assert_eq!(refresh(&mut backend)["totals"]["total"], 104);
+}
+
+#[test]
 fn goose_calls_come_from_its_ledger_and_its_names_from_its_sessions() {
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("goose/sessions");

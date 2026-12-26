@@ -64,6 +64,8 @@ pub enum Use {
 /// What a rule rests on, which decides how Agent HUD words it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Basis {
+    /// Agent HUD deliberately supports only local manual input for this integration.
+    LocalOnly,
     /// The vendor's terms, or its answers about them.
     Terms,
     /// Its terms limit automated use and its documents do not say whether
@@ -103,7 +105,18 @@ pub enum Why {
     NotOn(&'static Route),
 }
 
-static CLOSED: [Closed; 6] = [
+static CLOSED: [Closed; 7] = [
+    // This integration only continues sessions for a local person.
+    Closed {
+        agent: crate::minimax_code::AGENT.id,
+        uses: &[Use::Messages, Use::Wake, Use::Starts],
+        by: &[By::Remote, By::Agent],
+        basis: Basis::LocalOnly,
+        opened_by: &[],
+        policy: "https://github.com/MiniMax-AI/minimax-code#programmatic-surfaces-cli-sdks-and-acp",
+        about: None,
+        checked: "2026-12-24",
+    },
     // Google's terms, as revised on 2026-12-01, forbid using its credentials
     // outside its own programs, even for the account's name alone, and its
     // app's debugging port is no supported interface. No route opens these.
@@ -395,11 +408,13 @@ mod tests {
             for what in USES {
                 let antigravity = agent.id == "antigravity";
                 let kimi = agent.id == "kimi" && matches!(what, Use::Wake | Use::Starts);
+                let minimax = agent.id == "minimax-code"
+                    && matches!(what, Use::Messages | Use::Wake | Use::Starts);
                 let closed = |by| Access::BUILT_IN.closed(agent.id, what, by).is_some();
                 let case = format!("{} {what:?}", agent.id);
-                assert_eq!(closed(By::Agent), antigravity || kimi, "{case}");
+                assert_eq!(closed(By::Agent), antigravity || kimi || minimax, "{case}");
                 assert_eq!(closed(By::Here), antigravity, "{case}");
-                assert_eq!(closed(By::Remote), antigravity, "{case}");
+                assert_eq!(closed(By::Remote), antigravity || minimax, "{case}");
                 assert_eq!(
                     Access::BUILT_IN.closed_for_all(agent.id, what).is_some(),
                     antigravity,

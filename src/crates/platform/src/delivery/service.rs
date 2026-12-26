@@ -209,6 +209,7 @@ pub(crate) fn valid_session_id(provider: Provider, value: &str) -> bool {
         Provider::Antigravity => valid_uuid(antigravity_cascade_id(value)),
         Provider::DeepSeek => deepseek::valid_session(value),
         Provider::Claude | Provider::Codex => valid_uuid(value),
+        Provider::MiniMaxCode => value.strip_prefix("minimax-code:").is_some_and(valid_name),
         Provider::Cursor
         | Provider::Trae
         | Provider::WorkBuddy
@@ -218,4 +219,18 @@ pub(crate) fn valid_session_id(provider: Provider, value: &str) -> bool {
         | Provider::Pi
         | Provider::OpenCode => hook_session_key(provider, value).is_some(),
     }
+}
+
+#[cfg(test)]
+#[test]
+fn minimax_code_accepts_native_session_ids_only_with_its_prefix() {
+    let provider = Provider::MiniMaxCode;
+    let native = "mvs_00000000000000000000000000000001";
+    assert!(valid_session_id(
+        provider,
+        &format!("minimax-code:{native}")
+    ));
+    assert!(!valid_session_id(provider, native));
+    assert!(!valid_session_id(provider, "minimax-code:"));
+    assert!(!valid_session_id(provider, "minimax-code:nested/session"));
 }
