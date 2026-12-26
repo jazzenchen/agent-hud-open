@@ -32,7 +32,7 @@ mod unix;
 #[cfg(target_os = "macos")]
 pub use target::registered_applications;
 pub(crate) use target::*;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub(crate) mod gemini {
     use crate::delivery::Failure;
     use serde_json::Value;
@@ -84,6 +84,9 @@ pub(crate) mod gemini {
         }
     }
 
+    pub(crate) fn open_conversation(_: &str) -> bool {
+        false
+    }
     pub(crate) fn usage(_: bool) -> Result<serde_json::Value, String> {
         Err("Gemini Desktop usage is available only on macOS".into())
     }
@@ -337,10 +340,14 @@ mod tests {
             .filter(|root| root.provider == "gemini")
             .map(|root| root.path.clone())
             .collect::<Vec<_>>();
-        let expected = if OS == agent_hud_agents::Os::MacOs {
-            vec![home.join("Library/Caches/com.google.GeminiMacOS/Gemini")]
-        } else {
-            vec![]
+        let expected = match OS {
+            agent_hud_agents::Os::MacOs => {
+                vec![home.join("Library/Caches/com.google.GeminiMacOS/Gemini")]
+            }
+            agent_hud_agents::Os::Windows => {
+                vec![home.join("AppData/Local").join("AgentHUD/gemini")]
+            }
+            _ => vec![],
         };
         assert_eq!(gemini, expected);
         let in_editor = |root: &agent_hud_core::SourceRoot| {

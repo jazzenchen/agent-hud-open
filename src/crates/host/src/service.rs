@@ -13,7 +13,9 @@ use tauri::Manager;
 
 mod collector;
 pub(crate) mod fair;
+mod gemini_turns;
 use fair::Fair;
+use gemini_turns::GeminiTurnStore;
 
 pub(crate) struct Service {
     pub(crate) backend: Arc<Fair<Backend>>,
@@ -141,12 +143,19 @@ impl Service {
                 requests: requests.clone(),
             })?;
         }
+        let sink = extension
+            .as_ref()
+            .and_then(|product| product.conversation_sink());
+        let local_gemini_turns = sink.is_none().then(|| Arc::new(GeminiTurnStore::default()));
         // Agent messages, over the product's senders when it has some.
         let messages = messages::AgentMessages::start(
             &app,
             Arc::downgrade(&backend),
             Arc::clone(&latest_snapshot),
             extension.as_ref().and_then(|product| product.delivery()),
+            local_gemini_turns
+                .as_ref()
+                .map(|store| Arc::clone(store) as Arc<dyn agent_hud_messaging::Turns>),
             tools_directory,
             requests.clone(),
         )?;
@@ -179,13 +188,18 @@ impl Service {
             .runtime
             .set_session_replies(Some(replies));
         let stopped = Arc::new(AtomicBool::new(false));
-        if let Some(sink) = extension
-            .as_ref()
-            .and_then(|product| product.conversation_sink())
-        {
-            if !app.state::<crate::AppState>().demo {
-                agent_hud_runtime::install_gemini(Arc::downgrade(&latest_snapshot), sink.clone());
-            }
+        if !app.state::<crate::AppState>().demo {
+            let gemini_sink: agent_hud_runtime::conversation_feed::Sink = match sink.clone() {
+                Some(product_sink) => product_sink,
+                None => Arc::clone(
+                    local_gemini_turns
+                        .as_ref()
+                        .expect("local GeminiTurnStore created when sink is None"),
+                ) as agent_hud_runtime::conversation_feed::Sink,
+            };
+            agent_hud_runtime::install_gemini(Arc::downgrade(&latest_snapshot), gemini_sink);
+        }
+        if let Some(sink) = sink {
             let directory = Arc::downgrade(&backend);
             let stop = Arc::clone(&stopped);
             std::thread::Builder::new()

@@ -102,6 +102,9 @@ fn application() -> Result<CFType, String> {
     };
     Ok(root)
 }
+pub(crate) fn open_conversation(_id: &str) -> bool {
+    false
+}
 pub(crate) fn usage(refresh: bool) -> Result<Value, String> {
     let root = application()?;
     let window = children(&root, "AXWindows")

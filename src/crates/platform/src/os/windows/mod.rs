@@ -11,6 +11,7 @@ mod engines;
 #[cfg(test)]
 mod engines_tests;
 mod files;
+pub(crate) mod gemini;
 mod holder;
 mod junction;
 pub(crate) mod pipe;
@@ -215,6 +216,7 @@ pub(crate) fn listening_ports(pid: u32) -> Result<Vec<u16>, String> {
 }
 
 pub(crate) fn source_roots(home: &Path) -> Vec<agent_hud_core::SourceRoot> {
+    gemini::ensure_uia_cache_dir();
     super::portable_cli_roots(home)
 }
 

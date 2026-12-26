@@ -231,7 +231,8 @@ export function AgentsPage({
                 </>
               )}
               {row.id === "gemini" &&
-                snapshot.connection.platformCapabilities?.os === "macos" &&
+                (snapshot.connection.platformCapabilities?.os === "macos" ||
+                  snapshot.connection.platformCapabilities?.os === "windows") &&
                 snapshot.mode !== "demo" && (
                   <GeminiAccess
                     enabled={settings.geminiWindowAccess === true}
