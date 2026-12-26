@@ -323,6 +323,9 @@ impl SessionStarts {
                 let kap = kap.ok_or_else(|| Failure::Unavailable("Kimi Code".into()))?;
                 self.start_over_kap(&kap, &folder, &request)
             }
+            Provider::MiniMaxCode => Err(Failure::Unsupported(
+                "MiniMax Code can only continue an existing session here".into(),
+            )),
             provider if provider.over_acp() => self.start_over_acp(&folder, &request),
             Provider::Cursor
             | Provider::Trae

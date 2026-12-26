@@ -11,6 +11,7 @@ import { DetailFigures } from "./SessionDetailFigures";
 import { DetailHeader } from "./SessionDetailHeader";
 import { SessionPutAway } from "./SessionPutAway";
 import { SessionTranscript } from "./SessionTranscript";
+import { MiniMaxSessionMessage } from "./MiniMaxSessionMessage";
 import { TurnChartCard } from "./TurnChartCard";
 import { TurnPanel } from "./TurnPanel";
 import { reveal as fadeIn } from "./SessionMotion";
@@ -138,6 +139,13 @@ export function InlineDetail({
                 : t("Reveal log"))
           }
         />
+        {snapshot.connection.platform === "windows" &&
+          session.source === "minimax-code" &&
+          !session.parentId &&
+          !session.archived &&
+          !archived && (
+            <MiniMaxSessionMessage session={session} theme={theme} />
+          )}
         <DetailFigures session={session} detail={detail} theme={theme} />
       </div>
       {!detail && loading && <UsagePlaceholder theme={theme} />}

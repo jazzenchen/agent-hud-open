@@ -200,6 +200,7 @@ impl SessionStarts {
     pub(super) fn can_start(&self, provider: Provider) -> bool {
         match provider {
             Provider::Gemini => crate::delivery::gemini::available(None),
+            Provider::MiniMaxCode => false,
             Provider::DeepSeek => self.starts_deepseek(),
             Provider::Antigravity if !self.antigravity_service() => self.agy().is_ok(),
             Provider::Antigravity => self.agy_program().is_some() || self.desktop(provider),

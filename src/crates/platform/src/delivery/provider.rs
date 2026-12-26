@@ -15,6 +15,8 @@ pub enum Provider {
     ZCode,
     Qoder,
     Kimi,
+    #[serde(rename = "minimax-code")]
+    MiniMaxCode,
     /// Pi and OpenCode take a message through Agent HUD's observer in them
     /// (its mailbox), at once even while the session is idle.
     Pi,
@@ -34,6 +36,7 @@ impl Provider {
             Self::ZCode => "zcode",
             Self::Qoder => "qoder",
             Self::Kimi => "kimi",
+            Self::MiniMaxCode => "minimax-code",
             Self::Pi => "pi",
             Self::OpenCode => "opencode",
         }
@@ -56,13 +59,14 @@ impl Provider {
             "zcode" => Some(Self::ZCode),
             "qoder" | "qoder-cn" | "qoder-work" => Some(Self::Qoder),
             "kimi" => Some(Self::Kimi),
+            "minimax-code" => Some(Self::MiniMaxCode),
             "pi" => Some(Self::Pi),
             "opencode" => Some(Self::OpenCode),
             _ => None,
         }
     }
     /// Every client, in the order clients are offered.
-    pub const ALL: [Provider; 13] = [
+    pub const ALL: [Provider; 14] = [
         Self::Claude,
         Self::Codex,
         Self::Antigravity,
@@ -73,6 +77,7 @@ impl Provider {
         Self::ZCode,
         Self::Qoder,
         Self::Kimi,
+        Self::MiniMaxCode,
         Self::Pi,
         Self::OpenCode,
         Self::Gemini,
@@ -91,7 +96,7 @@ impl Provider {
         of_brand(brand.expect("a brand"), client, crate::os::OS)
     }
     /// Whether Agent HUD drives the client's command line over ACP
-    /// (`agents::acp::Acp`), into its idle sessions and to start one.
+    /// (`agents::acp::Acp`) through the generic idle-wake path, not a manual-only composer.
     pub fn over_acp(self) -> bool {
         self.abilities().idle == Idle::Acp
     }
@@ -166,6 +171,8 @@ fn of_brand(
     };
     let idle = match (kind_of(Can::Idle), turn_end) {
         (None, _) => Idle::Nothing,
+        // Local composers own these sends; nothing belongs in the generic wake queue.
+        (Some(idle), _) if idle.means == Means::Acp && idle.person => Idle::Nothing,
         // A hook that waits in the session hands a message over while it is
         // idle (Qoder's command line), though it is the stop hook's way too.
         (Some(idle), _) if idle.means == Means::Hooks => Idle::Rewake,
@@ -341,9 +348,10 @@ mod tests {
             ZCode => 7,
             Qoder => 8,
             Kimi => 9,
-            Pi => 10,
-            OpenCode => 11,
-            Gemini => 12,
+            MiniMaxCode => 10,
+            Pi => 11,
+            OpenCode => 12,
+            Gemini => 13,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);
@@ -423,6 +431,7 @@ mod tests {
             Cursor | Trae | WorkBuddy | ZCode | Qoder | Kimi => {
                 (Takes::StopHook, false, false, Starts::Nobody)
             }
+            MiniMaxCode => (Takes::App, false, false, Starts::Nobody),
             Pi | OpenCode => (Takes::Observer, false, false, Starts::Person),
         };
         for provider in Provider::ALL {
@@ -436,6 +445,7 @@ mod tests {
                 assert_eq!(is, (takes, steer, model, starts), "{provider:?} {client:?}");
                 let idle = match (provider, client) {
                     (Kimi, Cli) => Idle::Acp,
+                    (MiniMaxCode, _) => Idle::Nothing,
                     (Qoder, Cli) => Idle::Rewake,
                     _ if takes == Takes::StopHook => Idle::Nothing,
                     _ => Idle::Same,

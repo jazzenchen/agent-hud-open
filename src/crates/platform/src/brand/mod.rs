@@ -103,6 +103,9 @@ pub fn takes_the_persons_words(agent: &str) -> Option<bool> {
         let mut ways = brand.engines.iter().flat_map(|engine| engine.ways(*can));
         ways.any(|way| way.runs_on(OS))
     };
+    if agent == "minimax-code" {
+        return Some(does(&Can::Idle));
+    }
     Some([Can::TurnEnd, Can::Idle, Can::Start].iter().all(does))
 }
 
