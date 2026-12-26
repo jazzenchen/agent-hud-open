@@ -7,6 +7,8 @@ pub(crate) fn prepare(_app: &tauri::AppHandle) -> Result<(), String> {
 
 pub(crate) fn install(_app: &tauri::AppHandle) {}
 
+pub(crate) fn window_created(_window: &tauri::WebviewWindow) {}
+
 pub(crate) fn window_opened(_window: &tauri::WebviewWindow) {}
 
 /// The system does not say whether a shown window can be seen; shown and not
