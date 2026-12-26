@@ -340,10 +340,14 @@ mod tests {
             .filter(|root| root.provider == "gemini")
             .map(|root| root.path.clone())
             .collect::<Vec<_>>();
-        let expected = if OS == agent_hud_agents::Os::MacOs {
-            vec![home.join("Library/Caches/com.google.GeminiMacOS/Gemini")]
-        } else {
-            vec![]
+        let expected = match OS {
+            agent_hud_agents::Os::MacOs => {
+                vec![home.join("Library/Caches/com.google.GeminiMacOS/Gemini")]
+            }
+            agent_hud_agents::Os::Windows => {
+                vec![home.join("AppData/Local").join("AgentHUD/gemini")]
+            }
+            _ => vec![],
         };
         assert_eq!(gemini, expected);
         let in_editor = |root: &agent_hud_core::SourceRoot| {
