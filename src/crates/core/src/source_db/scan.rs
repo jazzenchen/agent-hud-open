@@ -53,6 +53,8 @@ impl AgentHudCore {
             agent_hud_agents::droid::transcript::read(path, cursor)
         } else if is_turn_log {
             agent_hud_agents::hooks::turn_log::read(path, cursor)
+        } else if stamp.source == "gemini" && !super::is_sqlite(path, stamp.source) {
+            agent_hud_agents::gemini::read_uia_snapshot(path, cursor)
         } else if is_batch {
             source_batches::read(
                 path,

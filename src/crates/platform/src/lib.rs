@@ -38,7 +38,10 @@ pub use accounts::{AccountService, CollectionGate, WebSignInDesk};
 pub use navigation::session_url;
 pub use os::gemini::{gemini_accessibility, GeminiTasks};
 pub use os::gemini::{gemini_chat, gemini_task_origin, install_gemini};
-pub const GEMINI_DESKTOP: bool = matches!(os::OS, agent_hud_agents::Os::MacOs);
+pub const GEMINI_DESKTOP: bool = matches!(
+    os::OS,
+    agent_hud_agents::Os::MacOs | agent_hud_agents::Os::Windows
+);
 #[cfg(target_os = "macos")]
 pub use os::registered_applications;
 
@@ -178,6 +181,12 @@ impl NativePlatform {
     /// The core resolves a known session and validates source membership before this call.
     pub fn navigate_session(&self, target: &serde_json::Value) -> Result<bool, String> {
         if target["kind"] == "gemini-conversation" {
+            if target["id"]
+                .as_str()
+                .is_some_and(os::gemini::open_conversation)
+            {
+                return Ok(true);
+            }
             return Ok(navigation::session_url(target)
                 .is_some_and(|url| os::open_url_in_app(agent_hud_agents::gemini::BUNDLE, &url)));
         }
