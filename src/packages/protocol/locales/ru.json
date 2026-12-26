@@ -355,6 +355,7 @@
   "Checkpoint storage unavailable: {{error}}": "Хранилище контрольных точек недоступно: {{error}}",
   "Choose Comment, then click the picture to pin a numbered note.": "Выберите «Комментарий», затем нажмите на изображение, чтобы закрепить пронумерованную заметку.",
   "Choose an unused icon. This does not change where requests go or how usage is counted.": "Выберите свободную иконку. Это не влияет на маршрутизацию запросов и подсчёт расхода.",
+  "This icon already shows a quota or balance. Choose another icon to show this balance.": "Этот значок уже показывает квоту или баланс. Выберите другой значок для отображения этого баланса.",
   "Choose any": "Можно выбрать несколько",
   "Choose events": "Выбрать события",
   "Choose file": "Выбрать файл",

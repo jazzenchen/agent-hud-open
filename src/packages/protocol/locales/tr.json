@@ -1799,6 +1799,7 @@
   "No APIs yet": "Henüz API yok",
   "Balance on HUD": "HUD’da bakiye",
   "Choose an unused icon. This does not change where requests go or how usage is counted.": "Kullanılmayan bir simge seçin. Bu ayar isteklerin nereye gittiğini veya kullanım sayımını değiştirmez.",
+  "This icon already shows a quota or balance. Choose another icon to show this balance.": "Bu simge zaten bir kota veya bakiye gösteriyor. Bu bakiyeyi göstermek için başka bir simge seçin.",
   "API settings": "API ayarları",
   "Not read. Allow reading it on the API page.": "Okunmadı. API sayfasında okunmasına izin verin.",
   "The APIs and relays your agents go through, and their balances.": "Aracılarınızın geçtiği API’ler ve aktarıcılar ile bakiyeleri.",

@@ -1764,6 +1764,7 @@
   "No APIs yet": "尚未加入 API",
   "Balance on HUD": "在懸浮列顯示餘額",
   "Choose an unused icon. This does not change where requests go or how usage is counted.": "選擇一個空閒圖示。此設定僅影響顯示，不改變請求去向與用量統計。",
+  "This icon already shows a quota or balance. Choose another icon to show this balance.": "這個圖示已在顯示額度或餘額。請選擇其他圖示來顯示這筆餘額。",
   "API settings": "API 設定",
   "Not read. Allow reading it on the API page.": "未讀取。可在「API」頁面允許讀取。",
   "The APIs and relays your agents go through, and their balances.": "智慧體使用的 API 和中轉站及其餘額。",

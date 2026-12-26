@@ -1764,6 +1764,7 @@
   "No APIs yet": "API はまだありません",
   "Balance on HUD": "HUD に残高を表示",
   "Choose an unused icon. This does not change where requests go or how usage is counted.": "未使用のアイコンを選択します。リクエストの送信先や使用量の集計には影響しません。",
+  "This icon already shows a quota or balance. Choose another icon to show this balance.": "このアイコンにはすでに利用枠または残高が表示されています。この残高を表示するには別のアイコンを選んでください。",
   "API settings": "API の設定",
   "Not read. Allow reading it on the API page.": "未読み取り。「API」ページで読み取りを許可できます。",
   "The APIs and relays your agents go through, and their balances.": "エージェントが経由する API と中継サービス、およびその残高。",
