@@ -85,6 +85,7 @@ test("an open menu stays scrolled away from its selection across snapshots", asy
   await expect(page.getByText("Updated")).toBeAttached();
   expect(await top()).toBe(before);
   await page.keyboard.press("End");
+  await expect(page.getByRole("option", { name: "Agent 49" })).toBeFocused();
   await page.keyboard.press("Enter");
   expect(await page.evaluate(() => window.choice)).toEqual({
     value: "49",
