@@ -84,8 +84,9 @@ impl PlanUse {
         tokens: u64,
         cost: Option<&pricing::ModelCost>,
     ) {
-        // What follows `#` is a route paid for apart from any subscription.
-        if tokens == 0 || bucket.model.contains('#') {
+        // What follows `#` is paid apart from any subscription, unless the
+        // client's config routes it to the vendor's own subscription endpoint.
+        if tokens == 0 || !pricing::counts_toward_plan(&bucket.source, &bucket.model) {
             return;
         }
         for plan in &mut self.0 {

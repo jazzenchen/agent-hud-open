@@ -151,7 +151,7 @@ impl View {
             bucket.at >= since
                 && bucket.at <= now
                 && sources.contains(&bucket.source.as_str())
-                && !bucket.model.contains('#')
+                && crate::pricing::counts_toward_plan(&bucket.source, &bucket.model)
                 && keep(&bucket.source, &bucket.model)
         }) {
             let tokens = bucket.usage.total();

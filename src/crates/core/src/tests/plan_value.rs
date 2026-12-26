@@ -227,3 +227,75 @@ fn custom_subscription_monthly_prices_override_catalog_and_price_non_catalog_pla
         )
         .is_err());
 }
+
+#[test]
+fn official_codex_subscription_route_counts_toward_plan_value_and_catalog_pricing() {
+    let temp = tempfile::tempdir().unwrap();
+    let sessions = temp.path().join(".codex/sessions/2026/12/26");
+    fs::create_dir_all(&sessions).unwrap();
+    let now = Utc::now().timestamp_millis();
+    let iso = |at: i64| {
+        DateTime::<Utc>::from_timestamp_millis(at)
+            .unwrap()
+            .to_rfc3339()
+    };
+    let write_rollout = |file: &str, sid: &str, provider: &str, model: &str, input: u64| {
+        let lines = [
+            json!({"timestamp":iso(now - 600_000),"type":"session_meta","payload":{"id":sid,"cwd":"/work","model_provider":provider}}),
+            json!({"timestamp":iso(now - 599_000),"type":"turn_context","payload":{"model":model}}),
+            json!({"timestamp":iso(now - 598_000),"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":input,"cached_input_tokens":0,"output_tokens":100_000,"reasoning_output_tokens":0}}}}),
+        ];
+        fs::write(
+            sessions.join(file),
+            lines
+                .iter()
+                .map(|line| format!("{line}\n"))
+                .collect::<String>(),
+        )
+        .unwrap();
+    };
+    write_rollout(
+        "rollout-official.jsonl",
+        "codex-sub-1",
+        "chatgpt_http",
+        "gpt-6.3-astra",
+        1_000_000,
+    );
+    write_rollout(
+        "rollout-relay.jsonl",
+        "codex-relay-1",
+        "relay.example.com",
+        "gpt-6.3-astra",
+        5_000_000,
+    );
+
+    let mut core = fixture(temp.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"codex:a","provider":"codex","label":"u@example.com","plan":"pro"}),
+        ],
+        services: vec![json!({
+            "client": "codex",
+            "provider": "OpenAI",
+            "product": "subscription-route",
+            "route": "chatgpt_http",
+        })],
+        ..Default::default()
+    });
+    core.request("snapshot", json!({})).unwrap();
+    let value = core.request("plan_value", json!({})).unwrap();
+    let codex = value["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "codex:a")
+        .unwrap();
+    assert!(codex["unavailable"].is_null(), "{codex}");
+    assert_eq!(
+        codex["value"]["tokens"], 1_100_000,
+        "counts chatgpt_http, skips relay"
+    );
+    let usd = codex["value"]["amounts"]["USD"].as_f64().unwrap();
+    assert!(usd > 0.0, "auto-priced from catalog: {codex}");
+    assert!(codex["ratio"].as_f64().unwrap() > 0.0, "{codex}");
+}

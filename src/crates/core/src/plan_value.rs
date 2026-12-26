@@ -305,7 +305,7 @@ impl AgentHudCore {
         let mut models_by_source: BTreeMap<String, Vec<(String, u64)>> = BTreeMap::new();
         if let Some(view) = self.meters.view.as_ref() {
             for ((source, model), tokens) in view.models_between(since, now) {
-                if tokens > 0 && !model.contains('#') {
+                if tokens > 0 && pricing::counts_toward_plan(&source, &model) {
                     let id = model_id(&source, &model);
                     models_by_source
                         .entry(source)
