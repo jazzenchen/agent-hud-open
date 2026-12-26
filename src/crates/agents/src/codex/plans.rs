@@ -18,6 +18,7 @@ const BUSINESS: &str = "business";
 
 pub static CATALOG: Catalog = Catalog {
     provider: "codex",
+    vendor: Some("OpenAI"),
     plans: &[
         Plan {
             id: "codex.plus",
