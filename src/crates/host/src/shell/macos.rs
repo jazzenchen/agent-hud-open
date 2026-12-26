@@ -26,6 +26,8 @@ pub(crate) fn clip_shortcut(app: &tauri::AppHandle, shortcut: Option<crate::insp
     hotkey::set_clip(app, shortcut);
 }
 
+pub(crate) fn window_created(_window: &tauri::WebviewWindow) {}
+
 /// Settings, Statistics or a sign-in window is about to show: the app joins
 /// the Dock and app switcher, and the window comes to the desktop in front of
 /// the user. Without this, a window opened on another desktop (Space) takes

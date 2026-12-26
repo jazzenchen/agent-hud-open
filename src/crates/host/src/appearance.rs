@@ -81,11 +81,12 @@ pub(crate) fn build(
     app: &tauri::AppHandle,
     builder: WebviewWindowBuilder<'_, tauri::Wry, tauri::AppHandle>,
 ) -> Result<WebviewWindow, String> {
-    let window = builder
-        .initialization_script(script(app))
-        .visible(false)
-        .build()
-        .map_err(|e| e.to_string())?;
+    let mut builder = builder.initialization_script(script(app)).visible(false);
+    if let Some(icon) = app.default_window_icon().cloned() {
+        builder = builder.icon(icon).map_err(|e| e.to_string())?;
+    }
+    let window = builder.build().map_err(|e| e.to_string())?;
+    crate::shell::window_created(&window);
     let system_light = window.theme().ok() == Some(tauri::Theme::Light);
     apply(&window, preference(app), system_light, 0.)?;
     Ok(window)

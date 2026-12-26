@@ -12,7 +12,8 @@ import { useOverlayScrollbars } from "./lib/use-overlay-scrollbars";
 import { useAppearance } from "./lib/use-appearance";
 import { themeFor } from "./statistics/StatsTheme";
 import { PagePlaceholder } from "./statistics/dashboard/Placeholder";
-import { WindowCaption } from "./window-caption/WindowCaption";
+import { ownCaption, WindowCaption } from "./window-caption/WindowCaption";
+import appIcon from "./assets/app-icon.png";
 
 // Statistics does not need the shader/bot renderer, nor the settings panes.
 const Statistics = lazy(() => import("./Statistics"));
@@ -125,7 +126,17 @@ export function StatisticsWindow({
         data-theme={theme}
       >
         <header className="statistics-toolbar" data-tauri-drag-region>
-          <span className="statistics-toolbar-spacer" data-tauri-drag-region />
+          {ownCaption ? (
+            <div className="statistics-toolbar-brand" data-tauri-drag-region>
+              <img src={appIcon} alt="" width={18} height={18} />
+              <span>Agent HUD</span>
+            </div>
+          ) : (
+            <span
+              className="statistics-toolbar-spacer"
+              data-tauri-drag-region
+            />
+          )}
           <Tabs value={statisticsTab} onValueChange={setStatisticsTab}>
             <TabsList>
               <TabsTrigger value="tokens">{t("Usage")}</TabsTrigger>

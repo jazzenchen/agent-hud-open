@@ -9,6 +9,8 @@ mod caption;
 mod frame;
 #[path = "windows/hud_log.rs"]
 pub(crate) mod hud_log;
+#[path = "windows/icon.rs"]
+mod icon;
 #[path = "windows/session.rs"]
 mod session;
 
@@ -18,7 +20,13 @@ pub(crate) fn prepare(app: &tauri::AppHandle) -> Result<(), String> {
 
 pub(crate) fn install(_app: &tauri::AppHandle) {}
 
-pub(crate) fn window_opened(_window: &tauri::WebviewWindow) {}
+pub(crate) fn window_created(window: &tauri::WebviewWindow) {
+    icon::apply(window);
+}
+
+pub(crate) fn window_opened(window: &tauri::WebviewWindow) {
+    icon::apply(window);
+}
 
 /// The system does not say whether a shown window can be seen; shown and not
 /// minimized counts as in sight.
