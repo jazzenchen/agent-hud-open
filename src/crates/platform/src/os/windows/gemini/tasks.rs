@@ -42,8 +42,7 @@ pub(crate) fn uia_cache_dir() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .or_else(|| {
-            std::env::var_os("USERPROFILE")
-                .map(|p| PathBuf::from(p).join("AppData").join("Local"))
+            std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Local"))
         })?;
     Some(base.join("AgentHUD").join("gemini"))
 }
@@ -90,10 +89,7 @@ fn write_session_snapshot(view: &View) {
         return;
     }
 
-    let fingerprint = format!(
-        "{:?}|{}|{:?}",
-        view.conversation_id, view.running, entries
-    );
+    let fingerprint = format!("{:?}|{}|{:?}", view.conversation_id, view.running, entries);
     let lock = LAST_FINGERPRINT.get_or_init(|| Mutex::new(String::new()));
     if let Ok(mut prev) = lock.lock() {
         if *prev == fingerprint {
@@ -124,7 +120,10 @@ fn write_session_snapshot(view: &View) {
         return;
     }
     let target = dir.join(agent_hud_agents::gemini::WINDOWS_UIA_CACHE_FILE);
-    let tmp = dir.join(format!("{}.tmp", agent_hud_agents::gemini::WINDOWS_UIA_CACHE_FILE));
+    let tmp = dir.join(format!(
+        "{}.tmp",
+        agent_hud_agents::gemini::WINDOWS_UIA_CACHE_FILE
+    ));
     if std::fs::write(&tmp, bytes).is_ok() {
         let _ = std::fs::rename(&tmp, &target);
     }

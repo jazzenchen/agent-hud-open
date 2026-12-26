@@ -157,7 +157,9 @@ pub fn read(db: &Connection, path: &Path, cursor: &Value) -> rusqlite::Result<Pa
 pub fn read_uia_snapshot(path: &Path, cursor: &Value) -> rusqlite::Result<Page> {
     let text = std::fs::read_to_string(path).map_err(|_| rusqlite::Error::InvalidQuery)?;
     let doc: Value = serde_json::from_str(&text).map_err(|_| rusqlite::Error::InvalidQuery)?;
-    let rows = doc["sessions"].as_array().ok_or(rusqlite::Error::InvalidQuery)?;
+    let rows = doc["sessions"]
+        .as_array()
+        .ok_or(rusqlite::Error::InvalidQuery)?;
     let mut records = Vec::new();
     let mut seen = Map::new();
     for item in rows {

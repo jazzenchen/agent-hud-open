@@ -9,8 +9,8 @@ mod tasks;
 pub(crate) mod uia;
 
 use agent_hud_core::l10n::tr;
-pub use chat::{gemini_chat, gemini_task_origin};
 pub(crate) use chat::open_conversation;
+pub use chat::{gemini_chat, gemini_task_origin};
 pub use route::install_gemini;
 pub(crate) use route::{available, bound, submit};
 use serde_json::Value;
@@ -43,10 +43,11 @@ pub(crate) fn usage(refresh: bool) -> Result<Value, String> {
         let snap = uia::read_usage_pane(&auto, &root, deadline)?;
         let value = snap.labels.join(" ");
         let looks_like_usage = value.contains("Current usage") && value.contains("Weekly limit");
-        if looks_like_usage && (!refresh || pressed || snap.reload.is_none()) {
-            if !refresh || !pressed || value.contains("Updated just now") {
-                return Ok(Value::String(value));
-            }
+        if looks_like_usage
+            && (!refresh || pressed || snap.reload.is_none())
+            && (!refresh || !pressed || value.contains("Updated just now"))
+        {
+            return Ok(Value::String(value));
         }
         if refresh && !pressed {
             if let Some(button) = snap.reload {

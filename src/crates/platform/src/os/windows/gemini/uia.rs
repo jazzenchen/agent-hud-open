@@ -68,7 +68,8 @@ pub fn automation_id(el: &IUIAutomationElement) -> String {
 }
 
 pub fn value(el: &IUIAutomationElement) -> Option<String> {
-    let pat: IUIAutomationValuePattern = unsafe { el.GetCurrentPatternAs(UIA_ValuePatternId) }.ok()?;
+    let pat: IUIAutomationValuePattern =
+        unsafe { el.GetCurrentPatternAs(UIA_ValuePatternId) }.ok()?;
     unsafe { pat.CurrentValue() }.ok().map(|s| s.to_string())
 }
 
@@ -166,11 +167,10 @@ pub fn parse_conversation_url(url: &str) -> Option<String> {
     let path = gemini_path(url)?;
     let tail = if let Some(after) = path.strip_prefix("/app/") {
         after
-    } else if let Some(after_u) = path.strip_prefix("/u/") {
+    } else {
+        let after_u = path.strip_prefix("/u/")?;
         let (_, rest) = after_u.split_once("/app/")?;
         rest
-    } else {
-        return None;
     };
     let raw = tail.split('/').next()?;
     let normalized = if raw.starts_with("c_") {

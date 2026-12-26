@@ -29,10 +29,7 @@ pub(crate) fn available(id: Option<&str>) -> bool {
         return false;
     };
     guard.as_ref().is_some_and(|s| {
-        enabled(s)
-            && id.is_none_or(|id| {
-                id.strip_prefix("gemini:").is_some_and(valid_id)
-            })
+        enabled(s) && id.is_none_or(|id| id.strip_prefix("gemini:").is_some_and(valid_id))
     }) && super::main_window().is_ok()
 }
 

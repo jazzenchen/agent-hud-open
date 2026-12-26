@@ -186,7 +186,10 @@ fn is_allow_button(name: &str, id: &str) -> bool {
     matches!(
         id,
         "tab_stop_Allow" | "tab_stop_允许一次" | "tab_stop_Allow once"
-    ) || matches!(name, "允许" | "允许一次" | "Allow" | "Allow once" | "Allow for this chat")
+    ) || matches!(
+        name,
+        "允许" | "允许一次" | "Allow" | "Allow once" | "Allow for this chat"
+    )
 }
 
 fn is_cancel_button(name: &str, id: &str) -> bool {
@@ -248,10 +251,7 @@ pub(super) fn run(id: Option<&str>, text: &str, ack: Accepted<'_>) -> Result<(),
     transact(&params, Some((id, ack))).map(|_| ())
 }
 
-fn transact(
-    params: &Value,
-    remote: Option<(Option<&str>, Accepted<'_>)>,
-) -> Result<Value, String> {
+fn transact(params: &Value, remote: Option<(Option<&str>, Accepted<'_>)>) -> Result<Value, String> {
     let _guard = SEND
         .try_lock()
         .map_err(|_| crate::delivery::undelivered::GEMINI_BUSY.to_string())?;
