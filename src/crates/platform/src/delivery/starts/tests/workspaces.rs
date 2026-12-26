@@ -36,7 +36,7 @@ fn started_in(workspace: &str, folder: impl Fn(&StartFixture, &[String]) -> Stri
     );
     let host = harness_host(
         &channel,
-        Duration::ZERO,
+        None,
         json!({"takenAt":1,"sessionId":HARNESS_SESSION,"startedAt":2}),
     );
     let mut request = harness_request(&fixture);
