@@ -7,12 +7,21 @@ function sessionStarts({
   /** The Workspace whose folder is `cwd`, so the session joins its group. */
   const workspaceAt = (cwd) => {
     try {
-      const list = service("workspaceRegistry")?.list?.();
-      // HUD and Harness can spell the same Windows directory with different separators.
+      const registry = service("workspaceRegistry");
+      const list = registry?.list?.();
+      // HUD and Harness can spell the same Windows directory with different separators or case,
+      // which `path.relative` sees through.
       const target = path.resolve(cwd);
-      const found = (Array.isArray(list) ? list : []).find(
-        (w) => typeof w?.path === "string" && path.isAbsolute(w.path) && path.resolve(w.path) === target,
-      );
+      // Harness 0.4 moved a Workspace's folder into its default environment.
+      const isHere = (w) => {
+        try {
+          const dir = w?.path ?? registry.environments?.mainDirectory?.(w?.defaultEnvironmentId);
+          return typeof dir === "string" && path.isAbsolute(dir) && path.relative(dir, target) === "";
+        } catch {
+          return false;
+        }
+      };
+      const found = (Array.isArray(list) ? list : []).find(isHere);
       return typeof found?.id === "string" ? found.id : undefined;
     } catch {
       return undefined;

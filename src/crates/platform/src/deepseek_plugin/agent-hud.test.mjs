@@ -620,6 +620,44 @@ test("a start makes a session in the folder's workspace and queues its first mes
   assert.equal(made.length, 2, "a taken start never makes a second session");
 });
 
+test("Harness 0.4 keeps a workspace's folder in its default environment", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  const made = [];
+  h.ctx.controller = {
+    create: async (request) => (made.push(request), { sessionId: `session-new-${made.length}` }),
+    prompt: async () => ({ accepted: true }),
+  };
+  const knownFolder = path.join(channel, "project");
+  const extraFolder = path.join(channel, "extra");
+  const directories = { "env-2": [knownFolder, extraFolder] };
+  h.ctx.workspaces = {
+    // The first names an environment the registry has no record of.
+    list: () => [
+      { id: "ws-1", defaultEnvironmentId: "env-gone" },
+      { id: "ws-2", defaultEnvironmentId: "env-2" },
+    ],
+    environments: {
+      mainDirectory: (id) => {
+        if (!directories[id]) throw new Error("ENVIRONMENT_UNKNOWN");
+        return directories[id][0];
+      },
+    },
+  };
+  const dir = path.join(channel, "starts", "4242");
+  fs.mkdirSync(dir, { recursive: true });
+  const ask = async (id, cwd) => {
+    const request = { id, cwd, text: "go", expiresAt: Date.now() + 60_000 };
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(request));
+    plugin.tick();
+    await until(() => json("starts", "4242", `${id}.json`).startedAt);
+  };
+
+  await ask("1-1-0", knownFolder + path.sep);
+  // A second folder of a workspace is not where its sessions start.
+  await ask("1-1-1", extraFolder);
+  assert.deepEqual(made, [{ workspaceId: "ws-2" }, { cwd: extraFolder }]);
+});
+
 test("a start waits for the controller, and refusals and expiry are written", async (t) => {
   const { h, plugin, channel, json } = setup(t);
   const dir = path.join(channel, "starts", "4242");
