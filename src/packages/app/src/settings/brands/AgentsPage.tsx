@@ -11,8 +11,9 @@ import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
 import { useEffect, useState } from "react";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMessagesRow } from "../agent-plugins/AgentMessagesRow";
+import { CoordinatorRow } from "../agent-plugins/CoordinatorRow";
 import { usePerform } from "../agents/use-perform";
-import { Menu, Segments } from "../SettingsControls";
+import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Collapsible, Notice, Page, Row, Section } from "../SettingsPrimitives";
 import { CustomAgentReports } from "./CustomAgentReports";
 import { GeminiAccess } from "./GeminiAccess";
@@ -167,6 +168,18 @@ export function AgentsPage({
           />
         </Row>
       </Section>
+      {snapshot.mode !== "demo" && (
+        <Section title="External coordinator">
+          <ToggleRow
+            title="Enable agent messaging"
+            subtitle="Allow agent messaging, including for explicitly granted local coordinators."
+            checked={settings.agentMessages === true}
+            disabled={pending}
+            change={(value) => void perform(() => set("agentMessages", value))}
+          />
+          <CoordinatorRow snapshot={snapshot} action={action} />
+        </Section>
+      )}
       <Collapsible title={t("Messages between agents")}>
         <AgentMessagesRow snapshot={snapshot} action={action} t={t} />
       </Collapsible>

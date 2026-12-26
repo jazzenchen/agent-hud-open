@@ -233,3 +233,45 @@ fn gemini_connector_replies_belong_to_one_send_not_the_focused_chat() {
         .messaging
         .takes_replies("gemini", "gemini:c_0123456789abcdef"));
 }
+
+#[test]
+fn an_external_coordinator_queues_a_labelled_message_and_picks_up_its_reply() {
+    let mut world = World::on();
+    let coordinator = (
+        "external-coordinator",
+        "external-coordinator:Test coordinator:grant-one",
+    );
+    world.snapshot["settings"]["agentMessagesAsUser"] = true.into();
+    let sent = world.raw(
+        Some(coordinator),
+        "send_message",
+        json!({
+            "to":CODEX,"text":"Review this","require_reply":true,"delivery":"queue","expected_source":"codex"
+        }),
+    );
+    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_eq!(sent["replies"], "pickUp", "{sent}");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    let text = world.codex.0.lock().unwrap()[0].text.clone();
+    assert!(
+        text.contains("External coordinator (Test coordinator)"),
+        "{text}"
+    );
+    let reply = world.raw(
+        Some(("codex", CODEX)),
+        "send_message",
+        json!({"reply_to":id,"text":"Review complete"}),
+    );
+    assert_eq!(reply["delivered"], true, "{reply}");
+    let other = world.raw(
+        Some((
+            "external-coordinator",
+            "external-coordinator:Other coordinator:grant-two",
+        )),
+        "get_replies",
+        json!({"id":id}),
+    );
+    assert_eq!(other["messages"], json!([]), "{other}");
+    let own = world.raw(Some(coordinator), "get_replies", json!({"id":id}));
+    assert_eq!(own["messages"][0]["replies"][0]["text"], "Review complete");
+}

@@ -30,6 +30,14 @@ pub(crate) async fn native_request(
     let collection = Arc::clone(&service.collection);
     let wake = Arc::clone(&service.wake);
     tauri::async_runtime::spawn_blocking(move || {
+        if method == "coordinator_owner" {
+            if !in_settings || app.state::<AppState>().demo {
+                return Err("Coordinator grants require local Settings".into());
+            }
+            let snapshot = latest_snapshot.read().unwrap_or_else(PoisonError::into_inner)
+                .clone().ok_or("No snapshot")?;
+            return crate::tools::coordinator_owner(&app, &snapshot, &params);
+        }
         if method == "gemini_chat" {
             if !in_settings || app.state::<AppState>().demo {
                 return Err("Gemini Chat requires local Settings".into());
