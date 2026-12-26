@@ -194,12 +194,14 @@ pub(crate) fn list_cost(db: &Connection, path: &str) -> rusqlite::Result<Option<
         return Ok(None);
     }
     let mut cost = ListCost::default();
+    // `+model`: the partial index on calls with no model makes SQLite prepare a
+    // statement again whenever the value bound to `model` changes.
     for (source, model) in models {
         let Some(starts) = pricing::tier_starts(&source, &model) else {
             let tokens: i64 = db
                 .prepare_cached(
                     "SELECT COALESCE(SUM(input+output+cache_read+cache_write+reasoning),0)
-                     FROM usage_meter_event WHERE contribution=?1 AND source=?2 AND model=?3",
+                     FROM usage_meter_event WHERE contribution=?1 AND source=?2 AND +model=?3",
                 )?
                 .query_row(params![path, source, model], |row| row.get(0))?;
             cost.unpriced_tokens += tokens as u64;
@@ -217,9 +219,9 @@ pub(crate) fn list_cost(db: &Connection, path: &str) -> rusqlite::Result<Option<
         } else {
             format!("CASE {tier}ELSE -1 END")
         };
-        let mut statement = db.prepare(&format!(
+        let mut statement = db.prepare_cached(&format!(
             "SELECT {tier} AS tier, SUM(input), SUM(output), SUM(cache_read), SUM(cache_write), SUM(reasoning)
-             FROM usage_meter_event WHERE contribution=?1 AND source=?2 AND model=?3 GROUP BY tier"
+             FROM usage_meter_event WHERE contribution=?1 AND source=?2 AND +model=?3 GROUP BY tier"
         ))?;
         let mut rows = statement.query(params![path, source, model])?;
         while let Some(row) = rows.next()? {

@@ -1,6 +1,6 @@
 //! A pass over the logs: listing them, reading the changed ones and writing
 //! what they hold to the ledger.
-use super::{line, needs_read, read_lines, route_claude_calls};
+use super::{line, needs_read, read_ahead, read_lines, route_claude_calls};
 use crate::l10n::tr;
 use crate::{
     carried_usage,
@@ -256,7 +256,7 @@ impl AgentHudCore {
                     file.seek(SeekFrom::Start(log.offset))?;
                     read_lines(
                         &mut log,
-                        &mut BufReader::new(file),
+                        &mut read_ahead(file),
                         &mut budget,
                         &self.requests,
                         &mut errors,
