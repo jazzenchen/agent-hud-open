@@ -1,4 +1,8 @@
 {
+  "External local quota file": "외부 로컬 할당량 파일",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "외부 Claude 할당량 파일이 없거나 유효하지 않거나 너무 오래되었습니다. 네트워크로 대체하지 않습니다.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "외부 Claude 할당량이 오래되었습니다. 로컬 데이터 제공자를 기다리며 네트워크로 대체하지 않습니다.",
+  "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.": "로컬 파일 ~/.agenthud/external-quota/claude.json만 읽습니다. Claude 로그인이나 네트워크 대체는 사용하지 않습니다.",
   " · worth {{worth}}": " · {{worth}} 상당",
   "(untitled session)": "(제목 없는 세션)",
   "+{{count}} resets_other": "+{{count, number}}회 초기화",

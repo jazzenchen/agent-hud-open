@@ -81,7 +81,8 @@ export function QuotaSource({
     );
   // Where the agent has more than one engine, the source is chosen by
   // engine, as on its Messages page, but apart from it.
-  if (sources.engineChoices?.length)
+  const external = sources.ways.find((way) => way.id === "external-file");
+  if (sources.engineChoices?.length && !external)
     return (
       <Card>
         <Row title={t("Source")}>
@@ -111,17 +112,34 @@ export function QuotaSource({
           label={t("Source")}
           value={sources.choice}
           options={[
-            [AUTO, t("Automatic")],
-            ...sources.ways.map((way): [string, string] => [
-              way.id,
-              wayName(t, way),
-            ]),
+            ...(external && sources.engineChoices?.length
+              ? [
+                  ...sources.engineChoices.map((one): [string, string] => [
+                    one === "smart" ? AUTO : one,
+                    choiceName(t, one),
+                  ]),
+                  [external.id, wayName(t, external)] as [string, string],
+                ]
+              : [
+                  [AUTO, t("Automatic")] as [string, string],
+                  ...sources.ways.map((way): [string, string] => [
+                    way.id,
+                    wayName(t, way),
+                  ]),
+                ]),
           ]}
           width="auto"
           disabled={pending}
           change={set}
         />
       </Row>
+      {external && chosen?.id === external.id && (
+        <Footnote>
+          {t(
+            "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.",
+          )}
+        </Footnote>
+      )}
       {chosen?.state === "notAllowed" && (
         <Notice tone="warning">
           {flat

@@ -1,4 +1,8 @@
 {
+  "External local quota file": "Fichier local de quota externe",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Le fichier de quota externe de Claude est manquant, invalide ou trop ancien. Aucun recours au réseau.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Le quota externe de Claude est périmé. En attente de la source locale ; aucun recours au réseau.",
+  "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.": "Lit uniquement le fichier local ~/.agenthud/external-quota/claude.json. Aucune connexion à Claude ni recours au réseau.",
   " · worth {{worth}}": " · valeur {{worth}}",
   "(untitled session)": "(session sans titre)",
   "+{{count}} resets_one": "+{{count, number}} réinitialisation",

@@ -1,4 +1,8 @@
 {
+  "External local quota file": "外部本地额度文件",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "外部 Claude 额度文件不存在、无效或过旧。不会回退到网络查询。",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "外部 Claude 额度已过期。等待本地采集程序，不会回退到网络查询。",
+  "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.": "仅读取本地文件 ~/.agenthud/external-quota/claude.json。不使用 Claude 登录状态，也不回退到网络查询。",
   " · worth {{worth}}": " · 折合 {{worth}}",
   "(untitled session)": "（未命名会话）",
   "+{{count}} resets_other": "+{{count, number}} 次重置",

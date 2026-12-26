@@ -1,4 +1,8 @@
 {
+  "External local quota file": "Arquivo local de cota externo",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "O arquivo externo de cota do Claude está ausente, inválido ou antigo demais. Não há consulta alternativa pela rede.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "A cota externa do Claude está desatualizada. Aguardando a fonte local; não há consulta alternativa pela rede.",
+  "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.": "Lê apenas o arquivo local ~/.agenthud/external-quota/claude.json. Sem login do Claude ou consulta alternativa pela rede.",
   " · worth {{worth}}": " · vale {{worth}}",
   "(untitled session)": "(sessão sem título)",
   "+{{count}} resets_one": "+{{count, number}} redefinição",
