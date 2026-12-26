@@ -350,9 +350,9 @@ pub(super) fn effective_panel_surface(
 /// Catalog documentation for `surface` fields.
 pub(super) fn panel_surface_catalog() -> Value {
     json!({
-        "appearance": "\"dark\", \"light\", \"system\" (the default: follows macOS) or \"custom\" (draws backgroundColor, with dark or light text as the colour needs); independent of the same screen's hud.surface",
+        "appearance": "\"dark\", \"light\", \"system\" (the default: follows the system) or \"custom\" (draws backgroundColor, with dark or light text as the colour needs); independent of the same screen's hud.surface",
         "backgroundColor": "hex colour (#rgb, #rgba, #rrggbb or #rrggbbaa) the panel takes with appearance \"custom\"; given alone it sets appearance to \"custom\"",
-        "glass": "\"off\" (the default), \"regular\", \"clear\" or \"system\" (clear glass whose transparency follows System Settings)",
+        "glass": "\"off\" (the default), \"regular\", \"clear\" or \"system\" (clear glass whose transparency follows system settings)",
         "transparency": "0 (solid) to 1 (fully clear): how much of the desktop or the glass shows through the panel",
         "cornerRadius": "0 to 60 points: the open panel's corners, in either mode (26 by default); never drawn past fully round",
         "backgroundImage": "optional local image path (png, jpg, webp, gif, svg) or data:image/... URI behind the panel",
@@ -364,9 +364,9 @@ pub(super) fn panel_surface_catalog() -> Value {
 
 pub(super) fn hud_surface_catalog() -> Value {
     json!({
-        "appearance": "\"dark\", \"light\", \"system\" (the default: follows macOS) or \"custom\" (draws backgroundColor); the Floating dock and a notch dragged out of the hardware notch, which itself stays black",
+        "appearance": "\"dark\", \"light\", \"system\" (the default: follows the system) or \"custom\" (draws backgroundColor); the Floating dock and a notch dragged out of the hardware notch, which itself stays black",
         "backgroundColor": "hex colour (#rgb, #rgba, #rrggbb or #rrggbbaa) the HUD takes with appearance \"custom\"; given alone it sets appearance to \"custom\"",
-        "glass": "\"off\" (the default), \"regular\", \"clear\" or \"system\" (clear glass whose transparency follows System Settings)",
+        "glass": "\"off\" (the default), \"regular\", \"clear\" or \"system\" (clear glass whose transparency follows system settings)",
         "transparency": "0 (solid) to 1 (fully clear): how much of the desktop or the glass shows through the HUD",
         "cornerRadius": "0 to 60 points: the Floating dock's corners, and a dragged-out notch's on its side away from the edge; by default they follow simpleSize (a notch dragged out: 10). Never drawn past fully round; the notch at the camera keeps its shape"
     })

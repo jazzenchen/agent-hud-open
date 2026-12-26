@@ -200,6 +200,10 @@ fn custom_subscription_monthly_prices_override_catalog_and_price_non_catalog_pla
     assert_eq!(glm["monthlyPrice"]["amount"], 49.0);
     assert_eq!(glm["monthlyPrice"]["origin"], "custom");
     assert_eq!(glm["free"], false);
+    assert_eq!(
+        glm["unavailable"],
+        "No usage was recorded on this computer in the last 30 days"
+    );
 
     // Price list exposes both subscription accounts with their effective prices.
     let prices = core.request("price_list", json!({})).unwrap();
