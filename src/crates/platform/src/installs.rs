@@ -17,11 +17,15 @@
 //! (`problem`), beside what the lookup would have found without the path
 //! (`elsewhere`).
 //!
-//! A lookup only reads the disk, so it is made at each use and never goes
-//! stale. Two things are kept: the shell's `PATH`, read again by
-//! [`refresh`] (at launch, on "Check again", when the setting changes), and
-//! a program's version, kept while the file stays the same.
-use crate::os::{self, Environment};
+//! On Windows, program lookups are cached briefly so repeated discovery passes do not
+//! repeatedly scan `PATH` on every poll. Cached hits verify file stamps and dynamic
+//! directories (#231). Negative lookups verify watched directory modification
+//! times so a newly installed program is picked up immediately,
+//! and changing manual paths or calling [`refresh`] clears the cache. Two
+//! other things are kept: the shell's `PATH`, read again by [`refresh`] (at
+//! launch, on "Check again", when the setting changes), and a program's
+//! version, kept while the file stays the same.
+use crate::os::{self, program_cache, Environment};
 use agent_hud_agents::{split, Discovery};
 use std::path::{Path, PathBuf};
 
@@ -92,6 +96,7 @@ pub struct Given {
 /// launch, "Check again" and a changed setting, never a timer.
 pub fn refresh() {
     programs::read_shell();
+    program_cache::forget();
     versions::forget();
 }
 

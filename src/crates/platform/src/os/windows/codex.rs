@@ -47,11 +47,15 @@ pub(super) fn installation(home: &Path, env: &Environment) -> Installation {
     found
 }
 
+pub(super) fn runtime_cache(home: &Path, env: &Environment) -> PathBuf {
+    local_app(home, env).join("OpenAI/Codex/bin")
+}
+
 fn locate(home: &Path, env: &Environment, registered: &[PathBuf]) -> Installation {
     let mut installed = false;
     let mut engines = Vec::new();
     let mut applications = Vec::new();
-    let cache = local_app(home, env).join("OpenAI/Codex/bin");
+    let cache = runtime_cache(home, env);
     // Older Store builds relocate their runtime; app-contained-core builds
     // can use the package directly. Prefer the official copy of these exact
     // package binaries when present, before the bundled executable itself.

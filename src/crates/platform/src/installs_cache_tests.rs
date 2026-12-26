@@ -1,0 +1,279 @@
+use super::*;
+
+fn cache_test_guard() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+struct ResetManualPaths;
+
+impl Drop for ResetManualPaths {
+    fn drop(&mut self) {
+        set_program_paths(&serde_json::json!({}));
+    }
+}
+
+/// #231: a cached program hit skips rescanning while the file stays in place,
+/// but removing or moving it triggers immediate rediscovery on that lookup.
+#[test]
+fn cached_program_removed_or_moved_is_rediscovered_immediately() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let first = program(&on_path(&temp), "zzcache-move");
+    let look1 = programs(&home, &env, "zzcache-move");
+    assert_eq!(look1.paths().as_slice(), std::slice::from_ref(&first));
+
+    let before = program_cache::lookup_count();
+    let look2 = programs(&home, &env, "zzcache-move");
+    assert_eq!(look2.paths().as_slice(), std::slice::from_ref(&first));
+    assert_eq!(program_cache::lookup_count(), before);
+
+    // Simulate an update moving the binary to another searched folder.
+    fs::remove_file(&first).unwrap();
+    let moved = program(&home.join(".local/bin"), "zzcache-move");
+    let look3 = programs(&home, &env, "zzcache-move");
+    assert_eq!(look3.paths(), [moved]);
+    assert_eq!(program_cache::lookup_count(), before + 1);
+}
+
+/// Updating or clearing manual `programPaths` immediately invalidates cached
+/// program lookups.
+#[test]
+fn manual_program_path_change_invalidates_cached_lookup() {
+    let _guard = cache_test_guard();
+    let _reset = ResetManualPaths;
+    let (temp, home, env) = fixture();
+    let auto = program(&on_path(&temp), "opencode");
+    let manual = program(&temp.path().join("custom"), "my-opencode");
+
+    set_program_paths(&serde_json::json!({}));
+    let initial = programs(&home, &env, "opencode");
+    assert_eq!(initial.found[0].path, auto);
+
+    set_program_paths(&serde_json::json!({
+        "opencode": manual.to_string_lossy()
+    }));
+    let overridden = programs(&home, &env, "opencode");
+    assert_eq!(sources(&overridden), [(manual, Source::Manual)]);
+
+    set_program_paths(&serde_json::json!({}));
+    let restored = programs(&home, &env, "opencode");
+    assert_eq!(restored.found[0].path, auto);
+}
+
+/// Calling `refresh()` immediately clears cached program lookups so "Check
+/// again" re-reads disk state.
+#[test]
+fn refresh_invalidates_cached_program_lookups() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let bin = program(&on_path(&temp), "zzcache-refresh");
+    assert_eq!(programs(&home, &env, "zzcache-refresh").paths(), [bin]);
+
+    let before = program_cache::lookup_count();
+    let _ = programs(&home, &env, "zzcache-refresh");
+    assert_eq!(program_cache::lookup_count(), before);
+
+    refresh();
+    let _ = programs(&home, &env, "zzcache-refresh");
+    assert_eq!(program_cache::lookup_count(), before + 1);
+}
+
+/// When a program is missing on the first lookup and installed afterward,
+/// the next lookup finds it immediately without waiting for TTL expiry.
+#[test]
+fn program_installed_after_initial_miss_is_found_immediately() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    assert!(programs(&home, &env, "zzcache-install-path")
+        .found
+        .is_empty());
+    let installed_on_path = program(&on_path(&temp), "zzcache-install-path");
+    assert_eq!(
+        programs(&home, &env, "zzcache-install-path").paths(),
+        [installed_on_path]
+    );
+
+    assert!(programs(&home, &env, "zzcache-install-newdir")
+        .found
+        .is_empty());
+    let installed_in_new_dir = program(&home.join(".local/bin"), "zzcache-install-newdir");
+    assert_eq!(
+        programs(&home, &env, "zzcache-install-newdir").paths(),
+        [installed_in_new_dir]
+    );
+}
+
+#[test]
+fn unchanged_miss_is_reused_until_the_directory_changes() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let dir = on_path(&temp);
+    fs::remove_dir(&dir).unwrap();
+    assert!(programs(&home, &env, "zzcache-stable").found.is_empty());
+    let before = program_cache::lookup_count();
+    assert!(programs(&home, &env, "zzcache-stable").found.is_empty());
+    assert_eq!(program_cache::lookup_count(), before);
+    let installed = program(&dir, "zzcache-stable");
+    assert_eq!(programs(&home, &env, "zzcache-stable").paths(), [installed]);
+}
+
+#[test]
+fn codex_finds_a_new_desktop_runtime_on_the_first_lookup_after_publish() {
+    use std::{
+        os::windows::fs::OpenOptionsExt,
+        time::{Duration, SystemTime},
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES,
+    };
+
+    let _guard = cache_test_guard();
+    let (_temp, home, env) = fixture();
+    let root = home.join("AppData/Local/OpenAI/Codex/bin");
+    let old = root.join("0123456789abcdef");
+    let staging = root.join(".staging-fedcba9876543210-fixture");
+    let new = root.join("fedcba9876543210");
+    for (dir, modified) in [(&old, 1_700_000_000), (&staging, 1_700_000_100)] {
+        fs::create_dir_all(dir).unwrap();
+        for filename in [
+            "codex.exe",
+            "codex-code-mode-host.exe",
+            "codex-windows-sandbox-setup.exe",
+            "codex-command-runner.exe",
+        ] {
+            os::stand_in_executable(&dir.join(filename)).unwrap();
+        }
+        fs::File::options()
+            .write(true)
+            .open(dir.join("codex.exe"))
+            .unwrap()
+            .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(modified))
+            .unwrap();
+    }
+    fs::OpenOptions::new()
+        .access_mode(FILE_WRITE_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(&root)
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_200))
+        .unwrap();
+    let previous_mtime = fs::metadata(&root).unwrap().modified().unwrap();
+
+    let runtime_paths = || {
+        programs(&home, &env, "codex")
+            .paths()
+            .into_iter()
+            .filter(|path| path.starts_with(&root))
+            .collect::<Vec<_>>()
+    };
+    let old_engine = old.join("codex.exe");
+    assert_eq!(runtime_paths(), std::slice::from_ref(&old_engine));
+    let before = program_cache::lookup_count();
+    assert_eq!(runtime_paths(), std::slice::from_ref(&old_engine));
+    assert_eq!(program_cache::lookup_count(), before);
+
+    // Codex publishes the staged runtime by renaming it while the old hash
+    // directory can still exist. The warm old engine remains runnable.
+    fs::rename(staging, &new).unwrap();
+    assert!(old_engine.is_file());
+    assert_ne!(
+        fs::metadata(&root).unwrap().modified().unwrap(),
+        previous_mtime
+    );
+    assert_eq!(runtime_paths(), [new.join("codex.exe"), old_engine]);
+    assert_eq!(program_cache::lookup_count(), before + 1);
+}
+
+#[test]
+fn agy_replaced_at_the_same_path_is_reclassified_in_both_directions() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let dir = on_path(&temp);
+    let shim = dir.join("agy.cmd");
+    let target = program(&dir.join("runtime"), "agy");
+    let fallback = program(&home.join(".npm-global/bin"), "agy");
+    let cli_shim = "@echo off\r\n\"%~dp0runtime\\agy.exe\" %*\r\n";
+    fs::write(&shim, cli_shim).unwrap();
+
+    // A previous refresh can populate the shell PATH from this computer.
+    let fixture_paths = |look: &Programs| {
+        look.paths()
+            .into_iter()
+            .filter(|path| path.starts_with(temp.path()))
+            .collect::<Vec<_>>()
+    };
+    let cli_paths = [target.clone(), fallback.clone()];
+    assert_eq!(fixture_paths(&programs(&home, &env, "agy")), cli_paths);
+    let before = program_cache::lookup_count();
+    assert_eq!(fixture_paths(&programs(&home, &env, "agy")), cli_paths);
+    assert_eq!(program_cache::lookup_count(), before);
+
+    let ide = program(temp.path(), "Antigravity");
+    assert_eq!(os::stand_in_launcher(&dir, "agy").unwrap(), shim);
+    assert!(target.is_file());
+    let look = programs(&home, &env, "agy");
+    assert_eq!(fixture_paths(&look), std::slice::from_ref(&fallback));
+    assert!(look.others.contains(&shim));
+    assert!(look.others.contains(&ide));
+    assert_eq!(program_cache::lookup_count(), before + 1);
+
+    let before = program_cache::lookup_count();
+    assert!(programs(&home, &env, "agy").others.contains(&shim));
+    assert_eq!(program_cache::lookup_count(), before);
+
+    fs::write(&shim, cli_shim).unwrap();
+    let look = programs(&home, &env, "agy");
+    assert_eq!(fixture_paths(&look), cli_paths);
+    assert!(!look.others.contains(&ide));
+    assert_eq!(program_cache::lookup_count(), before + 1);
+}
+
+#[test]
+fn an_in_flight_program_lookup_cannot_overwrite_a_refreshed_result() {
+    use std::{sync::mpsc, thread};
+
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let name = "zzcache-concurrent-refresh";
+    let old = program(&on_path(&temp), name);
+    let new = program(&home.join(".local/bin"), name);
+    let found = |path: &Path| Programs {
+        found: vec![Program {
+            path: path.to_path_buf(),
+            source: Source::Folder,
+        }],
+        ..Programs::default()
+    };
+
+    thread::scope(|scope| {
+        let (scanned, after_scan) = mpsc::channel();
+        let (resume, after_refresh) = mpsc::channel();
+        let old_lookup = scope.spawn({
+            let (home, env, old) = (&home, &env, &old);
+            move || {
+                program_cache::before_publish(move || {
+                    scanned.send(()).unwrap();
+                    after_refresh.recv().unwrap();
+                });
+                program_cache::get_or_lookup(home, env, name, || found(old))
+            }
+        });
+        after_scan.recv().unwrap();
+        refresh();
+        let current = program_cache::get_or_lookup(&home, &env, name, || found(&new));
+        resume.send(()).unwrap();
+
+        assert_eq!(
+            old_lookup.join().unwrap().paths(),
+            std::slice::from_ref(&old)
+        );
+        assert_eq!(current.paths(), std::slice::from_ref(&new));
+        let reused = program_cache::get_or_lookup(&home, &env, name, || {
+            panic!("the pre-refresh lookup displaced the cached result")
+        });
+        assert_eq!(reused.paths(), [new]);
+    });
+}

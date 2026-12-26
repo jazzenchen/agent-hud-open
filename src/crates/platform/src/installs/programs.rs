@@ -1,7 +1,8 @@
 //! Where a client's command line is: the path set in Settings, or the
 //! host's places, the shell's `PATH` and editors' extensions.
 use super::{
-    commands_of, extensions::extension_programs, Given, Problem, Program, Programs, Source,
+    commands_of, extensions::extension_programs, program_cache, Given, Problem, Program, Programs,
+    Source,
 };
 use crate::os::{self, Environment};
 use std::{
@@ -28,6 +29,7 @@ pub fn set_program_paths(saved: &serde_json::Value) {
         }
     }
     *MANUAL.write().unwrap_or_else(PoisonError::into_inner) = manual;
+    program_cache::forget();
 }
 
 /// Reads what the shell sets again ([`super::refresh`]). A read that gives
@@ -130,8 +132,12 @@ pub(super) fn given(name: &str) -> Given {
 }
 
 /// Where a client's command line is, as everything here takes it.
+/// Cached briefly on Windows to avoid repeated PATH scans while
+/// preserving #231 rediscovery and immediate invalidation.
 pub fn programs(home: &Path, env: &Environment, name: &str) -> Programs {
-    programs_given(home, env, name, &given(name))
+    program_cache::get_or_lookup(home, env, name, || {
+        programs_given(home, env, name, &given(name))
+    })
 }
 
 /// [`programs`] with what the person adds stated, as tests do. A path set

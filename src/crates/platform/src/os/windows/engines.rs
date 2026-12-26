@@ -23,6 +23,13 @@ fn store_agy_cache() -> &'static Mutex<HashMap<PathBuf, StoreAgyCache>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+pub(super) fn forget_store_agy_cache() {
+    store_agy_cache()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
+}
+
 fn is_racy_mtime(mtime: Option<SystemTime>) -> bool {
     let Some(mtime) = mtime else {
         return false;
