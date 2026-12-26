@@ -2119,5 +2119,9 @@
   "Send this message to a new {{client}} session without the original conversation history?": "Envoyer ce message dans une nouvelle session {{client}} sans l’historique de la conversation ?",
   "Waiting for this session. Agent HUD will send the message once it is available.": "Agent HUD enverra le message dès que cette session sera disponible.",
   "A new session could not be started. The original message is still here.": "Impossible de démarrer une nouvelle session. Le message d’origine est conservé.",
-  "Agent HUD does not drive Antigravity CLI here": "Agent HUD ne peut pas accéder à Antigravity CLI ici."
+  "Agent HUD does not drive Antigravity CLI here": "Agent HUD ne peut pas accéder à Antigravity CLI ici.",
+  "Monthly price": "Prix mensuel",
+  "0 is free; used for plan value and return ratios.": "0 signifie gratuit ; utilisé pour la valeur du forfait et le ratio de rendement.",
+  "Subscriptions": "Abonnements",
+  "Monthly subscription prices used for plan value and return ratios.": "Prix mensuels des abonnements utilisés pour la valeur et le rendement."
 }

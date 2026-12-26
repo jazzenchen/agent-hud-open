@@ -2093,5 +2093,9 @@
   "Finish the current Gemini response and clear any draft or attachment first.": "请等待 Gemini 回复完毕，并先处理草稿和附件。",
   "Check Gemini before retrying. The message may already have been sent.": "消息可能已发出，请先到 Gemini 核对再重试。",
   "Open a regular Chat in Gemini Desktop (English).": "请在英文版 Gemini Desktop 中打开普通 Chat。",
-  "Open Gemini Desktop and allow Accessibility for Agent HUD.": "请打开 Gemini Desktop 并为 Agent HUD 允许辅助功能权限。"
+  "Open Gemini Desktop and allow Accessibility for Agent HUD.": "请打开 Gemini Desktop 并为 Agent HUD 允许辅助功能权限。",
+  "Monthly price": "月费价格",
+  "0 is free; used for plan value and return ratios.": "0 表示免费；用于计算订阅价值与回报倍数。",
+  "Subscriptions": "订阅套餐",
+  "Monthly subscription prices used for plan value and return ratios.": "用于计算各订阅端价值与回报倍数的自定义月费。"
 }

@@ -122,13 +122,18 @@ export function change(now: number, before: number | null | undefined) {
   return now / before - 1;
 }
 
-/** The plans' monthly prices in US dollars, by agent. */
+/** The plans' monthly prices in US dollars, by agent (respecting custom USD overrides). */
 export function planPrices(
   plans: PlanValueResponse | null,
 ): Map<string, number> {
   const prices = new Map<string, number>();
   for (const account of plans?.accounts ?? []) {
-    const price = account.plan?.monthlyUSD;
+    const monthly = account.monthlyPrice;
+    const price = monthly
+      ? monthly.currency === "USD" && monthly.amount > 0
+        ? monthly.amount
+        : undefined
+      : account.plan?.monthlyUSD;
     if (!price) continue;
     prices.set(account.provider, (prices.get(account.provider) ?? 0) + price);
   }

@@ -6,6 +6,7 @@ import {
   addDays,
   cacheHit,
   dayKey,
+  planPrices,
   planReturn,
   rangeSpan,
   startOfDay,
@@ -166,6 +167,51 @@ test("the plans' return is a lower bound where one of its plans' worth is", () =
     ]),
     { value: 400, price: 200, ratio: 2, partial: false },
   );
+});
+
+test("planPrices uses custom USD overrides and excludes CNY plans from USD totals", () => {
+  const prices = planPrices({
+    kind: "plan_value",
+    generatedAt: "2026-12-26T00:00:00Z",
+    checked: "2026-11-29",
+    from: "2026-11-26T00:00:00Z",
+    to: "2026-12-26T00:00:00Z",
+    accounts: [
+      {
+        id: "claude:a",
+        provider: "claude",
+        name: "a",
+        planLabel: "Ultra",
+        plan: {
+          id: "claude.max20x",
+          name: "Ultra",
+          monthlyUSD: 200,
+          multiple: 10,
+        },
+        monthlyPrice: { currency: "USD", amount: 120, origin: "custom" },
+        value: null,
+        ratio: null,
+        partial: false,
+        unavailable: null,
+        advice: null,
+      },
+      {
+        id: "glm:a",
+        provider: "glm",
+        name: "g",
+        planLabel: "Pro",
+        plan: null,
+        monthlyPrice: { currency: "CNY", amount: 49, origin: "custom" },
+        value: null,
+        ratio: null,
+        partial: false,
+        unavailable: null,
+        advice: null,
+      },
+    ],
+  });
+  assert.equal(prices.get("claude"), 120);
+  assert.equal(prices.has("glm"), false);
 });
 
 test("the heatmap shows the asked weeks and marks the days before the record", () => {

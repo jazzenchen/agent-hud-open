@@ -2076,5 +2076,9 @@
   "Send this message to a new {{client}} session without the original conversation history?": "기존 대화 기록 없이 새 {{client}} 세션으로 보내시겠습니까?",
   "Waiting for this session. Agent HUD will send the message once it is available.": "세션을 사용할 수 있게 되면 Agent HUD가 전송합니다.",
   "A new session could not be started. The original message is still here.": "새 세션을 시작하지 못했습니다. 원래 메시지는 유지됩니다.",
-  "Agent HUD does not drive Antigravity CLI here": "여기서는 Agent HUD가 Antigravity CLI에 연결할 수 없습니다."
+  "Agent HUD does not drive Antigravity CLI here": "여기서는 Agent HUD가 Antigravity CLI에 연결할 수 없습니다.",
+  "Monthly price": "월 요금",
+  "0 is free; used for plan value and return ratios.": "0은 무료이며, 요금제 가치와 효율 배수 계산에 사용됩니다.",
+  "Subscriptions": "구독",
+  "Monthly subscription prices used for plan value and return ratios.": "요금제 가치와 효율 배수 계산에 사용되는 월 구독 요금입니다."
 }

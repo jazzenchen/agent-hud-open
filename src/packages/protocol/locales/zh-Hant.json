@@ -2076,5 +2076,9 @@
   "Send this message to a new {{client}} session without the original conversation history?": "要將這則訊息傳送至新的 {{client}} 工作階段嗎？原對話內容不會帶入。",
   "Waiting for this session. Agent HUD will send the message once it is available.": "正在排隊，原工作階段恢復可用後將自動傳送。",
   "A new session could not be started. The original message is still here.": "無法開啟新工作階段，原訊息已保留。",
-  "Agent HUD does not drive Antigravity CLI here": "Agent HUD 目前無法連線至 Antigravity CLI。"
+  "Agent HUD does not drive Antigravity CLI here": "Agent HUD 目前無法連線至 Antigravity CLI。",
+  "Monthly price": "月費價格",
+  "0 is free; used for plan value and return ratios.": "0 表示免費；用於計算訂閱價值與回報倍數。",
+  "Subscriptions": "訂閱方案",
+  "Monthly subscription prices used for plan value and return ratios.": "用於計算各訂閱端價值與回報倍數的自訂月費。"
 }

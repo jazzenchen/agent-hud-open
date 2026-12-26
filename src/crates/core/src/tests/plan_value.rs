@@ -148,3 +148,78 @@ fn a_free_tier_reads_as_free_with_no_multiple() {
     assert_eq!(cursor["free"], false, "an unknown plan stays unpriced");
     assert!(cursor["plan"].is_null());
 }
+
+#[test]
+fn custom_subscription_monthly_prices_override_catalog_and_price_non_catalog_plans() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".claude/projects/p");
+    fs::create_dir_all(&root).unwrap();
+    let now = Utc::now().timestamp_millis();
+    let iso = |at: i64| {
+        DateTime::<Utc>::from_timestamp_millis(at)
+            .unwrap()
+            .to_rfc3339()
+    };
+    let id = "41111111-2222-3333-4444-555555555555";
+    let call = json!({"type":"assistant","sessionId":id,"timestamp":iso(now - 600_000),
+        "message":{"id":"m1","model":"claude-opus-4-5","role":"assistant","content":[{"type":"text","text":"Done."}],
+        "usage":{"input_tokens":1_000_000,"output_tokens":100_000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}});
+    fs::write(root.join(format!("{id}.jsonl")), format!("{call}\n")).unwrap();
+    let mut core = fixture(temp.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"claude:a","provider":"claude","label":"a@example.com","plan":"max_20x"}),
+            json!({"id":"glm:a","provider":"glm","label":"coding@example.com","plan":"Pro"}),
+        ],
+        ..Default::default()
+    });
+    core.request("snapshot", json!({})).unwrap();
+
+    // Custom USD price overrides the catalog $200/mo, and custom CNY price adds GLM to plan_value.
+    core.request(
+        "set_setting",
+        json!({"key":"customPlanPrices","value":{
+            "claude:a":{"currency":"USD","monthly":100.0},
+            "glm:a":{"currency":"CNY","monthly":49.0}
+        }}),
+    )
+    .unwrap();
+
+    let value = core.request("plan_value", json!({})).unwrap();
+    let accounts = value["accounts"].as_array().unwrap();
+    assert_eq!(accounts.len(), 2);
+    let claude = accounts.iter().find(|row| row["id"] == "claude:a").unwrap();
+    assert_eq!(claude["monthlyPrice"]["currency"], "USD");
+    assert_eq!(claude["monthlyPrice"]["amount"], 100.0);
+    assert_eq!(claude["monthlyPrice"]["origin"], "custom");
+    let usd = claude["value"]["amounts"]["USD"].as_f64().unwrap();
+    assert!((claude["ratio"].as_f64().unwrap() - usd / 100.0).abs() < 1e-9);
+
+    let glm = accounts.iter().find(|row| row["id"] == "glm:a").unwrap();
+    assert_eq!(glm["monthlyPrice"]["currency"], "CNY");
+    assert_eq!(glm["monthlyPrice"]["amount"], 49.0);
+    assert_eq!(glm["monthlyPrice"]["origin"], "custom");
+    assert_eq!(glm["free"], false);
+
+    // Price list exposes both subscription accounts with their effective prices.
+    let prices = core.request("price_list", json!({})).unwrap();
+    let plans = prices["plans"].as_array().unwrap();
+    assert_eq!(plans.len(), 2);
+    assert!(plans
+        .iter()
+        .any(|row| row["id"] == "glm:a" && row["monthlyPrice"]["currency"] == "CNY"));
+
+    // Reject invalid currency or negative monthly amounts.
+    assert!(core
+        .request(
+            "set_setting",
+            json!({"key":"customPlanPrices","value":{"glm:a":{"currency":"EUR","monthly":10.0}}})
+        )
+        .is_err());
+    assert!(core
+        .request(
+            "set_setting",
+            json!({"key":"customPlanPrices","value":{"glm:a":{"currency":"USD","monthly":-5.0}}})
+        )
+        .is_err());
+}

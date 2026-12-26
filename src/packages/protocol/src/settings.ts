@@ -1,5 +1,5 @@
 // The app's settings and the HUD panel's layout.
-import type { CustomPrice } from "./prices-relays.ts";
+import type { CustomPlanPrice, CustomPrice } from "./prices-relays.ts";
 
 export type ApprovalWaitMinutes = 1 | 3 | 5 | 10 | 30 | 60;
 /** A surface's style: dark, light, the system's, or a colour of its own
@@ -221,6 +221,8 @@ export interface AppSettings {
   relayReading?: string[];
   /** The owner's prices per million tokens, by model as recorded (`model` or `model#route`). */
   customPrices?: Record<string, CustomPrice>;
+  /** The owner's monthly subscription prices, by account id or provider id. */
+  customPlanPrices?: Record<string, CustomPlanPrice>;
   /** By relay host: times the vendor's list price, when the relay has no price list. */
   relayMultipliers?: Record<string, number>;
   /** By local host: a model server (free) or a gateway to a paid API. */

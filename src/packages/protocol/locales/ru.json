@@ -2212,5 +2212,9 @@
   "{{what}} from {{app}}": "{{what}} из {{app}}",
   "{{window}} reached 95% in {{ranOut}} of the last {{cycles}} cycles. {{plan}} ({{price}}/mo, {{delta}} more) would have kept the busiest under 80%.": "Окно {{window}} достигало 95% в {{ranOut}} из последних {{cycles}} циклов. Тариф {{plan}} ({{price}}/мес., на {{delta}} дороже) удержал бы самый загруженный цикл ниже 80%.",
   "{{window}}: over the last {{cycles}} cycles no window went past {{busiest}}%. {{plan}} ({{price}}/mo, {{delta}} less) would still have stayed under 80%.": "{{window}}: за последние {{cycles}} циклов ни одно окно не превысило {{busiest}}%. Тариф {{plan}} ({{price}}/мес., на {{delta}} дешевле) всё равно остался бы ниже 80%.",
-  "≈ {{amount}} a day": "≈ {{amount}} в день"
+  "≈ {{amount}} a day": "≈ {{amount}} в день",
+  "Monthly price": "Цена в месяц",
+  "0 is free; used for plan value and return ratios.": "0 — бесплатно; используется для расчёта ценности и окупаемости подписки.",
+  "Subscriptions": "Подписки",
+  "Monthly subscription prices used for plan value and return ratios.": "Ежемесячные цены подписок для расчёта ценности и окупаемости."
 }

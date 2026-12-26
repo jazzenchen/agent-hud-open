@@ -2076,5 +2076,9 @@
   "Send this message to a new {{client}} session without the original conversation history?": "元の会話履歴を引き継がずに、新しい {{client}} セッションに送信しますか？",
   "Waiting for this session. Agent HUD will send the message once it is available.": "セッションが利用可能になると Agent HUD が送信します。",
   "A new session could not be started. The original message is still here.": "新しいセッションを開始できませんでした。元のメッセージは保持されています。",
-  "Agent HUD does not drive Antigravity CLI here": "ここでは Agent HUD から Antigravity CLI に接続できません。"
+  "Agent HUD does not drive Antigravity CLI here": "ここでは Agent HUD から Antigravity CLI に接続できません。",
+  "Monthly price": "月額料金",
+  "0 is free; used for plan value and return ratios.": "0 は無料です。プラン価値と回収倍率の計算に使用されます。",
+  "Subscriptions": "サブスクリプション",
+  "Monthly subscription prices used for plan value and return ratios.": "プラン価値と回収倍率の計算に使う月額料金です。"
 }

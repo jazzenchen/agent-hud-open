@@ -89,6 +89,12 @@ export interface StatisticsPlanUse {
   usd: number;
   /** `usd` by bucket. */
   series: number[];
+  /** Worth by currency (`USD`, `CNY`, …), without currency conversion. */
+  amounts?: Record<string, number>;
+  /** Worth by bucket for each currency. */
+  seriesByCurrency?: Record<string, number[]>;
+  /** Lower-bound flag per currency (`USD`, `CNY`, …). */
+  partialByCurrency?: Record<string, boolean>;
   /** Some calls have no price in US dollars. */
   unpriced: boolean;
   /** `usd` is a lower bound: unpriced calls, logs still read, or a ledger
