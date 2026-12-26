@@ -57,6 +57,7 @@ export function FilterBar({
   setRange,
   theme,
   light,
+  mac = true,
 }: {
   agents: { id: string; name: string }[];
   /** The agents picked; null for all. */
@@ -69,6 +70,7 @@ export function FilterBar({
   setRange: (range: Range) => void;
   theme: StatsTheme;
   light: boolean;
+  mac?: boolean;
 }) {
   const t = useT();
   const { language } = useFormat();
@@ -117,10 +119,17 @@ export function FilterBar({
             type="button"
             role="checkbox"
             aria-checked={Boolean(selected?.includes(entry.id))}
-            title={t("Click to see this agent alone; ⌘-click to add it")}
+            title={
+              mac
+                ? t("Click to see this agent alone; ⌘-click to add it")
+                : t("Click to see this agent alone; Ctrl-click to add it")
+            }
             onClick={(event) => {
               const on = Boolean(selected?.includes(entry.id));
-              if (!event.metaKey) {
+              const multi = mac
+                ? event.metaKey
+                : event.ctrlKey || event.metaKey;
+              if (!multi) {
                 setSelected(on && selected?.length === 1 ? null : [entry.id]);
                 return;
               }

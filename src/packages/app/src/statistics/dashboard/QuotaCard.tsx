@@ -63,7 +63,7 @@ export function QuotaCard({
         </strong>
       </div>
       <span style={{ fontSize: 11, color: theme.secondary }}>
-        {t("No tokens recorded on this Mac, only its quota readings")}
+        {t("No tokens recorded on this computer, only its quota readings")}
       </span>
       <div style={{ display: "grid", gap: 4 }}>
         <span style={{ fontSize: 11, color: theme.secondary }}>

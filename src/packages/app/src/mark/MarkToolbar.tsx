@@ -152,6 +152,10 @@ export function MarkToolbar({
   colors: MarkColors;
 }) {
   const t = useT();
+  const mac =
+    typeof navigator === "undefined"
+      ? true
+      : !/win|linux/i.test(navigator.platform || navigator.userAgent);
   const named = useNamed();
   const icon = { size: 14, strokeWidth: 2 };
   const tools: [MarkTool, string, string, ReactNode][] = [
@@ -204,7 +208,7 @@ export function MarkToolbar({
         </div>
         <div style={{ display: "flex" }}>
           <Action
-            label={`${t("Undo")} (⌘Z)`}
+            label={`${t("Undo")} (${mac ? "⌘Z" : "Ctrl+Z"})`}
             onClick={undo}
             disabled={empty}
             colors={colors}
@@ -267,7 +271,7 @@ export function MarkToolbar({
         </button>
         <button
           type="button"
-          title={`${t("Done")} (⌘↩)`}
+          title={`${t("Done")} (${mac ? "⌘↩" : "Ctrl+Enter"})`}
           onClick={done}
           disabled={saving}
           style={{

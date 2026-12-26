@@ -5,15 +5,85 @@ use super::{
 };
 use crate::os::{self, Environment};
 use std::{
-    collections::BTreeMap,
+    collections::{hash_map::DefaultHasher, BTreeMap, HashMap},
+    hash::{Hash, Hasher},
     path::{Path, PathBuf},
-    sync::{PoisonError, RwLock},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        OnceLock, PoisonError, RwLock,
+    },
+    time::{Duration, Instant},
 };
 
 static MANUAL: RwLock<BTreeMap<String, PathBuf>> = RwLock::new(BTreeMap::new());
 static SHELL_PATH: RwLock<Vec<PathBuf>> = RwLock::new(Vec::new());
 static SHELL_VARIABLES: RwLock<BTreeMap<String, String>> = RwLock::new(BTreeMap::new());
-static READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static READS: AtomicU64 = AtomicU64::new(0);
+static CACHE_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+const PROGRAMS_CACHE_TTL: Duration = Duration::from_secs(30);
+const PROGRAMS_CACHE_LIMIT: usize = 128;
+
+const PATH_ENV_KEYS: &[&str] = &[
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "PROGRAMFILES",
+    "PROGRAMFILES(X86)",
+    "PNPM_HOME",
+    "NVM_SYMLINK",
+    "VOLTA_HOME",
+    "FNM_MULTISHELL_PATH",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "CARGO_HOME",
+    "BUN_INSTALL",
+    "NPM_CONFIG_PREFIX",
+];
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct ProgramCacheKey {
+    home: PathBuf,
+    name: String,
+    generation: u64,
+    env_hash: u64,
+}
+
+struct ProgramCacheEntry {
+    cached_at: Instant,
+    programs: Programs,
+}
+
+fn programs_cache() -> &'static RwLock<HashMap<ProgramCacheKey, ProgramCacheEntry>> {
+    static CACHE: OnceLock<RwLock<HashMap<ProgramCacheKey, ProgramCacheEntry>>> = OnceLock::new();
+    CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+pub(super) fn clear_cache() {
+    CACHE_GENERATION.fetch_add(1, Ordering::AcqRel);
+    programs_cache()
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
+}
+
+fn env_fingerprint(env: &Environment) -> u64 {
+    let mut relevant: Vec<(String, &str)> = env
+        .iter()
+        .filter_map(|(key, value)| {
+            let upper = key.to_ascii_uppercase();
+            PATH_ENV_KEYS
+                .contains(&upper.as_str())
+                .then_some((upper, value.as_str()))
+        })
+        .collect();
+    relevant.sort_unstable();
+    let mut hasher = DefaultHasher::new();
+    relevant.hash(&mut hasher);
+    hasher.finish()
+}
 
 /// Takes the program paths saved in Settings (`programPaths`: client id to
 /// path). A client's path stands for each command line its descriptor names.
@@ -28,6 +98,7 @@ pub fn set_program_paths(saved: &serde_json::Value) {
         }
     }
     *MANUAL.write().unwrap_or_else(PoisonError::into_inner) = manual;
+    clear_cache();
 }
 
 /// Reads what the shell sets again ([`super::refresh`]). A read that gives
@@ -40,7 +111,11 @@ pub(super) fn read_shell() {
     let mut kept = SHELL_PATH.write().unwrap_or_else(PoisonError::into_inner);
     if *kept != reading.path {
         *kept = reading.path;
-        READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        READS.fetch_add(1, Ordering::Relaxed);
+        drop(kept);
+        clear_cache();
+    } else {
+        drop(kept);
     }
     *SHELL_VARIABLES
         .write()
@@ -130,8 +205,53 @@ pub(super) fn given(name: &str) -> Given {
 }
 
 /// Where a client's command line is, as everything here takes it.
+/// Results are cached briefly per `(home, env, name)` while every discovered
+/// binary still exists on disk; explicit `refresh()` or path updates clear it.
 pub fn programs(home: &Path, env: &Environment, name: &str) -> Programs {
-    programs_given(home, env, name, &given(name))
+    let key = ProgramCacheKey {
+        home: home.to_path_buf(),
+        name: name.to_owned(),
+        generation: CACHE_GENERATION.load(Ordering::Acquire),
+        env_hash: env_fingerprint(env),
+    };
+    let now = Instant::now();
+    {
+        let cache = programs_cache()
+            .read()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(entry) = cache.get(&key) {
+            if now.saturating_duration_since(entry.cached_at) < PROGRAMS_CACHE_TTL
+                && entry
+                    .programs
+                    .found
+                    .iter()
+                    .all(|program| program.path.is_file())
+            {
+                return entry.programs.clone();
+            }
+        }
+    }
+    let result = programs_given(home, env, name, &given(name));
+    let mut cache = programs_cache()
+        .write()
+        .unwrap_or_else(PoisonError::into_inner);
+    if cache.len() >= PROGRAMS_CACHE_LIMIT {
+        cache
+            .retain(|_, entry| now.saturating_duration_since(entry.cached_at) < PROGRAMS_CACHE_TTL);
+        if cache.len() >= PROGRAMS_CACHE_LIMIT {
+            cache.clear();
+        }
+    }
+    if key.generation == CACHE_GENERATION.load(Ordering::Acquire) {
+        cache.insert(
+            key,
+            ProgramCacheEntry {
+                cached_at: now,
+                programs: result.clone(),
+            },
+        );
+    }
+    result
 }
 
 /// [`programs`] with what the person adds stated, as tests do. A path set
@@ -322,5 +442,35 @@ pub(super) fn source_of(path: &Path, path_dirs: &[PathBuf], carried: &[PathBuf])
         Source::Path
     } else {
         Source::Folder
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    #[test]
+    fn programs_cache_invalidates_when_cached_executable_disappears() {
+        let temp = tempfile::tempdir().unwrap();
+        let bin = temp.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let binary = bin.join(format!("demo-tool{}", std::env::consts::EXE_SUFFIX));
+        os::stand_in_executable(&binary).unwrap();
+        let mut env = Environment::new();
+        env.insert("PATH".into(), bin.to_string_lossy().into_owned());
+        clear_cache();
+
+        let first = programs(temp.path(), &env, "demo-tool");
+        assert_eq!(first.found.len(), 1);
+        assert_eq!(first.found[0].path, binary);
+
+        // Cached hit still returns the found executable.
+        let second = programs(temp.path(), &env, "demo-tool");
+        assert_eq!(second.found.len(), 1);
+
+        // Removing the binary invalidates the cache immediately on next lookup.
+        std::fs::remove_file(&binary).unwrap();
+        let after_remove = programs(temp.path(), &env, "demo-tool");
+        assert!(after_remove.found.is_empty());
     }
 }

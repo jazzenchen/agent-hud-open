@@ -231,6 +231,7 @@ pub(super) struct Context {
     pub(super) storage: Option<String>,
     pub(super) revision: u64,
     pub(super) regions: crate::pricing::PriceRegions,
+    pub(super) custom_plan_providers: BTreeSet<String>,
 }
 
 pub(super) fn tokens_json(t: Usage) -> Value {

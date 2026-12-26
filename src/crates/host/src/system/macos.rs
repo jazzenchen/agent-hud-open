@@ -58,7 +58,7 @@ pub(super) fn register_if_never_registered() -> bool {
     }
     true
 }
-pub(super) fn set_login(_identifier: &str, enabled: bool) -> Result<(), String> {
+pub(super) fn set_login(_identifier: &str, enabled: bool, _silent: bool) -> Result<(), String> {
     let service = service().ok_or("Launch at login requires a real macOS app bundle")?;
     let current: isize = unsafe { msg_send![&*service, status] };
     if enabled && current == 1 || !enabled && current == 0 {

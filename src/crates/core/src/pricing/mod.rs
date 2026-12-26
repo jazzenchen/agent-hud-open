@@ -16,8 +16,9 @@ mod quote;
 mod regions;
 pub(crate) use cost::{context_window, cost_at, cost_in_tier, kind_cost_at, tier_of, tier_starts};
 pub(crate) use overrides::{
-    claude_route, is_local_route, set_regions, set_route_prices, set_user_prices, user_prices_from,
-    RoutePrices, UserPrices,
+    claude_route, counts_toward_plan, is_local_route, is_subscription_route, set_regions,
+    set_route_prices, set_subscription_routes, set_user_prices, user_prices_from, RoutePrices,
+    UserPrices,
 };
 pub(crate) use quote::{price_quote, Origin};
 pub use regions::PriceRegions;
@@ -304,8 +305,12 @@ fn listed(consumer: &str) -> Option<&'static Model> {
 /// priced with a vendor's list merely because their model has a familiar name.
 pub fn model_for(consumer: &str) -> Option<&'static Model> {
     let model = listed(consumer)?;
-    if let Some((_, route)) = consumer.split_once('#') {
-        if catalog().vendor_services.get(route) != Some(&model.vendor)
+    if let Some((base, route)) = consumer.split_once('#') {
+        let source = base.split_once("-model:").map(|(source, _)| source);
+        let official_subscription =
+            source.is_some_and(|source| is_subscription_route(source, route));
+        if !official_subscription
+            && catalog().vendor_services.get(route) != Some(&model.vendor)
             && !(route == "deepseek-official" && model.vendor == "DeepSeek")
         {
             return None;

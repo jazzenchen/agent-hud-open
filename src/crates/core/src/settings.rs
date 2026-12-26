@@ -8,6 +8,11 @@ impl crate::AgentHudCore {
         self.settings["launchAtLogin"] == true
     }
 
+    /// Whether the Settings window should stay closed on launch.
+    pub fn silent_start_enabled(&self) -> bool {
+        self.settings["silentStart"] == true
+    }
+
     pub fn gemini_window_enabled(&self) -> bool {
         agent_hud_agents::gemini::window_access(&self.settings) && self.agent_on("gemini")
     }
@@ -111,6 +116,9 @@ impl crate::AgentHudCore {
             self.requests.apply_settings(&self.settings);
         }
         self.apply_user_prices();
+        if key == "customPlanPrices" && previous["customPlanPrices"] != self.settings[key] {
+            self.statistics.revision = self.statistics.revision.wrapping_add(1);
+        }
         Ok(())
     }
 
@@ -171,6 +179,7 @@ impl crate::AgentHudCore {
             | "takeOver"
             | "clientHooks"
             | "launchAtLogin"
+            | "silentStart"
             | "hudVisible"
                 if value.is_boolean() => {}
             // Which agents' messages ask for a reply.
@@ -239,6 +248,18 @@ impl crate::AgentHudCore {
                                     .all(rate)
                         })
                 }) => {}
+            "customPlanPrices"
+                if value.as_object().is_some_and(|plans| {
+                    plans.len() <= 128
+                        && plans.iter().all(|(id, price)| {
+                            !id.is_empty()
+                                && id.len() <= 200
+                                && matches!(price["currency"].as_str(), Some("USD" | "CNY"))
+                                && price["monthly"].as_f64().is_some_and(|v| {
+                                    v.is_finite() && (0.0..=100_000.0).contains(&v)
+                                })
+                        })
+                }) => {}
             "relayMultipliers"
                 if value.as_object().is_some_and(|hosts| {
                     hosts.len() <= 64
@@ -293,6 +314,7 @@ impl crate::AgentHudCore {
         let stored: Value =
             serde_json::from_slice(&fs::read(&self.settings_path).map_err(|e| e.to_string())?)
                 .map_err(|e| format!("Preferences could not be read: {e}"))?;
+        let previous_plan_prices = self.settings["customPlanPrices"].clone();
         if let Some(values) = stored["settings"].as_object() {
             for (key, value) in values {
                 if self.settings.get(key).is_some() {
@@ -303,6 +325,9 @@ impl crate::AgentHudCore {
         crate::client_switches::always_on(&mut self.settings);
         self.requests.apply_settings(&self.settings);
         self.apply_user_prices();
+        if self.settings["customPlanPrices"] != previous_plan_prices {
+            self.statistics.revision = self.statistics.revision.wrapping_add(1);
+        }
         let enabled = serde_json::from_value(stored["providers"].clone())
             .map_err(|e| format!("Provider preferences could not be read: {e}"))?;
         if self.enabled != enabled {
@@ -589,6 +614,21 @@ mod tests {
         }
         core.apply_setting("colorblindMode", &json!("off")).unwrap();
         assert_eq!(core.settings["colorblindMode"], "off");
+    }
+
+    #[test]
+    fn silent_start_defaults_to_false_and_persists_boolean_values() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert!(!core.silent_start_enabled());
+        assert!(core.apply_setting("silentStart", &json!("true")).is_err());
+        core.apply_setting("silentStart", &json!(true)).unwrap();
+        let mut reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert!(reopened.silent_start_enabled());
+        reopened
+            .apply_setting("silentStart", &json!(false))
+            .unwrap();
+        assert!(!reopened.silent_start_enabled());
     }
 
     #[test]

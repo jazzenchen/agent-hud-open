@@ -1,6 +1,6 @@
 //! Codex's quota, one way at a time (`account::ways`): its command line's
 //! app-server, what its sessions recorded, and Pi's ChatGPT sign-in.
-use super::account::{homes, over_homes, read_home};
+use super::account::{attach_subscription_routes, homes, over_homes, read_home};
 use super::pi_usage::read_pi;
 use super::session_limits::readings;
 use crate::account::ways::{Kind, Way};
@@ -52,12 +52,14 @@ fn cli(host: &dyn Host) -> Result<Reading, Unread> {
             "The Codex command line (codex) was not found on this computer."
         )));
     };
-    over_homes(host, |home| {
+    let mut reading = over_homes(host, |home| {
         read_home(host, &executable, home).map(|mut reading| {
             read_by(&mut reading, super::AGENT.id);
             reading
         })
-    })
+    })?;
+    attach_subscription_routes(host, &mut reading);
+    Ok(reading)
 }
 
 fn sessions(host: &dyn Host) -> Result<Reading, Unread> {
@@ -72,6 +74,7 @@ fn sessions(host: &dyn Host) -> Result<Reading, Unread> {
             "No recent Codex session has recorded its limits."
         )));
     }
+    attach_subscription_routes(host, &mut reading);
     Ok(reading)
 }
 

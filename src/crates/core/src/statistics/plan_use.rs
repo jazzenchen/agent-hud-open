@@ -1,21 +1,26 @@
 //! What each priced plan's calls in the range were worth, by the rules of
 //! the plan value (`plan_value`): the calls of every client the plan covers,
-//! without those sent through a relay or a coding plan, in US dollars, as
-//! plan prices are; and whether that is a lower bound.
+//! without those sent through a relay or a coding plan, by currency, and
+//! whether that is a lower bound.
 use super::load::{Bucket, Data};
 use super::query::{Context, Query, DAY};
 use crate::pricing;
 use agent_hud_agents::plans;
 use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
 
 struct Plan {
-    provider: &'static str,
+    provider: String,
     sources: &'static [&'static str],
     tokens: u64,
     pico: i128,
     columns: Vec<i128>,
-    /// Some calls have no price, or one in another currency.
+    amounts: BTreeMap<String, i128>,
+    series_by_currency: BTreeMap<String, Vec<i128>>,
+    /// Some calls have no price in US dollars.
     unpriced: bool,
+    /// Some calls have no price in any currency.
+    unpriced_any: bool,
 }
 
 /// The plans that cover a client the query asks for.
@@ -29,16 +34,32 @@ fn sources(provider: &str) -> &'static [&'static str] {
 }
 
 impl PlanUse {
-    pub(super) fn new(query: &Query, columns: usize) -> Self {
+    pub(super) fn new(query: &Query, custom_providers: &BTreeSet<String>, columns: usize) -> Self {
         let asked = |source: &&str| {
             query
                 .providers
                 .as_ref()
                 .is_none_or(|ids| ids.contains(*source))
         };
+        let mut seen = BTreeSet::new();
+        let mut providers = Vec::new();
+        for catalog in plans::catalogs() {
+            if seen.insert(catalog.provider.to_owned()) {
+                providers.push(catalog.provider.to_owned());
+            }
+        }
+        for provider in custom_providers {
+            if seen.insert(provider.clone()) {
+                providers.push(provider.clone());
+            }
+        }
         Self(
-            plans::catalogs()
-                .map(|catalog| (catalog.provider, sources(catalog.provider)))
+            providers
+                .into_iter()
+                .map(|provider| {
+                    let sources = sources(&provider);
+                    (provider, sources)
+                })
                 .filter(|(_, sources)| sources.iter().any(asked))
                 .map(|(provider, sources)| Plan {
                     provider,
@@ -46,7 +67,10 @@ impl PlanUse {
                     tokens: 0,
                     pico: 0,
                     columns: vec![0; columns],
+                    amounts: BTreeMap::new(),
+                    series_by_currency: BTreeMap::new(),
                     unpriced: false,
+                    unpriced_any: false,
                 })
                 .collect(),
         )
@@ -60,8 +84,9 @@ impl PlanUse {
         tokens: u64,
         cost: Option<&pricing::ModelCost>,
     ) {
-        // What follows `#` is a route paid for apart from any subscription.
-        if tokens == 0 || bucket.model.contains('#') {
+        // What follows `#` is paid apart from any subscription, unless the
+        // client's config routes it to the vendor's own subscription endpoint.
+        if tokens == 0 || !pricing::counts_toward_plan(&bucket.source, &bucket.model) {
             return;
         }
         for plan in &mut self.0 {
@@ -69,6 +94,17 @@ impl PlanUse {
                 continue;
             }
             plan.tokens += tokens;
+            if let Some(cost) = cost {
+                *plan.amounts.entry(cost.currency.clone()).or_default() += cost.amount_pico;
+                let len = plan.columns.len();
+                let by_currency = plan
+                    .series_by_currency
+                    .entry(cost.currency.clone())
+                    .or_insert_with(|| vec![0; len]);
+                by_currency[column] += cost.amount_pico;
+            } else {
+                plan.unpriced_any = true;
+            }
             match cost.filter(|cost| cost.currency == "USD") {
                 Some(cost) => {
                     plan.pico += cost.amount_pico;
@@ -89,8 +125,23 @@ impl PlanUse {
                     .iter()
                     .map(|pico| *pico as f64 / 1e12)
                     .collect::<Vec<_>>();
+                let amounts = plan
+                    .amounts
+                    .iter()
+                    .map(|(currency, pico)| (currency.clone(), *pico as f64 / 1e12))
+                    .collect::<BTreeMap<_, _>>();
+                let series_by_currency = plan
+                    .series_by_currency
+                    .iter()
+                    .map(|(currency, values)| {
+                        (
+                            currency.clone(),
+                            values.iter().map(|pico| *pico as f64 / 1e12).collect::<Vec<_>>(),
+                        )
+                    })
+                    .collect::<BTreeMap<_, _>>();
                 json!({"provider":plan.provider,"tokens":plan.tokens,"usd":plan.pico as f64/1e12,
-                    "series":series,"unpriced":plan.unpriced})
+                    "series":series,"amounts":amounts,"seriesByCurrency":series_by_currency,"unpriced":plan.unpriced,"unpricedAny":plan.unpriced_any})
             })
             .collect();
         mark_partial(&mut rows, query, data, ctx);
@@ -114,5 +165,14 @@ pub(super) fn mark_partial(rows: &mut Value, query: &Query, data: &Data, ctx: &C
             sources.contains(&source.as_str()) && latest.is_none_or(|at| at >= query.from)
         });
         row["partial"] = json!(row["unpriced"] == true || reading || begins_inside);
+        let base_partial = row["unpricedAny"] == true || reading || begins_inside;
+        if let Some(amounts) = row["amounts"].as_object() {
+            let mut by_currency = serde_json::Map::new();
+            for currency in amounts.keys() {
+                let other_currency = amounts.keys().any(|other| other != currency);
+                by_currency.insert(currency.clone(), json!(base_partial || other_currency));
+            }
+            row["partialByCurrency"] = Value::Object(by_currency);
+        }
     }
 }

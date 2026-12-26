@@ -44,7 +44,10 @@ fn control() -> Control {
         stopped: false,
         force: HashSet::new(),
         asked: HashSet::new(),
-        asking: None,
+        asking: HashSet::new(),
+        in_flight: HashSet::new(),
+        pages_in_flight: HashSet::new(),
+        last_saved: None,
         enabled: HashSet::new(),
         running: HashSet::new(),
         finished: HashMap::new(),
@@ -632,7 +635,10 @@ fn a_restored_reading_is_due_at_once_and_a_fresh_one_waits() {
 }
 
 #[test]
-fn readings_run_one_at_a_time_and_never_beside_a_local_pass() {
+fn readings_run_concurrently_across_providers_and_never_beside_a_local_pass() {
+    ACTIVE.store(0, Ordering::SeqCst);
+    MOST.store(0, Ordering::SeqCst);
+    DONE.store(0, Ordering::SeqCst);
     let gate = CollectionGate::default();
     *GATE.lock().unwrap() = Some(Arc::clone(&gate));
     let enabled = ["first", "second", "third"].map(String::from).into();
@@ -660,7 +666,10 @@ fn readings_run_one_at_a_time_and_never_beside_a_local_pass() {
     }
     service.stop();
     assert_eq!(DONE.load(Ordering::SeqCst), 3);
-    assert_eq!(MOST.load(Ordering::SeqCst), 1, "never two readings at once");
+    assert!(
+        MOST.load(Ordering::SeqCst) >= 2,
+        "distinct providers load concurrently instead of waiting serially"
+    );
 }
 
 fn reset_later(provider: &'static str) -> Entry {
@@ -1622,7 +1631,7 @@ fn gemini_before_manual_refresh_is_not_perpetually_loading() {
         service.projection().providers["gemini"]["status"],
         "unavailable"
     );
-    service.shared.state.lock().unwrap().asking = Some("gemini");
+    service.shared.state.lock().unwrap().asking.insert("gemini");
     assert_eq!(
         service.projection().providers["gemini"]["status"],
         "loading"

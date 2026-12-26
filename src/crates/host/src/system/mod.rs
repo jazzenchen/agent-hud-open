@@ -31,12 +31,14 @@ pub(crate) use target::{
 
 pub struct System {
     identifier: String,
+    silent_start: Mutex<bool>,
     cached: Mutex<Option<Value>>,
 }
 impl System {
-    pub fn new(identifier: String) -> Self {
+    pub fn new(identifier: String, silent_start: bool) -> Self {
         Self {
             identifier,
+            silent_start: Mutex::new(silent_start),
             cached: Mutex::new(None),
         }
     }
@@ -72,15 +74,38 @@ impl System {
     /// A desktop host invokes this before saving its corresponding Core setting.
     /// None means this is not an OS action. Errors never claim the setting changed.
     pub fn set_setting(&self, key: &str, value: &Value) -> Result<Option<Value>, String> {
-        if key != "launchAtLogin" {
-            return Ok(None);
+        match key {
+            "launchAtLogin" => {
+                let enabled = value
+                    .as_bool()
+                    .ok_or("The system setting must be a boolean")?;
+                let silent = *self
+                    .silent_start
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                target::set_login(&self.identifier, enabled, silent)?;
+                let status = self.refresh()?;
+                Ok(Some(status["launchAtLogin"]["enabled"].clone()))
+            }
+            "silentStart" => {
+                let silent = value
+                    .as_bool()
+                    .ok_or("The system setting must be a boolean")?;
+                if target::status(&self.identifier)
+                    .ok()
+                    .is_some_and(|status| status["launchAtLogin"]["enabled"] == true)
+                {
+                    target::set_login(&self.identifier, true, silent)?;
+                    let _ = self.refresh();
+                }
+                *self
+                    .silent_start
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = silent;
+                Ok(Some(json!(silent)))
+            }
+            _ => Ok(None),
         }
-        let enabled = value
-            .as_bool()
-            .ok_or("The system setting must be a boolean")?;
-        target::set_login(&self.identifier, enabled)?;
-        let status = self.refresh()?;
-        Ok(Some(status["launchAtLogin"]["enabled"].clone()))
     }
 }
 

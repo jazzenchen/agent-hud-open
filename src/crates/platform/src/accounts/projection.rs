@@ -188,14 +188,16 @@ impl AccountService {
             }
         }
         // What the person asked to read that is not read yet.
-        result.asking = state
+        let mut asking: Vec<String> = state
             .asked
             .iter()
             .filter(|provider| state.enabled.contains(provider.as_str()))
             .cloned()
-            .chain(state.asking.map(str::to_owned))
+            .chain(state.asking.iter().map(|provider| (*provider).to_owned()))
             .collect();
-        result.asking.sort();
+        asking.sort();
+        asking.dedup();
+        result.asking = asking;
         result
     }
 }

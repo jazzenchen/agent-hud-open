@@ -5,6 +5,7 @@
 import type { PanelLayout } from "@agent-hud/protocol";
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
+import { usesMacWords } from "../lib/host-os";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { ToggleRow } from "./SettingsControls";
 import {
@@ -41,6 +42,7 @@ export function DisplayPane({
 }) {
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
+  const mac = usesMacWords(snapshot);
   const isAll = selectedScreenId === "all";
   const shared = { config, update, t };
   const { fadeSlide } = displayControls(shared);
@@ -67,9 +69,13 @@ export function DisplayPane({
             title={isAll ? t("Visible on screens") : t("On this screen")}
             footer={
               !isAll && config.hidden
-                ? t(
-                    "Nothing shows here, cards included. The menu bar's Hide HUD still turns it off on every screen.",
-                  )
+                ? mac
+                  ? t(
+                      "Nothing shows here, cards included. The menu bar's Hide HUD still turns it off on every screen.",
+                    )
+                  : t(
+                      "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.",
+                    )
                 : undefined
             }
           >

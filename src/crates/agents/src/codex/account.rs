@@ -63,7 +63,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             pi
         })
     });
-    match (native, pi) {
+    let result = match (native, pi) {
         (Ok(mut native), Ok(Some(pi))) => {
             // Pi signed in to the same ChatGPT account spends the same windows.
             for row in &mut native.quotas {
@@ -95,6 +95,34 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         }
         (Err(native), Err(pi)) => Err(Unread::combined(vec![native, pi]).expect("two failures")),
         (Err(error), _) => Err(error),
+    };
+    result.map(|mut reading| {
+        attach_subscription_routes(host, &mut reading);
+        reading
+    })
+}
+
+/// Records custom `[model_providers.<id>]` routes in Codex's `config.toml`
+/// that still target OpenAI's official ChatGPT subscription backend so plan
+/// valuation and catalog pricing count their calls toward the Codex plan.
+pub(super) fn attach_subscription_routes(host: &dyn Host, reading: &mut Reading) {
+    let mut seen = HashSet::new();
+    for home in homes(host) {
+        let Some(bytes) =
+            crate::account::read_bounded(host, &home.join("config.toml"), 1024 * 1024).found()
+        else {
+            continue;
+        };
+        for provider in super::providers::parse(&String::from_utf8_lossy(&bytes)) {
+            if provider.is_chatgpt_subscription() && seen.insert(provider.id.clone()) {
+                reading.services.push(json!({
+                    "client": "codex",
+                    "provider": "OpenAI",
+                    "product": "subscription-route",
+                    "route": provider.id,
+                }));
+            }
+        }
     }
 }
 
