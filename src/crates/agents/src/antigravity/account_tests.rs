@@ -47,10 +47,11 @@ fn agent_hud_reads_only_the_status_line() {
     assert!(reading.account.is_none() && reading.quotas.is_empty());
     assert!(reading.notice.unwrap().contains("Antigravity CLI"));
     assert!(host.started.borrow().is_empty());
-    // No status line there to connect on Windows.
+    // Windows can connect the status line even without completion hooks.
     let mut windows = everything_there();
     windows.os = Os::Windows;
     let notice = super::read(&windows).unwrap().notice.unwrap();
+    assert!(notice.contains("connect the Antigravity CLI"), "{notice}");
     assert!(notice.contains("language server"), "{notice}");
 
     // Reported: that account alone, and nothing else is asked or opened.
