@@ -38,6 +38,38 @@ pub(super) fn drop_placement(drag: &DragState, pointer: Point, display: &Display
         height: f64::from(area.height) / divisor,
     };
     let units = global_units_per_point(monitor.scale_factor());
+    if super::floating_drag() {
+        let width = if drag.config.mode == Mode::Notch {
+            drag.runs.horizontal
+        } else {
+            drag.strip.width
+        };
+        let grip_x = drag.grip.x / drag.strip.width * width;
+        let fraction = |pointer: f64, length: f64, strip: f64, grip: f64| {
+            let travel = length - strip * units;
+            if travel > 0.0 {
+                ((pointer - grip * units) / travel).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        };
+        return HudPlacement {
+            screen_id: display.info.screen_id.clone(),
+            mode: Mode::Simple,
+            edge: drag.edge,
+            offset: drag.config.offset,
+            floating_position: Some(Point {
+                x: fraction(pointer.x - bounds.x, bounds.width, width, grip_x),
+                y: fraction(
+                    pointer.y - bounds.y,
+                    bounds.height,
+                    drag.strip.height,
+                    drag.grip.y,
+                ),
+            }),
+            monitor_index: display.info.index,
+        };
+    }
     let edge_distance = |edge: Edge| match edge {
         Edge::Top => (pointer.y - bounds.y).abs(),
         Edge::Right => (bounds.x + bounds.width - pointer.x).abs(),
@@ -80,6 +112,7 @@ pub(super) fn drop_placement(drag: &DragState, pointer: Point, display: &Display
         mode: Mode::Simple,
         edge,
         offset,
+        floating_position: None,
         monitor_index: display.info.index,
     };
     // The dock's middle as it would rest on the top edge, not the pointer: a dock

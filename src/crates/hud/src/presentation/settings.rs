@@ -95,6 +95,11 @@ impl Presentation {
                 style_patch.insert(k.clone(), v.clone());
             }
         }
+        if !style_patch.contains_key("floatingPosition")
+            && (style_patch.contains_key("edge") || style_patch.contains_key("offset"))
+        {
+            style_patch.insert("floatingPosition".into(), Value::Null);
+        }
         if !style_patch.is_empty() {
             if id == "all" {
                 merge_style_patch(&mut s.saved.screen_defaults, &style_patch);

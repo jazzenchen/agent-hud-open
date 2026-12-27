@@ -188,6 +188,7 @@ pub(crate) fn save_placement(app: &tauri::AppHandle, placement: Value) {
             "patch": {
                 "edge": placement["edge"],
                 "offset": placement["offset"],
+                "floatingPosition": placement["floatingPosition"],
                 "notchOut": placement["mode"] != "notch",
             },
         });

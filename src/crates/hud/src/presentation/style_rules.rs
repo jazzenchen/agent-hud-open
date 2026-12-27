@@ -16,6 +16,7 @@ pub(super) const PHYSICAL_STORED: &[&str] = &[
     "mode",
     "edge",
     "offset",
+    "floatingPosition",
     "hidden",
     "hidesInFullScreen",
     "notchOut",

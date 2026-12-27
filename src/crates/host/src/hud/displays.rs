@@ -155,6 +155,10 @@ pub(super) fn dock_bounds(monitor: &tauri::Monitor) -> Rect {
 }
 
 pub(super) fn edge_frame(bounds: Rect, scale: f64, config: &HudConfig) -> Rect {
+    // X11 keeps a fixed-size window. The strip moves inside this full canvas.
+    if super::floating_drag() {
+        return bounds;
+    }
     let width = (config.width * scale)
         .round()
         .clamp(1.0, f64::from(bounds.width)) as u32;
