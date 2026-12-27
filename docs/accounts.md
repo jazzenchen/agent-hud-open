@@ -106,6 +106,28 @@ After a Keychain refusal, restart Agent HUD to let macOS ask again. A valid
 cache retains its original observation time. A temporary server failure
 keeps the last reading and respects the server's retry delay.
 
+## Gemini Web usage on Windows
+
+The **Gemini Web** tray menu reads the personal
+[Usage page](https://gemini.google.com/usage). Choose **Sign in…**, complete
+sign-in and close the window. **Enable usage reading** grants access separately.
+**Stop reading usage** removes that consent and clears the restart snapshot.
+Use Google's own sign-out controls to end the login. An embedded sign-in that
+Google declines cannot be used. No browser profile is imported.
+
+This source has its own WebView2 profile, independent of Muse and Gemini
+Desktop. It does not need an open browser or Desktop usage pane. It uses the
+same serial worker and 14-second deadline as Muse, so two consecutive timeouts
+can delay other collection by up to 28 seconds. No extra timer is installed.
+
+The two rows report current and weekly percentages **used**. Both labels and
+their values must be visible in the English or Simplified Chinese page.
+Unknown resets stay blank. The timestamp is a local observation adjusted for
+any recognized age on the page. It cannot establish when Google's servers
+last updated. The site can change or require sign-in again. No account ID is
+available from these controls. If you also enable a Desktop reader, the two
+sources can describe the same allowance. Do not add them together.
+
 ## Personal Muse usage on Windows
 
 The Windows desktop host offers **Meta Muse** in the tray. Choose **Sign in…**,
