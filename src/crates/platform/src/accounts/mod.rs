@@ -46,6 +46,7 @@ use worker::run;
 
 #[derive(Clone)]
 pub(super) struct AccountContext {
+    page_reader: Arc<std::sync::OnceLock<PageReader>>,
     pub home: PathBuf,
     pub data_dir: PathBuf,
     pub env: HashMap<String, String>,
@@ -77,6 +78,7 @@ pub(super) struct AccountContext {
 }
 use agent_hud_agents::account::Reading as AccountReading;
 
+type PageReader = Box<dyn Fn(&str, &'static str, &dyn Fn() -> bool) -> Option<Value> + Send + Sync>;
 type Waker = Arc<dyn Fn() + Send + Sync>;
 use agent_hud_agents as agents;
 use agents::account::Provider;
@@ -198,6 +200,7 @@ impl AccountService {
             })
             .collect();
         let context = AccountContext {
+            page_reader: Arc::default(),
             home,
             data_dir,
             env: std::env::vars().collect(),
@@ -246,6 +249,29 @@ impl AccountService {
             gate,
             readers,
         })
+    }
+    pub fn set_page_reader(
+        &self,
+        reader: impl Fn(&str, &'static str, &dyn Fn() -> bool) -> Option<Value> + Send + Sync + 'static,
+    ) {
+        let _ = self.context.page_reader.set(Box::new(reader));
+    }
+    /// Called under CollectionGate when the user changes page consent.
+    /// Never resurrect a previous sign-in via the restart cache.
+    pub fn forget_page(&self, id: &str) {
+        let copy = {
+            let mut state = self
+                .shared
+                .state
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            state.enabled.remove(id);
+            state.asked.remove(id);
+            state.force.remove(id);
+            state.entries.remove(id);
+            restart_copy::copy(&state.entries, &state.account_homes)
+        };
+        restart_copy::save(&self.context.data_dir, &copy);
     }
     pub fn set_waker(&self, waker: Waker) {
         self.shared

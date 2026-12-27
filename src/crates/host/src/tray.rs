@@ -45,6 +45,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
             "tray-web-tailscale" => web::open(app, WebRoute::Tailscale),
             "tray-web-remote" => web::open(app, WebRoute::Remote),
             "tray-update" => crate::coordinator::open_update_page(app),
+            id if id.starts_with("tray-usage-") => crate::usage::select(app, id),
             "tray-quit" => app.exit(0),
             id if id.starts_with("tray-data-") => statistics(app),
             _ => {}
@@ -117,6 +118,23 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
         )?)?;
     }
     platform_menu::append_entries(app, &menu, state)?;
+    if let Some(label) = crate::usage::menu_label(app) {
+        let usage = Submenu::with_id(app, "tray-usage", label, true)?;
+        for (id, action) in [
+            ("tray-usage-login", "Sign in…"),
+            ("tray-usage-enable", "Enable usage reading"),
+            ("tray-usage-disable", "Stop reading usage"),
+        ] {
+            usage.append(&MenuItem::with_id(
+                app,
+                id,
+                tr_in(language, action),
+                true,
+                None::<&str>,
+            )?)?;
+        }
+        menu.append(&usage)?;
+    }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     if !state.web.is_empty() {
         let workbench =

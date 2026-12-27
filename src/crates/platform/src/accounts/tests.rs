@@ -1665,3 +1665,69 @@ fn gemini_window_access_gates_scheduled_and_global_refresh() {
     assert!(!state.force.contains("gemini"));
     assert!(!state.asked.contains("gemini"));
 }
+
+#[test]
+fn desktop_usage_reads_run_under_the_collection_gate() {
+    fn collect(host: &dyn agents::Host) -> Result<AccountReading, Unread> {
+        host.usage_page("test-page", "fixture", &|| false)
+            .ok_or_else(|| Unread::transient("No page"))?;
+        Ok(AccountReading::empty("test-page"))
+    }
+    static PAGES: [&Provider; 1] = [&PAGE];
+    static PAGE: Provider = Provider::new("test-page", collect);
+    let folder = tempfile::tempdir().unwrap();
+    let data = folder.path().join("data");
+    crate::os::private_directory(&data).unwrap();
+    let gate = CollectionGate::default();
+    let service = AccountService::with_readers(
+        folder.path().join("home"),
+        data,
+        HashSet::new(),
+        gate.clone(),
+        &PAGES,
+    )
+    .unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    service.set_page_reader(move |id, script, _cancel| {
+        assert_eq!((id, script), ("test-page", "fixture"));
+        tx.send(gate.try_lock().is_none()).unwrap();
+        Some(json!({}))
+    });
+    service
+        .update_sources(&json!({"providers":[{"id":"test-page","enabled":true,"detected":true}]}));
+    assert!(rx.recv_timeout(Duration::from_secs(5)).unwrap());
+}
+
+#[test]
+fn stopping_page_reading_clears_the_restart_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    crate::os::private_directory(&data).unwrap();
+    let service = AccountService::with_readers(
+        dir.path().join("home"),
+        data.clone(),
+        HashSet::new(),
+        CollectionGate::default(),
+        &[],
+    )
+    .unwrap();
+    let mut reading = AccountReading::empty("muse");
+    reading.quotas.push(json!({"id":"weekly","usedPercent":0}));
+    {
+        let mut state = service.shared.state.lock().unwrap();
+        state.entries.insert(
+            "muse",
+            entry(reading, Some(&chrono::Utc::now().to_rfc3339()), false),
+        );
+        state.enabled.insert("muse".into());
+        state.force.insert("muse".into());
+    }
+    service.forget_page("muse");
+    let state = service.shared.state.lock().unwrap();
+    assert!(!state.enabled.contains("muse") && !state.force.contains("muse"));
+    assert!(!state.entries.contains_key("muse"));
+    let copy: Value =
+        serde_json::from_slice(&std::fs::read(data.join("last-account-readings.json")).unwrap())
+            .unwrap();
+    assert!(copy["providers"].as_array().unwrap().is_empty());
+}

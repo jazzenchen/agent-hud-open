@@ -7,6 +7,7 @@ use std::{
 
 fn context(directory: &Path) -> AccountContext {
     AccountContext {
+        page_reader: Default::default(),
         home: directory.join("home"),
         data_dir: directory.join("data"),
         env: std::env::vars().collect(),

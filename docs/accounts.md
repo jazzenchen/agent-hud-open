@@ -106,6 +106,31 @@ After a Keychain refusal, restart Agent HUD to let macOS ask again. A valid
 cache retains its original observation time. A temporary server failure
 keeps the last reading and respects the server's retry delay.
 
+## Personal Muse usage on Windows
+
+The Windows desktop host offers **Meta Muse** in the tray. Choose **Sign in…**,
+sign in on the first-party site and close that window. Choose **Enable usage
+reading** separately to opt in. Closing a sign-in window alone never enables
+background reads. **Stop reading usage** removes the local opt-in, not the site
+login. To sign out, use the site's own controls in the sign-in window. The
+standard quota level and pace also apply.
+
+This source covers personal muse.ai, not Muse Code or task activity. It uses a
+dedicated WebView2 folder under the HUD data directory. It does not import
+browser credentials or require a browser extension. The account worker opens
+a fresh hidden page under the collection gate. It reads the Settings → General
+usage section and closes the page. Other collection waits during a read, with
+a 14-second deadline. No chat history or raw page text is included in the
+reading. Normal account snapshot and retention rules apply.
+
+The weekly and optional extra bars report percentages used. The extra
+remaining-token label is approximate and keeps the displayed unit. A weekly
+reset is shown only for a recognized unambiguous date. The current reader
+supports Chinese and English usage labels and Chinese reset dates. Site
+changes, a sign-in challenge or an unavailable WebView2 profile can prevent
+a read. The observation time records a successful local read, not a server
+sync. An externally forced WebView2 user-data folder disables the reader.
+
 ## Web sign-in
 
 Some quotas are shown only on the vendor's own site: Qoder's model credits,
