@@ -32,6 +32,10 @@ type Opened = (
     i64,
 );
 
+/// The statements kept prepared. A pass runs about thirty different ones for
+/// each log it reads; with rusqlite's 16 they would push each other out.
+const CACHED_STATEMENTS: usize = 64;
+
 /// Opens `ingestion.sqlite`, applies schema migrations, and loads initial heads and session mappings.
 pub(crate) fn open(directory: &Path) -> Result<Opened, String> {
     fs::create_dir_all(directory).map_err(|e| e.to_string())?;
@@ -91,6 +95,7 @@ fn open_once(directory: &Path) -> Result<Opened, Failure> {
     database
         .busy_timeout(Duration::from_secs(5))
         .map_err(Failure::sql)?;
+    database.set_prepared_statement_cache_capacity(CACHED_STATEMENTS);
     schema(&database).map_err(Failure::sql)?;
     windows_paths::migrate(&database).map_err(Failure::sql)?;
 

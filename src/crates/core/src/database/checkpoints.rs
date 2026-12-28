@@ -69,11 +69,11 @@ pub(crate) fn upsert_log(
     head: &str,
     updated_at_ms: i64,
 ) -> rusqlite::Result<()> {
-    db.execute(
+    db.prepare_cached(
         "INSERT INTO ingestion_logs(path,payload,head,updated_at_ms) VALUES(?1,?2,?3,?4)
          ON CONFLICT(path) DO UPDATE SET payload=excluded.payload,head=excluded.head,updated_at_ms=excluded.updated_at_ms",
-        params![path, payload, head, updated_at_ms],
-    )?;
+    )?
+    .execute(params![path, payload, head, updated_at_ms])?;
     Ok(())
 }
 
@@ -118,15 +118,21 @@ pub(crate) fn upsert_session_mapping(
     parent_id: Option<&str>,
     updated_at_ms: i64,
 ) -> rusqlite::Result<()> {
-    db.execute(
+    db.prepare_cached(
         "INSERT INTO session_mapping(source,session_id,canonical_path,parent_id,updated_at_ms)
          VALUES(?1,?2,?3,?4,?5)
          ON CONFLICT(source,session_id) DO UPDATE SET
            canonical_path=excluded.canonical_path,
            parent_id=coalesce(excluded.parent_id,session_mapping.parent_id),
            updated_at_ms=excluded.updated_at_ms",
-        params![source, session_id, canonical_path, parent_id, updated_at_ms],
-    )?;
+    )?
+    .execute(params![
+        source,
+        session_id,
+        canonical_path,
+        parent_id,
+        updated_at_ms
+    ])?;
     Ok(())
 }
 
@@ -150,7 +156,7 @@ pub(crate) fn sync_since(
     let mut heads = Vec::new();
     {
         let mut stmt = db
-            .prepare(
+            .prepare_cached(
                 "SELECT path, head, updated_at_ms FROM ingestion_logs WHERE updated_at_ms > ?1",
             )
             .map_err(|_| "Could not read updated checkpoints")?;
@@ -183,7 +189,7 @@ pub(crate) fn sync_since(
     let mut mappings = Vec::new();
     {
         let mut stmt = db
-            .prepare("SELECT source, session_id, canonical_path, updated_at_ms FROM session_mapping WHERE updated_at_ms > ?1")
+            .prepare_cached("SELECT source, session_id, canonical_path, updated_at_ms FROM session_mapping WHERE updated_at_ms > ?1")
             .map_err(|_| "Could not read updated session mappings")?;
         let rows = stmt
             .query_map([since_ms], |row| {

@@ -48,6 +48,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "chrono-tz",
+ "memchr",
  "rusqlite",
  "serde",
  "serde_json",
