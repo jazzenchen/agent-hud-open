@@ -52,9 +52,13 @@ export function HUDSurfaceSection({ config, update, t }: DisplayProps) {
   return (
     <Section
       title={t("HUD appearance")}
-      footer={t(
-        "At the camera notch the notch stays black; dragged out, it takes this look.",
-      )}
+      footer={
+        config.hasNotch || config.mode === "notch"
+          ? t(
+              "At the camera notch the notch stays black; dragged out, it takes this look.",
+            )
+          : undefined
+      }
     >
       <SurfaceRows
         surface={config.hudSurface ?? {}}

@@ -14,12 +14,14 @@ export function SessionBackBar({
   onBack,
   onClose,
   theme,
+  mac = true,
 }: {
   label: string;
   top: number;
   onBack?: () => void;
   onClose?: () => void;
   theme: Theme;
+  mac?: boolean;
 }) {
   const t = useT();
   const bar = useClipUnderBar<HTMLDivElement>();
@@ -58,7 +60,7 @@ export function SessionBackBar({
         <button
           type="button"
           aria-label={t("Close")}
-          title={t("Close (⌘[)")}
+          title={mac ? t("Close (⌘[)") : t("Close (Ctrl+[)")}
           onClick={onClose}
           style={{
             ...plain,
