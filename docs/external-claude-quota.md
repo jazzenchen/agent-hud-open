@@ -7,7 +7,19 @@ sources and agents are unaffected. When switching from an existing source,
 allow a network request that was already in flight to settle before trusting
 the new source. The external producer must enforce its own network policy.
 
-Write the following record atomically to `~/.agenthud/external-quota/claude.json`.
+Write the record atomically to `external-claude-quota.json` in the data
+directory used by the target Agent HUD instance. If `AGENTHUD_DATA_DIR` is
+set, use that directory (each instance can have its own). Otherwise use
+Agent HUD's resolved default data directory, normally:
+
+- macOS: `~/Library/Application Support/app.agenthud.mac`
+- Windows: `~/.agenthud/data` (under the Windows user profile)
+- Linux: `$XDG_DATA_HOME/app.agenthud.linux`, or
+  `~/.local/share/app.agenthud.linux` if `XDG_DATA_HOME` is unset.
+
+An earlier build's data directory may still be in use until Agent HUD
+migrates it. Use the actual directory of the target instance; there is no
+lookup in another instance's directory or a shared home-directory record.
 The directory and file should be private to the user, and a temporary file
 in the same directory should be renamed over the previous record.
 Example (fictional values):

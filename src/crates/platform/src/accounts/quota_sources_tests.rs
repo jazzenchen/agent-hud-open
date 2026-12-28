@@ -164,6 +164,74 @@ fn external_claude_source_replaces_previous_account_and_is_not_an_engine() {
     assert_eq!(way["allowed"], true);
 }
 
+/// The external record belongs to the collector's data directory, not the
+/// user's home. Separate collectors sharing a home cannot read one another's
+/// record, and a missing record cannot fall back to the old home path.
+#[test]
+fn external_claude_source_is_scoped_to_the_data_directory() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = directory.path().join("home");
+    let data_a = directory.path().join("data-a");
+    let data_b = directory.path().join("data-b");
+    let record = |key: &str, used: f64| {
+        let now = chrono::Utc::now();
+        json!({
+            "version": 1, "account_key": key.repeat(64), "status": "ok",
+            "observed_at": (now - chrono::Duration::seconds(5)).to_rfc3339(),
+            "limits": { "five_hour": {
+                "utilization": used,
+                "resets_at": (now + chrono::Duration::hours(2)).to_rfc3339()
+            }}
+        })
+    };
+    let write = |path: &std::path::Path, value: Value| {
+        crate::os::private_directory(path.parent().unwrap()).unwrap();
+        std::fs::write(path, serde_json::to_vec(&value).unwrap()).unwrap();
+    };
+    write(
+        &home.join(".agenthud/external-quota/claude.json"),
+        record("c", 99.0),
+    );
+    let make_service = |data: &std::path::Path| {
+        AccountService::with_readers(
+            home.clone(),
+            data.to_path_buf(),
+            HashSet::new(),
+            CollectionGate::default(),
+            &[],
+        )
+        .unwrap()
+    };
+    let first = make_service(&data_a);
+    let second = make_service(&data_b);
+    let provider = agents::account_provider("claude").unwrap();
+    let read = |service: &AccountService| {
+        agents::account::ways::read_from(provider, &service.context, Some("external-file")).unwrap()
+    };
+    let path_a = data_a.join("external-claude-quota.json");
+    let path_b = data_b.join("external-claude-quota.json");
+    write(&path_a, record("a", 12.0));
+    let only_a = read(&first);
+    assert_eq!(only_a.quotas[0]["usedPercent"], 12.0);
+    let missing_b = read(&second);
+    assert!(missing_b.failure.is_some());
+    assert!(missing_b.quotas.is_empty());
+    write(&path_b, record("b", 34.0));
+    let a = read(&first);
+    let b = read(&second);
+    assert_eq!(a.quotas[0]["usedPercent"], 12.0);
+    assert_eq!(b.quotas[0]["usedPercent"], 34.0);
+    assert_ne!(a.account.unwrap()["id"], b.account.unwrap()["id"]);
+    for reading in [missing_b, read(&first), read(&second)] {
+        for other in ["cli", "desktop"] {
+            assert!(reading
+                .tried
+                .iter()
+                .any(|row| row["id"] == other && row["state"] == "notAsked"));
+        }
+    }
+}
+
 /// Asked for as one: each kind of window once with the tightest account's
 /// figures, a row for all the accounts first, and each account naming it.
 #[test]

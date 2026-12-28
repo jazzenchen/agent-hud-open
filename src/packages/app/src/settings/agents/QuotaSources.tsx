@@ -136,7 +136,7 @@ export function QuotaSource({
       {external && chosen?.id === external.id && (
         <Footnote>
           {t(
-            "Reads only the local file ~/.agenthud/external-quota/claude.json. No Claude sign-in or network fallback.",
+            "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.",
           )}
         </Footnote>
       )}

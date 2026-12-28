@@ -2,10 +2,11 @@
 //! Claude when this source is unavailable.
 use super::quota_windows::{plan_reading, windows};
 use crate::account::ways::{Kind, Way};
-use crate::account::{read_json_bounded, Host, QuotaReading, Reading, Unread};
+use crate::account::{Host, QuotaReading, Reading, Unread};
 use crate::l10n::tr;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::path::Path;
 
 pub(super) static FILE: Way = Way {
     id: "external-file",
@@ -17,7 +18,7 @@ pub(super) static FILE: Way = Way {
     pool: None,
     engines: &[],
 };
-const LOCATION: &str = ".agenthud/external-quota/claude.json";
+const FILE_NAME: &str = "external-claude-quota.json";
 const MAX_BYTES: u64 = 16 * 1024;
 const FRESH_MS: i64 = 15 * 60_000;
 const KEPT_MS: i64 = 30 * 86_400_000;
@@ -66,11 +67,14 @@ fn unavailable() -> Unread {
 }
 
 fn read(host: &dyn Host) -> Result<Reading, Unread> {
-    let path = host.home().join(LOCATION);
-    let value = read_json_bounded(host, &path, MAX_BYTES)
+    let bytes = host
+        .read_own(FILE_NAME, MAX_BYTES)
         .found()
         .ok_or_else(unavailable)?;
-    let snapshot: Snapshot = serde_json::from_value(value).map_err(|_| unavailable())?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(unavailable());
+    }
+    let snapshot: Snapshot = serde_json::from_slice(&bytes).map_err(|_| unavailable())?;
     let now = chrono::Utc::now().timestamp_millis();
     let fetched = chrono::DateTime::parse_from_rfc3339(&snapshot.observed_at)
         .map_err(|_| unavailable())?
@@ -122,7 +126,7 @@ fn read(host: &dyn Host) -> Result<Reading, Unread> {
             "pro" | "max" | "max_5x" | "max_20x" | "team" | "enterprise"
         )
     });
-    let mut reading = plan_reading(host, rows, &profile, plan, &path);
+    let mut reading = plan_reading(host, rows, &profile, plan, Path::new(FILE_NAME));
     let observed = json!(crate::iso(fetched));
     let stale = snapshot.status == State::Stale || age >= FRESH_MS || ended;
     for row in &mut reading.quotas {
@@ -161,10 +165,9 @@ mod tests {
     fn selected(value: Option<Value>) -> FakeHost {
         let mut host = FakeHost::new("/u");
         if let Some(value) = value {
-            host = host.file(
-                "/u/.agenthud/external-quota/claude.json",
-                &value.to_string(),
-            );
+            host.own
+                .borrow_mut()
+                .insert(FILE_NAME.into(), serde_json::to_vec(&value).unwrap());
         }
         host.quota_sources
             .insert("claude".into(), "external-file".into());
@@ -173,7 +176,8 @@ mod tests {
     fn exclusively_local(host: &FakeHost) {
         assert!(host.started.borrow().is_empty());
         assert!(host.asked.borrow().is_empty());
-        assert!(host.read.borrow().iter().all(|p| p.ends_with(LOCATION)));
+        assert!(host.read.borrow().is_empty());
+        assert!(host.renewals.borrow().is_empty());
     }
     fn load(host: &FakeHost) -> Reading {
         ways::read(&super::super::account::PROVIDER, host).unwrap()
@@ -220,6 +224,17 @@ mod tests {
             assert!(reading.quotas.is_empty());
             exclusively_local(&host);
         }
+    }
+    #[test]
+    fn valid_but_overlarge_record_is_refused() {
+        let host = selected(None);
+        let mut bytes = serde_json::to_vec(&fixture()).unwrap();
+        bytes.resize(MAX_BYTES as usize + 1, b' ');
+        host.own.borrow_mut().insert(FILE_NAME.into(), bytes);
+        let reading = load(&host);
+        assert!(reading.failure.is_some());
+        assert!(reading.quotas.is_empty());
+        exclusively_local(&host);
     }
     #[test]
     fn stale_or_past_reset_keeps_only_dated_observation() {
