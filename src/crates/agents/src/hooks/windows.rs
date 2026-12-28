@@ -8,9 +8,25 @@ use serde_json::{json, Value};
 /// Render one handler using the client's Windows launch contract. Both public
 /// callbacks and product-specific callbacks use this representation.
 pub fn windows_hook_handler(source: &str, flag: &str, executable: &str) -> Result<Value, String> {
+    windows_hook_handler_with_data_dir(source, flag, executable, None)
+}
+
+/// Render one handler using the client's Windows launch contract, optionally
+/// propagating a custom `AGENTHUD_DATA_DIR` into PowerShell hook commands.
+pub fn windows_hook_handler_with_data_dir(
+    source: &str,
+    flag: &str,
+    executable: &str,
+    data_dir: Option<&str>,
+) -> Result<Value, String> {
     let (source, hooks) = hooks_of(source)?;
     if executable.is_empty() || executable.contains(['\r', '\n', '\0']) {
         return Err("The Windows hook executable path is invalid".into());
+    }
+    if let Some(dir) = data_dir {
+        if dir.is_empty() || dir.contains(['\r', '\n', '\0']) {
+            return Err("The Windows hook AGENTHUD_DATA_DIR path is invalid".into());
+        }
     }
     if !flag.starts_with("--")
         || flag.len() <= 2
@@ -52,7 +68,7 @@ pub fn windows_hook_handler(source: &str, flag: &str, executable: &str) -> Resul
         Some(Launch::PowerShell) => Ok(json!({
             "type": "command",
             "command": format!("'{}' {flag} {source}", executable.replace('\'', "'\\''")),
-            "commandWindows": powershell(executable, flag, source)
+            "commandWindows": powershell(executable, flag, source, data_dir)
         })),
         _ => Err(format!("{source} has no verified Windows hook launch contract; its configuration was not changed")),
     }
@@ -63,6 +79,16 @@ pub fn patch_configuration_for_windows(
     flag: &str,
     current: &Value,
     executable: Option<&str>,
+) -> Result<Value, String> {
+    patch_configuration_for_windows_with_data_dir(source, flag, current, executable, None)
+}
+
+pub fn patch_configuration_for_windows_with_data_dir(
+    source: &str,
+    flag: &str,
+    current: &Value,
+    executable: Option<&str>,
+    data_dir: Option<&str>,
 ) -> Result<Value, String> {
     let description = configuration(source, flag)?;
     let source = description.source.as_str();
@@ -75,7 +101,7 @@ pub fn patch_configuration_for_windows(
     // patcher preserve other hooks, timeout values and unknown fields.
     if matches!(launch, Some(Launch::PowerShellPipeline)) {
         let handler = executable
-            .map(|path| windows_hook_handler(source, flag, path))
+            .map(|path| windows_hook_handler_with_data_dir(source, flag, path, data_dir))
             .transpose()?;
         let command = handler.as_ref().and_then(|h| h["command"].as_str());
         return patch_configuration(source, flag, current, command);
@@ -111,7 +137,7 @@ pub fn patch_configuration_for_windows(
     let Some(executable) = executable else {
         return Ok(updated);
     };
-    let windows_handler = windows_hook_handler(source, flag, executable)?;
+    let windows_handler = windows_hook_handler_with_data_dir(source, flag, executable, data_dir)?;
     for event in &description.events {
         if let Some(groups) = event_groups(&mut updated, nested, event) {
             if exec {
@@ -178,10 +204,14 @@ fn normalize(handler: &mut Value, source: &str, flag: &str, key: &str) {
     }
     fields.insert(key.into(), json!(format!("'{path}' {flag} {source}")));
 }
-fn powershell(executable: &str, flag: &str, source: &str) -> String {
+fn powershell(executable: &str, flag: &str, source: &str, data_dir: Option<&str>) -> String {
     use base64::Engine;
+    let env_prefix = match data_dir {
+        Some(dir) => format!("$env:AGENTHUD_DATA_DIR='{}'; ", dir.replace('\'', "''")),
+        None => String::new(),
+    };
     let script = format!(
-        "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); & '{}' {flag} {source}",
+        "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); {env_prefix}& '{}' {flag} {source}",
         executable.replace('\'', "''")
     );
     let bytes = script
@@ -268,6 +298,73 @@ mod tests {
         assert!(script.ends_with("& 'C:\\Users\\O''Brien\\Agent HUD.exe' --remote-hook codex"));
         assert!(windows_hook_handler("codex", "--remote-hook; exit", executable).is_err());
         assert!(windows_hook_handler("claude", "--remote-hook", "bad\npath").is_err());
+    }
+
+    #[test]
+    fn powershell_hook_propagates_custom_agenthud_data_dir() {
+        let executable = r"D:\AgentHUD\prog\Agent HUD.exe";
+        let data_dir = r"D:\O'Brien\数据目录\main";
+        let codex = windows_hook_handler_with_data_dir(
+            "codex",
+            "--remote-hook",
+            executable,
+            Some(data_dir),
+        )
+        .unwrap();
+        let encoded = codex["commandWindows"]
+            .as_str()
+            .unwrap()
+            .split_whitespace()
+            .last()
+            .unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .unwrap();
+        let words = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|bytes| u16::from_le_bytes(*bytes))
+            .collect::<Vec<_>>();
+        let script = String::from_utf16(&words).unwrap();
+        assert_eq!(
+            script,
+            "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); \
+             $env:AGENTHUD_DATA_DIR='D:\\O''Brien\\数据目录\\main'; \
+             & 'D:\\AgentHUD\\prog\\Agent HUD.exe' --remote-hook codex"
+        );
+        assert!(windows_hook_handler_with_data_dir(
+            "codex",
+            "--remote-hook",
+            executable,
+            Some("bad\ndata_dir")
+        )
+        .is_err());
+        assert!(
+            windows_hook_handler_with_data_dir("codex", "--remote-hook", executable, Some(""))
+                .is_err()
+        );
+
+        // Round-trip via patch_configuration_for_windows_with_data_dir
+        let installed = patch_configuration_for_windows_with_data_dir(
+            "codex",
+            "--permission-hook",
+            &json!({}),
+            Some(executable),
+            Some(data_dir),
+        )
+        .unwrap();
+        assert_eq!(
+            installed,
+            patch_configuration_for_windows_with_data_dir(
+                "codex",
+                "--permission-hook",
+                &installed,
+                Some(executable),
+                Some(data_dir),
+            )
+            .unwrap()
+        );
     }
 
     /// WorkBuddy runs hooks through Git Bash on Windows, so its handler is the

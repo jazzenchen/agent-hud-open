@@ -246,11 +246,17 @@ fn plan(
     } else {
         current.clone()
     };
+    let data_dir = context
+        .environment
+        .get("AGENTHUD_DATA_DIR")
+        .map(String::as_str)
+        .filter(|value| !value.trim().is_empty());
     let updated = crate::os::hook_configuration(
         &description.source,
         &description.flag,
         &base,
         enabled.then_some(context.executable.as_path()),
+        data_dir,
     )?;
     let changed = updated != current && (enabled || original.is_some());
     Ok(InstallPlan {

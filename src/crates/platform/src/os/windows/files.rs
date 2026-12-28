@@ -118,12 +118,14 @@ pub(crate) fn hook_configuration(
     flag: &str,
     current: &serde_json::Value,
     executable: Option<&Path>,
+    data_dir: Option<&str>,
 ) -> Result<serde_json::Value, String> {
-    agent_hud_agents::patch_configuration_for_windows(
+    agent_hud_agents::patch_configuration_for_windows_with_data_dir(
         source,
         flag,
         current,
         executable.and_then(Path::to_str),
+        data_dir,
     )
 }
 

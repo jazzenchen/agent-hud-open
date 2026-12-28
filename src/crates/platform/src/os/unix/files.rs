@@ -135,6 +135,7 @@ pub(crate) fn hook_configuration(
     flag: &str,
     current: &serde_json::Value,
     executable: Option<&Path>,
+    _data_dir: Option<&str>,
 ) -> Result<serde_json::Value, String> {
     let command = executable.map(|executable| hook_command(executable, flag, source));
     agent_hud_agents::patch_configuration(source, flag, current, command.as_deref())
