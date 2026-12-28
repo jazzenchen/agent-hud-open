@@ -923,3 +923,153 @@ html[data-colorblind="on"] .settings-notice.is-error {
   text-shadow: 0 0 calc(var(--app-background-opacity, 0) * 6px)
     color-mix(in srgb, var(--background) 70%, transparent);
 }
+
+/* The embedded page measures its own resizable list. Only the mode menu
+   and footer overlay it, leaving the list and its controls reachable. */
+.apple-app[data-main-view] .apple-sidebar {
+  flex-basis: auto;
+  width: 248px;
+  padding-inline: 10px;
+}
+.apple-app[data-main-view] .sidebar-drag-space {
+  height: 44px;
+}
+.apple-app[data-main-view]
+  .window-caption
+  ~ .apple-sidebar
+  .sidebar-drag-space {
+  height: 76px;
+}
+.apple-app[data-main-view] .apple-navigation.is-selected {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
+.apple-app[data-main-view] .apple-sidebar nav {
+  margin-bottom: 12px;
+}
+.apple-app[data-main-view]::after {
+  background: linear-gradient(
+    to right,
+    var(--sidebar) 248px,
+    var(--background) 248px
+  );
+}
+.sidebar-footer {
+  flex: none;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.sidebar-action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+}
+.sidebar-action:hover,
+.sidebar-action[data-state="open"] {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.sidebar-footer button:focus-visible {
+  outline: 2px solid var(--primary);
+}
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  padding-inline-start: 4px;
+}
+.sidebar-brand img {
+  flex: none;
+}
+.sidebar-version {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+.sidebar-mode {
+  flex: none;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 72px);
+  height: 36px;
+  margin: 4px 0;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+  color: color-mix(in srgb, var(--foreground) 86%, transparent);
+}
+.sidebar-mode span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-mode svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.sidebar-mode:hover,
+.sidebar-mode[data-state="open"] {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+.sidebar-mode:focus-visible {
+  outline: 2px solid var(--primary);
+}
+.sessions-surface,
+.sessions-surface iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.sessions-surface {
+  visibility: hidden;
+}
+.sessions-surface[aria-busy="true"] {
+  visibility: visible;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Keep the Windows caption and the rest of its draggable strip above both columns. */
+.window-caption ~ .sessions-surface iframe {
+  top: 32px;
+  height: calc(100% - 32px);
+}
+.apple-app[data-main-view="sessions"] .sessions-surface {
+  visibility: visible;
+}
+.apple-app[data-main-view="sessions"] > .apple-sidebar {
+  position: absolute;
+  width: var(--session-width, 248px);
+  inset: 0 auto 0 0;
+  pointer-events: none;
+  background: transparent;
+  border-color: transparent;
+}
+.apple-app[data-main-view="sessions"] :is(.sidebar-mode, .sidebar-footer) {
+  pointer-events: auto;
+}
+.apple-app[data-main-view="sessions"] :is(.apple-sidebar nav, .apple-content) {
+  visibility: hidden;
+}
+.apple-app[data-main-view="sessions"] > .apple-sidebar[data-collapsed] {
+  display: none;
+}

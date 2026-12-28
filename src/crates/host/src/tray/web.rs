@@ -1,4 +1,4 @@
-//! The menu's Open web workbench: one item per route the product offers,
+//! Browser entries in Open workbench. One item per route the product offers,
 //! greyed with the reason while it cannot open the page, and saying so when
 //! it would replace the browser connected now.
 use crate::extension::{WebRoute, WebState};

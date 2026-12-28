@@ -176,7 +176,7 @@ const listen = (listener: () => void) => {
 export function usePanelQuery<T>(
   method: PanelQueryMethod,
   params: StatisticsQuery | SessionsQuery | QuotaHistoryQuery | PlanValueQuery,
-  revision: number | undefined,
+  revision: number | string | undefined,
   enabled: boolean,
 ) {
   const services = usePanelServices();

@@ -101,7 +101,10 @@ test("hud_session reads the latest page separately from forward pagination", asy
   const fake = engine("session-pages", []);
   const client = await connect(fake.file);
   try {
-    assert.match(client.getInstructions(), /Antigravity.*start_session.*send_message.*get_replies/);
+    assert.match(
+      client.getInstructions(),
+      /Antigravity.*start_session.*send_message.*get_replies/,
+    );
     const { tools } = await client.listTools();
     const session = tools.find(({ name }) => name === "hud_session");
     assert.equal(session.annotations.readOnlyHint, true);

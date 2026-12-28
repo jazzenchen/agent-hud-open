@@ -37,6 +37,7 @@ import {
   rangeSpan,
 } from "./statistics/dashboard/model";
 import { snapshotLanguage, systemTimeZone } from "@agent-hud/ui/format";
+import { planValueRevision } from "@agent-hud/ui/lib/plan-value";
 import { useT } from "@agent-hud/ui/format-context";
 import { indexingText } from "@agent-hud/ui/text/indexing";
 
@@ -92,9 +93,7 @@ export default function Statistics({
     providers,
     models,
     timeZone,
-    accounts: (snapshot.accounts ?? [])
-      .map((account) => `${account.id}:${account.plan ?? ""}`)
-      .join(","),
+    planRevision: planValueRevision(snapshot),
     quotaSpan: quotaDays.span,
     reading: Boolean(snapshot.indexing && !snapshot.indexing.complete),
     rangeKey: range.id === "day" ? range.day : range.id,

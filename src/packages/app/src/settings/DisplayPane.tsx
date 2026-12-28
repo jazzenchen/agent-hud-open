@@ -67,9 +67,7 @@ export function DisplayPane({
             title={isAll ? t("Visible on screens") : t("On this screen")}
             footer={
               !isAll && config.hidden
-                ? t(
-                    "Nothing shows here, cards included. The menu bar's Hide HUD still turns it off on every screen.",
-                  )
+                ? t("Nothing shows here, cards included.")
                 : undefined
             }
           >

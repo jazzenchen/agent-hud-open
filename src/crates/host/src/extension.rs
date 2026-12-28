@@ -42,7 +42,7 @@ pub struct UpdateNotice {
 /// Shows the product's update notice, or takes it away (None).
 pub type ShowUpdate = Arc<dyn Fn(Option<UpdateNotice>) + Send + Sync>;
 /// A way the product's web workbench opens in this computer's browser, for
-/// the menu bar's Open web workbench.
+/// the menu bar's Open workbench.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WebRoute {

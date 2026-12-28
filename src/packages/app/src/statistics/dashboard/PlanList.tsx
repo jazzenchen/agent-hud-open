@@ -1,5 +1,6 @@
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
-import { listCost, listPrice, moneyShort } from "@agent-hud/ui/format";
+import { listCost, moneyShort } from "@agent-hud/ui/format";
+import { planValueLabels } from "@agent-hud/ui/lib/plan-value";
 import type {
   BillingAccount,
   PlanValueResponse,
@@ -93,6 +94,7 @@ export function PlanList({
             </div>
           ))}
         {accounts.map((account) => {
+          const labels = planValueLabels(account, language);
           const use = range?.use.find(
             (entry) => entry.provider === account.provider,
           );
@@ -124,20 +126,27 @@ export function PlanList({
               <div style={{ ...row, justifyContent: "space-between", gap: 10 }}>
                 <span style={{ ...row, gap: 7, minWidth: 0 }}>
                   <HUDLogo source={account.provider} size={15} light={light} />
-                  <span style={{ fontSize: 13, fontWeight: 600, flex: "none" }}>
-                    {account.plan?.name ??
-                      account.planLabel ??
-                      account.providerName}
-                  </span>
                   <span
                     style={{
                       ...truncate,
-                      fontSize: 11,
-                      color: theme.secondary,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      flexShrink: labels.subtitle ? 0 : 1,
                     }}
                   >
-                    {account.name}
+                    {labels.title}
                   </span>
+                  {labels.subtitle && (
+                    <span
+                      style={{
+                        ...truncate,
+                        fontSize: 11,
+                        color: theme.secondary,
+                      }}
+                    >
+                      {labels.subtitle}
+                    </span>
+                  )}
                 </span>
                 <span style={{ ...number, fontSize: 17, fontWeight: 600 }}>
                   {ratio == null ? (
@@ -160,17 +169,7 @@ export function PlanList({
                   overflowWrap: "anywhere",
                 }}
               >
-                {account.plan
-                  ? t("{{price}}/mo", {
-                      price: listPrice(
-                        account.plan.monthlyUSD,
-                        "USD",
-                        language,
-                      ),
-                    })
-                  : account.free
-                    ? t("Free")
-                    : t("No monthly list price")}
+                {labels.price}
                 {worth
                   ? t(" · worth {{worth}}", { worth })
                   : account.unavailable
