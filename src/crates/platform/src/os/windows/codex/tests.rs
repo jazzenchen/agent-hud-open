@@ -119,3 +119,76 @@ fn expired_or_removed_registered_apps_are_queried_again() {
     assert!(absent.reusable(now + Duration::from_secs(59)));
     assert!(!absent.reusable(now + Duration::from_secs(60)));
 }
+
+#[test]
+fn package_version_parsing_matches_only_codex_packages_numerically() {
+    assert_eq!(
+        parse_codex_package_version("OpenAI.Codex_26.1209.4107.0_x64__2p2nqsd0c76g0"),
+        Some([26, 1209, 4107, 0])
+    );
+    assert_eq!(
+        parse_codex_package_version("openai.codex_26.900.1.0_x64__2p2nqsd0c76g0"),
+        Some([26, 900, 1, 0])
+    );
+    assert_eq!(
+        parse_codex_package_version("OpenAI.ChatGPT_26.1209.4107.0_x64__2p2nqsd0c76g0"),
+        None
+    );
+    assert_eq!(parse_codex_package_version("OpenAI.Codex_bad_x64"), None);
+}
+
+#[test]
+fn manifest_packages_resolve_executables_in_descending_version_order() {
+    let root = tempfile::tempdir().unwrap();
+    let older = root.path().join("OpenAI.Codex_26.900.1.0_x64__abc");
+    let newer = root.path().join("OpenAI.Codex_26.1209.4107.0_x64__abc");
+    let other = root.path().join("Other.App_99.0.0.0_x64__xyz");
+
+    let old_exe = older.join(r"app\ChatGPT.exe");
+    let new_exe = newer.join(r"app\ChatGPT.exe");
+    let new_runner = newer.join(r"app\resources\codex-command-runner.exe");
+    let other_exe = other.join(r"app\Other.exe");
+    for path in [&old_exe, &new_exe, &new_runner, &other_exe] {
+        file(path);
+    }
+
+    fs::write(
+        older.join("AppxManifest.xml"),
+        r#"<Package><Applications><Application Id="App" Executable="app/ChatGPT.exe"/></Applications></Package>"#,
+    )
+    .unwrap();
+    fs::write(
+        newer.join("AppxManifest.xml"),
+        r#"<Package><Applications>
+            <Application Id="App" Executable="app/ChatGPT.exe" />
+            <Application Id='Runner' Executable='app\resources\codex-command-runner.exe' />
+            <Application Id="Missing" Executable="app/Missing.exe" />
+        </Applications></Package>"#,
+    )
+    .unwrap();
+    fs::write(
+        other.join("AppxManifest.xml"),
+        r#"<Package><Applications><Application Id="App" Executable="app/Other.exe"/></Applications></Package>"#,
+    )
+    .unwrap();
+
+    let found = applications_from_packages(&[
+        ("OpenAI.Codex_26.900.1.0_x64__abc".into(), older),
+        ("Other.App_99.0.0.0_x64__xyz".into(), other),
+        ("OpenAI.Codex_26.1209.4107.0_x64__abc".into(), newer),
+    ]);
+    assert_eq!(found, vec![new_exe, new_runner, old_exe]);
+}
+
+#[test]
+#[ignore = "Live probe: times HKCU AppModel registry lookup on this Windows machine"]
+fn live_registry_codex_lookup_timing() {
+    let start = Instant::now();
+    let apps = query_registered_applications();
+    let elapsed = start.elapsed();
+    println!(
+        "HKCU AppModel registry lookup: {} executable(s) in {:.3} ms: {apps:?}",
+        apps.len(),
+        elapsed.as_secs_f64() * 1000.0
+    );
+}
