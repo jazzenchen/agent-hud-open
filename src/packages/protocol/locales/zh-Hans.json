@@ -2098,5 +2098,12 @@
   "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.": "此屏幕不显示 HUD 和卡片。托盘中的「隐藏 HUD」作用于所有屏幕。",
   "Windows and the tray. The HUD and the panel set their own.": "窗口和托盘。HUD 和面板在各自的页面设置。",
   "Click to see this agent alone; Ctrl-click to add it": "点击只看这个 Agent；按住 Ctrl 点击可多选",
-  "Close (Ctrl+[)": "关闭（Ctrl+[）"
+  "Close (Ctrl+[)": "关闭（Ctrl+[）",
+  "{{os}} only": "仅限 {{os}}",
+  "Not supported on this OS": "当前系统暂不支持",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 集成目前仅支持 {{os}}。",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} 集成暂不支持当前操作系统。",
+  "Filter settings…": "筛选设置…",
+  "Clear filter": "清除筛选",
+  "No matching settings": "没有匹配的设置项"
 }

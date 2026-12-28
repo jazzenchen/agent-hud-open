@@ -2124,5 +2124,12 @@
   "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.": "Rien ne s’affiche ici, cartes comprises. L’option Masquer le HUD de la zone de notification le désactive toujours sur tous les écrans.",
   "Windows and the tray. The HUD and the panel set their own.": "Fenêtres et zone de notification. Le HUD et le panneau se règlent sur leurs propres pages.",
   "Click to see this agent alone; Ctrl-click to add it": "Cliquez pour afficher cet agent seul ; Ctrl-clic pour l’ajouter",
-  "Close (Ctrl+[)": "Fermer (Ctrl+[)"
+  "Close (Ctrl+[)": "Fermer (Ctrl+[)",
+  "{{os}} only": "{{os}} uniquement",
+  "Not supported on this OS": "Non pris en charge sur ce système",
+  "{{agent}} integration is currently supported on {{os}} only.": "L’intégration de {{agent}} est actuellement prise en charge sur {{os}} uniquement.",
+  "{{agent}} integration is not supported on this operating system.": "L’intégration de {{agent}} n’est pas prise en charge sur ce système d’exploitation.",
+  "Filter settings…": "Filtrer les réglages…",
+  "Clear filter": "Effacer le filtre",
+  "No matching settings": "Aucun réglage correspondant"
 }

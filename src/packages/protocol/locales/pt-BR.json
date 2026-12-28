@@ -2124,5 +2124,12 @@
   "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.": "Nada aparece aqui, nem os cartões. A opção Ocultar HUD da bandeja do sistema continua desativando-o em todas as telas.",
   "Windows and the tray. The HUD and the panel set their own.": "Janelas e bandeja do sistema. O HUD e o painel são ajustados nas próprias páginas.",
   "Click to see this agent alone; Ctrl-click to add it": "Clique para ver só este agente; Ctrl-clique para adicioná-lo",
-  "Close (Ctrl+[)": "Fechar (Ctrl+[)"
+  "Close (Ctrl+[)": "Fechar (Ctrl+[)",
+  "{{os}} only": "Somente {{os}}",
+  "Not supported on this OS": "Não compatível com este sistema",
+  "{{agent}} integration is currently supported on {{os}} only.": "A integração com {{agent}} atualmente só é compatível com {{os}}.",
+  "{{agent}} integration is not supported on this operating system.": "A integração com {{agent}} não é compatível com este sistema operacional.",
+  "Filter settings…": "Filtrar ajustes…",
+  "Clear filter": "Limpar filtro",
+  "No matching settings": "Nenhum ajuste correspondente"
 }

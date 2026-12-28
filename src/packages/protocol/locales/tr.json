@@ -2124,5 +2124,12 @@
   "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.": "Kartlar dahil burada hiçbir şey görünmez. Sistem tepsisindeki HUD'u gizle yine de her ekranda kapatır.",
   "Windows and the tray. The HUD and the panel set their own.": "Pencereler ve sistem tepsisi. HUD ve panel kendi sayfalarında ayarlanır.",
   "Click to see this agent alone; Ctrl-click to add it": "Yalnızca bu ajanı görmek için tıklayın; eklemek için Ctrl ile tıklayın",
-  "Close (Ctrl+[)": "Kapat (Ctrl+[)"
+  "Close (Ctrl+[)": "Kapat (Ctrl+[)",
+  "{{os}} only": "Yalnızca {{os}}",
+  "Not supported on this OS": "Bu işletim sisteminde desteklenmiyor",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} entegrasyonu şu anda yalnızca {{os}} üzerinde desteklenmektedir.",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} entegrasyonu bu işletim sisteminde desteklenmiyor.",
+  "Filter settings…": "Ayarları filtrele…",
+  "Clear filter": "Filtreyi temizle",
+  "No matching settings": "Eşleşen ayar yok"
 }

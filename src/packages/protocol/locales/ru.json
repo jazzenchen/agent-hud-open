@@ -2217,5 +2217,12 @@
   "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.": "Здесь ничего не отображается, включая карточки. Пункт «Скрыть HUD» в трее по-прежнему отключает его на всех экранах.",
   "Windows and the tray. The HUD and the panel set their own.": "Окна и трей. У HUD и панели собственные настройки.",
   "Click to see this agent alone; Ctrl-click to add it": "Нажмите, чтобы показать только этого агента; Ctrl+клик — чтобы добавить его",
-  "Close (Ctrl+[)": "Закрыть (Ctrl+[)"
+  "Close (Ctrl+[)": "Закрыть (Ctrl+[)",
+  "{{os}} only": "Только {{os}}",
+  "Not supported on this OS": "Не поддерживается в этой ОС",
+  "{{agent}} integration is currently supported on {{os}} only.": "Интеграция {{agent}} сейчас поддерживается только на {{os}}.",
+  "{{agent}} integration is not supported on this operating system.": "Интеграция {{agent}} не поддерживается в этой операционной системе.",
+  "Filter settings…": "Фильтр настроек…",
+  "Clear filter": "Очистить фильтр",
+  "No matching settings": "Нет подходящих настроек"
 }

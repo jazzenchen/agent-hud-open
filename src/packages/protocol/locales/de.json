@@ -2124,5 +2124,12 @@
   "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.": "Hier wird nichts angezeigt, auch keine Karten. „HUD ausblenden“ im Infobereich schaltet es weiterhin auf allen Bildschirmen aus.",
   "Windows and the tray. The HUD and the panel set their own.": "Fenster und Infobereich. HUD und Panel werden auf ihren eigenen Seiten eingestellt.",
   "Click to see this agent alone; Ctrl-click to add it": "Klicken, um nur diesen Agenten zu sehen; mit Strg klicken, um ihn hinzuzufügen",
-  "Close (Ctrl+[)": "Schließen (Strg+[)"
+  "Close (Ctrl+[)": "Schließen (Strg+[)",
+  "{{os}} only": "Nur {{os}}",
+  "Not supported on this OS": "Auf diesem Betriebssystem nicht unterstützt",
+  "{{agent}} integration is currently supported on {{os}} only.": "Die Integration für {{agent}} wird derzeit nur unter {{os}} unterstützt.",
+  "{{agent}} integration is not supported on this operating system.": "Die Integration für {{agent}} wird auf diesem Betriebssystem nicht unterstützt.",
+  "Filter settings…": "Einstellungen filtern…",
+  "Clear filter": "Filter zurücksetzen",
+  "No matching settings": "Keine passenden Einstellungen"
 }

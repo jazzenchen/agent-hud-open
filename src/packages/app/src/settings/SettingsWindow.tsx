@@ -44,6 +44,9 @@ import { openSettingsSteps } from "../guide/steps";
 import type { SettingsPaneProps } from "./SettingsPrimitives";
 import { WindowCaption } from "../window-caption/WindowCaption";
 import { useOverlayScrollbars } from "../lib/use-overlay-scrollbars";
+import { usesMacWords } from "../lib/host-os";
+import { filterSidebarPages } from "./pages-filter";
+import { SidebarSearch } from "./SidebarSearch";
 
 // A resting HUD does not need the settings panes.
 const SettingsPane = lazy(() => import("../SettingsPanes"));
@@ -120,6 +123,15 @@ export function SettingsWindow({
     () => sidebarPages(extensionPages, t, language),
     [extensionPages, t, language],
   );
+  const [filter, setFilter] = useState("");
+  const visiblePages = useMemo(
+    () =>
+      filterSidebarPages(allPages, filter, (group) =>
+        groupTitle(group as (typeof pageGroups)[number], t),
+      ),
+    [allPages, filter, t],
+  );
+  const mac = usesMacWords(snapshot);
   const [page, setPage] = useState<Page>("overview");
   // On Agents, the client whose page a link opened ("agents/claude"); on a
   // product's page, the part of it a link named ("remote/browser").
@@ -180,42 +192,60 @@ export function SettingsWindow({
           <WindowCaption />
           <aside className="apple-sidebar">
             <div className="sidebar-drag-space" data-tauri-drag-region />
+            <SidebarSearch
+              value={filter}
+              onChange={setFilter}
+              onSubmit={() => {
+                const first = visiblePages[0];
+                if (first) go(first.id);
+              }}
+              mac={mac}
+              t={t}
+            />
             <nav aria-label={t("Settings")}>
-              {pageGroups.map((group) => {
-                const items = allPages.filter((item) => item.group === group);
-                if (!items.length) return null;
-                return (
-                  <div className="sidebar-group" key={group}>
-                    {groupTitle(group, t) && (
-                      <div className="sidebar-group-title">
-                        {groupTitle(group, t)}
-                      </div>
-                    )}
-                    {items.map((item) => {
-                      const { id, label, icon: Icon, color } = item;
-                      return (
-                        <Button
-                          key={id}
-                          variant="ghost"
-                          className={`apple-navigation ${page === id ? "is-selected" : ""}`}
-                          onClick={() => go(id)}
-                          aria-current={page === id ? "page" : undefined}
-                        >
-                          <span
-                            className="sidebar-symbol"
-                            style={{ background: color }}
+              {visiblePages.length === 0 ? (
+                <div className="sidebar-search-empty">
+                  {t("No matching settings")}
+                </div>
+              ) : (
+                pageGroups.map((group) => {
+                  const items = visiblePages.filter(
+                    (item) => item.group === group,
+                  );
+                  if (!items.length) return null;
+                  return (
+                    <div className="sidebar-group" key={group}>
+                      {groupTitle(group, t) && (
+                        <div className="sidebar-group-title">
+                          {groupTitle(group, t)}
+                        </div>
+                      )}
+                      {items.map((item) => {
+                        const { id, label, icon: Icon, color } = item;
+                        return (
+                          <Button
+                            key={id}
+                            variant="ghost"
+                            className={`apple-navigation ${page === id ? "is-selected" : ""}`}
+                            onClick={() => go(id)}
+                            aria-current={page === id ? "page" : undefined}
                           >
-                            {item.customIcon ?? (
-                              <Icon size={13} strokeWidth={1.9} />
-                            )}
-                          </span>
-                          <span>{label}</span>
-                        </Button>
-                      );
-                    })}
-                  </div>
-                );
-              })}
+                            <span
+                              className="sidebar-symbol"
+                              style={{ background: color }}
+                            >
+                              {item.customIcon ?? (
+                                <Icon size={13} strokeWidth={1.9} />
+                              )}
+                            </span>
+                            <span>{label}</span>
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  );
+                })
+              )}
             </nav>
             <div className="sidebar-product">
               <img src={appIcon} alt="Agent HUD" width={32} height={32} />

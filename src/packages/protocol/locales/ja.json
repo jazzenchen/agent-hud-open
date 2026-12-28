@@ -2081,5 +2081,12 @@
   "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.": "カードも含め、ここには何も表示されません。通知領域の「HUD を隠す」は引き続きすべての画面に適用されます。",
   "Windows and the tray. The HUD and the panel set their own.": "ウインドウと通知領域。HUD とパネルはそれぞれのページで設定します。",
   "Click to see this agent alone; Ctrl-click to add it": "クリックするとこのエージェントだけを表示、Ctrl-クリックで追加",
-  "Close (Ctrl+[)": "閉じる（Ctrl+[）"
+  "Close (Ctrl+[)": "閉じる（Ctrl+[）",
+  "{{os}} only": "{{os}} のみ",
+  "Not supported on this OS": "この OS では非対応",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 連携は現在 {{os}} のみ対応しています。",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} 連携はこの OS ではサポートされていません。",
+  "Filter settings…": "設定を絞り込む…",
+  "Clear filter": "フィルターをクリア",
+  "No matching settings": "一致する設定がありません"
 }

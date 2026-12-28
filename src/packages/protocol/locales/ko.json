@@ -2081,5 +2081,12 @@
   "Nothing shows here, cards included. The tray's Hide HUD still turns it off on every screen.": "카드를 포함해 아무것도 표시되지 않습니다. 트레이의 HUD 가리기는 여전히 모든 화면에서 HUD를 끕니다.",
   "Windows and the tray. The HUD and the panel set their own.": "창과 트레이. HUD와 패널은 각각의 페이지에서 설정합니다.",
   "Click to see this agent alone; Ctrl-click to add it": "클릭하면 이 에이전트만 보기, Ctrl-클릭하면 추가",
-  "Close (Ctrl+[)": "닫기(Ctrl+[)"
+  "Close (Ctrl+[)": "닫기(Ctrl+[)",
+  "{{os}} only": "{{os}} 전용",
+  "Not supported on this OS": "이 OS에서는 지원되지 않음",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 연동은 현재 {{os}}에서만 지원됩니다.",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} 연동은 이 운영 체제에서 지원되지 않습니다.",
+  "Filter settings…": "설정 필터…",
+  "Clear filter": "필터 지우기",
+  "No matching settings": "일치하는 설정 없음"
 }
