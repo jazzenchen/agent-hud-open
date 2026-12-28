@@ -1,5 +1,6 @@
 // What the markup window draws on a picture, in the picture's own pixels,
 // and the marked picture it sends back.
+import { HUD_FONT } from "@agent-hud/hud/hud-ground";
 
 export type MarkTool = "box" | "circle" | "pen" | "pin";
 
@@ -114,7 +115,7 @@ export async function markedPicture(url: string, marks: Mark[]) {
       context.strokeStyle = INK;
       context.lineWidth = strokeFor(width);
       context.fillStyle = "#FFFFFF";
-      context.font = `600 ${Math.round(radius * 1.15)}px -apple-system, sans-serif`;
+      context.font = `600 ${Math.round(radius * 1.15)}px ${HUD_FONT}`;
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText(String(numbers.get(index)), mark.x, mark.y + 1);

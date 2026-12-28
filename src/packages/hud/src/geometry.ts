@@ -16,6 +16,7 @@ import {
 } from "./usage-meter/arcs.ts";
 import { markWindows } from "./usage-meter/mark-windows.ts";
 import { dockCornerRadius } from "./corners.ts";
+import { HUD_FONT } from "./scene/hud-ground.ts";
 
 /** Whether a HUD on `edge` runs across the screen. */
 export const horizontal = (edge: HUDEdge) =>
@@ -61,7 +62,7 @@ export {
 
 export function labelWidth(text: string, size: number): number {
   const context = document.createElement("canvas").getContext("2d")!;
-  context.font = `${size}px -apple-system, BlinkMacSystemFont, sans-serif`;
+  context.font = `${size}px ${HUD_FONT}`;
   const tabularDigit = Math.max(
     ..."0123456789".split("").map((digit) => context.measureText(digit).width),
   );

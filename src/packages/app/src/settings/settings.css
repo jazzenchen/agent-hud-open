@@ -549,6 +549,15 @@
   height: 44px;
   flex-shrink: 0;
 }
+/* On Windows the window draws its own caption buttons at the top right
+ * rather than macOS traffic lights at the top left: keep the sidebar's top
+ * drag strip compact and keep the page header clear of the 32 px caption bar. */
+.apple-app[data-own-caption="true"] .sidebar-drag-space {
+  height: 14px;
+}
+.apple-app[data-own-caption="true"] .settings-header {
+  padding-top: calc(34px + var(--settings-room));
+}
 .apple-sidebar nav {
   display: flex;
   flex-direction: column;
@@ -733,7 +742,7 @@
 }
 .settings-steps li code,
 .settings-code code {
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   overflow-wrap: anywhere;
   user-select: text;

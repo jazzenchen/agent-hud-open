@@ -279,7 +279,7 @@ export default function SessionStatistics({
   const contentStyle: CSSProperties = {
     color: `var(--statistics-text, ${theme.text})`,
     background: `var(--statistics-ground, ${theme.ground})`,
-    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+    fontFamily: "var(--font-sans)",
     fontSize: 13,
     lineHeight: 1.35,
     minWidth: 0,

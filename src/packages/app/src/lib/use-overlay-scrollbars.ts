@@ -4,6 +4,7 @@ const SHOWN_FOR = 900;
 const INSET = 2;
 const WIDTH = 6;
 const SHORTEST = 28;
+const EDGE_REVEAL = 20;
 
 interface Thumb {
   node: HTMLDivElement;
@@ -12,8 +13,8 @@ interface Thumb {
 }
 
 /**
- * Scroll bars that take no room and show only while their area scrolls, as
- * macOS draws them with a trackpad, whatever pointer is attached and on every
+ * Scroll bars that take no room and show while their area scrolls or when the
+ * pointer approaches its right edge, whatever pointer is attached and on every
  * system. The areas under `root` draw no bar of their own (global.css,
  * `.overlay-scrollbars`); this lays a thumb over the right edge of whichever
  * one scrolls, fades it out a moment after it stops, and lets it be dragged.
@@ -34,10 +35,15 @@ export function useOverlayScrollbars(root: HTMLElement | null) {
       return { travel, length, room, offset: (room * scrollTop) / travel };
     };
 
+    const hide = (thumb: Thumb) => {
+      thumb.node.style.opacity = "0";
+      delete thumb.node.dataset.visible;
+    };
+
     const place = (area: HTMLElement, thumb: Thumb) => {
       const size = measure(area);
       if (!size || !area.isConnected) {
-        thumb.node.style.opacity = "0";
+        hide(thumb);
         return;
       }
       const rect = area.getBoundingClientRect();
@@ -46,13 +52,14 @@ export function useOverlayScrollbars(root: HTMLElement | null) {
       thumb.node.style.height = `${size.length}px`;
       thumb.node.style.transform = `translate(${left}px, ${top}px)`;
       thumb.node.style.opacity = "1";
+      thumb.node.dataset.visible = "";
     };
 
     const fadeLater = (area: HTMLElement, thumb: Thumb) => {
       window.clearTimeout(thumb.timer);
       thumb.timer = window.setTimeout(() => {
         if (thumb.held) return;
-        thumb.node.style.opacity = "0";
+        hide(thumb);
         if (!area.isConnected) {
           thumb.node.remove();
           thumbs.delete(area);
@@ -103,17 +110,47 @@ export function useOverlayScrollbars(root: HTMLElement | null) {
       return thumb;
     };
 
-    const scrolled = (event: Event) => {
-      const area = event.target;
-      if (!(area instanceof HTMLElement) || !root.contains(area)) return;
+    const show = (area: HTMLElement) => {
       const thumb = thumbFor(area);
       place(area, thumb);
       fadeLater(area, thumb);
     };
 
+    const scrolled = (event: Event) => {
+      const area = event.target;
+      if (!(area instanceof HTMLElement) || !root.contains(area)) return;
+      show(area);
+    };
+
+    const moved = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      let cursor: HTMLElement | null =
+        event.target instanceof HTMLElement ? event.target : null;
+      while (cursor && root.contains(cursor)) {
+        if (
+          cursor.clientHeight > 0 &&
+          cursor.scrollHeight > cursor.clientHeight + 1
+        ) {
+          const rect = cursor.getBoundingClientRect();
+          const right = rect.left + cursor.clientLeft + cursor.clientWidth;
+          if (
+            event.clientX >= right - EDGE_REVEAL &&
+            event.clientX <= right &&
+            /(auto|scroll|overlay)/.test(getComputedStyle(cursor).overflowY)
+          ) {
+            show(cursor);
+            return;
+          }
+        }
+        cursor = cursor.parentElement;
+      }
+    };
+
     root.addEventListener("scroll", scrolled, { capture: true, passive: true });
+    root.addEventListener("pointermove", moved, { passive: true });
     return () => {
       root.removeEventListener("scroll", scrolled, { capture: true });
+      root.removeEventListener("pointermove", moved);
       for (const thumb of thumbs.values()) {
         window.clearTimeout(thumb.timer);
         thumb.node.remove();
