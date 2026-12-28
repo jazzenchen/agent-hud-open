@@ -92,6 +92,9 @@ pub(crate) fn update_head(
 
 pub(crate) fn delete_log(db: &Connection, path: &str) -> rusqlite::Result<()> {
     db.execute("DELETE FROM ingestion_logs WHERE path=?1", [path])?;
+    db.execute("DELETE FROM source_proto_identity WHERE path=?1", [path])?;
+    db.execute("DELETE FROM source_log_context WHERE path=?1", [path])?;
+    db.execute("DELETE FROM source_log_record WHERE path=?1", [path])?;
     Ok(())
 }
 
