@@ -127,10 +127,14 @@ pub(crate) fn schema(db: &Connection) -> rusqlite::Result<()> {
             response TEXT,
             PRIMARY KEY(path, generation, kind, idx)
         );
-        CREATE INDEX IF NOT EXISTS source_proto_message ON source_proto_identity(path, generation, kind, message);
-        CREATE INDEX IF NOT EXISTS source_proto_execution ON source_proto_identity(path, generation, kind, execution);
-        CREATE INDEX IF NOT EXISTS source_proto_label ON source_proto_identity(path, generation, kind, label);
-        CREATE INDEX IF NOT EXISTS source_proto_response ON source_proto_identity(path, generation, kind, response);",
+        CREATE INDEX IF NOT EXISTS source_proto_message ON source_proto_identity(path, generation, kind, message)
+            WHERE message IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS source_proto_execution ON source_proto_identity(path, generation, kind, execution)
+            WHERE execution IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS source_proto_label ON source_proto_identity(path, generation, kind, label, model)
+            WHERE kind=0 AND label IS NOT NULL AND model IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS source_proto_response ON source_proto_identity(path, generation, kind, response, idx)
+            WHERE kind=0 AND response IS NOT NULL;",
     )?;
 
     ensure_column(db, "ingestion_logs", "head", "TEXT")?;
@@ -210,7 +214,36 @@ pub(crate) fn schema(db: &Connection) -> rusqlite::Result<()> {
     )?;
 
     remove_turn_text(db)?;
-    forget_dashboard_usage(db)
+    forget_dashboard_usage(db)?;
+    compact_proto_identity_indexes(db)
+}
+
+/// Replaces earlier full indexes on `source_proto_identity` with partial
+/// indexes matching the actual lookup predicates (`proto_identity.rs`),
+/// omitting NULL keys and `kind=1` rows from `label`/`response` indexes once,
+/// by `user_version` 3.
+fn compact_proto_identity_indexes(db: &Connection) -> rusqlite::Result<()> {
+    let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if version >= 3 {
+        return Ok(());
+    }
+    db.execute_batch(
+        "BEGIN;
+         DROP INDEX IF EXISTS source_proto_message;
+         DROP INDEX IF EXISTS source_proto_execution;
+         DROP INDEX IF EXISTS source_proto_label;
+         DROP INDEX IF EXISTS source_proto_response;
+         CREATE INDEX source_proto_message ON source_proto_identity(path, generation, kind, message)
+             WHERE message IS NOT NULL;
+         CREATE INDEX source_proto_execution ON source_proto_identity(path, generation, kind, execution)
+             WHERE execution IS NOT NULL;
+         CREATE INDEX source_proto_label ON source_proto_identity(path, generation, kind, label, model)
+             WHERE kind=0 AND label IS NOT NULL AND model IS NOT NULL;
+         CREATE INDEX source_proto_response ON source_proto_identity(path, generation, kind, response, idx)
+             WHERE kind=0 AND response IS NOT NULL;
+         PRAGMA user_version=3;
+         COMMIT;",
+    )
 }
 
 /// Until 2026-10-26 Cursor's and Grok Bot's sessions and tokens came from

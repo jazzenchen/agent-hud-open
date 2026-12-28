@@ -62,7 +62,7 @@ pub(crate) fn proto_unique_step_time(
 ) -> rusqlite::Result<Option<i64>> {
     let n: i64 = db.query_row(
         &format!(
-            "SELECT count(*) FROM source_proto_identity WHERE path=?1 AND generation=?2 AND kind=0 AND {key}=?3"
+            "SELECT count(*) FROM source_proto_identity WHERE path=?1 AND generation=?2 AND kind=0 AND {key}=?3 AND {key} IS NOT NULL"
         ),
         params![path, generation, value],
         |r| r.get(0),
@@ -71,7 +71,7 @@ pub(crate) fn proto_unique_step_time(
         return Ok(None);
     }
     let mut stmt = db.prepare(&format!(
-        "SELECT at_ms,execution FROM source_proto_identity WHERE path=?1 AND generation=?2 AND kind=1 AND {key}=?3 LIMIT 2"
+        "SELECT at_ms,execution FROM source_proto_identity WHERE path=?1 AND generation=?2 AND kind=1 AND {key}=?3 AND {key} IS NOT NULL LIMIT 2"
     ))?;
     let rows = stmt
         .query_map(params![path, generation, value], |r| {
@@ -98,7 +98,7 @@ pub(crate) fn proto_first_response_idx(
     response: &str,
 ) -> rusqlite::Result<i64> {
     db.query_row(
-        "SELECT min(idx) FROM source_proto_identity WHERE path=?1 AND generation=?2 AND kind=0 AND response=?3",
+        "SELECT min(idx) FROM source_proto_identity WHERE path=?1 AND generation=?2 AND kind=0 AND response=?3 AND response IS NOT NULL",
         params![path, generation, response],
         |r| r.get(0),
     )
@@ -111,7 +111,7 @@ pub(crate) fn proto_unique_label_model(
     label: &str,
 ) -> rusqlite::Result<Option<String>> {
     let mut stmt = db.prepare(
-        "SELECT DISTINCT model FROM source_proto_identity WHERE path=?1 AND generation=?2 AND kind=0 AND label=?3 AND model IS NOT NULL LIMIT 2",
+        "SELECT DISTINCT model FROM source_proto_identity WHERE path=?1 AND generation=?2 AND kind=0 AND label=?3 AND label IS NOT NULL AND model IS NOT NULL LIMIT 2",
     )?;
     let values = stmt
         .query_map(params![path, generation, label], |r| r.get::<_, String>(0))?
