@@ -48,7 +48,8 @@ static HOOKS: Way = Way::new(Means::Hooks, &[Answer, Status]);
 static FILES: Way = Way::new(Means::Files, &[Status]);
 
 pub static CLI_FOUND: Discovery = Discovery {
-    commands: &["codex"],
+    commands: &[super::process::PROGRAM],
+    cli_task: Some(super::process::task),
     ..Discovery::NONE
 };
 pub static DESKTOP_FOUND: Discovery = Discovery {

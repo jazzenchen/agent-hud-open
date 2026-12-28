@@ -67,6 +67,12 @@ pub(crate) const STEP_BYTES: usize = 200;
 /// commands. `arguments` is what the log holds: an object, JSON in a string,
 /// or a tool's raw text.
 pub fn actions(name: &str, arguments: &Value) -> Vec<Value> {
+    with_shell(name, arguments, |_| {})
+}
+
+/// Hand the caller an actual shell tool's original argv or script before
+/// formatting and clipping it for display. A script tool is not a shell call.
+pub fn with_shell(name: &str, arguments: &Value, shell: impl FnOnce(&Value)) -> Vec<Value> {
     let parsed;
     let arguments = match arguments.as_str().map(serde_json::from_str::<Value>) {
         Some(Ok(value)) if value.is_object() => {
@@ -109,18 +115,20 @@ pub fn actions(name: &str, arguments: &Value) -> Vec<Value> {
         "NotebookEdit" => notebook(arguments),
         "apply_patch" | "ApplyPatch" => patch_text(arguments).map(patch).unwrap_or_default(),
         "Bash" | "bash" | "shell" | "shell_command" | "exec_command" | "local_shell"
-        | "run_terminal_cmd" | "run_shell_command" | "run_command" => command_line(arguments)
-            .map(|line| {
-                let mut action = command(&line);
-                // What the agent said the command is for, where it says.
-                if let Some(title) =
-                    text_of(arguments, &["description", "justification", "toolSummary"])
-                {
-                    action["title"] = json!(clip(title, STEP_BYTES));
-                }
-                vec![action]
-            })
-            .unwrap_or_default(),
+        | "run_terminal_cmd" | "run_shell_command" | "run_command" => {
+            command_line(arguments, shell)
+                .map(|line| {
+                    let mut action = command(&line);
+                    // What the agent said the command is for, where it says.
+                    if let Some(title) =
+                        text_of(arguments, &["description", "justification", "toolSummary"])
+                    {
+                        action["title"] = json!(clip(title, STEP_BYTES));
+                    }
+                    vec![action]
+                })
+                .unwrap_or_default()
+        }
         "Read" | "read_file" | "view_image" => read(arguments),
         // The Claude desktop app's way of handing its user files to look at.
         "SendUserFile" => shown_files(arguments),

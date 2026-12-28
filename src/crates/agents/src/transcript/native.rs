@@ -19,7 +19,19 @@ pub enum Source {
     Lines,
     Database(ReadRows),
 }
+/// One process recorded by the calling agent, before identifying the target.
+pub struct Execution<'a> {
+    pub id: &'a str,
+    pub argv: &'a [Value],
+    pub started_at_ms: Option<i64>,
+    pub completed_at_ms: Option<i64>,
+    pub output: Option<&'a str>,
+    pub failed: bool,
+}
+
 pub struct Provider {
+    /// Prefer process records over shell tool results when the log has both.
+    pub execution: Option<fn(&Value) -> Option<Execution<'_>>>,
     pub source: Source,
     /// Called only with evidence from the same provider, session and native turn.
     pub confirms: fn(&Confirmation<'_>) -> bool,
@@ -45,6 +57,7 @@ impl Confirmation<'_> {
 }
 
 pub const LINES: Provider = Provider {
+    execution: None,
     source: Source::Lines,
     confirms: |c| c.exact(),
 };

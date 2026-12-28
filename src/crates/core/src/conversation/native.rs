@@ -12,6 +12,9 @@ use std::{
     path::PathBuf,
 };
 
+mod history;
+pub use history::History;
+
 const TAIL: u64 = 2 * 1024 * 1024;
 const WEEK: i64 = 7 * 86_400_000;
 #[derive(Clone)]
@@ -76,6 +79,7 @@ struct Cursor {
     stamp: Option<agent_hud_agents::transcript::native::Stamp>,
     reading: Reading,
     ended: Option<(String, Option<String>)>,
+    earlier: Option<u64>,
 }
 type Key = (String, String, PathBuf);
 #[derive(Default)]
@@ -97,8 +101,14 @@ impl Feed {
             }
             let old = self.cursors.get(&key);
             match log.next(old) {
-                Ok(Some((next, facts, bytes))) => {
+                Ok(Some((mut next, facts, bytes))) => {
                     spent += bytes;
+                    let history = next.earlier.take().map(|before| History {
+                        source: log.source.clone(),
+                        session: log.session.clone(),
+                        path: log.path.clone(),
+                        before,
+                    });
                     if !facts.is_empty() {
                         let batch = Batch {
                             source: log.source,
@@ -111,6 +121,9 @@ impl Feed {
                             eprintln!("Conversation delivery: {e}");
                             continue;
                         }
+                    }
+                    if let Some(cursor) = history {
+                        sink.history(cursor);
                     }
                     self.cursors.insert(key, next);
                 }
@@ -141,6 +154,13 @@ impl Location {
                     next.reading.line(&self.source, line, *place)
                 }
                 next.position = rows.next;
+                if prior.is_none() {
+                    next.earlier = Some(if rows.earlier {
+                        rows.lines.first().map_or(0, |(index, _)| *index)
+                    } else {
+                        0
+                    });
+                }
                 TAIL
             }
             Source::Lines => {
@@ -176,6 +196,9 @@ impl Location {
                 };
                 if changed {
                     next.position = next.reading.read(&self.source, path, start, from, length)?;
+                    if !append {
+                        next.earlier = Some(start.or(next.reading.first).unwrap_or(from));
+                    }
                 }
                 if changed {
                     next.position.saturating_sub(start.unwrap_or(from))

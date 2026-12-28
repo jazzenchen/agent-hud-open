@@ -73,6 +73,9 @@ static DISCOVERY: Discovery = Discovery {
         Location::data_home(&["opencode"], "opencode.db"),
     ],
     commands: &["opencode"],
+    cli_task: Some(|argv| {
+        (argv.get(1).is_some_and(|s| s == "run")).then(|| crate::brand::cli::Task::new(argv.get(2)))
+    }),
     credentials_env: &["OPENCODE_GO_API_KEY"],
     ..Discovery::NONE
 };

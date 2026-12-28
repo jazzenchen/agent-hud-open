@@ -23,6 +23,9 @@ pub struct Discovery {
     pub usage_files: &'static [Location],
     /// Its command-line programs, on PATH or in the usual install folders.
     pub commands: &'static [&'static str],
+    /// Whether an invocation of a declared CLI runs a task. Receives argv
+    /// including the executable. Installation alone says nothing about this.
+    pub cli_task: Option<fn(&[String]) -> Option<crate::brand::cli::Task<'_>>>,
     /// Its desktop apps, by name.
     pub apps: &'static [&'static str],
     /// Its desktop apps, by bundle identifier, on systems with bundles.
@@ -53,6 +56,7 @@ impl Discovery {
         sessions: &[],
         usage_files: &[],
         commands: &[],
+        cli_task: None,
         apps: &[],
         bundles: &[],
         session_target: None,

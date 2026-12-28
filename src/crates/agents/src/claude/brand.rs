@@ -44,6 +44,7 @@ static FILES: Way = Way::new(Means::Files, &[Status]);
 pub static CLI_FOUND: Discovery = Discovery {
     storage: &[Location::home(&[], &[".local/share/claude"], "versions")],
     commands: &["claude"],
+    cli_task: Some(super::process::task),
     ..Discovery::NONE
 };
 pub static DESKTOP_FOUND: Discovery = Discovery {
