@@ -101,6 +101,7 @@ dependencies = [
  "windows",
  "windows-numerics",
  "windows-registry",
+ "x11-dl",
 ]
 
 [[package]]

@@ -16,6 +16,7 @@ pub(super) fn panel_builder<'a>(
 
 /// Ignoring the cursor passes the whole window through; the regions are only
 /// hit-tested by the pointer poll.
+#[cfg(target_os = "windows")]
 pub(super) fn set_ignore_cursor(
     window: &tauri::WebviewWindow,
     ignored: bool,

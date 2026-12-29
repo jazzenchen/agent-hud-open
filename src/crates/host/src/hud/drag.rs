@@ -15,6 +15,8 @@ pub(super) struct DragState {
     pub(super) edge: Edge,
     pub(super) runs: DragRuns,
     pub(super) grab_fraction: f64,
+    pub(super) strip: InteractiveRegion,
+    pub(super) grip: Point,
     pub(super) preview: Option<HudPlacement>,
 }
 
@@ -137,6 +139,11 @@ pub async fn hud_drag_start(
             // again; a Notch dragged out keeps the notch's look at its edge.
             runs,
             grab_fraction: (grip / run).clamp(0.0, 1.0),
+            grip: Point {
+                x: (pointer.x - strip.x).clamp(0.0, strip.width),
+                y: (pointer.y - strip.y).clamp(0.0, strip.height),
+            },
+            strip,
             preview: None,
         });
         let preview = match preview_drag(&app, &mut state, &shared, position) {

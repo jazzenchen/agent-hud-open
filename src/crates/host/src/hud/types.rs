@@ -126,6 +126,7 @@ pub struct HudPlacement {
     pub(super) mode: Mode,
     pub(super) edge: Edge,
     pub(super) offset: f64,
+    pub(super) floating_position: Option<Point>,
     pub(super) monitor_index: usize,
 }
 

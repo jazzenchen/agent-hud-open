@@ -142,6 +142,12 @@ function pickSettings<K extends keyof HUDConfig>(
 }
 function screenSettings(value: unknown): HUDScreenSettings {
   const settings = pickSettings(value, settingKeys);
+  const position = settings.floatingPosition;
+  if (
+    position &&
+    (!Number.isFinite(position.x) || !Number.isFinite(position.y))
+  )
+    delete settings.floatingPosition;
   const opacity = settings.greyNumberOpacity;
   if (opacity !== undefined && (opacity < 0.25 || opacity > 1))
     delete settings.greyNumberOpacity;

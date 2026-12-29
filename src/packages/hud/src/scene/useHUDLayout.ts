@@ -245,12 +245,17 @@ export function useHUDLayout({
     strip,
     edge,
     targetSize,
-    detached,
+    detached || Boolean(config.floatingPosition),
     anchor,
     simplePeek && !horizontal(edge) ? -strip.width / 2 : 6,
   );
-  const frame =
-    config.mode === "notch"
+  const frame = config.floatingPosition
+    ? {
+        ...placed,
+        x: Math.max(0, Math.min(placed.x, screen.width - placed.width)),
+        y: Math.max(0, Math.min(placed.y, screen.height - placed.height)),
+      }
+    : config.mode === "notch"
       ? {
           ...placed,
           x: placed.x - surfaceFlare,
