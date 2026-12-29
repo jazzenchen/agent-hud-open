@@ -188,6 +188,60 @@ fn codex_finds_a_new_desktop_runtime_on_the_first_lookup_after_publish() {
 }
 
 #[test]
+fn codex_prefers_a_new_desktop_binary_while_the_path_cli_remains() {
+    use std::{os::windows::fs::OpenOptionsExt, time::SystemTime};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES,
+    };
+
+    let _guard = cache_test_guard();
+    let (temp, home, mut env) = fixture();
+    env.insert(
+        "ProgramFiles".into(),
+        temp.path()
+            .join("ProgramFiles")
+            .to_string_lossy()
+            .into_owned(),
+    );
+    let standalone = program(&on_path(&temp), "codex");
+    let local_app = home.join("AppData/Local");
+    let runtime = local_app.join("OpenAI/Codex/bin");
+    fs::create_dir_all(&runtime).unwrap();
+    fs::OpenOptions::new()
+        .access_mode(FILE_WRITE_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(&runtime)
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH)
+        .unwrap();
+    let runtime_modified = fs::metadata(&runtime).unwrap().modified().unwrap();
+    let fixture_sources = || {
+        sources(&programs(&home, &env, "codex"))
+            .into_iter()
+            .filter(|(path, _)| path.starts_with(temp.path()))
+            .collect::<Vec<_>>()
+    };
+    let old = [(standalone.clone(), Source::Path)];
+    assert_eq!(fixture_sources(), old);
+    let before = program_cache::lookup_count();
+    assert_eq!(fixture_sources(), old);
+    assert_eq!(program_cache::lookup_count(), before);
+
+    let desktop = program(&local_app.join("Programs/Codex/resources"), "codex");
+    assert!(standalone.is_file());
+    assert_eq!(
+        fs::metadata(&runtime).unwrap().modified().unwrap(),
+        runtime_modified
+    );
+    let expected = [(desktop, Source::App), (standalone, Source::Path)];
+    assert_eq!(fixture_sources(), expected);
+    assert_eq!(program_cache::lookup_count(), before + 1);
+
+    assert_eq!(fixture_sources(), expected);
+    assert_eq!(program_cache::lookup_count(), before + 1);
+}
+
+#[test]
 fn agy_replaced_at_the_same_path_is_reclassified_in_both_directions() {
     let _guard = cache_test_guard();
     let (temp, home, env) = fixture();

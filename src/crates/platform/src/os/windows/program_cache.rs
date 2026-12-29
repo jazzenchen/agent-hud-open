@@ -23,6 +23,7 @@ struct CachedPrograms {
     value: Programs,
     watch_dirs: Vec<(PathBuf, Option<SystemTime>)>,
     watch_files: Vec<(PathBuf, FileStamp)>,
+    watch_codex_engines: Vec<(PathBuf, bool)>,
 }
 
 #[derive(Default)]
@@ -78,11 +79,19 @@ pub(crate) fn get_or_lookup(
     LOOKUPS.set(LOOKUPS.get() + 1);
     let started = SystemTime::now();
     let mut watch_dirs = Vec::new();
+    let mut watch_codex_engines = Vec::new();
     if name == "codex" {
         // Codex publishes a new version directory while old versions may remain.
         let dir = super::codex::runtime_cache(home, env);
         let mtime = dir_mtime(&dir);
         watch_dirs.push((dir, mtime));
+        // A desktop install can add its bundled CLI without touching the runtime
+        // directory or the CLI already on PATH. Record absent candidates too.
+        let candidates = super::codex::desktop_candidates(home, env);
+        watch_codex_engines.extend(candidates.map(|(_, engine)| {
+            let exists = engine.is_file();
+            (engine, exists)
+        }));
     }
     let result = lookup();
     // Package registrations and extension versions need not change a PATH directory.
@@ -133,6 +142,7 @@ pub(crate) fn get_or_lookup(
                 value: result.clone(),
                 watch_dirs,
                 watch_files,
+                watch_codex_engines,
             }),
         );
     }
@@ -205,4 +215,8 @@ fn entry_valid(entry: &CachedPrograms) -> bool {
             .watch_dirs
             .iter()
             .all(|(dir, prev)| dir_mtime(dir) == *prev)
+        && entry
+            .watch_codex_engines
+            .iter()
+            .all(|(path, existed)| path.is_file() == *existed)
 }
