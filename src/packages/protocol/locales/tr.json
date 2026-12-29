@@ -1942,7 +1942,7 @@
   "Read only when you press refresh.": "Yalnızca yenilemeye bastığınızda okunur.",
   "Read every {{step}}, a little sooner while the agent works.": "Her {{step}} okunur; ajan çalışırken biraz daha erken.",
   "Default: {{step}}.": "Varsayılan: {{step}}.",
-  "Google asks that agy /usage run only when you press refresh, not on a timer. Each run also starts agy, which can take over an agy conversation that is at work.": "Google, agy /usage'ın bir zamanlayıcıyla değil yalnızca yenilemeye bastığınızda çalıştırılmasını istiyor. Her çalıştırma ayrıca agy'yi başlatır ve bu, süren bir agy konuşmasını devralabilir.",
+  "We recommend refreshing manually. Automatic checks require the agy usage command. On older versions, a manual refresh may open Google sign-in or interrupt a running session.": "Elle yenilemenizi öneririz. Otomatik kontroller için agy usage komutu gerekir. Eski sürümlerde elle yenileme, Google oturum açma sayfasını açabilir veya devam eden bir oturumu kesintiye uğratabilir.",
   "Reading this often may make the service limit or refuse Agent HUD's requests.": "Bu kadar sık okumak, hizmetin Agent HUD isteklerini sınırlamasına veya reddetmesine yol açabilir.",
   "Spread readings at random": "Okumaları rastgele dağıt",
   "Moves each reading a little later, so agents and the vendor's clock are not met at the same moment.": "Her okumayı biraz geciktirir; böylece ajanlar ve sağlayıcının saati aynı ana denk gelmez.",

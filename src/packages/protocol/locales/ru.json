@@ -672,7 +672,7 @@
   "Glow effect": "Эффект свечения",
   "Glow style": "Стиль свечения",
   "Goes in when this turn ends": "Отправится по завершении этого хода",
-  "Google asks that agy /usage run only when you press refresh, not on a timer. Each run also starts agy, which can take over an agy conversation that is at work.": "Google просит запускать agy /usage только при нажатии кнопки обновления, а не по таймеру. Каждый запуск также стартует agy, что может перехватить активный диалог agy.",
+  "We recommend refreshing manually. Automatic checks require the agy usage command. On older versions, a manual refresh may open Google sign-in or interrupt a running session.": "Рекомендуем обновлять данные вручную. Для автоматической проверки нужна команда agy usage. В старых версиях при ручном обновлении может открыться страница входа в Google или прерваться текущий сеанс.",
   "Google's support says agy acp is fine for one person using it interactively on their own computer. It does not say whether other agents may drive it.": "Поддержка Google указывает, что agy acp разрешён для интерактивного использования одним человеком на своём компьютере, но не уточняет, могут ли им управлять другие агенты.",
   "Got it": "Понятно",
   "Granted balance": "Бонусный баланс",

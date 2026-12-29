@@ -1942,7 +1942,7 @@
   "Read only when you press refresh.": "Solo se consulta cuando pulsas actualizar.",
   "Read every {{step}}, a little sooner while the agent works.": "Se consulta cada {{step}}, algo antes mientras el agente trabaja.",
   "Default: {{step}}.": "Predeterminado: {{step}}.",
-  "Google asks that agy /usage run only when you press refresh, not on a timer. Each run also starts agy, which can take over an agy conversation that is at work.": "Google pide que agy /usage se ejecute solo al pulsar actualizar, no con un temporizador. Cada ejecución además inicia agy, que puede tomar una conversación de agy en curso.",
+  "We recommend refreshing manually. Automatic checks require the agy usage command. On older versions, a manual refresh may open Google sign-in or interrupt a running session.": "Recomendamos actualizar manualmente. Las consultas automáticas requieren el comando agy usage. En versiones anteriores, una actualización manual puede abrir la página de inicio de sesión de Google o interrumpir una sesión en curso.",
   "Reading this often may make the service limit or refuse Agent HUD's requests.": "Consultar con tanta frecuencia puede hacer que el servicio limite o rechace las solicitudes de Agent HUD.",
   "Spread readings at random": "Repartir las consultas al azar",
   "Moves each reading a little later, so agents and the vendor's clock are not met at the same moment.": "Retrasa un poco cada consulta, para que los agentes y el reloj del proveedor no coincidan en el mismo momento.",

@@ -1907,7 +1907,7 @@
   "Read only when you press refresh.": "새로 고침을 누를 때만 읽습니다.",
   "Read every {{step}}, a little sooner while the agent works.": "{{step}}마다 읽습니다. 에이전트가 작업 중일 때는 조금 더 자주 읽습니다.",
   "Default: {{step}}.": "기본값: {{step}}.",
-  "Google asks that agy /usage run only when you press refresh, not on a timer. Each run also starts agy, which can take over an agy conversation that is at work.": "Google은 agy /usage를 타이머로 실행하지 말고 새로 고침을 누를 때만 실행하라고 요청합니다. 또한 실행할 때마다 agy가 시작되어, 작업 중인 agy 대화를 넘겨받을 수 있습니다.",
+  "We recommend refreshing manually. Automatic checks require the agy usage command. On older versions, a manual refresh may open Google sign-in or interrupt a running session.": "수동 새로고침을 권장합니다. 자동 확인에는 agy usage 명령이 필요합니다. 이전 버전에서 수동으로 새로고침하면 Google 로그인 페이지가 열리거나 진행 중인 세션이 중단될 수 있습니다.",
   "Reading this often may make the service limit or refuse Agent HUD's requests.": "이렇게 자주 읽으면 서비스가 Agent HUD의 요청을 제한하거나 거부할 수 있습니다.",
   "Spread readings at random": "읽기 시점을 무작위로 분산",
   "Moves each reading a little later, so agents and the vendor's clock are not met at the same moment.": "각 읽기를 조금씩 늦춰, 에이전트끼리 또는 공급업체의 정각과 겹치지 않게 합니다.",

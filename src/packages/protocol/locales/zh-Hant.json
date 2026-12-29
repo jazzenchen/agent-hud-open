@@ -1907,7 +1907,7 @@
   "Read only when you press refresh.": "只在你按重新整理時讀取。",
   "Read every {{step}}, a little sooner while the agent works.": "每 {{step}} 讀取一次，代理工作時會稍快一些。",
   "Default: {{step}}.": "預設：{{step}}。",
-  "Google asks that agy /usage run only when you press refresh, not on a timer. Each run also starts agy, which can take over an agy conversation that is at work.": "Google 要求 agy /usage 只在你按重新整理時執行，不要定時執行。每次執行還會啟動 agy，可能接管一個正在進行的 agy 對話。",
+  "We recommend refreshing manually. Automatic checks require the agy usage command. On older versions, a manual refresh may open Google sign-in or interrupt a running session.": "建議手動重新整理。自動查詢需要 agy 支援 usage 指令。使用舊版 agy 時，手動重新整理可能會開啟 Google 登入頁面或中斷進行中的工作階段。",
   "Reading this often may make the service limit or refuse Agent HUD's requests.": "讀取這麼頻繁，服務可能會限制或拒絕 Agent HUD 的請求。",
   "Spread readings at random": "隨機錯開讀取時間",
   "Moves each reading a little later, so agents and the vendor's clock are not met at the same moment.": "每次讀取都隨機往後延一點，避免各代理同時讀取，也避開廠商的整點。",

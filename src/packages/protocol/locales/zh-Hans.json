@@ -1907,7 +1907,7 @@
   "Read only when you press refresh.": "只在你按刷新时读取。",
   "Read every {{step}}, a little sooner while the agent works.": "每 {{step}} 读取一次，智能体工作时会稍快一些。",
   "Default: {{step}}.": "默认：{{step}}。",
-  "Google asks that agy /usage run only when you press refresh, not on a timer. Each run also starts agy, which can take over an agy conversation that is at work.": "Google 要求 agy /usage 只在你按刷新时运行，不要定时运行。每次运行还会启动 agy，可能接管一个正在进行的 agy 对话。",
+  "We recommend refreshing manually. Automatic checks require the agy usage command. On older versions, a manual refresh may open Google sign-in or interrupt a running session.": "建议手动刷新。自动查询需要 agy 支持 usage 命令。使用旧版 agy 时，手动刷新可能会打开 Google 登录页或打断正在运行的会话。",
   "Reading this often may make the service limit or refuse Agent HUD's requests.": "读取这么频繁，服务可能会限制或拒绝 Agent HUD 的请求。",
   "Spread readings at random": "随机错开读取时间",
   "Moves each reading a little later, so agents and the vendor's clock are not met at the same moment.": "每次读取都随机往后推一点，避免各智能体同时读取，也避开厂商的整点。",
