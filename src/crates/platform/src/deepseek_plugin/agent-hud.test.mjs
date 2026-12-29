@@ -8,8 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-// The plugin as Harness loads it: agent-hud.mjs with agent-hud-inbox.mjs and
-// agent-hud-steer.mjs after it, as `SCRIPT` in mod.rs joins them.
+// Join the plugin modules in the order of `SCRIPT` in mod.rs.
 const joined = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-plugin-module-"));
 fs.writeFileSync(
   path.join(joined, "agent-hud.mjs"),
@@ -21,15 +20,62 @@ const { start, apply } = await import(pathToFileURL(path.join(joined, "agent-hud
 test.after(() => fs.rmSync(joined, { recursive: true, force: true }));
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function until(check, ms = 2000) {
+async function until(check, ms = 2000, interval = 5) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     const value = check();
     if (value) return value;
-    await wait(5);
+    await wait(interval);
   }
   throw new Error("timed out");
 }
+
+// Opt in with the installed package's lib/bin.js. Never use a running
+// Harness host or its home, configuration, credentials or environment.
+const harnessCli = process.env.AGENTHUD_TEST_DSH;
+if (harnessCli) test("installed Harness groups a new session and resumes it once", async () => {
+  const { spawn } = await import("node:child_process");
+  const home = path.join(joined, "fixture home");
+  const dsh = path.join(home, ".dsh");
+  const cwd = path.join(home, "work");
+  const result = path.join(home, "result.json");
+  for (const dir of [cwd, dsh, path.join(home, "secondary")]) fs.mkdirSync(dir, { recursive: true });
+  const probe = path.join(joined, "harness-fixture.mjs");
+  fs.copyFileSync(new URL("./harness-fixture.mjs", import.meta.url), probe);
+  fs.writeFileSync(path.join(dsh, "cordis.patch.yml"), JSON.stringify([
+    { insert: [{ id: "hud-harness-test", name: probe, config: { result } }] },
+  ]));
+  const env = {
+    HOME: home, USERPROFILE: home, DSH_HOME: dsh,
+    APPDATA: path.join(home, "Roaming"), LOCALAPPDATA: path.join(home, "Local"),
+    TMPDIR: home, TMP: home, TEMP: home,
+    PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter),
+  };
+  if (process.env.SystemRoot) {
+    env.SystemRoot = process.env.SystemRoot;
+    env.PATH = [path.dirname(process.execPath), path.join(env.SystemRoot, "System32")].join(path.delimiter);
+  }
+  const child = spawn(process.execPath, [
+    path.resolve(harnessCli), "web", "--no-open", "--host", "127.0.0.1", "--port", "0",
+  ], { cwd, env, stdio: "ignore", windowsHide: true });
+  const exited = new Promise((resolve) => child.once("close", resolve));
+  let failed;
+  child.once("error", (error) => { failed = error; });
+  try {
+    const answer = await until(() => {
+      if (failed) throw failed;
+      const status = child.exitCode ?? child.signalCode;
+      assert.equal(status, null, `Harness exited before the fixture finished (${status})`);
+      return fs.existsSync(result) && JSON.parse(fs.readFileSync(result, "utf8"));
+    }, 45_000, 50);
+    if (answer.error) assert.fail(answer.error);
+    assert.equal(answer.passed, true);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGINT");
+    const timeout = setTimeout(() => child.kill("SIGKILL"), 5_000);
+    await exited.finally(() => clearTimeout(timeout));
+  }
+});
 
 /** Harness's ctx as far as the plugin uses it. */
 function harness() {
