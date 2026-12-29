@@ -118,16 +118,16 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
         )?)?;
     }
     platform_menu::append_entries(app, &menu, state)?;
-    if let Some(label) = crate::usage::menu_label(app) {
-        let usage = Submenu::with_id(app, "tray-usage", label, true)?;
+    for (provider, label) in crate::usage::menu_items(app) {
+        let usage = Submenu::with_id(app, format!("tray-usage-{provider}"), label, true)?;
         for (id, action) in [
-            ("tray-usage-login", "Sign in…"),
-            ("tray-usage-enable", "Enable usage reading"),
-            ("tray-usage-disable", "Stop reading usage"),
+            ("login", "Sign in…"),
+            ("enable", "Enable usage reading"),
+            ("disable", "Stop reading usage"),
         ] {
             usage.append(&MenuItem::with_id(
                 app,
-                id,
+                format!("tray-usage-{provider}-{id}"),
                 tr_in(language, action),
                 true,
                 None::<&str>,

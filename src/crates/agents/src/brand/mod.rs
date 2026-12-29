@@ -47,6 +47,7 @@ pub static ALL: &[&Brand] = &[
     &crate::codex::brand::BRAND,
     &crate::antigravity::brand::BRAND,
     &crate::gemini::BRAND,
+    &crate::gemini_web::BRAND,
     &crate::muse::BRAND,
     &crate::deepseek::brand::BRAND,
     &crate::kimi::brand::BRAND,

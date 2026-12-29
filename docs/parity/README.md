@@ -29,6 +29,9 @@ Deliberate differences:
 - Demo mode only through `--demo`.
 - The LAN token-usage and session service, which Open does not have.
 - The Windows and Linux adapters.
+- Optional Gemini Web quota on Windows. The usage page works without an open
+  Gemini Desktop window and has no session access. It shares the serial page
+  reader with Muse. See [account usage](../accounts.md#gemini-web-usage-on-windows).
 - Opt-in personal Muse usage on Windows. A hidden WebView2 reads the visible
   usage controls because the Swift reference has no personal Muse reader.
   This adds no session or task source. See [account usage](../accounts.md#personal-muse-usage-on-windows).
