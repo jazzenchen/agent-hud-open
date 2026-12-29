@@ -138,7 +138,7 @@ export function HUDScene({
   flights,
   guide,
 }: HUDSceneProps) {
-  const { sourceConfig, config, chosenMode, movable, vendors } = useSceneConfig(
+  const { sourceConfig, config, movable, vendors } = useSceneConfig(
     snapshot,
     supplied,
     dragPreview,
@@ -200,7 +200,6 @@ export function HUDScene({
   } = useHUDDrag({
     snapshot,
     sourceConfig,
-    chosenMode,
     notchFrame,
     screen,
     scene,

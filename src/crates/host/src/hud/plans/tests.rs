@@ -141,6 +141,12 @@ fn a_simple_dock_draws_as_the_notch_only_while_it_rests_in_it() {
     );
     // Without a notch there is none to rest in.
     assert_eq!(mode(rests, false), (false, false));
+    // A screen saved with the former synthetic notch or its empty tab
+    // always gets a regular dock. A real notch still keeps its tab.
+    assert_eq!(mode(json!({"mode": "notch"}), false), (false, false));
+    let tab = json!({"mode": "notch", "edge": "left", "notchOut": true});
+    assert_eq!(mode(tab.clone(), false), (false, false));
+    assert_eq!(mode(tab, true), (true, false));
     // A chosen Notch stays one, whatever place its dock had.
     assert_eq!(
         mode(

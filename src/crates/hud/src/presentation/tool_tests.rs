@@ -206,6 +206,25 @@ fn a_screen_proposal_of_the_shared_layout_uses_it() {
 }
 
 #[test]
+fn a_saved_notch_on_a_plain_display_lists_and_edits_as_a_dock() {
+    let (_folder, owner) = owner();
+    owner
+        .seed_if_absent(&json!({"screens": {
+            "side": {"mode": "notch", "edge": "left", "notchOut": true}
+        }}))
+        .unwrap();
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(read["screens"][1]["hud"]["mode"], "simple");
+    assert_eq!(read["screens"][1]["hud"]["edge"], "left");
+    draft(&owner, json!({"screen": "side", "hud": {"simpleSize": 31}}));
+    assert_eq!(drafts(&owner)["styles"], json!(["side"]));
+    assert!(
+        refused(&owner, json!({"screen": "side", "hud": {"mode": "notch"}}))
+            .contains("has no notch")
+    );
+}
+
+#[test]
 fn a_style_is_kept_as_what_it_changes() {
     let (_folder, owner) = owner();
     let read = call(&owner, "get_hud", json!({"screen": "main"})).unwrap();

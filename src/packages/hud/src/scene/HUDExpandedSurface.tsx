@@ -79,8 +79,7 @@ export function HUDExpandedSurface({
   // housing: black. What opens out of the row takes the look itself (Open
   // HUDLook.inNotchRow). A closing panel keeps its own look while it shrinks and the row's takes over once it is
   // back in the row; at once, a light panel would turn into a black block.
-  const atNotchRow =
-    config.mode === "notch" && config.hasNotch && !open && !peek;
+  const atNotchRow = config.mode === "notch" && !open && !peek;
   const settle = reduceMotion ? 0 : HUD_METRICS.duration;
   const [rowSettled, setRowSettled] = useState(atNotchRow);
   useEffect(() => {
@@ -319,10 +318,9 @@ export function HUDExpandedSurface({
                   // A layer of its own. Painted into the window's layer, WebKit does not clear the shadow below the
                   // shape when it shrinks, and grey bands stay on screen after the panel closes.
                   willChange: "transform",
-                  filter:
-                    cardVisible || !config.hasNotch
-                      ? "drop-shadow(0 9px 15px #00000022)"
-                      : undefined,
+                  filter: cardVisible
+                    ? "drop-shadow(0 9px 15px #00000022)"
+                    : undefined,
                 }}
               >
                 <motion.path

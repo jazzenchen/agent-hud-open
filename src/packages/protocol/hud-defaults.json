@@ -75,7 +75,7 @@
   ],
   "panelOrder": [],
   "hasNotch": false,
-  "notchWidth": 200,
-  "notchHeight": 24,
+  "notchWidth": 0,
+  "notchHeight": 0,
   "animations": true
 }

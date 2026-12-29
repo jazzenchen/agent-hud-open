@@ -95,7 +95,7 @@ export function stripMetrics(
       label: 0,
       bar: 0,
       padding: { top: 0, right: 0, bottom: 0, left: 0 },
-      radius: config.hasNotch ? 12 : 10,
+      radius: 12,
       centers: [],
     };
   // A Notch out of the notch is as thick as the notch; without its logos it

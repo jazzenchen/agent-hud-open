@@ -110,15 +110,14 @@ export function DockEnds({
     if (collapsed && !pointerInside) setHovered(null);
   }, [collapsed, pointerInside]);
 
-  const rowDark = notch && config.hasNotch;
   // Beside a notch whose bubbles don't merge, each end is a bubble of its
   // own, as black as the notch it stands by.
   const apart = notch && !config.mergesBubbles;
   // The ends stand on the dock's ground and read their greys from it; on a
   // Simple dock with Clear glass each end has glass of its own behind it,
   // once still.
-  const ground = dockGround(config, rowDark && apart ? false : light);
-  const fill = rowDark && apart ? "#000" : ground.fill;
+  const ground = dockGround(config, apart ? false : light);
+  const fill = apart ? "#000" : ground.fill;
   const { outline } = ground;
   const services = usePanelServices();
   const see = dockTransparency(config);
@@ -138,7 +137,7 @@ export function DockEnds({
               rect={geometry[side]}
               count={side === "clip" ? clip.count : counts[side]}
               grounded={config.mode === "simple" || apart}
-              light={rowDark ? false : light}
+              light={notch ? false : light}
               fill={fill}
               outline={outline}
               glass={lay}
@@ -163,9 +162,9 @@ export function DockEnds({
         flights={ends.flights}
         rects={geometry}
         edge={edge}
-        ground={rowDark ? "#000" : fill}
+        ground={notch ? "#000" : fill}
         outline={outline}
-        light={rowDark ? false : light}
+        light={notch ? false : light}
         land={ends.land}
       />
     </HUDGroundProvider>

@@ -42,7 +42,10 @@ export function DisplayPane({
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
   const isAll = selectedScreenId === "all";
-  const shared = { config, update, t };
+  const showsNotchSettings = isAll
+    ? monitors.some((monitor) => monitor.notch !== null)
+    : config.hasNotch;
+  const shared = { config, update, t, showsNotchSettings };
   const { fadeSlide } = displayControls(shared);
   return (
     <Page>

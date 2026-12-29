@@ -156,21 +156,11 @@ pub(crate) fn presentation_changed(app: &tauri::AppHandle, view: &Value) {
 /// Simple dock dropped at the notch rests there and draws as the notch
 /// (`hud::Screen::mode`), and dragged out it is Simple again; a chosen Notch
 /// dropped away from the notch is out of it (`notchOut`) and keeps its look.
-pub(crate) fn save_placement(app: &tauri::AppHandle, placement: Value) {
+pub(crate) fn save_placement(app: &tauri::AppHandle, params: Value) {
     let app = app.clone();
-    std::thread::spawn(move || {
-        let params = json!({
-            "screen": placement["screenId"],
-            "patch": {
-                "edge": placement["edge"],
-                "offset": placement["offset"],
-                "notchOut": placement["mode"] != "notch",
-            },
-        });
-        match app.state::<Presentation>().update(params) {
-            Ok(view) => presentation_changed(&app, &view),
-            Err(error) => eprintln!("Agent HUD placement was not saved: {error}"),
-        }
+    std::thread::spawn(move || match app.state::<Presentation>().update(params) {
+        Ok(view) => presentation_changed(&app, &view),
+        Err(error) => eprintln!("Agent HUD placement was not saved: {error}"),
     });
 }
 
