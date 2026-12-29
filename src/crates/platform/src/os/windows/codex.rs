@@ -47,15 +47,12 @@ pub(super) fn installation(home: &Path, env: &Environment) -> Installation {
     found
 }
 
-pub(super) fn runtime_cache(home: &Path, env: &Environment) -> PathBuf {
+fn runtime_cache(home: &Path, env: &Environment) -> PathBuf {
     local_app(home, env).join("OpenAI/Codex/bin")
 }
 
 /// The desktop executable and its bundled CLI at each standard install location.
-pub(super) fn desktop_candidates(
-    home: &Path,
-    env: &Environment,
-) -> impl Iterator<Item = (PathBuf, PathBuf)> {
+fn desktop_candidates(home: &Path, env: &Environment) -> impl Iterator<Item = (PathBuf, PathBuf)> {
     [
         local_app(home, env).join("Programs"),
         variable(env, "ProgramFiles").unwrap_or_else(|| PathBuf::from("C:/Program Files")),

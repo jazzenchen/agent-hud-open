@@ -28,8 +28,12 @@ pub fn set_program_paths(saved: &serde_json::Value) {
             manual.insert((*command).to_owned(), PathBuf::from(path));
         }
     }
-    *MANUAL.write().unwrap_or_else(PoisonError::into_inner) = manual;
-    program_cache::forget();
+    let mut active = MANUAL.write().unwrap_or_else(PoisonError::into_inner);
+    if *active != manual {
+        *active = manual;
+        drop(active);
+        program_cache::forget();
+    }
 }
 
 /// Reads what the shell sets again ([`super::refresh`]). A read that gives
@@ -132,12 +136,8 @@ pub(super) fn given(name: &str) -> Given {
 }
 
 /// Where a client's command line is, as everything here takes it.
-/// Cached briefly on Windows to avoid repeated PATH scans while
-/// preserving #231 rediscovery and immediate invalidation.
 pub fn programs(home: &Path, env: &Environment, name: &str) -> Programs {
-    program_cache::get_or_lookup(home, env, name, || {
-        programs_given(home, env, name, &given(name))
-    })
+    programs_given(home, env, name, &given(name))
 }
 
 /// [`programs`] with what the person adds stated, as tests do. A path set

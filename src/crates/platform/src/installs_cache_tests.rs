@@ -1,5 +1,20 @@
 use super::*;
 
+/// Put a fixture outside the coarse timestamp window without sleeping.
+fn settle(dir: &Path) {
+    use std::{os::windows::fs::OpenOptionsExt, time::SystemTime};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES,
+    };
+    fs::OpenOptions::new()
+        .access_mode(FILE_WRITE_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(dir)
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH)
+        .unwrap();
+}
+
 fn cache_test_guard() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
     LOCK.get_or_init(|| std::sync::Mutex::new(()))
@@ -22,18 +37,19 @@ fn cached_program_removed_or_moved_is_rediscovered_immediately() {
     let _guard = cache_test_guard();
     let (temp, home, env) = fixture();
     let first = program(&on_path(&temp), "zzcache-move");
-    let look1 = programs(&home, &env, "zzcache-move");
+    settle(&on_path(&temp));
+    let look1 = inventory_programs(&home, &env, "zzcache-move");
     assert_eq!(look1.paths().as_slice(), std::slice::from_ref(&first));
 
     let before = program_cache::lookup_count();
-    let look2 = programs(&home, &env, "zzcache-move");
+    let look2 = inventory_programs(&home, &env, "zzcache-move");
     assert_eq!(look2.paths().as_slice(), std::slice::from_ref(&first));
     assert_eq!(program_cache::lookup_count(), before);
 
     // Simulate an update moving the binary to another searched folder.
     fs::remove_file(&first).unwrap();
     let moved = program(&home.join(".local/bin"), "zzcache-move");
-    let look3 = programs(&home, &env, "zzcache-move");
+    let look3 = inventory_programs(&home, &env, "zzcache-move");
     assert_eq!(look3.paths(), [moved]);
     assert_eq!(program_cache::lookup_count(), before + 1);
 }
@@ -49,17 +65,17 @@ fn manual_program_path_change_invalidates_cached_lookup() {
     let manual = program(&temp.path().join("custom"), "my-opencode");
 
     set_program_paths(&serde_json::json!({}));
-    let initial = programs(&home, &env, "opencode");
+    let initial = inventory_programs(&home, &env, "opencode");
     assert_eq!(initial.found[0].path, auto);
 
     set_program_paths(&serde_json::json!({
         "opencode": manual.to_string_lossy()
     }));
-    let overridden = programs(&home, &env, "opencode");
+    let overridden = inventory_programs(&home, &env, "opencode");
     assert_eq!(sources(&overridden), [(manual, Source::Manual)]);
 
     set_program_paths(&serde_json::json!({}));
-    let restored = programs(&home, &env, "opencode");
+    let restored = inventory_programs(&home, &env, "opencode");
     assert_eq!(restored.found[0].path, auto);
 }
 
@@ -70,14 +86,18 @@ fn refresh_invalidates_cached_program_lookups() {
     let _guard = cache_test_guard();
     let (temp, home, env) = fixture();
     let bin = program(&on_path(&temp), "zzcache-refresh");
-    assert_eq!(programs(&home, &env, "zzcache-refresh").paths(), [bin]);
+    settle(&on_path(&temp));
+    assert_eq!(
+        inventory_programs(&home, &env, "zzcache-refresh").paths(),
+        [bin]
+    );
 
     let before = program_cache::lookup_count();
-    let _ = programs(&home, &env, "zzcache-refresh");
+    let _ = inventory_programs(&home, &env, "zzcache-refresh");
     assert_eq!(program_cache::lookup_count(), before);
 
     refresh();
-    let _ = programs(&home, &env, "zzcache-refresh");
+    let _ = inventory_programs(&home, &env, "zzcache-refresh");
     assert_eq!(program_cache::lookup_count(), before + 1);
 }
 
@@ -87,21 +107,21 @@ fn refresh_invalidates_cached_program_lookups() {
 fn program_installed_after_initial_miss_is_found_immediately() {
     let _guard = cache_test_guard();
     let (temp, home, env) = fixture();
-    assert!(programs(&home, &env, "zzcache-install-path")
+    assert!(inventory_programs(&home, &env, "zzcache-install-path")
         .found
         .is_empty());
     let installed_on_path = program(&on_path(&temp), "zzcache-install-path");
     assert_eq!(
-        programs(&home, &env, "zzcache-install-path").paths(),
+        inventory_programs(&home, &env, "zzcache-install-path").paths(),
         [installed_on_path]
     );
 
-    assert!(programs(&home, &env, "zzcache-install-newdir")
+    assert!(inventory_programs(&home, &env, "zzcache-install-newdir")
         .found
         .is_empty());
     let installed_in_new_dir = program(&home.join(".local/bin"), "zzcache-install-newdir");
     assert_eq!(
-        programs(&home, &env, "zzcache-install-newdir").paths(),
+        inventory_programs(&home, &env, "zzcache-install-newdir").paths(),
         [installed_in_new_dir]
     );
 }
@@ -112,12 +132,19 @@ fn unchanged_miss_is_reused_until_the_directory_changes() {
     let (temp, home, env) = fixture();
     let dir = on_path(&temp);
     fs::remove_dir(&dir).unwrap();
-    assert!(programs(&home, &env, "zzcache-stable").found.is_empty());
+    assert!(inventory_programs(&home, &env, "zzcache-stable")
+        .found
+        .is_empty());
     let before = program_cache::lookup_count();
-    assert!(programs(&home, &env, "zzcache-stable").found.is_empty());
+    assert!(inventory_programs(&home, &env, "zzcache-stable")
+        .found
+        .is_empty());
     assert_eq!(program_cache::lookup_count(), before);
     let installed = program(&dir, "zzcache-stable");
-    assert_eq!(programs(&home, &env, "zzcache-stable").paths(), [installed]);
+    assert_eq!(
+        inventory_programs(&home, &env, "zzcache-stable").paths(),
+        [installed]
+    );
 }
 
 #[test]
@@ -163,7 +190,7 @@ fn codex_finds_a_new_desktop_runtime_on_the_first_lookup_after_publish() {
     let previous_mtime = fs::metadata(&root).unwrap().modified().unwrap();
 
     let runtime_paths = || {
-        programs(&home, &env, "codex")
+        inventory_programs(&home, &env, "codex")
             .paths()
             .into_iter()
             .filter(|path| path.starts_with(&root))
@@ -171,9 +198,7 @@ fn codex_finds_a_new_desktop_runtime_on_the_first_lookup_after_publish() {
     };
     let old_engine = old.join("codex.exe");
     assert_eq!(runtime_paths(), std::slice::from_ref(&old_engine));
-    let before = program_cache::lookup_count();
     assert_eq!(runtime_paths(), std::slice::from_ref(&old_engine));
-    assert_eq!(program_cache::lookup_count(), before);
 
     // Codex publishes the staged runtime by renaming it while the old hash
     // directory can still exist. The warm old engine remains runnable.
@@ -184,7 +209,6 @@ fn codex_finds_a_new_desktop_runtime_on_the_first_lookup_after_publish() {
         previous_mtime
     );
     assert_eq!(runtime_paths(), [new.join("codex.exe"), old_engine]);
-    assert_eq!(program_cache::lookup_count(), before + 1);
 }
 
 #[test]
@@ -216,16 +240,14 @@ fn codex_prefers_a_new_desktop_binary_while_the_path_cli_remains() {
         .unwrap();
     let runtime_modified = fs::metadata(&runtime).unwrap().modified().unwrap();
     let fixture_sources = || {
-        sources(&programs(&home, &env, "codex"))
+        sources(&inventory_programs(&home, &env, "codex"))
             .into_iter()
             .filter(|(path, _)| path.starts_with(temp.path()))
             .collect::<Vec<_>>()
     };
     let old = [(standalone.clone(), Source::Path)];
     assert_eq!(fixture_sources(), old);
-    let before = program_cache::lookup_count();
     assert_eq!(fixture_sources(), old);
-    assert_eq!(program_cache::lookup_count(), before);
 
     let desktop = program(&local_app.join("Programs/Codex/resources"), "codex");
     assert!(standalone.is_file());
@@ -235,10 +257,8 @@ fn codex_prefers_a_new_desktop_binary_while_the_path_cli_remains() {
     );
     let expected = [(desktop, Source::App), (standalone, Source::Path)];
     assert_eq!(fixture_sources(), expected);
-    assert_eq!(program_cache::lookup_count(), before + 1);
 
     assert_eq!(fixture_sources(), expected);
-    assert_eq!(program_cache::lookup_count(), before + 1);
 }
 
 #[test]
@@ -260,29 +280,31 @@ fn agy_replaced_at_the_same_path_is_reclassified_in_both_directions() {
             .collect::<Vec<_>>()
     };
     let cli_paths = [target.clone(), fallback.clone()];
-    assert_eq!(fixture_paths(&programs(&home, &env, "agy")), cli_paths);
-    let before = program_cache::lookup_count();
-    assert_eq!(fixture_paths(&programs(&home, &env, "agy")), cli_paths);
-    assert_eq!(program_cache::lookup_count(), before);
+    assert_eq!(
+        fixture_paths(&inventory_programs(&home, &env, "agy")),
+        cli_paths
+    );
+    assert_eq!(
+        fixture_paths(&inventory_programs(&home, &env, "agy")),
+        cli_paths
+    );
 
     let ide = program(temp.path(), "Antigravity");
     assert_eq!(os::stand_in_launcher(&dir, "agy").unwrap(), shim);
     assert!(target.is_file());
-    let look = programs(&home, &env, "agy");
+    let look = inventory_programs(&home, &env, "agy");
     assert_eq!(fixture_paths(&look), std::slice::from_ref(&fallback));
     assert!(look.others.contains(&shim));
     assert!(look.others.contains(&ide));
-    assert_eq!(program_cache::lookup_count(), before + 1);
 
-    let before = program_cache::lookup_count();
-    assert!(programs(&home, &env, "agy").others.contains(&shim));
-    assert_eq!(program_cache::lookup_count(), before);
+    assert!(inventory_programs(&home, &env, "agy")
+        .others
+        .contains(&shim));
 
     fs::write(&shim, cli_shim).unwrap();
-    let look = programs(&home, &env, "agy");
+    let look = inventory_programs(&home, &env, "agy");
     assert_eq!(fixture_paths(&look), cli_paths);
     assert!(!look.others.contains(&ide));
-    assert_eq!(program_cache::lookup_count(), before + 1);
 }
 
 #[test]
@@ -339,9 +361,16 @@ fn a_higher_priority_copy_wins_on_the_first_lookup_while_the_old_one_stays() {
     let (temp, home, env) = fixture();
     let name = "zzcache-prepend";
     let last = program(&on_path(&temp), name);
-    assert_eq!(programs(&home, &env, name).paths(), [last.clone()]);
+    settle(&on_path(&temp));
+    assert_eq!(
+        inventory_programs(&home, &env, name).paths().as_slice(),
+        std::slice::from_ref(&last)
+    );
+    let scans = program_cache::lookup_count();
+    assert_eq!(inventory_programs(&home, &env, name).found.len(), 1);
+    assert_eq!(scans, program_cache::lookup_count());
     let first = program(&home.join(".local/bin"), name);
-    assert_eq!(programs(&home, &env, name).paths(), [first, last]);
+    assert_eq!(inventory_programs(&home, &env, name).paths(), [first, last]);
 }
 
 #[test]
@@ -354,14 +383,35 @@ fn a_new_workbuddy_install_wins_while_the_machine_copy_still_exists() {
         machine.to_string_lossy().into_owned(),
     );
     let last = program(&machine.join("WorkBuddy"), "WorkBuddy");
+    settle(&machine.join("WorkBuddy"));
     let paths = || {
-        programs(&home, &env, "workbuddy-app")
+        inventory_programs(&home, &env, "workbuddy-app")
             .paths()
             .into_iter()
             .filter(|file| file.starts_with(temp.path()))
             .collect::<Vec<_>>()
     };
-    assert_eq!(paths(), [last.clone()]);
+    assert_eq!(paths().as_slice(), std::slice::from_ref(&last));
+    let scans = program_cache::lookup_count();
+    assert_eq!(paths().len(), 1);
+    assert_eq!(scans, program_cache::lookup_count());
     let first = program(&home.join("AppData/Local/Programs/WorkBuddy"), "WorkBuddy");
     assert_eq!(paths(), [first, last]);
+}
+
+#[test]
+fn a_launch_does_not_take_the_previous_inventory_as_authority() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let name = "zzcache-launch";
+    let old = program(&on_path(&temp), name);
+    let dir = home.join(".local/bin");
+    fs::create_dir_all(&dir).unwrap();
+    settle(&on_path(&temp));
+    settle(&dir);
+    assert_eq!(inventory_programs(&home, &env, name).found[0].path, old);
+    let new = program(&dir, name);
+    // A filesystem may report the same directory time after an update.
+    settle(&dir);
+    assert_eq!(programs(&home, &env, name).paths(), [new, old]);
 }

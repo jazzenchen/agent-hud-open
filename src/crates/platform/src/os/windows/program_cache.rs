@@ -23,7 +23,6 @@ struct CachedPrograms {
     value: Programs,
     watch_dirs: Vec<(PathBuf, Option<SystemTime>)>,
     watch_files: Vec<(PathBuf, FileStamp)>,
-    watch_codex_engines: Vec<(PathBuf, bool)>,
 }
 
 #[derive(Default)]
@@ -67,6 +66,12 @@ pub(crate) fn get_or_lookup(
     name: &str,
     lookup: impl FnOnce() -> Programs,
 ) -> Programs {
+    // Store packages, extension versions and in-app updates can change
+    // without touching any of the directories on PATH. Their own discovery
+    // mechanisms must see those changes on the next scan.
+    if matches!(name, "codex" | "claude" | "agy") {
+        return lookup();
+    }
     let key: CacheKey = (home.to_path_buf(), env_fingerprint(env), name.to_owned());
     let (generation, cached) = {
         let cache = cache().lock().unwrap_or_else(PoisonError::into_inner);
@@ -78,47 +83,27 @@ pub(crate) fn get_or_lookup(
     #[cfg(test)]
     LOOKUPS.set(LOOKUPS.get() + 1);
     let started = SystemTime::now();
-    let mut watch_dirs = Vec::new();
-    let mut watch_codex_engines = Vec::new();
-    if name == "codex" {
-        // Codex publishes a new version directory while old versions may remain.
-        let dir = super::codex::runtime_cache(home, env);
-        let mtime = dir_mtime(&dir);
-        watch_dirs.push((dir, mtime));
-        // A desktop install can add its bundled CLI without touching the runtime
-        // directory or the CLI already on PATH. Record absent candidates too.
-        let candidates = super::codex::desktop_candidates(home, env);
-        watch_codex_engines.extend(candidates.map(|(_, engine)| {
-            let exists = engine.is_file();
-            (engine, exists)
-        }));
-    }
     let result = lookup();
-    // Package registrations and extension versions need not change a PATH directory.
-    if result.found.is_empty() && matches!(name, "agy" | "codex" | "claude") {
+    if result.written.is_some() {
         return result;
     }
-    if result.found.is_empty() {
-        watch_dirs.extend(watch_dirs_for(&result.looked).into_iter().map(|dir| {
+    // A hit in a later folder says nothing about an earlier, empty folder.
+    // Watch both present and missing directories on hits and misses alike.
+    let watch_dirs: Vec<_> = watch_dirs_for(&result.looked)
+        .into_iter()
+        .map(|dir| {
             let mtime = dir_mtime(&dir);
             (dir, mtime)
-        }));
-    }
+        })
+        .collect();
     if watch_dirs.iter().any(|(_, mtime)| {
         mtime.is_some_and(|time| started.duration_since(time).unwrap_or_default() < RACY_DIR_WINDOW)
     }) {
         return result;
     }
-    // Include rejected launchers: the same agy.cmd can switch between a
-    // native CLI shim and an IDE launcher while both targets stay in place.
     let mut watch_files = Vec::new();
-    let paths = result
-        .found
-        .iter()
-        .chain(&result.elsewhere)
-        .map(|program| &program.path)
-        .chain(&result.others);
-    for path in paths {
+    for file in &result.found {
+        let path = &file.path;
         let Some(stamp) = file_stamp(path).filter(|stamp| stamp.1 <= started) else {
             return result;
         };
@@ -142,7 +127,6 @@ pub(crate) fn get_or_lookup(
                 value: result.clone(),
                 watch_dirs,
                 watch_files,
-                watch_codex_engines,
             }),
         );
     }
@@ -215,8 +199,4 @@ fn entry_valid(entry: &CachedPrograms) -> bool {
             .watch_dirs
             .iter()
             .all(|(dir, prev)| dir_mtime(dir) == *prev)
-        && entry
-            .watch_codex_engines
-            .iter()
-            .all(|(path, existed)| path.is_file() == *existed)
 }
