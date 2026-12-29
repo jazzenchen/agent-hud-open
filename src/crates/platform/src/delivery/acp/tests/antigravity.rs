@@ -931,8 +931,12 @@ fn a_missing_note_can_only_be_recovered_from_a_managed_root_conversation() {
     clients.stop();
 }
 
+fn terminal_presence(store: &std::path::Path) -> std::path::PathBuf {
+    store.join("presence").join(format!("{CONVERSATION}.lock"))
+}
+
 fn terminal(fixture: &StartFixture) -> std::path::PathBuf {
-    let store = fixture.home().join(".gemini/antigravity-cli");
+    let store = fixture.home().join(".gemini").join("antigravity-cli");
     let log = store
         .join("brain")
         .join(CONVERSATION)
@@ -944,7 +948,7 @@ fn terminal(fixture: &StartFixture) -> std::path::PathBuf {
     ] {
         crate::os::private_directory(&dir).unwrap();
     }
-    std::fs::write(store.join(format!("presence/{CONVERSATION}.lock")), "").unwrap();
+    std::fs::write(terminal_presence(&store), "").unwrap();
     std::fs::write(
         log.join("transcript_full.jsonl"),
         json!({"step_index": 8, "type":"PLANNER_RESPONSE","status":"DONE","content":"done"})
@@ -991,7 +995,7 @@ fn only_a_person_can_resume_a_closed_terminal_conversation_and_never_claims_it_a
             )
             .unwrap()
     };
-    let lock = store.join(format!("presence/{CONVERSATION}.lock"));
+    let lock = terminal_presence(&store);
     let holder = std::fs::File::open(&lock).unwrap();
     holder.try_lock().unwrap();
     assert_eq!(
@@ -1122,7 +1126,7 @@ fn a_second_terminal_send_waits_and_rechecks_the_owner_before_delivery() {
         );
         thread::sleep(Duration::from_millis(5));
     }
-    let lock = std::fs::File::open(store.join(format!("presence/{CONVERSATION}.lock"))).unwrap();
+    let lock = std::fs::File::open(terminal_presence(&store)).unwrap();
     lock.try_lock().unwrap();
     clients.send_waiting(SystemTime::now());
     assert_eq!(
