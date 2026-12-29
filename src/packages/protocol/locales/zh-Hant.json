@@ -894,7 +894,7 @@
   "Usage history": "用量紀錄",
   "Reread all local logs to rebuild token and cost totals. This may take a while.": "重新讀取所有本機日誌以重建 Token 和費用統計，可能需要一些時間。",
   "Reindex": "重新索引",
-  "Indexing\u2026": "正在索引…",
+  "Indexing…": "正在索引…",
   "Pending: {{number}}": "剩餘 {{number}} 項",
   "Elapsed: {{time}}": "已用 {{time}}",
   "Last read: {{source}}": "最近讀取：{{source}}",
@@ -2084,5 +2084,17 @@
   "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.": "讀取額度，並在畫面上的 Gemini Task 要求存取資料夾時通知你。Agent HUD、已連線的 MCP 智能體和已配對的網頁與行動用戶端可以透過這台 Mac，與 Gemini 中的 Chat、Task 及目前開啟的 Antigravity 對話互傳訊息。",
   "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.": "macOS 的輔助使用權限可讓 Agent HUD 存取不同 App。本功能會讀取 Gemini 的 Usage limits，在你重新整理時按下 Reload，並檢查資料夾存取的核准按鈕。Agent HUD 可切換 Gemini 對話、替已連線的 MCP 智能體和已配對的網頁與行動用戶端傳送訊息，並儲存及同步這些對話。Agent HUD 絕不會核准請求。關閉本功能即可停止檢查，也可以在「系統設定」中撤銷權限。",
   "A task is waiting for permission. Review the request in Gemini Desktop.": "有一項任務正在等候授權。請在 Gemini Desktop 中審核請求。",
-  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "要讀取用量並偵測 Task 授權請求，請在「系統設定 → 隱私權與安全性 → 輔助使用」中允許 Agent HUD，再重新整理。"
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "要讀取用量並偵測 Task 授權請求，請在「系統設定 → 隱私權與安全性 → 輔助使用」中允許 Agent HUD，再重新整理。",
+  "No tokens recorded on this computer, only its quota readings": "這台電腦上沒有它的 Token 記錄，只有額度讀數",
+  "No usage was recorded on this computer in the last 30 days": "這台電腦近 30 天沒有記錄到用量",
+  "This computer's usage cannot be told apart between this provider's accounts": "這台電腦上同一服務的幾個帳號用量分不開",
+  "Windows and the tray. The HUD and the panel set their own.": "視窗和系統匣。HUD 和面板在各自的頁面設定。",
+  "Click to see this agent alone; Ctrl-click to add it": "按一下只看這個 Agent；按住 Ctrl 按一下可加入",
+  "Close (Ctrl+[)": "關閉（Ctrl+[）",
+  "{{os}} only": "僅限 {{os}}",
+  "Not supported on this OS": "目前系統暫不支援",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 整合目前僅支援 {{os}}。",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} 整合暫不支援目前作業系統。",
+  "Filter settings…": "篩選設定…",
+  "No matching settings": "沒有符合的設定項目"
 }

@@ -894,7 +894,7 @@
   "Usage history": "用量历史",
   "Reread all local logs to rebuild token and cost totals. This may take a while.": "重新读取所有本地日志，重建 Token 和费用统计，可能需要较长时间。",
   "Reindex": "重新索引",
-  "Indexing\u2026": "正在索引…",
+  "Indexing…": "正在索引…",
   "Pending: {{number}}": "剩余 {{number}} 项",
   "Elapsed: {{time}}": "已用 {{time}}",
   "Last read: {{source}}": "最近读取：{{source}}",
@@ -2094,5 +2094,17 @@
   "Finish the current Gemini response and clear any draft or attachment first.": "请等待 Gemini 回复完毕，并先处理草稿和附件。",
   "Check Gemini before retrying. The message may already have been sent.": "消息可能已发出，请先到 Gemini 核对再重试。",
   "Open a regular Chat in Gemini Desktop (English).": "请在英文版 Gemini Desktop 中打开普通 Chat。",
-  "Open Gemini Desktop and allow Accessibility for Agent HUD.": "请打开 Gemini Desktop 并为 Agent HUD 允许辅助功能权限。"
+  "Open Gemini Desktop and allow Accessibility for Agent HUD.": "请打开 Gemini Desktop 并为 Agent HUD 允许辅助功能权限。",
+  "No tokens recorded on this computer, only its quota readings": "这台电脑上没有它的 Token 记录，只有额度读数",
+  "No usage was recorded on this computer in the last 30 days": "这台电脑近 30 天没有记录到用量",
+  "This computer's usage cannot be told apart between this provider's accounts": "这台电脑上同一服务的几个账户用量分不开",
+  "Windows and the tray. The HUD and the panel set their own.": "窗口和托盘。HUD 和面板在各自的页面设置。",
+  "Click to see this agent alone; Ctrl-click to add it": "点击只看这个 Agent；按住 Ctrl 点击可多选",
+  "Close (Ctrl+[)": "关闭（Ctrl+[）",
+  "{{os}} only": "仅限 {{os}}",
+  "Not supported on this OS": "当前系统暂不支持",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 集成目前仅支持 {{os}}。",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} 集成暂不支持当前操作系统。",
+  "Filter settings…": "筛选设置…",
+  "No matching settings": "没有匹配的设置项"
 }

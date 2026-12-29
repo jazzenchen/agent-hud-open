@@ -903,7 +903,7 @@
   "Usage history": "Nutzungsverlauf",
   "Reread all local logs to rebuild token and cost totals. This may take a while.": "Alle lokalen Protokolle erneut lesen und Token und Kosten neu berechnen. Dies kann eine Weile dauern.",
   "Reindex": "Neu indizieren",
-  "Indexing\u2026": "Indizierung…",
+  "Indexing…": "Indizierung…",
   "Pending: {{number}}": "Ausstehend: {{number}}",
   "Elapsed: {{time}}": "Verstrichen: {{time}}",
   "Last read: {{source}}": "Zuletzt gelesen: {{source}}",
@@ -2127,5 +2127,17 @@
   "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.": "Liest das Kontingent und meldet, wenn ein sichtbarer Gemini Task Zugriff auf einen Ordner anfordert. Agent HUD, verbundene MCP-Agenten und gekoppelte Web- und Mobilclients können über diesen Mac Nachrichten mit Chat, Task und der aktuell in Gemini geöffneten Antigravity-Unterhaltung austauschen.",
   "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.": "macOS gewährt Agent HUD über die Bedienungshilfen Zugriff auf mehrere Apps. Diese Funktion liest in Gemini „Usage limits“, wählt beim Aktualisieren „Reload“ und sucht nach Schaltflächen für Ordnerfreigaben. Agent HUD kann Gemini-Chats wechseln, im Auftrag verbundener MCP-Agenten und gekoppelter Web- und Mobilclients Nachrichten senden und diese Unterhaltungen speichern und synchronisieren. Agent HUD genehmigt keine Anfragen. Ausschalten beendet die Prüfungen. Die Berechtigung lässt sich in den Systemeinstellungen widerrufen.",
   "A task is waiting for permission. Review the request in Gemini Desktop.": "Eine Aufgabe wartet auf eine Genehmigung. Prüfe die Anfrage in Gemini Desktop.",
-  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "Um die Nutzung zu lesen und Task-Anfragen zu erkennen, erlaube Agent HUD unter Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen den Zugriff und aktualisiere dann."
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "Um die Nutzung zu lesen und Task-Anfragen zu erkennen, erlaube Agent HUD unter Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen den Zugriff und aktualisiere dann.",
+  "No tokens recorded on this computer, only its quota readings": "Auf diesem Computer sind keine Tokens aufgezeichnet, nur Kontingent-Messwerte",
+  "No usage was recorded on this computer in the last 30 days": "In den letzten 30 Tagen wurde auf diesem Computer keine Nutzung aufgezeichnet",
+  "This computer's usage cannot be told apart between this provider's accounts": "Die Nutzung auf diesem Computer lässt sich nicht nach den Accounts dieses Anbieters trennen",
+  "Windows and the tray. The HUD and the panel set their own.": "Fenster und Infobereich. HUD und Panel werden auf ihren eigenen Seiten eingestellt.",
+  "Click to see this agent alone; Ctrl-click to add it": "Klicken, um nur diesen Agenten zu sehen; mit Strg klicken, um ihn hinzuzufügen",
+  "Close (Ctrl+[)": "Schließen (Strg+[)",
+  "{{os}} only": "Nur {{os}}",
+  "Not supported on this OS": "Auf diesem Betriebssystem nicht unterstützt",
+  "{{agent}} integration is currently supported on {{os}} only.": "Die Integration für {{agent}} wird derzeit nur unter {{os}} unterstützt.",
+  "{{agent}} integration is not supported on this operating system.": "Die Integration für {{agent}} wird auf diesem Betriebssystem nicht unterstützt.",
+  "Filter settings…": "Einstellungen filtern…",
+  "No matching settings": "Keine passenden Einstellungen"
 }

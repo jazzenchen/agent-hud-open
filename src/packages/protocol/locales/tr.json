@@ -903,7 +903,7 @@
   "Usage history": "Kullanım geçmişi",
   "Reread all local logs to rebuild token and cost totals. This may take a while.": "Token ve maliyet toplamlarını yeniden hesaplamak için tüm yerel günlükleri tekrar okur. Bu biraz sürebilir.",
   "Reindex": "Yeniden dizinle",
-  "Indexing\u2026": "Dizinleniyor…",
+  "Indexing…": "Dizinleniyor…",
   "Pending: {{number}}": "Kalan: {{number}}",
   "Elapsed: {{time}}": "Geçen süre: {{time}}",
   "Last read: {{source}}": "Son okunan: {{source}}",
@@ -2127,5 +2127,17 @@
   "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.": "Kotayı okur ve ekrandaki Gemini Task bir klasöre erişim istediğinde sizi uyarır. Agent HUD, bağlı MCP aracıları ve eşlenmiş web ve mobil istemciler bu Mac üzerinden Chat, Task ve Gemini’de açık olan Antigravity konuşmasıyla mesaj alışverişi yapabilir.",
   "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.": "macOS, Agent HUD’a uygulamalar genelinde erişilebilirlik izni verir. Bu özellik Gemini’de Usage limits bölümünü okur, yenilediğinizde Reload düğmesine basar ve klasör erişimi onay düğmelerini kontrol eder. Agent HUD Gemini sohbetleri arasında geçiş yapabilir, bağlı MCP aracıları ve eşlenmiş web ve mobil istemciler adına mesaj gönderebilir, bu yazışmaları kaydedip eşzamanlayabilir. Agent HUD hiçbir isteği onaylamaz. Özelliği kapatırsanız kontroller durur. İzni Sistem Ayarları’ndan kaldırabilirsiniz.",
   "A task is waiting for permission. Review the request in Gemini Desktop.": "Bir görev izin bekliyor. İsteği Gemini Desktop’ta inceleyin.",
-  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "Kullanımı okumak ve Task onay isteklerini algılamak için Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik bölümünde Agent HUD’a izin verip yenileyin."
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "Kullanımı okumak ve Task onay isteklerini algılamak için Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik bölümünde Agent HUD’a izin verip yenileyin.",
+  "No tokens recorded on this computer, only its quota readings": "Bu bilgisayarda kaydedilmiş token yok, yalnızca kota okumaları var",
+  "No usage was recorded on this computer in the last 30 days": "Son 30 günde bu bilgisayarda kullanım kaydedilmedi",
+  "This computer's usage cannot be told apart between this provider's accounts": "Bu bilgisayardaki kullanım, bu sağlayıcının hesapları arasında ayırt edilemiyor",
+  "Windows and the tray. The HUD and the panel set their own.": "Pencereler ve sistem tepsisi. HUD ve panel kendi sayfalarında ayarlanır.",
+  "Click to see this agent alone; Ctrl-click to add it": "Yalnızca bu ajanı görmek için tıklayın; eklemek için Ctrl ile tıklayın",
+  "Close (Ctrl+[)": "Kapat (Ctrl+[)",
+  "{{os}} only": "Yalnızca {{os}}",
+  "Not supported on this OS": "Bu işletim sisteminde desteklenmiyor",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} entegrasyonu şu anda yalnızca {{os}} üzerinde desteklenmektedir.",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} entegrasyonu bu işletim sisteminde desteklenmiyor.",
+  "Filter settings…": "Ayarları filtrele…",
+  "No matching settings": "Eşleşen ayar yok"
 }

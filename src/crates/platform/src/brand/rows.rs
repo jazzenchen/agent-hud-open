@@ -6,7 +6,10 @@ use super::Here;
 use crate::installs::Install;
 use agent_hud_agents::brand::install::line;
 use agent_hud_agents::brand::pick::{Pick, Receipt, State};
-use agent_hud_agents::brand::{self as model, Ask, Brand, Can, Choice, Engine, Fitting, Kind, Way};
+use agent_hud_agents::brand::{
+    self as model, Ask, Brand, Can, Choice, Engine, Fitting, Kind, Means, Way,
+};
+use agent_hud_agents::Os;
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -33,6 +36,11 @@ pub struct Row {
     pub fittings: Vec<Fitting>,
     /// The account readers whose readings are its quota.
     pub quota: &'static [&'static str],
+    /// Whether this brand has any engine or quota integration supported on this OS.
+    pub supported_on_os: bool,
+    /// Set when this brand is supported on only one other OS (e.g. `"macOS"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub only_os: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -96,6 +104,7 @@ pub fn rows(here: &Here<'_>, offers: Offers<'_>) -> Vec<Row> {
 }
 
 fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
+    let (supported_on_os, only_os) = os_support(brand, here.os);
     let engines: Vec<EngineRow> = brand
         .engines
         .iter()
@@ -175,7 +184,69 @@ fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
         takes_agents: super::agents_allowed(brand.id),
         fittings: super::fittings(brand, here.os),
         quota: brand.quota,
+        supported_on_os,
+        only_os,
     }
+}
+
+fn engine_supported_on(engine: &Engine, os: Os) -> bool {
+    if engine.ways.is_empty() {
+        return agent_hud_agents::by_id(engine.id)
+            .is_none_or(|agent| agent.sources.on(os).value().is_some());
+    }
+    if !engine.ways.iter().any(|way| way.runs_on(os)) {
+        return false;
+    }
+    if engine.ways.iter().all(|way| way.means == Means::Files) {
+        if let Some(agent) = agent_hud_agents::by_id(engine.id) {
+            return agent.sources.on(os).value().is_some();
+        }
+    }
+    true
+}
+
+fn brand_supported_on(brand: &'static Brand, os: Os) -> bool {
+    if brand
+        .engines
+        .iter()
+        .any(|engine| engine_supported_on(engine, os))
+    {
+        return true;
+    }
+    if brand.quota.is_empty() {
+        return false;
+    }
+    brand.quota.iter().any(|id| {
+        if let Some(page) = agent_hud_agents::account_provider(id).and_then(|p| p.usage_page) {
+            return page.os == os;
+        }
+        agent_hud_agents::by_id(id)
+            .and_then(|agent| agent.channel)
+            .is_none_or(|channel| channel.support.on(os).value().is_some())
+    })
+}
+
+fn os_label(os: Os) -> &'static str {
+    match os {
+        Os::MacOs => "macOS",
+        Os::Windows => "Windows",
+        Os::Linux => "Linux",
+    }
+}
+
+fn os_support(brand: &'static Brand, current: Os) -> (bool, Option<&'static str>) {
+    if brand_supported_on(brand, current) {
+        return (true, None);
+    }
+    let supported: Vec<Os> = [Os::MacOs, Os::Windows, Os::Linux]
+        .into_iter()
+        .filter(|&os| brand_supported_on(brand, os))
+        .collect();
+    let only = match supported.as_slice() {
+        [single] => Some(os_label(*single)),
+        _ => None,
+    };
+    (false, only)
 }
 
 fn switch_row(switch: &agent_hud_agents::brand::Switch, on: bool) -> SwitchRow {

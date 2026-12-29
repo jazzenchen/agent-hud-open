@@ -903,7 +903,7 @@
   "Usage history": "Historique d’utilisation",
   "Reread all local logs to rebuild token and cost totals. This may take a while.": "Relire tous les journaux locaux pour recalculer les tokens et les coûts. Cela peut prendre du temps.",
   "Reindex": "Réindexer",
-  "Indexing\u2026": "Indexation…",
+  "Indexing…": "Indexation…",
   "Pending: {{number}}": "En attente : {{number}}",
   "Elapsed: {{time}}": "Temps écoulé : {{time}}",
   "Last read: {{source}}": "Dernière lecture : {{source}}",
@@ -2127,5 +2127,17 @@
   "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.": "Lit le quota et vous avertit quand une tâche visible de Gemini Task demande à accéder à un dossier. Agent HUD, les agents MCP connectés et les clients web et mobiles jumelés peuvent échanger des messages via ce Mac avec Chat, Task et la conversation Antigravity ouverte dans Gemini.",
   "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.": "macOS accorde à Agent HUD un accès d’accessibilité à plusieurs apps. Cette fonction lit Usage limits dans Gemini, clique sur Reload lors de l’actualisation et repère les boutons d’autorisation d’accès aux dossiers. Agent HUD peut changer de discussion Gemini, envoyer des messages pour les agents MCP connectés et les clients web et mobiles jumelés, puis enregistrer et synchroniser ces échanges. Agent HUD n’approuve jamais les demandes. Désactivez cette fonction pour arrêter les vérifications. Vous pouvez révoquer l’accès dans Réglages Système.",
   "A task is waiting for permission. Review the request in Gemini Desktop.": "Une tâche attend une autorisation. Examinez la demande dans Gemini Desktop.",
-  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "Pour lire l’utilisation et détecter les demandes d’autorisation de Task, autorisez Agent HUD dans Réglages Système → Confidentialité et sécurité → Accessibilité, puis actualisez."
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "Pour lire l’utilisation et détecter les demandes d’autorisation de Task, autorisez Agent HUD dans Réglages Système → Confidentialité et sécurité → Accessibilité, puis actualisez.",
+  "No tokens recorded on this computer, only its quota readings": "Aucun token enregistré sur cet ordinateur, seulement ses relevés de quota",
+  "No usage was recorded on this computer in the last 30 days": "Aucun usage n’a été enregistré sur cet ordinateur au cours des 30 derniers jours",
+  "This computer's usage cannot be told apart between this provider's accounts": "L’usage de cet ordinateur ne peut pas être réparti entre les comptes de ce fournisseur",
+  "Windows and the tray. The HUD and the panel set their own.": "Fenêtres et zone de notification. Le HUD et le panneau se règlent sur leurs propres pages.",
+  "Click to see this agent alone; Ctrl-click to add it": "Cliquez pour afficher cet agent seul ; Ctrl-clic pour l’ajouter",
+  "Close (Ctrl+[)": "Fermer (Ctrl+[)",
+  "{{os}} only": "{{os}} uniquement",
+  "Not supported on this OS": "Non pris en charge sur ce système",
+  "{{agent}} integration is currently supported on {{os}} only.": "L’intégration de {{agent}} est actuellement prise en charge sur {{os}} uniquement.",
+  "{{agent}} integration is not supported on this operating system.": "L’intégration de {{agent}} n’est pas prise en charge sur ce système d’exploitation.",
+  "Filter settings…": "Filtrer les réglages…",
+  "No matching settings": "Aucun réglage correspondant"
 }

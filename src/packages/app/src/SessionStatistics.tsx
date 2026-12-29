@@ -8,6 +8,7 @@ import {
 import { systemTimeZone } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { listedRows } from "./lib/listed-rows";
+import { usesMacWords } from "./lib/host-os";
 import { useArchive } from "./lib/use-archive";
 import { useSessionDetail, useSessions } from "./lib/use-sessions";
 import type {
@@ -129,17 +130,19 @@ export default function SessionStatistics({
   const back = () => (pick ? setPick(null) : show(parent?.id ?? null));
   const backRef = useRef(back);
   backRef.current = back;
+  const mac = usesMacWords(snapshot);
   useEffect(() => {
     if (!selectedId || !active) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey && event.key === "[") {
+      const modifier = mac ? event.metaKey : event.ctrlKey || event.metaKey;
+      if (modifier && event.key === "[") {
         event.preventDefault();
         backRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId, active]);
+  }, [selectedId, active, mac]);
   const { ref, width } = usePageWidth<HTMLElement>(active);
   const {
     layout,
@@ -241,6 +244,7 @@ export default function SessionStatistics({
             parent ? show(parent.id) : split ? setPick(null) : show(null)
           }
           theme={theme}
+          mac={mac}
         />
       )}
       <SessionDetailBody
