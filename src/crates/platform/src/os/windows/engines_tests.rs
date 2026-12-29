@@ -36,7 +36,7 @@ fn a_lookup_checks_path_aliases_once_and_sees_a_new_preferred_copy_immediately()
     write(&old, "MZ");
     let lookup = || programs_given(home, &env, "zzhudprobe", &given);
     let before = lookup();
-    assert_eq!(before.paths(), [old.clone()]);
+    assert_eq!(before.paths(), std::slice::from_ref(&old));
     assert_eq!(before.found[0].source, Source::Path);
     assert_eq!(
         before
