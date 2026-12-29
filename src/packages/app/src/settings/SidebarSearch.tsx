@@ -21,6 +21,7 @@ export function SidebarSearch({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
       const mod = mac ? event.metaKey : event.ctrlKey || event.metaKey;
       if (
         mod &&
@@ -48,6 +49,7 @@ export function SidebarSearch({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Escape") {
             event.preventDefault();
             onChange("");
