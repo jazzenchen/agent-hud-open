@@ -212,6 +212,7 @@ CASES = {
     "interrupted": [lambda: interrupted("none")],
     "commands": [lambda: command("models"), lambda: command("-p", "/usage"),
                  lambda: command("--version")],
+    "usage": [lambda: command("usage", "--json")],
     "nested": [lambda: nested("none"), lambda: nested("bare")],
     **acp.CASES,
 }
