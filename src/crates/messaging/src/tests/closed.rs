@@ -159,6 +159,45 @@ fn a_waiting_message_follows_the_route_the_person_turns_on() {
     assert_eq!(actions, json!(["queue", "newSession", "open", "cancel"]));
 }
 
+#[test]
+fn an_explicit_wait_for_the_language_server_plans_one_try_when_it_opens() {
+    let mut world = World::on_route("agy");
+    let sent = world.send(("claude", CLAUDE), ANTIGRAVITY, "Plan it");
+    let id = sent["id"].as_str().unwrap();
+    let held = world.messaging.held.get(id).unwrap();
+    let (sent_at, tries) = (held.sent_at_ms, held.tries);
+    world.act(id, "queue", sent_at + 1_000).unwrap();
+    assert_eq!(world.shown()[0]["code"], "waiting");
+    world.maintain(sent_at + 5_000);
+    assert_eq!(world.messaging.held.get(id).unwrap().tries, tries);
+
+    let route = route::find("antigravity", "languageServer");
+    (world.clients, world.messaging) = World::run(
+        &world.fixture,
+        (false, &[], Access::with_route(route), None),
+        &world.codex,
+        (&world.followed, &world.flights),
+    );
+    // A plan is enough. This test never contacts a real language server.
+    assert_eq!(world.antigravity_row()["reachable"], Value::Null);
+    let query = world.transcripts.query();
+    let host = Host {
+        snapshot: &world.snapshot,
+        query: &query,
+        conversations: None,
+    };
+    let now = sent_at + 26 * 3_600_000;
+    let planned = world.messaging.plan_maintenance(&host, now);
+    assert_eq!(planned.len(), 1);
+    let held = world.messaging.held.get(id).unwrap();
+    assert_eq!(held.message.to.session_id, ANTIGRAVITY);
+    assert_eq!(held.tries, tries + 1);
+    assert!(world
+        .messaging
+        .plan_maintenance(&host, now + 1_000)
+        .is_empty());
+}
+
 /// The language server's own gate refuses every call in a test, so nothing
 /// here reaches one.
 #[test]

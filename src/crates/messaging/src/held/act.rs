@@ -26,7 +26,8 @@ pub enum HeldStep {
 
 /// How a message nothing has could be sent now.
 pub(super) struct Ways {
-    pub ready: bool,
+    /// Whether maintenance can plan this try without another click.
+    pub may_rejoin: bool,
     pub steer: bool,
     /// Why its session would take nothing while it is queued, if so.
     pub stuck: Option<String>,
@@ -166,8 +167,15 @@ impl Messaging {
         if reachable == false || session["archived"] == true {
             return None;
         }
+        // The desktop and IDE language server can only confirm delivery on
+        // send. Once its switch is back on (checked by antigravity_refusal
+        // above), honor an explicit wait once. An unknown route alone never
+        // authorizes a retry or a send to an unmanaged CLI session.
+        let requested_service = provider == Provider::Antigravity
+            && row.code.as_deref() == Some(shown::WAITING)
+            && !self.clients.to_server(provider, id);
         Some(Ways {
-            ready: reachable == true,
+            may_rejoin: reachable == true || requested_service,
             // The person's click is the person asking for the steer, into a
             // Codex turn as any other (Open #86).
             steer: self.steerable(client, id, session, loaded, language).0,
