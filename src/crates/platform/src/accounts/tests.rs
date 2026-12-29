@@ -1735,7 +1735,8 @@ fn stopping_page_reading_clears_the_restart_copy() {
 #[test]
 fn page_readings_need_their_own_consent_even_after_an_interrupted_shutdown() {
     let dir = tempfile::tempdir().unwrap();
-    let data = dir.path();
+    let data = &dir.path().join("data");
+    crate::os::private_directory(data).unwrap();
     let checked = chrono::Utc::now().to_rfc3339();
     let entries = ["muse", "gemini-web", "codex"]
         .into_iter()
