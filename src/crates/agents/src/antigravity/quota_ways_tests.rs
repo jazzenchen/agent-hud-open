@@ -119,7 +119,7 @@ fn smart_keeps_server_diagnostics_through_fallback_and_failed_refresh() {
     assert_eq!(host.started.borrow().len(), 1);
 
     host.engine_output.insert(
-        "-p".into(),
+        "usage".into(),
         vec![json!({"status":"ERROR","error":"Not eligible."})],
     );
     let failed = read(&host).unwrap();

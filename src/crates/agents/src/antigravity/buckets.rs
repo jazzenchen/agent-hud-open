@@ -178,7 +178,7 @@ mod tests {
         let home = std::env::temp_dir().join("agy-test");
         let mut host = FakeHost::new(&home.to_string_lossy());
         host.engine_output.insert(
-            "-p".into(),
+            "usage".into(),
             vec![json!({
                 "status": "SUCCESS", "command": {"name": "usage", "data": {"groups": [
                     {"name": "Gemini Models", "buckets": [
@@ -188,7 +188,7 @@ mod tests {
                 ]}}
             })],
         );
-        let cli = cli::read(&host, &home.join("agy")).unwrap();
+        let cli = cli::read(&host, &home.join("agy")).unwrap().unwrap();
         let callback = statusline::parse(&json!({
             "email": "me@example.com", "observedAt": "2026-11-27T10:00:00Z",
             "quota": {

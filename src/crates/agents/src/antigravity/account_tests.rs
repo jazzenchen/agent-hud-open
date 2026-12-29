@@ -31,7 +31,7 @@ fn everything_there() -> FakeHost {
     );
     host.executables
         .insert("agy".into(), "/installed/agy".into());
-    host.engine_output.insert("-p".into(), vec![json!({
+    host.engine_output.insert("usage".into(), vec![json!({
             "status":"SUCCESS","command":{"name":"usage","data":{"groups":[
                 {"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.25}]}
             ]}}
@@ -389,7 +389,7 @@ fn a_tokenless_running_cli_is_read_when_no_native_quota_is_available() {
         Ok(json!({"accounts":[],"cliExecutable":"/installed/agy"})),
     );
     host.occasion = Occasion::Asked;
-    host.engine_output.insert("-p".into(), vec![json!({
+    host.engine_output.insert("usage".into(), vec![json!({
             "status":"SUCCESS","command":{"name":"usage","data":{"groups":[
                 {"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.25}]}
             ]}}
