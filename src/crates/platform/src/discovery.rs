@@ -397,3 +397,27 @@ mod tests {
         );
     }
 }
+
+#[test]
+fn muse_discovers_consent_only_in_the_selected_hud_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let normal = home.join(".agenthud");
+    let custom = home.join("elsewhere");
+    for path in [&normal, &custom] {
+        std::fs::create_dir(path).unwrap();
+    } // plain directory
+    let found = |env: &HashMap<String, String>| {
+        look_for("muse", agent_hud_agents::muse::AGENT.discovery, home, env).configured
+    };
+    let redirected = HashMap::from([(
+        "AGENTHUD_DATA_DIR".into(),
+        custom.to_string_lossy().into_owned(),
+    )]);
+    assert!(!found(&HashMap::new()));
+    fs::write(normal.join("muse-usage.opt-in"), b"1").unwrap();
+    assert!(found(&HashMap::new()));
+    assert!(!found(&redirected));
+    fs::write(custom.join("muse-usage.opt-in"), b"1").unwrap();
+    assert!(found(&redirected));
+}

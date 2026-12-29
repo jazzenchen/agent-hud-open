@@ -38,6 +38,12 @@ mod shell;
 mod system;
 mod tools;
 mod tray;
+#[cfg(target_os = "windows")]
+#[path = "usage_windows.rs"]
+mod usage;
+#[cfg(not(target_os = "windows"))]
+#[path = "usage_other.rs"]
+mod usage;
 mod web_sign_in;
 mod window_caption;
 mod window_events;
@@ -235,6 +241,7 @@ pub fn run_with_options(
                     true,
                     legacy.as_ref().and_then(|v| v.get("settings")).cloned(),
                 )?;
+                usage::install(app.handle(), &runtime);
                 runtime.install_standard_plugins();
                 // Client hooks add to the app; it starts without them, and Settings says what is missing (Open #16).
                 if let Some(path) = &options.canonical_executable {

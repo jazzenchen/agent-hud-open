@@ -337,6 +337,28 @@ impl Runtime {
         let due = self.log_reminders.due(std::time::Instant::now());
         !due.is_empty() && self.core.remind_paths(due) > 0
     }
+    /// Register the desktop page reader. AccountService owns scheduling.
+    pub fn set_page_reader(
+        &self,
+        reader: impl Fn(&str, &'static str, &dyn Fn() -> bool) -> Option<Value> + Send + Sync + 'static,
+    ) {
+        if let Some(accounts) = &self.accounts {
+            accounts.set_page_reader(reader);
+        }
+    }
+    /// Tray opt-in changed. Like an explicit refresh, recheck discovery.
+    /// Do not make an unrelated provider perform a user-requested read.
+    pub fn page_consent_changed(&mut self, id: &str) {
+        if self.discover_host {
+            self.core
+                .set_provider_discovery(self.platform.discover_providers());
+            self.core
+                .set_client_discovery(self.platform.discover_clients());
+            if let Some(accounts) = &self.accounts {
+                accounts.forget_page(id);
+            }
+        }
+    }
     pub fn stop_accounts(&self) {
         if let Some(accounts) = &self.accounts {
             accounts.stop();

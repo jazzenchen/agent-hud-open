@@ -47,6 +47,14 @@ impl AccountContext {
 }
 
 impl Host for AccountContext {
+    fn usage_page(
+        &self,
+        provider: &str,
+        script: &'static str,
+        cancel: &dyn Fn() -> bool,
+    ) -> Option<Value> {
+        (self.page_reader.get()?)(provider, script, cancel)
+    }
     fn os(&self) -> Os {
         crate::os::OS
     }
