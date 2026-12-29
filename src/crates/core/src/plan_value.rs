@@ -231,7 +231,6 @@ impl AgentHudCore {
             let heading = self.account_heading(account);
             let id = account_id.unwrap_or(provider);
             seen_keys.insert(id.to_owned());
-            seen_keys.insert(provider.to_owned());
             rows.push(json!({
                 "id": id,
                 "provider": provider,
@@ -243,7 +242,8 @@ impl AgentHudCore {
                 "custom": price.custom_price,
             }));
         }
-        // Keep standalone custom overrides editable even while offline.
+        // Keep the provider default editable separately from accounts that inherit it.
+        // An offline account can also retain its own override.
         if let Some(overrides) = self.settings["customPlanPrices"].as_object() {
             for (key, entry) in overrides {
                 if seen_keys.contains(key) {

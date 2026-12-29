@@ -314,6 +314,38 @@ fn custom_subscription_monthly_prices_override_catalog_and_price_non_catalog_pla
 }
 
 #[test]
+fn a_provider_price_keeps_its_own_editable_row_while_accounts_inherit_it() {
+    let home = tempfile::tempdir().unwrap();
+    let mut core = fixture(home.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"codex:one","provider":"codex","label":"one","plan":"Plus"}),
+            json!({"id":"codex:two","provider":"codex","label":"two","plan":"Plus"}),
+        ],
+        ..Default::default()
+    });
+    core.request(
+        "set_setting",
+        json!({"key":"customPlanPrices","value":{
+            "codex":{"currency":"USD","monthly":35},
+            "codex:two":{"currency":"USD","monthly":75}
+        }}),
+    )
+    .unwrap();
+    let prices = core.request("price_list", json!({})).unwrap();
+    let rows = prices["plans"].as_array().unwrap();
+    let amount = |id: &str| {
+        rows.iter()
+            .find(|row| row["id"] == id)
+            .and_then(|row| row["monthlyPrice"]["amount"].as_f64())
+    };
+    assert_eq!(amount("codex:one"), Some(35.0));
+    assert_eq!(amount("codex:two"), Some(75.0));
+    assert_eq!(amount("codex"), Some(35.0));
+    assert_eq!(rows.len(), 3);
+}
+
+#[test]
 fn an_unpriced_sibling_of_a_custom_plan_keeps_the_provider_shared() {
     let home = tempfile::tempdir().unwrap();
     let mut core = fixture(home.path());

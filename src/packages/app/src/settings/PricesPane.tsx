@@ -153,11 +153,12 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
   };
   const planRow = (row: PlanPriceRow) => {
     const [label, tone] = planOrigin(row);
-    const custom =
-      customPlanPrices[row.id] ?? customPlanPrices[row.provider] ?? row.custom;
-    const title = row.planLabel
-      ? `${row.providerName} · ${row.planLabel}`
-      : row.providerName;
+    // The effective monthly price can come from the provider. Only the row
+    // that owns an override may clear it.
+    const custom = customPlanPrices[row.id] ?? null;
+    const plan =
+      row.planLabel ?? (row.id === row.provider ? t("Default") : null);
+    const title = plan ? `${row.providerName} · ${plan}` : row.providerName;
     return (
       <Fragment key={row.id}>
         <Row
@@ -187,9 +188,6 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
                 next[row.id] = price;
               } else {
                 delete next[row.id];
-                if (!customPlanPrices[row.id] && row.id !== row.provider) {
-                  delete next[row.provider];
-                }
               }
               if (await save("customPlanPrices", next)) setEditingPlan(null);
             }}

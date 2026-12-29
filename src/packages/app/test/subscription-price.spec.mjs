@@ -33,7 +33,7 @@ test("editing and resetting a subscription keeps the other account’s price", a
         import { createRoot } from "react-dom/client";
         import { PricesPane } from "../src/settings/PricesPane";
         const root = createRoot(document.body);
-        let prices = {"codex:two":{currency:"USD",monthly:75}};
+        let prices = window.starting ?? {"codex:two":{currency:"USD",monthly:75}};
         const show = () => root.render(<PricesPane
           action={action}
           snapshot={{settings:{customPlanPrices:prices}}}
@@ -47,14 +47,16 @@ test("editing and resetting a subscription keeps the other account’s price", a
             return;
           }
           if (name !== "price_list") throw Error("Unexpected " + name);
-          const plans = ["one", "two"].map((name) => {
-            const id = "codex:" + name;
-            const custom = prices[id];
+          const names = ["one", "two"];
+          if (prices.codex) names.push("codex");
+          const plans = names.map((name) => {
+            const id = name === "codex" ? name : "codex:" + name;
+            const custom = prices[id] ?? prices.codex;
             const monthlyPrice = custom
               ? {currency:custom.currency,amount:custom.monthly,origin:"custom"}
               : {currency:"USD",amount:20,origin:"catalog"};
             return {id,provider:"codex",providerName:"Codex",name,
-              planLabel:"Plus",free:monthlyPrice.amount === 0,
+              planLabel:id === "codex" ? null : "Plus",free:monthlyPrice.amount === 0,
               monthlyPrice,custom};
           });
           return {kind:"prices",plans,models:[],localHosts:[],relays:[]};
@@ -94,5 +96,33 @@ test("editing and resetting a subscription keeps the other account’s price", a
     { ...other, "codex:one": { currency: "CNY", monthly: 148 } },
     { ...other, "codex:one": { currency: "CNY", monthly: 0 } },
     other,
+  ]);
+
+  // An inherited provider price must never be removed from an account editor.
+  await page.goto("about:blank");
+  const shared = { codex: { currency: "USD", monthly: 35 } };
+  await page.evaluate((prices) => (window.starting = prices), shared);
+  await page.addScriptTag({ content: bundle.output[0].code });
+  await expect(page.getByText("one · $35/mo")).toBeVisible();
+  await expect(button("Set price")).toHaveCount(2);
+  await button("Set price").first().click();
+  await expect(price).toHaveValue("35");
+  await expect(button("Use the automatic price")).toHaveCount(0);
+  await price.fill("50");
+  await button("Save").click();
+  await expect(page.getByText("one · $50/mo")).toBeVisible();
+  await button("Edit price").first().click();
+  await button("Use the automatic price").click();
+  await expect(page.getByText("one · $35/mo")).toBeVisible();
+  await expect(page.getByText("two · $35/mo")).toBeVisible();
+  await expect(page.getByText("Codex · Default")).toBeVisible();
+  await button("Edit price").click();
+  await button("Use the automatic price").click();
+  await expect(page.getByText("one · $20/mo")).toBeVisible();
+  await expect(page.getByText("two · $20/mo")).toBeVisible();
+  expect(await page.evaluate(() => window.saved)).toEqual([
+    { ...shared, "codex:one": { currency: "USD", monthly: 50 } },
+    shared,
+    {},
   ]);
 });
