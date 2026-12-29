@@ -137,7 +137,6 @@
   "Not available through {{route}}. You can choose another engine under Engines on this page.": "Not available through {{route}}. You can choose another app under Source on this page.",
   "It would pass messages on more times than agents may (Settings → Messages).": "It would pass messages on more times than agents may (Settings → Agents).",
   "To see its quota, connect the Antigravity CLI in Settings → Quota → Antigravity, or turn on Antigravity's language server in Settings → Messages → Antigravity.": "To see its quota, connect the Antigravity CLI in Settings → Agents → Antigravity, or turn on Antigravity's language server in Settings → Agents → Antigravity.",
-  "To see its quota, turn on Antigravity's language server in Settings → Messages → Antigravity.": "To see its quota, turn on Antigravity's language server in Settings → Agents → Antigravity.",
   "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota.": "Connect the Antigravity CLI in Settings → Agents → Antigravity to see its quota.",
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "To read Antigravity's quota on its own, turn on its language server in Settings → Agents → Antigravity. To read it once now, press refresh: it runs agy /usage.",
   "This source needs Antigravity's language server turned on in Settings → Messages → Antigravity.": "This source needs Antigravity's language server turned on in Settings → Agents → Antigravity.",
