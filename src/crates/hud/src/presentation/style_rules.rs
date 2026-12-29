@@ -12,15 +12,6 @@ const ALL: &[&str] = &["notch", "simple"];
 const DOCKS: &[&str] = &["simple"];
 /// Physical per-screen HUD fields that never inherit from `"all"`.
 const SCREEN_ONLY: &[&str] = &["mode", "edge", "position"];
-pub(super) const PHYSICAL_STORED: &[&str] = &[
-    "mode",
-    "edge",
-    "offset",
-    "floatingPosition",
-    "hidden",
-    "hidesInFullScreen",
-    "notchOut",
-];
 pub(super) use look::{
     applying, effective, effective_defaults, inheritable_snapshot, listing, own_keys, restoring,
 };

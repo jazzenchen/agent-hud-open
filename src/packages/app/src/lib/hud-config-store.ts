@@ -8,6 +8,7 @@ import type {
   SourcePreferences,
 } from "@agent-hud/protocol";
 import { defaultHUDConfig, type HUDConfig } from "@agent-hud/hud/model";
+import screenFields from "@agent-hud/protocol/hud-screen-fields.json" with { type: "json" };
 import { usageStyle } from "@agent-hud/hud/usage-meter/arcs";
 import { glassTransparencyFromTint } from "@agent-hud/hud/hud-ground";
 import type { NativeHUDMonitor } from "./use-hud-geometry";
@@ -79,6 +80,20 @@ export interface HUDConfigStore {
   panelSurfaces?: Record<string, PanelSurface>;
   sources?: Record<string, SourcePreferences>;
   appDraft?: Record<string, unknown> | null;
+}
+const retainedOnReset = new Set([
+  ...screenFields.physical,
+  ...screenFields.presence,
+]);
+export function hasHUDStyleOverrides(
+  settings: HUDScreenSettings | undefined,
+  hasNotch: boolean,
+): boolean {
+  return Object.keys(settings ?? {}).some(
+    (key) =>
+      !retainedOnReset.has(key) &&
+      (hasNotch || (key !== "notchLogos" && key !== "mergesBubbles")),
+  );
 }
 const hardwareFields = new Set<string>([
   "monitorIndex",

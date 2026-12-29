@@ -131,8 +131,7 @@ pub(super) fn draft(
                 let mut clear_hud = Map::new();
                 if let Some(own) = s.saved.screens.get(id).and_then(Value::as_object) {
                     for k in own.keys() {
-                        if !style_rules::PHYSICAL_STORED.contains(&k.as_str())
-                            && !PRESENCE.contains(&k.as_str())
+                        if !keep_on_style_reset(k)
                             && !HARDWARE.contains(&k.as_str())
                         {
                             clear_hud.insert(k.clone(), Value::Null);
@@ -177,8 +176,7 @@ pub(super) fn draft(
                     let safe_hud: Map<String, Value> = hud
                         .iter()
                         .filter(|(k, _)| {
-                            !style_rules::PHYSICAL_STORED.contains(&k.as_str())
-                                && !PRESENCE.contains(&k.as_str())
+                            !keep_on_style_reset(k)
                                 && !HARDWARE.contains(&k.as_str())
                         })
                         .map(|(k, v)| (k.clone(), v.clone()))
