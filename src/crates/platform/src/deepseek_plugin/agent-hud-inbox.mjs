@@ -59,14 +59,22 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
       return catalogDefault;
     }
   };
+  // Harness 0.4 moved the catalog off sessionController. Use the same
+  // service for host listings and for a fresh check before a named start.
+  const catalogReader = () => {
+    const models = service("modelController");
+    if (typeof models?.catalog === "function") return () => models.catalog();
+    const sessions = service("sessionController");
+    if (typeof sessions?.modelCatalog === "function") return () => sessions.modelCatalog();
+  };
   /** Asks Harness for its models now and then: each provider's list. */
   const refreshCatalog = () => {
-    const controller = service("sessionController");
-    if (catalogPending || now() - catalogAt < CATALOG_MS || typeof controller?.modelCatalog !== "function")
-      return;
+    if (catalogPending || now() - catalogAt < CATALOG_MS) return;
+    const readCatalog = catalogReader();
+    if (!readCatalog) return;
     catalogPending = true;
     Promise.resolve()
-      .then(() => controller.modelCatalog())
+      .then(readCatalog)
       .then(
         (found) => {
           catalogDefault = selection(found?.default);
@@ -114,10 +122,10 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
    * default for new sessions, which a start must never do.
    */
   const advertised = async (chosen) => {
-    const controller = service("sessionController");
-    if (typeof controller?.modelCatalog !== "function")
+    const readCatalog = catalogReader();
+    if (!readCatalog)
       throw new Error("This DeepSeek Harness cannot verify a session's model");
-    const found = await controller.modelCatalog();
+    const found = await readCatalog();
     const group = (Array.isArray(found?.groups) ? found.groups : []).find(
       (entry) => entry?.id === chosen.provider,
     );

@@ -539,6 +539,45 @@ test("a start that names a model on a Harness with no selector is refused before
   assert.equal(created, 0);
 });
 
+test("Harness 0.4 lists and rechecks models through modelController before creating a session", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  const choice = { provider: "offline", model: "small" };
+  const model = { id: choice.model, name: "Small" };
+  const offer = { default: choice, groups: [{ id: choice.provider, name: "Local", models: [model] }] };
+  const calls = [];
+  h.ctx.services.modelController = {
+    catalog: async () => offer,
+  };
+  h.ctx.controller = {
+    create: async () => (calls.push("create"), { sessionId: session }),
+    resolveAgent: async () => ({ agent: { model: { select: (value) => calls.push(value) } } }),
+    prompt: async () => (calls.push("prompt"), { accepted: true }),
+  };
+  const dir = path.join(channel, "starts", "4242");
+  fs.mkdirSync(dir, { recursive: true });
+  const ask = async (id) => {
+    fs.writeFileSync(path.join(dir, id + ".json"), JSON.stringify({ id, cwd: channel, text: "hi", model: choice }));
+    plugin.tick();
+    return until(() => {
+      const reply = json("starts", "4242", id + ".json");
+      return (reply.startedAt || reply.refused) && reply;
+    });
+  };
+  assert.equal((await ask("valid")).sessionId, session);
+  assert.deepEqual(calls.splice(0), ["create", choice, "prompt"]);
+  plugin.tick();
+  assert.deepEqual(json("hosts", "4242.json").models, offer);
+
+  // The periodic check-in still has the old listing. The start must use
+  // the live catalog even when an older API is also present.
+  h.ctx.controller.modelCatalog = async () => offer;
+  h.ctx.services.modelController.catalog = async () => ({ groups: [] });
+  assert.match((await ask("withdrawn")).refused, /does not offer offline\/small/);
+  h.ctx.services.modelController.catalog = async () => { throw new Error("catalog unavailable"); };
+  assert.match((await ask("offline")).refused, /catalog unavailable/);
+  assert.deepEqual(calls, []);
+});
+
 test("a named start uses a session-only model and effort; the host lists available efforts", async (t) => {
   const { h, plugin, channel, json } = setup(t);
   h.agents.set(session, { id: session });
