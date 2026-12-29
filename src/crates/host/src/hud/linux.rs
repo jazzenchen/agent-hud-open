@@ -75,7 +75,7 @@ pub(super) fn floating_drag() -> bool {
 }
 
 pub(super) fn native_drag() -> bool {
-    layer_shell() || !wayland_session()
+    layer_shell() || floating_drag()
 }
 
 /// A layer HUD's canvas is its whole output, so a drag on one display never

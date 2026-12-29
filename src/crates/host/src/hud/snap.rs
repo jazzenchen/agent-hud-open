@@ -33,7 +33,7 @@ pub(super) fn drop_placement(drag: &DragState, pointer: Point, display: &Display
         height: f64::from(area.height) / divisor,
     };
     let units = global_units_per_point(monitor.scale_factor());
-    if super::floating_drag() {
+    if host::floating_drag() {
         let width = if drag.config.mode == Mode::Notch {
             drag.runs.horizontal
         } else {

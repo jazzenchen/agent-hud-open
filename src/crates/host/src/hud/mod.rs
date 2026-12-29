@@ -32,6 +32,7 @@ mod worker;
 //   WINDOW_FOLLOWS_DEPTH                 whether the window shrinks to the depth the
 //                                          page asks for, or keeps its whole canvas
 //   native_drag                          whether an edge drag can follow the button
+//   floating_drag                        whether a drop can land inside the work area
 //   fixed_canvas                         whether the canvas stays put while a drag
 //                                          previews another edge or offset
 //   live_pointer_origin                  whether hit tests read the window's live origin
@@ -77,16 +78,6 @@ pub(crate) use plans::Planner;
 pub(crate) use screen::Screen;
 use snap::drop_placement;
 
-fn floating_drag() -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        host::floating_drag()
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        false
-    }
-}
 pub use text_focus::hud_text_focus;
 pub(super) use text_focus::*;
 pub use types::*;
