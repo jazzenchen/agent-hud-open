@@ -21,9 +21,6 @@ pub struct ModelProvider {
     pub env_key: Option<String>,
     /// A key written in the file itself (`experimental_bearer_token`).
     pub bearer: Option<String>,
-    /// Whether Codex authenticates this provider with the user's OpenAI /
-    /// ChatGPT sign-in (`requires_openai_auth = true`).
-    pub requires_openai_auth: bool,
 }
 
 impl ModelProvider {
@@ -33,14 +30,6 @@ impl ModelProvider {
         self.bearer
             .clone()
             .or_else(|| self.env_key.as_deref().and_then(env))
-    }
-
-    /// Whether this custom provider routes Codex calls to OpenAI's official
-    /// ChatGPT subscription backend (e.g., an HTTP-only workaround pointing at
-    /// `https://chatgpt.com/backend-api/codex` with `requires_openai_auth = true`).
-    pub fn is_chatgpt_subscription(&self) -> bool {
-        self.requires_openai_auth
-            && crate::endpoints::base_url_host(&self.base_url).as_deref() == Some("chatgpt.com")
     }
 }
 
@@ -77,17 +66,7 @@ pub fn parse(toml: &str) -> Vec<ModelProvider> {
         let Some((name, value)) = line.split_once('=') else {
             continue;
         };
-        let name = name.trim();
         let value = value.trim();
-        if name == "requires_openai_auth" {
-            let bare = value.split('#').next().unwrap_or(value).trim();
-            if bare == "true" {
-                provider.requires_openai_auth = true;
-            } else if bare == "false" {
-                provider.requires_openai_auth = false;
-            }
-            continue;
-        }
         let Some(value) = value
             .strip_prefix('"')
             .and_then(|rest| rest.split_once('"'))
@@ -95,7 +74,7 @@ pub fn parse(toml: &str) -> Vec<ModelProvider> {
         else {
             continue;
         };
-        match name {
+        match name.trim() {
             "base_url" => provider.base_url = value,
             "env_key" => provider.env_key = Some(value),
             "experimental_bearer_token" => provider.bearer = Some(value),
@@ -113,6 +92,52 @@ pub fn configured(host: &dyn Host) -> Vec<ModelProvider> {
         .and_then(|path| read_bounded(host, path, LIMIT).found())
         .map(|bytes| parse(&String::from_utf8_lossy(&bytes)))
         .unwrap_or_default()
+}
+
+/// Rollouts record the provider id, without its home. A route can count
+/// toward the plan only if every definition of that id agrees. Parse the
+/// complete tables (including inline tables and quoted names), without
+/// resolving any keys or changing what the balance readers may open.
+pub(super) fn subscription_routes(host: &dyn Host) -> Option<Vec<String>> {
+    use crate::account::Answer;
+    use std::collections::BTreeMap;
+    use toml_edit::{DocumentMut, Item};
+
+    let mut routes = BTreeMap::<String, bool>::new();
+    for home in super::account::homes(host) {
+        let bytes = match read_bounded(host, &home.join("config.toml"), LIMIT) {
+            Answer::Missing => continue,
+            Answer::Found(bytes) => bytes,
+            _ => return None,
+        };
+        let config = std::str::from_utf8(&bytes)
+            .ok()?
+            .parse::<DocumentMut>()
+            .ok()?;
+        let Some(providers) = config.get("model_providers") else {
+            continue;
+        };
+        for (id, provider) in providers.as_table_like()?.iter() {
+            let table = provider.as_table_like()?;
+            let url = table
+                .get("base_url")
+                .and_then(Item::as_str)
+                .and_then(crate::endpoints::https_address);
+            let official = table.get("requires_openai_auth").and_then(Item::as_bool) == Some(true)
+                && url.as_deref().is_some_and(|url| {
+                    url.trim_end_matches('/') == "https://chatgpt.com/backend-api/codex"
+                })
+                && !table.contains_key("env_key")
+                && !table.contains_key("experimental_bearer_token");
+            *routes.entry(id.to_owned()).or_insert(true) &= official;
+        }
+    }
+    Some(
+        routes
+            .into_iter()
+            .filter_map(|(id, official)| official.then_some(id))
+            .collect(),
+    )
 }
 
 #[cfg(test)]
@@ -147,14 +172,12 @@ base_url = "https://ignored.example.com"
                     base_url: "https://relay.example.com/v1".into(),
                     env_key: Some("RELAY_KEY".into()),
                     bearer: None,
-                    requires_openai_auth: false,
                 },
                 ModelProvider {
                     id: "inline".into(),
                     base_url: "https://other.example.com/v1".into(),
                     env_key: None,
                     bearer: Some("sk-inline".into()),
-                    requires_openai_auth: false,
                 },
             ]
         );
@@ -187,6 +210,42 @@ base_url = "https://ignored.example.com"
     }
 
     #[test]
+    fn a_codex_route_must_be_unambiguous_across_homes() {
+        let official = r#"[model_providers.shared]
+base_url = "https://chatgpt.com/backend-api/codex"
+requires_openai_auth = true"#;
+        let relay = r#"[model_providers.shared]
+base_url = "https://relay.example/v1"
+requires_openai_auth = true"#;
+        for (first, second, expected) in [
+            (official, relay, 0),
+            (relay, official, 0),
+            (
+                official,
+                "model_providers = { shared = { base_url = 'https://relay.example/' } }",
+                0,
+            ),
+            (
+                official,
+                "[model_providers.'shared'] # another home\nbase_url = 'https://relay.example/'",
+                0,
+            ),
+            (official, "[incomplete", 0),
+            (official, official, 1),
+            (official, "", 1),
+        ] {
+            let mut host = FakeHost::new("/u")
+                .file("/u/.codex/config.toml", first)
+                .file("/work/config.toml", second);
+            host.account_homes
+                .insert("codex".into(), vec!["/work".into()]);
+            let mut reading = crate::account::Reading::empty("codex");
+            crate::codex::account::attach_subscription_routes(&host, &mut reading);
+            assert_eq!(reading.services.len(), expected, "{first} and {second}");
+        }
+    }
+
+    #[test]
     fn chatgpt_http_subscription_route_is_recognized_only_with_openai_auth_on_chatgpt_com() {
         let toml = r#"
 [model_providers.chatgpt_http]
@@ -202,10 +261,17 @@ requires_openai_auth = true
 [model_providers.openai_api]
 base_url = "https://api.openai.com/v1"
 env_key = "OPENAI_API_KEY"
+
+[model_providers.unrelated]
+base_url = "https://chatgpt.com/other"
+requires_openai_auth = true
+
+[model_providers.with_key]
+base_url = "https://chatgpt.com/backend-api/codex"
+requires_openai_auth = true
+env_key = "OTHER"
 "#;
-        let providers = parse(toml);
-        assert!(providers[0].is_chatgpt_subscription());
-        assert!(!providers[1].is_chatgpt_subscription());
-        assert!(!providers[2].is_chatgpt_subscription());
+        let host = FakeHost::new("/u").file("/u/.codex/config.toml", toml);
+        assert_eq!(subscription_routes(&host).unwrap(), ["chatgpt_http"]);
     }
 }
