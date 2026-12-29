@@ -289,16 +289,21 @@ new reports. Rereading an old report preserves its observation time.
 
 The callback retains only email, plan, quota percentages, reset times and the
 observation time. It does not retain the callback's workspace, conversation or
-transcript fields. A current report's email is the account a language server
-reports for that email, whatever team the server adds: it shows once, with the
-CLI's windows. No login, credential switching, or model request is needed.
+transcript fields. Agent HUD matches a CLI account to the language server by
+email because the CLI does not report the team. A current CLI window takes
+precedence over the server's model-family totals. No login, credential switching,
+or model request is needed.
 
 Each reported email appears as a separate account. Switching accounts in a
 connected CLI retains the earlier account's latest observation; multiple
 connected CLI configurations work the same way. The same email is deduplicated.
 Observations older than five minutes, or past their reset, remain visibly stale
-until the CLI supplies a new report. Cached reports expire after 30 days;
-disconnecting a configuration removes its readings from the selected sources.
+until a new reading arrives. With automatic source selection and the language
+server enabled, a live reading for the same account replaces an empty or
+fully expired CLI report. If some CLI windows are still current, only a new
+reading for the same account and bucket can replace an expired window.
+Cached reports expire after 30 days. Disconnecting a configuration removes
+its readings from the selected sources.
 Unknown percentages remain unavailable.
 
 Anything more needs one of Antigravity's two routes, off by default, which the

@@ -19,7 +19,7 @@ fn reported() -> FakeHost {
             "other@example.com",
             &Utc::now().to_rfc3339(),
             0.75,
-            "2026-12-30T00:00:00Z",
+            "2099-12-30T00:00:00Z",
         )],
     );
     host
