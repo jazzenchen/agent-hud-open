@@ -23,12 +23,13 @@ impl LiveLog {
                 "idle"
             };
         };
-        if self
-            .activity
-            .as_ref()
-            .and_then(|activity| activity.standing_question.as_ref())
-            .is_some_and(|call| now - call.at < ABANDONED_MS)
-        {
+        if self.activity.as_ref().is_some_and(|activity| {
+            !activity.async_questions.is_empty()
+                || activity
+                    .standing_question
+                    .as_ref()
+                    .is_some_and(|call| now - call.at < ABANDONED_MS)
+        }) {
             return "waiting";
         }
         let turn = self.turns.back();
@@ -60,14 +61,8 @@ impl LiveLog {
     /// this log shows, can change with no new event: a question or request
     /// lapsing, a turn going quiet or abandoned, a sub-agent going stale.
     pub fn next_change(&self, now: i64, source: &str, subagents_at: Option<i64>) -> Option<i64> {
-        let calls = self.activity.iter().flat_map(|activity| {
-            activity
-                .calls
-                .iter()
-                .filter(|call| call.request.is_some())
-                .chain(activity.standing_question.iter())
-        });
-        let mut times = calls
+        let mut times = self
+            .expiring_requests()
             .map(|call| call.at + ABANDONED_MS)
             .chain(subagents_at.map(|at| at + ABANDONED_MS))
             .collect::<Vec<_>>();
@@ -85,28 +80,31 @@ impl LiveLog {
         times.into_iter().filter(|at| *at > now).min()
     }
 
-    fn requests(&self, now: i64) -> impl Iterator<Item = &Call> {
+    fn expiring_requests(&self) -> impl Iterator<Item = &Call> {
         self.activity
             .iter()
-            .flat_map(|activity| {
-                activity
-                    .calls
-                    .iter()
-                    .chain(activity.standing_question.iter())
-            })
-            .filter(move |call| call.request.is_some() && now - call.at < ABANDONED_MS)
+            .flat_map(|activity| activity.calls.iter().chain(&activity.standing_question))
+            .filter(|call| call.request.is_some())
+    }
+
+    fn async_questions(&self) -> impl Iterator<Item = &Call> {
+        self.activity
+            .iter()
+            .flat_map(|activity| &activity.async_questions)
+    }
+
+    fn requests(&self, now: i64) -> impl Iterator<Item = &Call> {
+        self.expiring_requests()
+            .filter(move |call| now - call.at < ABANDONED_MS)
+            .chain(self.async_questions())
     }
 
     /// Whether the session has asked its person something since `at`: a
     /// question or an approval its log still has open.
     pub fn asked_since(&self, at: i64) -> bool {
-        self.activity.iter().any(|activity| {
-            activity
-                .calls
-                .iter()
-                .chain(activity.standing_question.iter())
-                .any(|call| call.request.is_some() && call.at > at)
-        })
+        self.expiring_requests()
+            .chain(self.async_questions())
+            .any(|call| call.at > at)
     }
 
     pub fn clock_fingerprint(&self, now: i64) -> u64 {

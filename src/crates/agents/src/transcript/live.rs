@@ -247,6 +247,9 @@ impl LiveLog {
             if latest {
                 if let Some(activity) = &mut self.activity {
                     activity.end();
+                    if outcome != Some("completed") {
+                        activity.async_questions.clear();
+                    }
                 }
             }
         } else if !self.turns.back().is_some_and(|turn| turn.running) {

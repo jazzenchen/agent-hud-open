@@ -767,6 +767,68 @@ fn codex_titles_come_from_completed_prompts_then_agent_names_and_turns_carry_pro
 }
 
 #[test]
+fn codex_async_question_survives_a_checkpoint_and_clears_on_reply() {
+    use std::io::Write;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".codex/sessions");
+    fs::create_dir_all(&root).unwrap();
+    let id = "11111111-1111-4111-8111-111111111111";
+    let path = root.join(format!("rollout-a-{id}.jsonl"));
+    let at = Utc::now().to_rfc3339();
+    let lines = [
+        json!({"timestamp":at,"type":"event_msg","payload":{"type":"task_started","turn_id":"t"}}),
+        json!({"timestamp":at,"type":"response_item","payload":{"type":"function_call","name":"request_user_input_async","call_id":"q"}}),
+        json!({"timestamp":at,"type":"event_msg","payload":{"type":"item_completed","turn_id":"t","item":{
+            "type":"AgentMessage","id":"q","delivery":"async","phase":"final_answer","questions":[{"title":"Which route?"}]
+        }}}),
+        json!({"timestamp":at,"type":"response_item","payload":{"type":"function_call_output","call_id":"q","output":r#"{"accepted":true}"#}}),
+    ];
+    fs::write(
+        &path,
+        rollout(
+            id,
+            &at,
+            json!({"originator":"Codex Desktop","source":"vscode"}),
+            &lines,
+        ),
+    )
+    .unwrap();
+    let snapshot = |core: &mut AgentHudCore| {
+        let view = core.request("snapshot", json!({})).unwrap();
+        assert_eq!(view["sessions"][0]["id"], id);
+        view["sessions"][0].clone()
+    };
+    let waiting = snapshot(&mut fixture(temp.path()));
+    assert_eq!(waiting["state"], "waiting");
+    assert_eq!(waiting["liveFacts"]["requests"][0]["kind"], "question");
+
+    let mut core = fixture(temp.path());
+    let restored = snapshot(&mut core);
+    assert_eq!(restored["state"], "waiting");
+    assert_eq!(
+        restored["liveFacts"]["requests"],
+        waiting["liveFacts"]["requests"]
+    );
+    let answer = json!([{"questionItemId":r#"["request_user_input_async","q",0]"#,"question":"Which route?","answer":"A"}]);
+    let text = format!(
+        "<send_user_message_question_reply>\n{answer}\n</send_user_message_question_reply>"
+    );
+    let reply = json!({"timestamp":Utc::now().to_rfc3339(),"type":"event_msg","payload":{"type":"item_completed","turn_id":"t","item":{
+        "type":"UserMessage","content":[{"type":"text","text":text}]
+    }}});
+    writeln!(
+        fs::OpenOptions::new().append(true).open(&path).unwrap(),
+        "{reply}"
+    )
+    .unwrap();
+    core.file_changes(Some([path].into()));
+    let answered = snapshot(&mut core);
+    assert_eq!(answered["liveFacts"]["requests"], json!([]));
+    assert_eq!(answered["state"], "running");
+}
+
+#[test]
 fn codex_index_renames_update_the_same_session_in_search_and_details() {
     use std::io::Write;
 

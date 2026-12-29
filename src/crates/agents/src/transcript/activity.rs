@@ -1,5 +1,5 @@
 //! What a session is doing between its turns' ends: its open calls, the work
-//! they do, and the question the Claude desktop app asks.
+//! they do, and questions that can outlive their tool calls.
 use super::live::newer;
 use serde::{Deserialize, Serialize};
 
@@ -70,8 +70,12 @@ pub struct Activity {
     pub tool_at: Option<i64>,
     pub line: Option<String>,
     pub retrying: bool,
-    /// Only the desktop's explicit next-step question can survive a successful result.
+    /// The desktop's explicit next-step question.
     pub standing_question: Option<Call>,
+    /// Delivered questions awaiting individual replies, even after a successful
+    /// turn. The next turn starts with a fresh activity.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub async_questions: Vec<Call>,
     #[serde(default)]
     pub desktop_ask: Option<DesktopAsk>,
     pub latest: Option<Work>,
