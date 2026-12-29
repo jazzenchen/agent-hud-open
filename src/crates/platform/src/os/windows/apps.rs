@@ -51,6 +51,22 @@ fn programs(bundle_id: &str) -> &'static [&'static str] {
     }
 }
 
+/// A Store package can register both the app and background utilities.
+pub(super) fn package_programs(bundle_id: &str, manifest: &str) -> Option<Vec<PathBuf>> {
+    let names = programs(bundle_id);
+    Some(
+        package::applications(manifest)?
+            .into_iter()
+            .filter_map(|(_, entry)| Some(PathBuf::from(entry?.replace('/', "\\"))))
+            .filter(|path| {
+                path.components()
+                    .all(|part| matches!(part, std::path::Component::Normal(_)))
+                    && running::named(path, names)
+            })
+            .collect(),
+    )
+}
+
 pub(crate) fn app_running(bundle_id: &str) -> bool {
     !running::processes(programs(bundle_id)).is_empty()
 }

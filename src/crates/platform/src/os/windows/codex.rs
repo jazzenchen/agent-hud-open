@@ -259,42 +259,6 @@ fn parse_codex_package_version(full_name: &str) -> Option<[u64; 4]> {
     parts.next().is_none().then_some(parsed)
 }
 
-/// Reads `<Application ... Executable="...">` paths from an `AppxManifest.xml`.
-fn manifest_executables(manifest: &str) -> Vec<String> {
-    manifest
-        .match_indices("<Application")
-        .filter_map(|(at, _)| {
-            let tag = &manifest[at + "<Application".len()..];
-            if !tag.starts_with(char::is_whitespace) {
-                return None; // Skip `<Applications>`.
-            }
-            let tag = &tag[..tag.find('>')?];
-            let executable = xml_attribute(tag, "Executable")?;
-            (!executable.trim().is_empty()).then_some(executable)
-        })
-        .collect()
-}
-
-/// Reads an XML attribute value inside a start tag, in single or double quotes.
-fn xml_attribute(tag: &str, name: &str) -> Option<String> {
-    let mut rest = tag;
-    while let Some(at) = rest.find(name) {
-        let before = rest[..at].chars().next_back();
-        let after = rest[at + name.len()..].trim_start();
-        rest = &rest[at + name.len()..];
-        if !before.is_some_and(char::is_whitespace) {
-            continue;
-        }
-        let Some(value) = after.strip_prefix('=').map(str::trim_start) else {
-            continue;
-        };
-        let quote = value.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-        let value = &value[1..];
-        return Some(value[..value.find(quote)?].to_owned());
-    }
-    None
-}
-
 /// Resolves installed executables from `(package_full_name, install_root)` pairs
 /// ordered by descending package version, skipping missing or non-absolute paths.
 fn applications_from_packages(packages: &[(String, PathBuf)]) -> Vec<PathBuf> {
@@ -315,8 +279,10 @@ fn applications_from_packages(packages: &[(String, PathBuf)]) -> Vec<PathBuf> {
         let Ok(manifest) = fs::read_to_string(root.join("AppxManifest.xml")) else {
             continue;
         };
-        for entry in manifest_executables(&manifest) {
-            let relative = entry.trim().replace('/', "\\");
+        let Some(entries) = super::apps::package_programs(super::apps::CODEX, &manifest) else {
+            continue;
+        };
+        for relative in entries {
             let candidate = root.join(relative);
             if candidate.is_absolute() && candidate.is_file() && !found.contains(&candidate) {
                 found.push(candidate);

@@ -35,17 +35,7 @@ fn family_name(full_name: &str) -> Option<String> {
 fn application_id(manifest: &str, entry: &str) -> Option<String> {
     let normal = |path: &str| path.replace('/', "\\").to_ascii_lowercase();
     let entry = normal(entry);
-    let applications = manifest
-        .match_indices("<Application")
-        .filter_map(|(at, _)| {
-            let tag = &manifest[at + "<Application".len()..];
-            if !tag.starts_with(char::is_whitespace) {
-                return None; // <Applications>
-            }
-            let tag = &tag[..tag.find('>')?];
-            Some((attribute(tag, "Id")?, attribute(tag, "Executable")))
-        })
-        .collect::<Vec<_>>();
+    let applications = applications(manifest)?;
     let matching = applications
         .iter()
         .find(|(_, executable)| executable.as_deref().map(normal).as_ref() == Some(&entry));
@@ -55,24 +45,53 @@ fn application_id(manifest: &str, entry: &str) -> Option<String> {
     }
 }
 
-/// An attribute's value inside a start tag, in either kind of quotes.
-fn attribute(tag: &str, name: &str) -> Option<String> {
-    let mut rest = tag;
-    while let Some(at) = rest.find(name) {
-        let before = rest[..at].chars().next_back();
-        let after = rest[at + name.len()..].trim_start();
-        rest = &rest[at + name.len()..];
-        if !before.is_some_and(char::is_whitespace) {
-            continue;
+/// App activation and discovery must agree on which entries are live. Ignore
+/// comments, extension elements and any lookalike nodes outside Applications.
+pub(super) fn applications(manifest: &str) -> Option<Vec<(String, Option<String>)>> {
+    use quick_xml::{events::Event, Reader, XmlVersion};
+    let mut xml = Reader::from_str(manifest);
+    xml.config_mut().expand_empty_elements = true;
+    let mut depth = 0usize;
+    let mut entries_at = None;
+    let mut entries = Vec::new();
+    loop {
+        match xml.read_event().ok()? {
+            Event::Start(tag) => {
+                if depth <= 1 && tag.name().as_ref() == b"Applications" {
+                    entries_at = Some(depth + 1);
+                } else if entries_at == Some(depth) && tag.name().as_ref() == b"Application" {
+                    let mut id = None;
+                    let mut executable = None;
+                    for attr in tag.attributes() {
+                        let attr = attr.ok()?;
+                        let field = match attr.key.as_ref() {
+                            b"Id" => &mut id,
+                            b"Executable" => &mut executable,
+                            _ => continue,
+                        };
+                        *field = Some(
+                            attr.normalized_value(XmlVersion::Implicit1_0)
+                                .ok()?
+                                .into_owned(),
+                        );
+                    }
+                    if let Some(id) = id.filter(|value| !value.is_empty()) {
+                        entries.push((id, executable));
+                    }
+                }
+                depth += 1;
+            }
+            Event::End(_) => {
+                if entries_at == Some(depth) {
+                    entries_at = None;
+                }
+                depth = depth.checked_sub(1)?;
+            }
+            Event::DocType(_) => return None,
+            Event::Eof => return (depth == 0).then_some(entries),
+            _ => {}
         }
-        let Some(value) = after.strip_prefix('=').map(str::trim_start) else {
-            continue;
-        };
-        let quote = value.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-        let value = &value[1..];
-        return Some(value[..value.find(quote)?].to_owned());
     }
-    None
 }
 
 #[cfg(test)]
@@ -90,6 +109,22 @@ mod tests {
     </Application>
   </Applications>
 </Package>"#;
+
+    #[test]
+    fn comments_and_nested_elements_do_not_select_an_inactive_application() {
+        let manifest = r#"<Package><Applications>
+            <!-- <Application Id="Old" Executable="app/Codex.exe"/> -->
+            <Application Id="App" Executable="app/Codex.exe">
+                <Extensions><Application Id="Other" Executable="other.exe"/></Extensions>
+            </Application>
+        </Applications></Package>"#;
+        assert_eq!(applications(manifest).unwrap().len(), 1);
+        assert_eq!(
+            application_id(manifest, "app/Codex.exe").as_deref(),
+            Some("App")
+        );
+        assert!(applications("<Package><Applications></Package>").is_none());
+    }
 
     #[test]
     fn a_family_name_keeps_the_package_name_and_publisher() {

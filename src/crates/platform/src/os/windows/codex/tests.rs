@@ -160,7 +160,9 @@ fn manifest_packages_resolve_executables_in_descending_version_order() {
     fs::write(
         newer.join("AppxManifest.xml"),
         r#"<Package><Applications>
+            <Application Id="RunnerFirst" Executable="app/resources/codex-command-runner.exe" />
             <Application Id="App" Executable="app/ChatGPT.exe" />
+            <Application Id="Skydive" Executable="app\ChatGPT.exe" />
             <Application Id='Runner' Executable='app\resources\codex-command-runner.exe' />
             <Application Id="Missing" Executable="app/Missing.exe" />
         </Applications></Package>"#,
@@ -177,7 +179,7 @@ fn manifest_packages_resolve_executables_in_descending_version_order() {
         ("Other.App_99.0.0.0_x64__xyz".into(), other),
         ("OpenAI.Codex_26.1209.4107.0_x64__abc".into(), newer),
     ]);
-    assert_eq!(found, vec![new_exe, new_runner, old_exe]);
+    assert_eq!(found, vec![new_exe, old_exe]);
 }
 
 #[test]
@@ -190,5 +192,32 @@ fn live_registry_codex_lookup_timing() {
         "HKCU AppModel registry lookup: {} executable(s) in {:.3} ms: {apps:?}",
         apps.len(),
         elapsed.as_secs_f64() * 1000.0
+    );
+}
+
+#[test]
+fn manifest_ignores_comments_extensions_and_non_package_paths() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = dir.path().join("package");
+    let live = package.join("new & live/ChatGPT.exe");
+    file(&live);
+    file(&package.join("old/Codex.exe"));
+    file(&dir.path().join("Codex.exe"));
+    fs::write(
+        package.join("AppxManifest.xml"),
+        r#"<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
+            <Applications>
+                <!-- <Application Id="App" Executable="old/Codex.exe" /> -->
+                <Application Id="App" Executable="../Codex.exe" />
+                <Application Id="App" Executable='new &amp; live/ChatGPT.exe'>
+                    <Extensions><Application Id="App" Executable="old/Codex.exe"/></Extensions>
+                </Application>
+            </Applications>
+        </Package>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        applications_from_packages(&[("OpenAI.Codex_26.1218.6710.0_x64__abc".into(), package)]),
+        [live],
     );
 }
