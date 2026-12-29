@@ -15,7 +15,7 @@ impl Messaging {
         if Provider::parse(client).is_none() {
             return Some(words::other_client(language));
         }
-        let agy = client == "antigravity" && self.clients.antigravity_out_of_reach(id);
+        let agy = client == "antigravity" && self.clients.antigravity_out_of_reach(id, By::Agent);
         agy.then(|| words::antigravity_command_line(language))
     }
 

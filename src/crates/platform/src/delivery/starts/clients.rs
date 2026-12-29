@@ -321,7 +321,7 @@ impl SessionStarts {
         folder: &Path,
         request: &StartRequest,
     ) -> Result<StartReceipt> {
-        if self.agy_starts() {
+        if request.app == Some(StartApp::Cli) {
             // Its command line's route: `agy acp`, which keeps the session
             // apart from those the person's own `agy` runs, asks the person
             // before a tool and takes a later message. The headless run
@@ -343,70 +343,8 @@ impl SessionStarts {
             let headless = self.start_antigravity_headless(folder, request);
             return self.without_acp(Provider::Antigravity, headless);
         }
-        match antigravity::start_cascade(folder, request) {
-            Ok(receipt) => Ok(receipt),
-            // Its command line names models its own way: a named one is
-            // taken only by the language server.
-            Err(Failure::Unavailable(reason)) if request.model.is_some() => {
-                Err(Failure::Unavailable(format!(
-                    "{reason}; a model can be named only while Antigravity runs"
-                )))
-            }
-            // One of its apps alone chosen: its command line is not run.
-            Err(Failure::Unavailable(reason)) if super::antigravity_cli::antigravity_pinned() => {
-                Err(Failure::Unavailable(reason))
-            }
-            Err(Failure::Unavailable(reason)) => {
-                // Closed on the language server's own route.
-                let Ok(executable) = self.agy() else {
-                    return Err(Failure::Unavailable(reason));
-                };
-                let output = self.runner.run(&self.plan(
-                    &executable,
-                    vec![
-                        "-p".into(),
-                        request.text.clone(),
-                        "--output-format".into(),
-                        "json".into(),
-                    ],
-                    Some(folder),
-                    60,
-                ))?;
-                if output.timed_out {
-                    return Err(Failure::AcceptanceUncertain);
-                }
-                if output.code != Some(0) {
-                    return Err(Failure::Rejected(
-                        "Antigravity CLI refused to start a session".into(),
-                    ));
-                }
-                let id = serde_json::from_slice::<Value>(&output.stdout)
-                    .ok()
-                    .and_then(|v| {
-                        v["session_id"]
-                            .as_str()
-                            .or_else(|| v["sessionId"].as_str())
-                            .or_else(|| v["cascadeId"].as_str())
-                            .filter(|id| valid_uuid(id))
-                            .map(str::to_owned)
-                    });
-                Ok(StartReceipt {
-                    channel: Some(agent_hud_agents::brand::Means::Run),
-                    code: None,
-                    words: None,
-                    provider: Provider::Antigravity,
-                    request_id: request.request_id.clone(),
-                    session_id: id.clone(),
-                    thread_id: None,
-                    state: if id.is_some() { "started" } else { "uncertain" }.into(),
-                    reason: None,
-                    job_id: None,
-                    handoff_pending: false,
-                    permission: None,
-                })
-            }
-            Err(error) => Err(error),
-        }
+        // Keep the selected route even if Desktop closes during the launch.
+        antigravity::start_cascade(folder, request)
     }
     /// Whether a Harness session can start now: the plugin is installed, and
     /// a Harness host runs it or the Desktop app is there to open.
@@ -450,19 +388,28 @@ impl SessionStarts {
         self.effort_at_start_in(provider, self.default_desktop(provider))
     }
     /// The models `provider` offers now, asked of the client itself: Codex's
-    /// app-server, Antigravity's language server or, while that is closed,
-    /// its command line, Harness's plugin; Claude Code has no list to ask, so
+    /// app-server, Antigravity's selected desktop service or
+    /// command line, Harness's plugin; Claude Code has no list to ask, so
     /// its aliases.
     pub fn models(&self, provider: Provider) -> Result<models::Models> {
+        self.models_in(provider, None)
+    }
+    /// The model ids belong to the selected runtime. A managed workspace
+    /// always uses its CLI, even when Desktop is the default for new chats.
+    pub fn models_in(&self, provider: Provider, app: Option<StartApp>) -> Result<models::Models> {
         if let Some(rule) = closed_entirely(self.access, provider, Use::Models) {
             return Err(Failure::Unsupported(closed_notice(self.access, rule)));
         }
         match provider {
             Provider::Claude => Ok(claude::models(&self.config.claude_config)),
             Provider::Codex => codex::models(&self.config),
-            // The list of whichever starts a new session.
-            Provider::Antigravity if !self.agy_starts() => antigravity::models(),
-            Provider::Antigravity => self.antigravity_cli_models(),
+            Provider::Antigravity => match app.unwrap_or_else(|| self.antigravity_apps().0) {
+                StartApp::Desktop if self.antigravity_service() => antigravity::models(),
+                StartApp::Desktop => Err(Failure::Unsupported(
+                    "Antigravity's local service is off".into(),
+                )),
+                StartApp::Cli => self.antigravity_cli_models(),
+            },
             Provider::Kimi => super::acp::kimi_models(&self.config.home),
             Provider::DeepSeek => self
                 .deepseek

@@ -2,18 +2,18 @@
 //! its IDE. The CLI keeps separate conversations. Newer Windows IDE builds
 //! can use the desktop app's conversation folder.
 //!
-//! A new session starts with `agy acp` (owner, 2026-12-05): Google's terms
+//! CLI sessions start with `agy acp`. Google's terms
 //! allow other apps to run its unmodified command line, and its support's
 //! answer in antigravity-cli issue 2053 names `agy acp` on the person's own
-//! computer as fine. Agent HUD gives it a data folder of its own, so it
-//! never touches the conversations the person has elsewhere; it serves the
-//! sessions Agent HUD started with it, and no other.
+//! computer as fine. Starts have their own data folder. A message from
+//! the person can resume a closed CLI conversation in a fresh process.
 //!
 //! The language server its apps run is the only way into the sessions the
 //! apps already have. The same answer of Google's
 //! support says other apps should never call it, and its terms allow only
 //! supported interfaces. So that way is off until the person turns its one
-//! switch on; what `agy acp` cannot do then goes through it.
+//! switch on. In smart mode a running Desktop then gets new chats by
+//! default. A manual CLI choice and managed starts still go to agy.
 //!
 //! Messages from other agents have a switch of Antigravity's own, since
 //! Google's answer is about one person using it interactively.
@@ -31,7 +31,7 @@ pub static LANGUAGE_SERVER: Switch = Switch {
     id: "antigravity.languageServer",
     name: || tr!("Use Antigravity's local language server"),
     line: || {
-        tr!("Interacting with Antigravity Desktop or IDE requires Language Server. Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It works with existing sessions in Antigravity Desktop and IDE, including messages during a turn. It cannot access CLI sessions, including those Agent HUD starts with agy.")
+        tr!("Interacting with Antigravity Desktop or IDE requires Language Server. Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It works with existing sessions in Antigravity Desktop and IDE, including messages during a turn. It cannot access CLI sessions, including those Agent HUD starts with agy. In automatic mode, new chats default to Desktop while it is running. You can also choose the CLI.")
     },
     source: Some(ANSWER),
 };
@@ -109,7 +109,7 @@ const FITTINGS: &[Fit] = &[
 pub static BRAND: Brand = Brand {
     id: "antigravity",
     name: "Antigravity",
-    // Its command line first: a new session is `agy acp`'s.
+    // CLI is always available independently of the opt-in desktop service.
     engines: &[
         Engine {
             kind: Kind::Cli,

@@ -61,7 +61,7 @@ When another program held a Codex thread at submission and later releases it, Ag
 | --- | --- | --- | --- | --- | --- |
 | Claude Code | Agent HUD's plugin, once the session is idle | the same way | yes, where the session's own plugin says so | – | agents, the phone, the person |
 | Codex | its queue, which whichever Codex holds the thread runs; without the desktop app, a thread nothing holds runs it in `codex exec resume` | the same way | – | – | agents, the phone, the person |
-| Antigravity CLI | `agy acp` for Agent HUD's own conversations | the same way | yes | at start only | agents, the phone, the person |
+| Antigravity CLI | `agy acp` for Agent HUD's own conversations | also a closed terminal conversation on a person's send | yes | at start only | agents, the phone, the person |
 | Antigravity Desktop and IDE | local language server, if enabled | the same way | yes | yes | agents, the phone, the person |
 | DeepSeek Harness | Agent HUD's plugin, into Harness's own queue | the same way | yes | yes | agents, the phone, the person |
 | Cursor, TRAE, WorkBuddy, ZCode, QoderWork | the session's stop hook, when one of its turns ends | – | – | – | – |
@@ -150,8 +150,12 @@ Through Agent HUD's Claude Code plugin (`src/crates/platform/src/claude_plugin`)
 ### Antigravity
 
 For CLI sessions the ACP helper opens `agy acp` with `--app-data-dir antigravity-agent-hud`.
-The helper holds a single-owner lock. Agent HUD routes a follow-up to its managed
-conversation and never resumes an unrelated terminal's session. See the
+The helper holds a single-owner lock. Starts and their follow-ups stay in that store.
+With auto takeover on, a message from the person can also resume an exited CLI
+session in its original folder and store (agy 1.6.5 or newer). The helper takes
+the conversation's presence lock, opens the exact ID in a fresh ACP process and
+releases it after the turn. Another message waits for that release. Agent messages
+never open a terminal session. See the
 [concurrent startup and resume measurements](../src/tooling/antigravity-takeover/README.md#comparing-1522-and-165).
 The helper carries explicit permission requests and can steer a running turn with a second prompt.
 
@@ -249,7 +253,7 @@ Where a session lands is decided at each start, from what is installed:
 
 - **Claude Code** runs as a background job (`claude --bg`). With Claude.app installed, the receipt says `handoffPending` and the job moves into the desktop app after its first turn (below).
 - **Codex**: a short-lived `codex app-server` creates and names the thread (`thread/start` with the folder and the permission level's `approvalPolicy` and `sandbox`: read-only is on-request and read-only, auto, the default, on-request and workspace-write, full access never and danger-full-access), and the first prompt goes the way any message does: into the queue, with `codex://threads/wake/<id>` where the desktop app is, else into `codex exec resume`. No model or thinking level is taken at start: whichever Codex takes the first message runs it in its own. Windows requires Desktop and offers the folders its sessions ran in, then its registered project folders, as well as independent tasks. A start passes the ID of the project with the deepest matching root (read again at the start), and all of that project's roots as `runtimeWorkspaceRoots`, so the thread may write in the project's other roots as a thread the person opens there may, not only in its own folder (Open #246); where no project covers the folder, `thread/start` gets only `cwd`, as Codex Desktop itself starts a thread outside its projects (Open #237). A folder two projects cover at the same depth is not offered and its start is refused before the thread is created.
-- **Antigravity** follows the selected engine. With automatic selection, `agy_starts` checks for a managed CLI start or an available app. An explicit CLI choice uses `agy acp` with 1.5.22 or later. If ACP cannot run or the server is too old and received no prompt, the existing headless CLI path remains available. Agent HUD never retries an uncertain start through the headless command. A headless run does not support interactive permission answers or managed follow-ups. An app start needs the language server enabled.
+- **Antigravity** follows the selected engine. With automatic selection, an enabled language server and a running Antigravity Desktop make Desktop the default. When both are available the new-session picker also offers the CLI, with its own model list and permission modes. With Desktop closed, the CLI is the default when available. Managed workspace launches always use the CLI. An explicit CLI choice uses `agy acp` with 1.5.22 or later. If ACP cannot run or the server is too old and received no prompt, the existing headless CLI path remains available. Agent HUD never retries an uncertain start through the headless command. A headless run does not support interactive permission answers or managed follow-ups. An app start needs the language server enabled.
 - **Kimi Code** starts through its KAP server, in the desktop app or `kimi web` the person runs, while its route is on ("Kimi Code over KAP" above). The ACP server's start stays for where no KAP driver is set.
 - **Pi and OpenCode** start as a run of their command line with no window: `pi -p --session-id <request id>` and `opencode run`, in the folder and with `PWD` set to it (OpenCode 1.19 takes its folder from `PWD` first). The first prompt goes in on standard input, never as an argument, so nothing is quoted for a Windows `cmd.exe` shim and words starting with `@` are not read as a file to attach. The session is the client's own, saved where it keeps every other, so the client lists and resumes it. The start waits up to 20 seconds for it: Pi's `<time>_<id>.jsonl` under its sessions folder (named after the folder, `--<path with / \ : as ->--`), OpenCode's newest main session in that folder in `opencode.db`, made since the run began. The receipt then reads started with `pi:<id>` or `opencode:<id>`; a run that ended first is refused with the last line it printed; one still at work is uncertain. A run starts in the client's own model, so a named one is refused, and it asks nobody anything: `opencode run` turns down what would need an answer. Only the phone and the person's own window start them; `start_session` does not.
 

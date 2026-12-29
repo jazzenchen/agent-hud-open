@@ -61,12 +61,12 @@ impl Messaging {
             .into_iter()
             .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
             .map(|offer| {
-                let levels = self.starts.permission_levels(offer.provider);
+                let levels = self.starts.permission_levels_in(offer.provider, offer.app == "desktop");
                 let mut start = json!({"folders":offer.folders,"withoutFolder":offer.without_folder,"app":offer.app});
                 if !levels.is_empty() {
                     start["permissions"] = json!(levels);
                     start["defaultPermission"] =
-                        json!(self.starts.default_level(offer.provider));
+                        json!(offer.permissions.iter().find(|level| level.default).map(|level| &level.id));
                 }
                 (offer.provider.as_str().to_owned(), start)
             })
@@ -205,8 +205,11 @@ impl Messaging {
             "antigravity" if self.clients.gemini_antigravity(id) => {
                 (json!(true), "Gemini Desktop · Antigravity · macOS Accessibility".into())
             }
-            "antigravity" if self.clients.antigravity_out_of_reach(id) => {
+            "antigravity" if self.clients.antigravity_out_of_reach(id, by) => {
                 (json!(false), words::antigravity_command_line(language))
+            }
+            "antigravity" if by != By::Agent && self.clients.would_take_over(Provider::Antigravity, id) => {
+                (json!(true), "Antigravity CLI · ACP".into())
             }
             // One Agent HUD started goes to its agy server, whatever the
             // language server's switch says.

@@ -145,6 +145,7 @@ pub struct SessionStarts {
     /// Test override for desktop app entries (`set_application_folders`); none
     /// asks the host adapter (`host::desktop_installed`) with a 60s TTL cache.
     applications: Option<Vec<PathBuf>>,
+    antigravity_running: fn() -> bool,
     desktop_cache: Mutex<HashMap<Provider, (std::time::Instant, bool)>>,
     codex_projects: codex_host::ProjectCatalog,
     /// The folder Agent HUD's DeepSeek Harness plugin shares with the app;
@@ -195,6 +196,7 @@ impl SessionStarts {
             offers: Vec::new(),
             runner,
             applications: None,
+            antigravity_running: crate::clients::antigravity::service::Conversations::app_runs,
             desktop_cache: Mutex::new(HashMap::new()),
             codex_projects: Default::default(),
             deepseek: None,
@@ -234,6 +236,7 @@ impl SessionStarts {
     #[cfg(any(test, feature = "fixtures"))]
     pub fn set_application_folders(&mut self, folders: Vec<PathBuf>) {
         self.applications = Some(folders);
+        self.antigravity_running = || false;
     }
     /// Tests name Pi's and OpenCode's command lines instead of this
     /// computer's: those not named are not installed.

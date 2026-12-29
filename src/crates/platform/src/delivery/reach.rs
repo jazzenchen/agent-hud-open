@@ -4,6 +4,15 @@
 use super::*;
 
 impl LocalClients {
+    /// Whether a message of the person's would take `session` over, now or
+    /// after its turn: it can then be sent although no program takes it.
+    pub fn would_take_over(&self, provider: Provider, session: &str) -> bool {
+        if provider == Provider::Antigravity {
+            return self.external_cli(session) && self.cli_available(session);
+        }
+        self.may_seize(provider, session) != driver::Seize::No
+    }
+
     pub fn embedded_cascade(&self) -> Option<String> {
         let id = crate::os::gemini::embedded::current()?;
         gemini::available(None).then_some(id)
@@ -114,13 +123,8 @@ impl LocalClients {
                         && !antigravity::of_command_line(session_id))
             })
     }
-    /// Why Antigravity session `session_id` takes no message from the person
-    /// while Antigravity's messages are open, as a code: Agent HUD did not
-    /// start it with its agy server, and either it is the command line's,
-    /// which nothing else reaches (`undelivered::NOT_STARTED_HERE`), or it
-    /// is one of the apps', which the language server reaches but its switch
-    /// is off (`undelivered::LANGUAGE_SERVER_OFF`). None where a message can
-    /// go in, so a page offers its box only where it can.
+    /// Why the page or phone must hide the composer. A terminal conversation
+    /// can become writable after its owner exits without a transcript change.
     pub fn antigravity_refusal(&self, session_id: &str) -> Option<&'static str> {
         use super::undelivered::{LANGUAGE_SERVER_OFF, NOT_STARTED_HERE};
         let provider = Provider::Antigravity;
@@ -131,19 +135,18 @@ impl LocalClients {
         if own || self.gemini_antigravity(session_id) {
             return None;
         }
-        if antigravity::of_command_line(session_id) {
-            return Some(NOT_STARTED_HERE);
+        if self.external_cli(session_id) {
+            return (!self.cli_available(session_id)).then_some(NOT_STARTED_HERE);
         }
         // Only the language server's route opens it (`access`): closed, its
         // switch is off.
         closed_entirely(self.access, provider, Use::LocalService).map(|_| LANGUAGE_SERVER_OFF)
     }
-    /// Whether Antigravity session `session_id` takes no message at all: a
-    /// conversation of its command line's that Agent HUD did not start. Its
-    /// language server has none of those, and its agy server takes words
-    /// only into what it started.
-    pub fn antigravity_out_of_reach(&self, session_id: &str) -> bool {
-        self.antigravity_refusal(session_id) == Some(undelivered::NOT_STARTED_HERE)
+    /// Only a person may initiate a terminal takeover.
+    pub fn antigravity_out_of_reach(&self, session_id: &str, by: By) -> bool {
+        self.external_cli(session_id)
+            && !self.gemini_antigravity(session_id)
+            && (by == By::Agent || !self.cli_available(session_id))
     }
     /// Whether a message goes into a turn in progress of Antigravity session
     /// `session_id`: a session of Agent HUD's own agy server takes a second

@@ -158,15 +158,12 @@ impl SessionStarts {
         } else {
             StartApp::Cli
         });
+        let permissions = self.permission_levels_in(request.provider, desktop);
         if request.permission.is_none() {
-            request.permission = self.default_level(request.provider);
+            request.permission = Self::default_for(request.provider, &permissions);
         }
         if let Some(level) = request.permission.as_deref() {
-            if !self
-                .permission_levels(request.provider)
-                .iter()
-                .any(|offered| offered.id == level)
-            {
+            if !permissions.iter().any(|offered| offered.id == level) {
                 return Err(Failure::Unsupported(format!(
                     "A new {} session here cannot start at permission level {level}",
                     request.provider.as_str()

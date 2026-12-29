@@ -353,7 +353,7 @@ impl LocalClients {
                 }
             }
             Provider::Antigravity => match way {
-                Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt),
+                Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt, asked),
                 Some(Ok(Means::LanguageServer)) => {
                     self.antigravity.deliver(target, request, self.timeout)
                 }

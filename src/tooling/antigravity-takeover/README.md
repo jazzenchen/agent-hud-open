@@ -91,5 +91,6 @@ Here a request means a call to the container's fake model. The checks used no pe
 
 For both versions, the helper started a session, surfaced a command approval and continued the same conversation.
 A second helper on the same folder was refused before any model request. Keep the dedicated application folder,
-single-owner lock and refusal to resume external terminal sessions. Startup behavior alone cannot establish that
-sharing a live conversation is safe.
+single-owner lock and refusal to resume an open terminal session. On macOS with 1.6.5 and a loopback fake
+model, alternating CLI → fresh helper process → CLI → fresh helper process on the same conversation preserved
+all four prompt markers. The helper held the presence lock until each turn ended.

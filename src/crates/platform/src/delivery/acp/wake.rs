@@ -247,21 +247,33 @@ impl LocalClients {
         self.to_started_alone(provider) && self.server_ready(provider)
     }
 
-    /// Sends `request`'s words into a session Agent HUD started with the
-    /// client's ACP server, opened in the folder it was started in; one it
-    /// did not start takes nothing: `receipt` as started, once the server
-    /// took them. On the client's command line's route there is no local
-    /// service to ask instead. The server takes words alone: a turn is not
-    /// stopped this way, and a message names no model.
+    /// Sends through ACP to a managed session or resumes a released CLI
+    /// conversation on a person's request. A refusal never falls back to
+    /// another store. Only a turn we are driving can be steered or stopped.
     pub(in crate::delivery) fn send_to_started(
         &self,
         request: &SendRequest,
         receipt: &Receipt,
+        asked: Asked<'_>,
     ) -> Result<Receipt> {
         let name = super::name(request.provider);
         let absent = || Failure::Unavailable(format!("Agent HUD does not drive {name} here"));
         let acp = self.acp.as_ref().ok_or_else(absent)?;
-        let here = self.started_here(request.provider, &request.session_id);
+        let terminal =
+            request.provider == Provider::Antigravity && self.external_cli(&request.session_id);
+        if terminal {
+            check_open(self.access, request.provider, Use::CommandLine, asked)?;
+            if asked.by == By::Agent
+                || (!matches!(request.operation, Operation::Steer | Operation::Interrupt)
+                    && !self.takes_over(request.provider))
+            {
+                return Err(Failure::Unavailable(format!(
+                    "{}: terminal takeover unavailable",
+                    undelivered::NOT_STARTED_HERE
+                )));
+            }
+        }
+        let here = terminal || self.started_here(request.provider, &request.session_id);
         if !self.sends_to_started(request.provider)
             && !(here && self.server_ready(request.provider))
         {
@@ -303,7 +315,8 @@ impl LocalClients {
         let (provider, session) = (request.provider, request.session_id.as_str());
         let record = self.attempt_path(provider, session, &request.request_id);
         let message = (session, request.request_id.as_str());
-        if acp.running(provider, session)
+        if !terminal
+            && acp.running(provider, session)
             && acp.wait_for_idle(provider, message, &request.text, record.clone())
         {
             return Ok(Receipt {
@@ -313,7 +326,12 @@ impl LocalClients {
                 ..receipt.clone()
             });
         }
-        match acp.send_to_own(provider, session, &request.text, Some(&record)) {
+        let sent = if terminal {
+            acp.resume_terminal(session, &request.text)
+        } else {
+            acp.send_to_own(provider, session, &request.text, Some(&record))
+        };
+        match sent {
             Ok(()) => Ok(Receipt {
                 state: DeliveryState::Started,
                 reason: None,

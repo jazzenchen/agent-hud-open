@@ -11,6 +11,10 @@ pub(super) fn only_its(id: &str) -> bool {
     let Some(home) = super::gemini_home() else {
         return false;
     };
+    only_in(&home, id)
+}
+
+pub(in crate::delivery) fn only_in(home: &std::path::Path, id: &str) -> bool {
     if !crate::delivery::valid_uuid(id) {
         return false;
     }
@@ -19,5 +23,7 @@ pub(super) fn only_its(id: &str) -> bool {
         app.join("brain").join(id).is_dir()
             || app.join("conversations").join(format!("{id}.db")).is_file()
     };
-    kept("antigravity-cli") && !kept("antigravity") && !kept("antigravity-ide")
+    kept(agent_hud_agents::antigravity::acp::CLI_FOLDER)
+        && !kept("antigravity")
+        && !kept("antigravity-ide")
 }

@@ -43,19 +43,23 @@ use std::time::Duration;
 ///   which look in the Gemini folder, do not find the conversations. Neither
 ///   `GEMINI_HOME` nor `GEMINI_CLI_HOME` moves the server's data
 ///   (`acp-environment`).
-/// - A session of the command line's is not opened from here even where
-///   that would not resume another: a server that has one open does not see
+/// - A terminal session must use a fresh process. A reused server does not see
 ///   the turns a terminal's `agy` adds meanwhile, and writes its own over
 ///   them, with no error, also after `session/close` and `session/resume`
 ///   (`acp-resume`). One in a turn of another `agy` is opened as any other
-///   (`acp-busy`): the server has no lock, so `stale` and `in_use` are
-///   unknown.
+///   (`acp-busy`). For a closed CLI session the helper holds the
+///   conversation's presence lock for the lifetime of that one process.
 ///
 /// What it costs: the conversations Agent HUD starts are not in the list a
-/// terminal's `agy` resumes from, and those are not in Agent HUD's reach.
+/// terminal's `agy` resumes from.
 /// Whether the server needs a sign-in of its own there is not known: no
 /// real one was made.
 pub const OWN_FOLDER: &str = "antigravity-agent-hud";
+
+/// The CLI's own store. Only 1.6.5 and later can be used here: older
+/// servers resumed unrelated turns when opening the first session.
+pub const CLI_FOLDER: &str = "antigravity-cli";
+pub const RESUME_OLDEST: &str = "1.6.5";
 
 /// Whether a conversation kept at `path` is one of Agent HUD's own: only its
 /// `agy` runs those, and neither the app nor a terminal's `agy` lists them.
