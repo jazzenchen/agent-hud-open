@@ -39,8 +39,10 @@ their shared lock; owning hooks never replaces the data lock. A second native
 launch of the same executable brings the running app forward. An occupied or
 unavailable lock prevents another collector from starting. To use browser
 development while the native app runs, give the development engine its own
-`AGENTHUD_DATA_DIR`. The MCP app-channel relay takes neither lock and
-creates no collector.
+`AGENTHUD_DATA_DIR`. On Windows, when the desktop app owns client hooks, it
+includes that override in Codex's PowerShell commands. Changing or clearing
+the override changes the commands, so Codex may ask you to review them again.
+The MCP app-channel relay takes neither lock and creates no collector.
 
 ## Run the workspace
 

@@ -251,6 +251,7 @@ fn plan(
         &description.flag,
         &base,
         enabled.then_some(context.executable.as_path()),
+        &context.environment,
     )?;
     let changed = updated != current && (enabled || original.is_some());
     Ok(InstallPlan {

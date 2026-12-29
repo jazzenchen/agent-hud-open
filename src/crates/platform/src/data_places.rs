@@ -1,6 +1,7 @@
 //! Where the app's data and its shared lock are, and moving earlier builds'
 //! folders there at launch (`home_folder`, `data_folder`).
-use crate::{data_folder, directory, home_folder, instance, os, NativePlatform, DATA_DIR_VARIABLE};
+use crate::{data_folder, directory, home_folder, instance, os, NativePlatform};
+use agent_hud_agents::DATA_DIR_VARIABLE;
 use std::path::{Path, PathBuf};
 
 impl NativePlatform {
