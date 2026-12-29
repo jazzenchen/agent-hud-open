@@ -9,9 +9,9 @@ impl NativePlatform {
     /// own (`data_folder`): on Windows in `~/.agenthud`, or where an earlier
     /// build kept it until the app has moved it (`home_folder`).
     pub fn data_dir(&self) -> PathBuf {
-        if let Some(path) = directory(DATA_DIR_VARIABLE) {
-            return path;
-        }
+        directory(DATA_DIR_VARIABLE).unwrap_or_else(|| self.default_data_dir())
+    }
+    pub(crate) fn default_data_dir(&self) -> PathBuf {
         if let Some(before) = self.unmoved_data() {
             return before;
         }

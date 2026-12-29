@@ -34,6 +34,7 @@ pub mod standard_plugins;
 #[cfg(target_os = "windows")]
 #[path = "windows/session.rs"]
 pub mod windows_session;
+pub use accounts::page::set_page_consent;
 pub use accounts::{AccountService, CollectionGate, WebSignInDesk};
 pub use navigation::session_url;
 pub use os::gemini::{gemini_accessibility, GeminiTasks};

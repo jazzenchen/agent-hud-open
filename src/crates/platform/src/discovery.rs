@@ -48,6 +48,15 @@ fn look_for(
         ..Default::default()
     };
     found.navigation_target = crate::navigation::app_target(discovery);
+    if let Some(page) = agent_hud_agents::account_provider(id).and_then(|p| p.usage_page) {
+        let data = crate::os::environment_value(env, agent_hud_agents::DATA_DIR_VARIABLE)
+            .filter(|path| !path.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| crate::NativePlatform { home: home.into() }.default_data_dir());
+        if crate::accounts::page::granted(&data, page) {
+            mark(found, "configured", "usage-page-consent");
+        }
+    }
     let paths = |locations: &[agent_hud_agents::Location]| {
         locations
             .iter()
@@ -402,7 +411,7 @@ mod tests {
 fn usage_consent_follows_the_active_hud_data_folder() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path();
-    let normal = crate::data_folder::resolve(&crate::os::data_parent(home), crate::os::DATA_FOLDER);
+    let normal = home.join(".agenthud/data");
     let custom = home.join("elsewhere");
     fs::create_dir_all(&normal).unwrap();
     fs::create_dir_all(&custom).unwrap();

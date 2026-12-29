@@ -2,7 +2,6 @@
 //! windows off the UI thread. No timer or independent collection loop.
 use serde_json::{json, Value};
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -100,34 +99,9 @@ pub(crate) fn select(app: &tauri::AppHandle, item: &str) {
         let Ok(dir) = agent_hud_runtime::local_tools_directory() else {
             return;
         };
-        let path = dir.join(format!("{}-usage.opt-in", page.id));
-        if enable {
-            use std::io::Write;
-            match fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
-                Ok(mut file) => {
-                    if file.write_all(b"1").is_err() {
-                        drop(file);
-                        let _ = fs::remove_file(&path);
-                        return;
-                    }
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(_) => {
-                    eprintln!("Could not enable usage reading.");
-                    return;
-                }
-            }
-        } else {
-            if let Err(e) = fs::remove_file(&path) {
-                if e.kind() != std::io::ErrorKind::NotFound {
-                    eprintln!("Could not clear usage consent. Turn off quota reading in Settings.");
-                    return;
-                }
-            }
+        if let Err(e) = agent_hud_runtime::set_page_consent(&dir, page.id, enable) {
+            eprintln!("Could not update usage consent: {e}. Check quota reading in Settings.");
+            return;
         }
         if let Some(service) = app.try_state::<crate::service::Service>() {
             let _gate = service.collection.lock();

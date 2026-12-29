@@ -1,6 +1,7 @@
 //! The application service shared by desktop, CLI and MCP transports.
 pub use agent_hud_core::StandardEvent;
 use agent_hud_core::{AccountProjection, AgentHudCore, SourceRoot};
+pub use agent_hud_platform::set_page_consent;
 pub use agent_hud_platform::WebSignInDesk;
 use agent_hud_platform::{AccountService, FileChanges, NativePlatform};
 use serde_json::{json, Value};

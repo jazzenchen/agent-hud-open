@@ -1,22 +1,22 @@
 //! Gemini Web usage. Only an explicit receipt from a fresh usage page.
 //! No chat source, sign-in file, API endpoint or task signal.
 use crate::account::{
-    legacy_unresolved, status, Host, Provider, QuotaReading, Reading, Reported, Unread,
+    legacy_unresolved, status, Host, Provider, Reading, Reported, Unread, UsagePage,
 };
 use crate::brand::{Brand, Engine, Kind, Sessions};
 use crate::l10n::tr;
-use crate::{Agent, Discovery, Location, PerOs, Support};
+use crate::{Agent, Discovery, PerOs, Support};
 use serde_json::{json, Value};
 
 const ID: &str = "gemini-web";
 const NAME: &str = "Gemini Web";
-const FILE: &str = "gemini-web-usage.opt-in";
+const PAGE: UsagePage = UsagePage {
+    os: crate::Os::Windows,
+    consent_file: "gemini-web-usage.opt-in",
+};
 const SCRIPT: &str = include_str!("usage.js");
 const SOURCE: &str = "gemini_usage_page";
-static DISCOVERY: Discovery = Discovery {
-    settings: &[Location::home(&["AGENTHUD_DATA_DIR"], &[".agenthud"], FILE)],
-    ..Discovery::NONE
-};
+static DISCOVERY: Discovery = Discovery::NONE;
 pub static AGENT: Agent = Agent {
     id: ID,
     name: NAME,
@@ -52,6 +52,7 @@ pub static BRAND: Brand = Brand {
     quota: &[ID],
 };
 pub static PROVIDER: Provider = Provider {
+    usage_page: Some(PAGE),
     reported: Some(Reported {
         source: SOURCE,
         stale_after_seconds: 300,
@@ -61,12 +62,7 @@ pub static PROVIDER: Provider = Provider {
 };
 
 fn read(host: &dyn Host) -> Result<Reading, Unread> {
-    let enabled = || {
-        host.os() == crate::Os::Windows
-            && host.quota_reading(ID) == QuotaReading::Full
-            && !host.cancelled()
-            && host.read_own(FILE, 1).found().as_deref() == Some(b"1")
-    };
+    let enabled = || PAGE.enabled(host, ID);
     let unavailable = || {
         Unread::transient(tr(
             "Could not read Gemini Web usage. Check your sign-in from the tray menu.",
@@ -141,6 +137,7 @@ fn parse(v: &Value, now: i64) -> Option<Reading> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::account::QuotaReading;
     #[test]
     fn neither_desktop_nor_muse_consent_enables_web_reading() {
         let mut h = crate::account::fake::FakeHost::new("home");
@@ -149,7 +146,9 @@ mod tests {
             .borrow_mut()
             .insert("muse-usage.opt-in".into(), b"1".to_vec());
         assert!(matches!(read(&h), Err(Unread::Failed(_))));
-        h.own.borrow_mut().insert(FILE.into(), b"1".to_vec());
+        h.own
+            .borrow_mut()
+            .insert(PAGE.consent_file.into(), b"1".to_vec());
         assert!(matches!(read(&h), Err(Unread::Transient { .. })));
         h.quota_levels.insert(ID.into(), QuotaReading::Off);
         assert!(matches!(read(&h), Err(Unread::Failed(_))));

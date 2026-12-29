@@ -31,6 +31,7 @@ mod engine;
 mod homes;
 mod host;
 pub(crate) mod http;
+pub(crate) mod page;
 mod projection;
 mod restart_copy;
 mod schedule;
