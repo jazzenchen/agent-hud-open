@@ -49,4 +49,33 @@ test("Gemini usage checks the complete visible timestamp", async ({ page }) => {
   expect(await read("Last updated <b>62</b> minutes ago")).toMatchObject({
     age: 62,
   });
+  expect(
+    await read("<div>1 小时</div><div>2 分钟前更新</div>", true),
+  ).toBeNull();
+  expect(
+    await read(
+      "<h1>Gemini 应用使用量</h1><div><time>2 分钟前更新</time><button>帮助</button></div>",
+      true,
+    ),
+  ).toMatchObject({ current: 0, week: 20, age: 2 });
+  expect(
+    await read(
+      "<header><h2>Usage</h2><span>Updated 2</span><span>minutes ago</span><button>Refresh</button></header>",
+      true,
+    ),
+  ).toMatchObject({ current: 0, week: 20, age: 2 });
+  await page.setContent(`<main>
+    <h1>Gemini 应用使用量</h1>
+    <div><time>3 分钟前更新</time><button>帮助</button></div>
+    <section>
+      <div><h3>当前用量</h3><span>已用 10%</span></div>
+      <div><strong>每周限额</strong><span>已使用 25%</span></div>
+    </section>
+    <p>用量数据可能会有延迟，每几分钟更新一次。</p>
+  </main>`);
+  expect(await page.evaluate(script)).toMatchObject({
+    current: 10,
+    week: 25,
+    age: 3,
+  });
 });

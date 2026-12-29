@@ -191,3 +191,62 @@ test("A complete split minutes-only timestamp still supplies its age", () => {
   ])
     assert.equal(run({ age, nested: true }).age, 2, age);
 });
+
+test("Page headings, header wrappers and explanatory notes do not break timestamps", () => {
+  const block = (tag, text, children = []) => {
+    const node = {
+      nodeType: 1,
+      tagName: tag,
+      childElementCount: children.length,
+      textContent: text,
+      innerText: text,
+      children,
+      childNodes: children,
+      closest: () => null,
+      getClientRects: () => [1],
+      querySelector: () => null,
+      contains: (el) =>
+        children.some((c) => c === el || (c.contains && c.contains(el))),
+    };
+    for (const c of children) c.parentElement = node;
+    return node;
+  };
+  const l1 = block("H3", "当前用量");
+  const r1 = block("DIV", "当前用量 已用 12%", [l1]);
+  const l2 = block("H3", "每周限额");
+  const r2 = block("DIV", "每周限额 已使用 34%", [l2]);
+  const section = block("SECTION", "", [r1, r2]);
+  const header = block("HEADER", "", [
+    block("H1", "Gemini 应用使用量"),
+    block("SPAN", "Updated 4"),
+    block("SPAN", "minutes ago"),
+    block("BUTTON", "Refresh"),
+  ]);
+  const note = block("P", "当前用量限额每 5 小时自动更新");
+  const main = block("MAIN", "", [header, section, note]);
+  main.parentElement = { nodeType: 1 };
+  const win = {};
+  win.top = win;
+  const r = vm.runInNewContext(script, {
+    location: { origin: "https://gemini.google.com", pathname: "/usage" },
+    window: win,
+    Date,
+    getComputedStyle: () => ({ visibility: "visible" }),
+    document: {
+      readyState: "complete",
+      body: { contains: () => true },
+      querySelector: () => null,
+      querySelectorAll: () => [l1, l2],
+    },
+  });
+  assert.deepEqual(
+    { ...r },
+    {
+      current: 12,
+      week: 34,
+      reset: null,
+      weekReset: null,
+      age: 4,
+    },
+  );
+});
