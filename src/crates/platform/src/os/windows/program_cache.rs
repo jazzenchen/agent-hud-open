@@ -35,6 +35,7 @@ static CACHE: OnceLock<Mutex<ProgramCache>> = OnceLock::new();
 #[cfg(test)]
 thread_local! {
     static LOOKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static WATCH: std::cell::RefCell<Option<(PathBuf, usize)>> = const { std::cell::RefCell::new(None) };
     static BEFORE_PUBLISH: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
         const { std::cell::RefCell::new(None) };
 }
@@ -144,7 +145,22 @@ fn file_stamp(path: &Path) -> Option<FileStamp> {
     Some((file.len(), file.modified().ok()?, file.created().ok()))
 }
 
+#[cfg(test)]
+pub(crate) fn count_directory_checks(path: &Path, read: impl FnOnce()) -> usize {
+    WATCH.replace(Some((path.to_owned(), 0)));
+    read();
+    WATCH.take().unwrap().1
+}
+
 fn dir_mtime(path: &Path) -> Option<SystemTime> {
+    #[cfg(test)]
+    WATCH.with_borrow_mut(|watch| {
+        if let Some((watched, count)) = watch {
+            if watched == path {
+                *count += 1;
+            }
+        }
+    });
     std::fs::metadata(path)
         .and_then(|meta| meta.modified())
         .ok()
