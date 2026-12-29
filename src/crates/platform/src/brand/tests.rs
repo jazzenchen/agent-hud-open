@@ -437,3 +437,52 @@ fn a_shared_session_prefers_desktop_and_a_new_one_prefers_managed() {
         Some("codex-desktop")
     );
 }
+
+#[test]
+fn rows_report_os_support_for_single_os_and_cross_platform_brands() {
+    let on = |os| {
+        rows::rows(
+            &Here {
+                os,
+                record: &[],
+                on: &|_| false,
+                known: &|_| false,
+                chosen: &|_| Choice::Smart,
+            },
+            &|_, _| true,
+        )
+    };
+    fn find<'a>(rows: &'a [rows::Row], id: &str) -> &'a rows::Row {
+        rows.iter().find(|r| r.id == id).unwrap()
+    }
+
+    for (os, expected_supported, expected_only) in [
+        (Os::MacOs, true, None),
+        (Os::Windows, false, Some("macOS")),
+        (Os::Linux, false, Some("macOS")),
+    ] {
+        let rows = on(os);
+        let gemini = find(&rows, "gemini");
+        assert_eq!(gemini.supported_on_os, expected_supported);
+        assert_eq!(gemini.only_os, expected_only);
+        for cross in [
+            "claude",
+            "codex",
+            "antigravity",
+            "cursor",
+            "deepseek",
+            "glm",
+        ] {
+            let row = find(&rows, cross);
+            assert!(row.supported_on_os, "{cross} should be supported on {os:?}");
+            assert_eq!(row.only_os, None);
+        }
+    }
+
+    assert!(find(&on(Os::MacOs), "alma").supported_on_os);
+    assert!(find(&on(Os::Windows), "alma").supported_on_os);
+    let linux = on(Os::Linux);
+    let alma_linux = find(&linux, "alma");
+    assert!(!alma_linux.supported_on_os);
+    assert_eq!(alma_linux.only_os, None);
+}

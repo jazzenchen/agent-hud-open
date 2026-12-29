@@ -37,6 +37,7 @@ export function ClientLine({
   icon,
   pending,
   save,
+  unsupportedLabel,
   children,
 }: {
   t: Translate;
@@ -46,20 +47,25 @@ export function ClientLine({
   icon?: ReactNode;
   pending: boolean;
   save: SavePath;
+  /** Shown instead of Found/Not found when this engine is not supported on this OS. */
+  unsupportedLabel?: string | null;
   /** More controls at the row's end: the client's switch. */
   children?: ReactNode;
 }) {
   const install = client.install;
   // Open at once where the person has something to read about their path.
   const [open, setOpen] = useState(
-    Boolean(install?.written && install && aboutPath(install)),
+    !unsupportedLabel &&
+      Boolean(install?.written && install && aboutPath(install)),
   );
-  const [tone, state] = clientState(t, client);
+  const [tone, state] = unsupportedLabel
+    ? (["gray", unsupportedLabel] as [PillTone, string])
+    : clientState(t, client);
   return (
     <Row
       title={title ?? client.name}
       icon={icon}
-      subtitle={installLine(t, client)}
+      subtitle={unsupportedLabel ? undefined : installLine(t, client)}
       below={
         open && (
           <ClientPath t={t} client={client} pending={pending} save={save} />
@@ -67,7 +73,7 @@ export function ClientLine({
       }
     >
       <Pill tone={tone}>{state}</Pill>
-      {client.pathSettable && (
+      {!unsupportedLabel && client.pathSettable && (
         <SmallButton onClick={() => setOpen((value) => !value)}>
           {t("Set path…")}
         </SmallButton>

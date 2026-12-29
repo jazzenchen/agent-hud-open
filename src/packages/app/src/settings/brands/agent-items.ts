@@ -62,17 +62,23 @@ export function agentItems(
     const ended = quota?.source.accountStatus?.failure === "signedOut";
     const unreadable =
       ended || quota?.unread === "signedOut" || quota?.unread === "failed";
-    const [dot, dotLabel]: [Dot, string] = !row.here
-      ? [quota && !quota.unread ? "green" : "gray", t("Not installed")]
-      : !on
-        ? ["gray", t("Off")]
-        : fittings
-          ? ["orange", t("Needs attention")]
-          : unreadable
-            ? ["orange", ended ? t("Sign-in ended") : t("Could not be read")]
-            : !engines && (!quota || quota.unread)
-              ? ["gray", t("Nothing read yet")]
-              : ["green", t("Ready")];
+    const unsupported = row.supportedOnOs === false;
+    const unsupportedLabel = row.onlyOs
+      ? t("{{os}} only", { os: row.onlyOs })
+      : t("Not supported on this OS");
+    const [dot, dotLabel]: [Dot, string] = unsupported
+      ? ["gray", unsupportedLabel]
+      : !row.here
+        ? [quota && !quota.unread ? "green" : "gray", t("Not installed")]
+        : !on
+          ? ["gray", t("Off")]
+          : fittings
+            ? ["orange", t("Needs attention")]
+            : unreadable
+              ? ["orange", ended ? t("Sign-in ended") : t("Could not be read")]
+              : !engines && (!quota || quota.unread)
+                ? ["gray", t("Nothing read yet")]
+                : ["green", t("Ready")];
     return [
       {
         id: row.id,
@@ -80,17 +86,19 @@ export function agentItems(
         aliases: row.quota,
         name: row.name,
         // Read through the web with nothing installed still counts as here.
-        absent: !row.here && !(quota && !quota.unread),
-        on: engines && row.here ? on : undefined,
+        absent: unsupported || (!row.here && !(quota && !quota.unread)),
+        on: !unsupported && engines && row.here ? on : undefined,
         dot,
         dotLabel,
-        value: !quota
-          ? null
-          : ended
-            ? t("Sign-in ended")
-            : quota.unread
-              ? null
-              : summary(snapshot, quota),
+        value: unsupported
+          ? unsupportedLabel
+          : !quota
+            ? null
+            : ended
+              ? t("Sign-in ended")
+              : quota.unread
+                ? null
+                : summary(snapshot, quota),
       },
     ];
   });

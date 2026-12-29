@@ -7,6 +7,7 @@ import type {
   Snapshot,
 } from "@agent-hud/protocol";
 import { useSessionDetail } from "../lib/use-sessions";
+import { usesMacWords } from "../lib/host-os";
 import { SessionBackBar } from "./SessionBackBar";
 import { SessionDetailBody } from "./SessionDetailBody";
 import { CallsPlaceholder } from "./SessionPlaceholders";
@@ -70,6 +71,7 @@ export function SessionAside({
         onBack={one ? onClose : undefined}
         onClose={one ? undefined : onClose}
         theme={theme}
+        mac={usesMacWords(snapshot)}
       />
       {pick.kind === "turn" ? (
         <PickedTurn id={pick.id} detail={detail} theme={theme} />

@@ -91,9 +91,15 @@ export function GeneralPane({
                 their own on their pages. */}
             <Row
               title={t("Appearance")}
-              subtitle={t(
-                "Windows and the menu bar. The HUD and the panel set their own.",
-              )}
+              subtitle={
+                mac
+                  ? t(
+                      "Windows and the menu bar. The HUD and the panel set their own.",
+                    )
+                  : t(
+                      "Windows and the tray. The HUD and the panel set their own.",
+                    )
+              }
             >
               <Segments
                 label={t("Appearance")}

@@ -891,7 +891,7 @@
   "Usage history": "使用履歴",
   "Reread all local logs to rebuild token and cost totals. This may take a while.": "すべてのローカルログを再読込し、トークン数と費用を再集計します。時間がかかる場合があります。",
   "Reindex": "再インデックス",
-  "Indexing\u2026": "処理中…",
+  "Indexing…": "処理中…",
   "Pending: {{number}}": "残り {{number}} 件",
   "Elapsed: {{time}}": "経過 {{time}}",
   "Last read: {{source}}": "直近の読み込み：{{source}}",
@@ -2081,5 +2081,17 @@
   "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.": "使用枠を読み取り、表示中の Gemini Task がフォルダへのアクセスを求めたときに通知します。Agent HUD、接続中の MCP エージェント、ペアリング済みの Web・モバイルクライアントは、この Mac 経由で Gemini の Chat、Task および現在開いている Antigravity の会話とメッセージを送受信できます。",
   "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.": "macOS のアクセシビリティ権限はアプリをまたいで有効です。この機能は Gemini の Usage limits を読み取り、更新時に Reload を押し、フォルダへのアクセスを承認するボタンを検出します。Agent HUD は Gemini のチャットを切り替え、接続中の MCP エージェントやペアリング済みの Web・モバイルクライアントに代わってメッセージを送り、会話を保存・同期できます。リクエストを承認することはありません。機能をオフにすると確認が止まります。権限はシステム設定で取り消せます。",
   "A task is waiting for permission. Review the request in Gemini Desktop.": "タスクが許可を待っています。Gemini Desktop でリクエストを確認してください。",
-  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "使用量の読み取りと Task の承認リクエストの検出には、「システム設定 → プライバシーとセキュリティ → アクセシビリティ」で Agent HUD を許可してから更新してください。"
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "使用量の読み取りと Task の承認リクエストの検出には、「システム設定 → プライバシーとセキュリティ → アクセシビリティ」で Agent HUD を許可してから更新してください。",
+  "No tokens recorded on this computer, only its quota readings": "このコンピュータにはトークンの記録がなく、使用上限の読み取り値のみです",
+  "No usage was recorded on this computer in the last 30 days": "過去 30 日間にこのコンピュータで記録された使用量はありません",
+  "This computer's usage cannot be told apart between this provider's accounts": "このコンピュータでは、このプロバイダの複数のアカウントの使用量を区別できません",
+  "Windows and the tray. The HUD and the panel set their own.": "ウインドウと通知領域。HUD とパネルはそれぞれのページで設定します。",
+  "Click to see this agent alone; Ctrl-click to add it": "クリックするとこのエージェントだけを表示、Ctrl-クリックで追加",
+  "Close (Ctrl+[)": "閉じる（Ctrl+[）",
+  "{{os}} only": "{{os}} のみ",
+  "Not supported on this OS": "この OS では非対応",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 連携は現在 {{os}} のみ対応しています。",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} 連携はこの OS ではサポートされていません。",
+  "Filter settings…": "設定を絞り込む…",
+  "No matching settings": "一致する設定がありません"
 }

@@ -891,7 +891,7 @@
   "Usage history": "사용 기록",
   "Reread all local logs to rebuild token and cost totals. This may take a while.": "모든 로컬 로그를 다시 읽어 토큰과 비용을 재계산합니다. 시간이 걸릴 수 있습니다.",
   "Reindex": "다시 색인",
-  "Indexing\u2026": "색인 중…",
+  "Indexing…": "색인 중…",
   "Pending: {{number}}": "남은 항목 {{number}}개",
   "Elapsed: {{time}}": "경과 시간 {{time}}",
   "Last read: {{source}}": "최근 읽기: {{source}}",
@@ -2081,5 +2081,17 @@
   "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.": "할당량을 읽고 화면의 Gemini Task가 폴더 접근 권한을 요청하면 알립니다. Agent HUD와 연결된 MCP 에이전트, 페어링된 웹 및 모바일 클라이언트는 이 Mac을 통해 Gemini의 Chat, Task 및 현재 열려 있는 Antigravity 대화에서 메시지를 주고받을 수 있습니다.",
   "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.": "macOS 손쉬운 사용 권한은 여러 앱에 적용됩니다. 이 기능은 Gemini의 Usage limits를 읽고 새로 고칠 때 Reload를 누르며 폴더 접근 승인 버튼을 확인합니다. Agent HUD는 Gemini 채팅을 전환하고 연결된 MCP 에이전트 및 페어링된 웹과 모바일 클라이언트를 대신해 메시지를 보내며 대화를 저장하고 동기화할 수 있습니다. Agent HUD는 요청을 승인하지 않습니다. 기능을 끄면 확인이 중단되며 시스템 설정에서 권한을 철회할 수 있습니다.",
   "A task is waiting for permission. Review the request in Gemini Desktop.": "작업이 권한을 기다리고 있습니다. Gemini Desktop에서 요청을 검토하세요.",
-  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "사용량을 읽고 Task 승인 요청을 감지하려면 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 Agent HUD를 허용한 후 새로 고치세요."
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "사용량을 읽고 Task 승인 요청을 감지하려면 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 Agent HUD를 허용한 후 새로 고치세요.",
+  "No tokens recorded on this computer, only its quota readings": "이 컴퓨터에 기록된 토큰 없이 사용량 한도 수치만 있음",
+  "No usage was recorded on this computer in the last 30 days": "최근 30일 동안 이 컴퓨터에 기록된 사용량이 없습니다",
+  "This computer's usage cannot be told apart between this provider's accounts": "이 컴퓨터에서는 이 제공자의 계정별 사용량을 구분할 수 없습니다",
+  "Windows and the tray. The HUD and the panel set their own.": "창과 트레이. HUD와 패널은 각각의 페이지에서 설정합니다.",
+  "Click to see this agent alone; Ctrl-click to add it": "클릭하면 이 에이전트만 보기, Ctrl-클릭하면 추가",
+  "Close (Ctrl+[)": "닫기(Ctrl+[)",
+  "{{os}} only": "{{os}} 전용",
+  "Not supported on this OS": "이 OS에서는 지원되지 않음",
+  "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 연동은 현재 {{os}}에서만 지원됩니다.",
+  "{{agent}} integration is not supported on this operating system.": "{{agent}} 연동은 이 운영 체제에서 지원되지 않습니다.",
+  "Filter settings…": "설정 필터…",
+  "No matching settings": "일치하는 설정 없음"
 }

@@ -108,10 +108,17 @@ export function BrandMessages({
             t={t}
             client={{
               ...engine,
-              pathSettable: true,
+              pathSettable: row.supportedOnOs !== false,
               installPage: null,
               needsVersion: null,
             }}
+            unsupportedLabel={
+              row.supportedOnOs === false
+                ? row.onlyOs
+                  ? t("{{os}} only", { os: row.onlyOs })
+                  : t("Not supported on this OS")
+                : null
+            }
             pending={pending}
             save={save}
           />

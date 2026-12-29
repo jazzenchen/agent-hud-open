@@ -40,6 +40,7 @@ import { snapshotLanguage, systemTimeZone } from "@agent-hud/ui/format";
 import { planValueRevision } from "@agent-hud/ui/lib/plan-value";
 import { useT } from "@agent-hud/ui/format-context";
 import { indexingText } from "@agent-hud/ui/text/indexing";
+import { usesMacWords } from "./lib/host-os";
 
 interface StatisticsProps {
   snapshot: Snapshot;
@@ -174,6 +175,7 @@ export default function Statistics({
         setRange={setRange}
         theme={theme}
         light={light}
+        mac={usesMacWords(snapshot)}
       />
       {error && (
         <RefreshFailed

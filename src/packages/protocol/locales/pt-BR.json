@@ -900,7 +900,7 @@
   "Usage history": "Histórico de uso",
   "Reread all local logs to rebuild token and cost totals. This may take a while.": "Relê todos os registros locais para recalcular tokens e custos. Isso pode levar algum tempo.",
   "Reindex": "Reindexar",
-  "Indexing\u2026": "Indexando…",
+  "Indexing…": "Indexando…",
   "Pending: {{number}}": "Pendentes: {{number}}",
   "Elapsed: {{time}}": "Tempo: {{time}}",
   "Last read: {{source}}": "Última leitura: {{source}}",
@@ -2124,5 +2124,17 @@
   "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.": "Lê a cota e avisa quando uma tarefa visível do Gemini Task solicita acesso a uma pasta. O Agent HUD, os agentes MCP conectados e os clientes web e móveis emparelhados podem trocar mensagens por este Mac com o Chat, o Task e a conversa do Antigravity aberta no Gemini.",
   "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.": "O macOS concede ao Agent HUD acesso de acessibilidade a vários apps. Este recurso lê Usage limits no Gemini, aciona Reload quando você atualiza e procura botões de aprovação de acesso a pastas. O Agent HUD pode alternar entre conversas do Gemini, enviar mensagens pelos agentes MCP conectados e clientes web e móveis emparelhados, além de salvar e sincronizar as conversas. O Agent HUD nunca aprova solicitações. Desativar o recurso interrompe as verificações. Você pode revogar o acesso nos Ajustes do Sistema.",
   "A task is waiting for permission. Review the request in Gemini Desktop.": "Uma tarefa aguarda permissão. Analise a solicitação no Gemini Desktop.",
-  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "Para ler o uso e detectar solicitações de aprovação do Task, autorize o Agent HUD em Ajustes do Sistema → Privacidade e Segurança → Acessibilidade e atualize."
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "Para ler o uso e detectar solicitações de aprovação do Task, autorize o Agent HUD em Ajustes do Sistema → Privacidade e Segurança → Acessibilidade e atualize.",
+  "No tokens recorded on this computer, only its quota readings": "Nenhum token registrado neste computador, apenas as leituras de cota",
+  "No usage was recorded on this computer in the last 30 days": "Nenhum uso foi registrado neste computador nos últimos 30 dias",
+  "This computer's usage cannot be told apart between this provider's accounts": "O uso deste computador não pode ser separado entre as contas deste provedor",
+  "Windows and the tray. The HUD and the panel set their own.": "Janelas e bandeja do sistema. O HUD e o painel são ajustados nas próprias páginas.",
+  "Click to see this agent alone; Ctrl-click to add it": "Clique para ver só este agente; Ctrl-clique para adicioná-lo",
+  "Close (Ctrl+[)": "Fechar (Ctrl+[)",
+  "{{os}} only": "Somente {{os}}",
+  "Not supported on this OS": "Não compatível com este sistema",
+  "{{agent}} integration is currently supported on {{os}} only.": "A integração com {{agent}} atualmente só é compatível com {{os}}.",
+  "{{agent}} integration is not supported on this operating system.": "A integração com {{agent}} não é compatível com este sistema operacional.",
+  "Filter settings…": "Filtrar ajustes…",
+  "No matching settings": "Nenhum ajuste correspondente"
 }
