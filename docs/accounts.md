@@ -431,6 +431,22 @@ A balance becomes one billing row per relay (`vendor` `relay`, `relay` the host,
 
 A relay's price list may name models its own way. A call's model is matched by its exact name, then without a date, then without a `vendor/` prefix and with dots read as dashes, as long as every such match has the same price.
 
+The balance card estimates spend from calls recorded on this computer. It uses
+the relay host in a call's route, a Codex provider ID on Codex calls, or
+`openrouter` for `openrouter.ai`. When several clients share a balance,
+each copy of that card shows the same combined usage. Choosing a HUD icon
+has no effect on which calls count. A call without a recorded route stays
+unassigned, even if the client now has a relay configured.
+
+If the same host has different keys or a route belongs to two hosts, the
+balance stays visible and its billing routes are empty. The card estimates
+cost over 24 hours, 7 days and 30 days only when all the linked calls in the
+period can be priced in the balance currency. The daily rate divides that
+cost by the number of days. A positive balance and rate give an estimated
+depletion date from the time the balance was read. A stale balance has no
+depletion date. Output speed uses timed calls or the gaps between calls on
+the same linked routes and can be shown even when prices are missing.
+
 A relay can also be added by hand on the Relays page, for any agent: its HTTPS address, its key, and a name if the owner wants one (else the relay's own name or host is shown). It belongs to no agent; who uses it is seen as above. It is kept with the other API credentials, and the chosen types, in the private `account-credentials/relays.json`, read without a separate switch, and the key is never shown back.
 
 ## Prices

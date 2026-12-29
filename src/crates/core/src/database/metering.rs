@@ -28,9 +28,8 @@ pub(crate) use costs::{
     write_currency, ListCost, Priced, CURRENCIES,
 };
 pub(crate) use queries::{
-    changed_since, first_bucket, insert_quota_sample, prune_quota_samples,
-    query_deepseek_billing_events, query_events_between, samples, statistics_models,
-    statistics_rows, Samples, StatsBucketRow,
+    changed_since, first_bucket, insert_quota_sample, prune_quota_samples, query_billing_events,
+    query_events_between, samples, statistics_models, statistics_rows, Samples, StatsBucketRow,
 };
 pub(crate) use replies::{reply_rate, reply_span};
 pub(crate) use spend::Recent;
