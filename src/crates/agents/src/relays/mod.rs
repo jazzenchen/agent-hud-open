@@ -50,6 +50,8 @@ struct Target {
     /// The key it is read with: the one added by hand, else the first
     /// client's.
     key: String,
+    /// Calls name the relay but never the key that paid for them.
+    multiple_keys: bool,
     /// The clients configured with it (`claude`, `codex`).
     clients: Vec<String>,
     /// The routes its calls are recorded under: its host, the Codex
@@ -73,6 +75,7 @@ impl Target {
             choice: Choice::of(kinds, &host, legacy),
             host,
             key,
+            multiple_keys: false,
             clients: Vec::new(),
             routes,
             manual: None,
@@ -144,7 +147,8 @@ pub static PROVIDER: Provider = Provider {
 
 pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     let mut reading = Reading::empty("relay");
-    for target in targets(host)? {
+    let targets = targets(host)?;
+    for target in &targets {
         let consented = target.manual.is_some() || host.consented(&consent_key(&target.host));
         let mut service = json!({"provider": target.host, "product": "relay", "clients": target.clients, "routes": target.routes, "consented": consented});
         if let Some(manual) = &target.manual {
@@ -161,7 +165,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             }
         }
         if consented && !host.cancelled() {
-            let read = balance(host, &target);
+            let read = balance(host, target);
             if let Some(prices) = read.prices {
                 service["kind"] = json!("newapi");
                 service["prices"] = prices;
@@ -178,14 +182,22 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
                     let amount = (found.amount * 100.0).round() / 100.0;
                     service["balance"] =
                         json!({"label": found.label, "amount": amount, "currency": found.currency});
-                    // One balance per relay; the core shows it under every
-                    // agent that uses it.
+                    // Keep the service's clients and routes for display. A
+                    // shared alias or distinct keys make spend ambiguous.
+                    let shared = targets.iter().any(|other| {
+                        other.host != target.host
+                            && other
+                                .routes
+                                .iter()
+                                .any(|route| target.routes.contains(route))
+                    });
+                    let linked = !target.multiple_keys && !shared;
                     reading.billing.push(json!({
                         "id": format!("relay:{}", target.host),
                         "vendor": "relay",
                         "relay": target.host,
                         "clients": target.clients,
-                        "consumerRoutes": target.routes,
+                        "consumerRoutes": if linked { target.routes.as_slice() } else { &[] },
                         "label": found.label,
                         "amount": amount,
                         "currency": found.currency,
@@ -218,7 +230,8 @@ fn targets(host: &dyn Host) -> Result<Vec<Target>, Unread> {
         let Some(relay) = base_url_host(&base) else {
             continue;
         };
-        if found.iter().any(|t| t.host == relay) {
+        if let Some(target) = found.iter_mut().find(|t| t.host == relay) {
+            target.multiple_keys |= target.key != key;
             continue;
         }
         let mut target = Target::new(relay, key, kinds, Some(source));
@@ -251,6 +264,7 @@ fn targets(host: &dyn Host) -> Result<Vec<Target>, Unread> {
             }
         };
         let target = &mut found[at];
+        target.multiple_keys |= target.key != key;
         if !target.clients.iter().any(|known| known == client) {
             target.clients.push(client.to_owned());
         }

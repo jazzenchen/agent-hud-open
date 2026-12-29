@@ -431,8 +431,13 @@ fn a_relay_both_clients_use_is_read_once() {
     assert_eq!(reading.services.len(), 1);
     assert_eq!(reading.services[0]["clients"], json!(["claude", "codex"]));
     assert_eq!(
-        reading.billing[0]["consumerRoutes"],
+        reading.services[0]["routes"],
         json!(["pool.example.net", "pool"])
+    );
+    assert_eq!(
+        reading.billing[0]["consumerRoutes"],
+        json!([]),
+        "two keys at one host: a route alone cannot say which balance paid"
     );
     let asked = host.asked.borrow();
     assert_eq!(
@@ -444,4 +449,52 @@ fn a_relay_both_clients_use_is_read_once() {
         [Some("Bearer sk-relay".to_string())],
         "once, with the first client's key"
     );
+}
+
+#[test]
+fn a_provider_alias_claimed_by_two_hosts_cannot_assign_spend_to_either() {
+    let host = claude_relay(FakeHost::new("/u"), "https://openrouter.ai/api")
+        .file(
+            "/u/.codex/config.toml",
+            "[model_providers.openrouter]\nbase_url = \"https://pool.example.net/v1\"\nexperimental_bearer_token = \"sk-codex\"\n",
+        )
+        .answer(
+            "https://openrouter.ai/api/v1/credits",
+            Ok(json!({"data": {"total_credits":10, "total_usage":2}})),
+        )
+        .answer(
+            "https://pool.example.net/v1/usage",
+            Ok(json!({"remaining": 5.0, "unit": "USD"})),
+        );
+    host.consent.store(true, Ordering::Release);
+    let reading = read(&host).unwrap();
+    assert_eq!(reading.billing.len(), 2);
+    for row in reading.billing {
+        assert_eq!(row["consumerRoutes"], json!([]));
+    }
+}
+
+#[test]
+fn only_a_single_key_links_a_relays_balance_to_the_recorded_routes() {
+    for (key, routes) in [
+        ("sk-relay", json!(["pool.example.net", "pool"])),
+        ("sk-other", json!([])),
+    ] {
+        let mut host = claude_relay(FakeHost::new("/u"), "https://pool.example.net/api")
+            .file(
+                "/u/.codex/config.toml",
+                "[model_providers.pool]\nbase_url = \"https://pool.example.net/v1\"\nexperimental_bearer_token = \"sk-relay\"\n",
+            )
+            .answer(
+                "https://pool.example.net/v1/usage",
+                Ok(json!({"remaining": 8.0, "unit": "USD"})),
+            );
+        host.saved = Ok(Some(json!({"sources": [{
+            "id": "manual", "baseUrl": "https://pool.example.net/v1", "key": key
+        }]})));
+        let reading = read(&host).unwrap();
+        assert_eq!(reading.billing[0]["amount"], 8.0);
+        assert_eq!(reading.billing[0]["consumerRoutes"], routes);
+        assert_eq!(reading.services[0]["clients"], json!(["claude", "codex"]));
+    }
 }
