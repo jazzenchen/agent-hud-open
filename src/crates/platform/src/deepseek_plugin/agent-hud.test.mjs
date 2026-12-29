@@ -658,6 +658,47 @@ test("Harness 0.4 keeps a workspace's folder in its default environment", async 
   assert.deepEqual(made, [{ workspaceId: "ws-2" }, { cwd: extraFolder }]);
 });
 
+test("a start follows a folder alias only to an unambiguous Harness workspace", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  const starts = path.join(channel, "starts", "4242");
+  fs.mkdirSync(starts, { recursive: true });
+  const made = [];
+  h.ctx.controller = {
+    create: async (input) => (made.push(input), { sessionId: `session-${made.length}` }),
+    prompt: async () => ({ accepted: true }),
+  };
+  const ask = async (id, cwd) => {
+    fs.writeFileSync(path.join(starts, id + ".json"), JSON.stringify({ id, cwd, text: "go" }));
+    plugin.tick();
+    plugin.tick();
+    await until(() => json("starts", "4242", id + ".json").startedAt);
+  };
+  const main = path.join(channel, "project");
+  const link = path.join(channel, "shortcut");
+  const workspace = { id: "one", path: main };
+  const second = { id: "two", path: main };
+  // Before 0.4 each physical directory had at most one workspace.
+  const registry = {
+    list: () => [workspace],
+    resolveByPath: async (cwd) => cwd === link ? workspace : undefined,
+  };
+  h.ctx.workspaces = registry;
+  await ask("legacy", link);
+  registry.findByMainDirectory = async (cwd) => cwd === link ? [workspace] : [];
+  await ask("current", link);
+  // Never fall back to the single-result lookup for a shared main directory.
+  registry.findByMainDirectory = async () => [workspace, second];
+  await ask("shared", link);
+  registry.list = () => [workspace, second];
+  await ask("same", main);
+  registry.findByMainDirectory = async () => { throw new Error("directory unavailable"); };
+  await ask("gone", link);
+  assert.deepEqual(made, [
+    { workspaceId: "one" }, { workspaceId: "one" },
+    { cwd: link }, { cwd: main }, { cwd: link },
+  ]);
+});
+
 test("a start waits for the controller, and refusals and expiry are written", async (t) => {
   const { h, plugin, channel, json } = setup(t);
   const dir = path.join(channel, "starts", "4242");
