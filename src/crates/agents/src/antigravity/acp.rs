@@ -3,7 +3,7 @@
 //! client to run the unmodified one, for an agent too
 //! (<https://antigravity.google/terms>).
 //!
-//! What is said here of the server was measured on 1.5.22 and 1.5.24 (Linux
+//! Measured on 1.5.22 and 1.5.24, with a subset repeated on 1.6.5 (Linux
 //! arm64, a made-up key and endpoint, no sign-in) with
 //! `src/tooling/antigravity-takeover`, whose `acp-*` cases show each point.
 //! Nothing here was run with a real sign-in, nor on macOS or Windows.
@@ -18,13 +18,15 @@ use std::time::Duration;
 /// one choice of where the server keeps its conversations, and it is made
 /// here alone (`ACP.arguments`).
 ///
-/// - In the command line's folder, the server leaves other conversations
-///   alone while it starts and answers `initialize`, and then, at its first
-///   `session/new` or `session/resume`, resumes every conversation of that
+/// - In the CLI folder, 1.5.22 and 1.5.24 leave other conversations alone
+///   while starting and answering `initialize`. The first
+///   `session/new` or `session/resume` resumes every conversation of that
 ///   folder that is marked as in a turn: it writes its restart notice into
 ///   each and calls the model for it, whether the `agy` that runs it is
 ///   alive or not (`acp-shared`). 1.5.24 stopped this for `agy` and
-///   `agy -p`, and says it kept it for its servers.
+///   `agy -p`. In 1.6.5, `session/new` left the terminal alone too. Asking
+///   explicitly for a busy terminal session still produced a model call
+///   and a restart notice (`acp-busy`).
 /// - It resumes only within its application data folder: with this one,
 ///   nothing of the command line's folder changed (`acp-beside`). It does
 ///   read what its other programs keep in the same Gemini folder: at its
@@ -78,16 +80,18 @@ pub const OLDEST: &str = "1.5.22";
 /// end Agent HUD cannot see, and that still ends with the server.
 pub const STAYS: Duration = Duration::from_secs(30 * 60);
 
-/// Two servers on the folder take each other's turns: the second resumes,
-/// at its first `session/new` or `session/resume`, a turn the first runs,
+/// On 1.5.22 and 1.5.24 two servers on the folder take each other's turns.
+/// At its first `session/new` or `session/resume`, the second server
+/// resumes a turn the first runs,
 /// and calls the model for it (`acp-own`). So one copy of Agent HUD runs
 /// the server at a time, by a lock in the folder itself, which every copy
 /// of Agent HUD on this computer finds. The server's data is in the home's
 /// `.gemini`, whatever the environment says (`acp-environment`).
 ///
-/// It does not help after Agent HUD was killed in a turn: the next server
-/// resumes that turn the same way, and calls the model once for it, as
-/// nothing of the server's turns that off.
+/// After a killed helper the lock is released. The next 1.5.22 server
+/// called the model for the interrupted turn unless the helper halted it
+/// first (`acp-left`). In 1.6.5 neither test triggered an extra call.
+/// The lock and halt still protect the earlier servers we support.
 fn lock(home: &Path) -> PathBuf {
     home.join(".gemini").join(OWN_FOLDER).join("agent-hud.lock")
 }

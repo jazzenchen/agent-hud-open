@@ -39,9 +39,9 @@ pub(super) const REPORTED: Reported = Reported {
     stale_notice,
 };
 
-/// Agent HUD never starts `agy` beside a report, however old it is: starting
-/// it resumes conversations another `agy` is running. So an old report stays
-/// until the CLI's status line sends a new one, and says so.
+/// An old report alone never starts `agy`. Older CLIs can resume another
+/// terminal's turn at startup. A fresh status line or a matching reading
+/// from an enabled language server can replace the stale quota.
 fn stale_notice() -> String {
     tr!("Out of date: Antigravity's quota updates only while you use its CLI (agy) in a terminal.")
 }
