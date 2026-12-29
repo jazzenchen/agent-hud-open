@@ -217,6 +217,9 @@ fn brand_supported_on(brand: &'static Brand, os: Os) -> bool {
         return false;
     }
     brand.quota.iter().any(|id| {
+        if let Some(page) = agent_hud_agents::account_provider(id).and_then(|p| p.usage_page) {
+            return page.os == os;
+        }
         agent_hud_agents::by_id(id)
             .and_then(|agent| agent.channel)
             .is_none_or(|channel| channel.support.on(os).value().is_some())

@@ -465,6 +465,11 @@ fn rows_report_os_support_for_single_os_and_cross_platform_brands() {
         let gemini = find(&rows, "gemini");
         assert_eq!(gemini.supported_on_os, expected_supported);
         assert_eq!(gemini.only_os, expected_only);
+        for id in ["muse", "gemini-web"] {
+            let reader = find(&rows, id);
+            assert_eq!(reader.supported_on_os, os == Os::Windows, "{id} on {os:?}");
+            assert_eq!(reader.only_os, (os != Os::Windows).then_some("Windows"));
+        }
         for cross in [
             "claude",
             "codex",
