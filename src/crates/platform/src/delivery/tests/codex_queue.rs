@@ -78,7 +78,7 @@ const QUEUED: &str = r#"{"result": {"queuedSubmission": {"id": "q1"}}}"#;
 fn another_messages_receipt_never_confirms_or_requeues_this_message() {
     let temp = tempfile::tempdir().unwrap();
     let bin = temp.path().join("bin");
-    fs::create_dir_all(&bin).unwrap();
+    crate::os::private_directory(&bin).unwrap();
     let log = bin.join("calls.log");
     let other = stand_in(
         &bin,
