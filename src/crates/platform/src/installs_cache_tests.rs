@@ -1,5 +1,9 @@
 use super::*;
 
+fn inventory_programs(home: &Path, env: &Environment, name: &str) -> Programs {
+    Inventory::new(home, env).programs(name)
+}
+
 /// Put a fixture outside the coarse timestamp window without sleeping.
 fn settle(dir: &Path) {
     use std::{os::windows::fs::OpenOptionsExt, time::SystemTime};
@@ -20,6 +24,26 @@ fn cache_test_guard() -> std::sync::MutexGuard<'static, ()> {
     LOCK.get_or_init(|| std::sync::Mutex::new(()))
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+#[test]
+fn a_passive_inventory_checks_a_shared_path_once_per_pass() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let dir = on_path(&temp);
+    settle(&dir);
+    // Discovery scans many different CLIs that search this same directory.
+    let inventory = || {
+        let _ = record(&home, &env, false);
+    };
+    inventory();
+    for _ in 0..2 {
+        assert_eq!(program_cache::count_directory_checks(&dir, inventory), 1);
+    }
+    let installed = program(&dir, "opencode");
+    assert!(record(&home, &env, false)
+        .iter()
+        .any(|item| item.path.as_deref() == Some(installed.as_path())));
 }
 
 struct ResetManualPaths;
@@ -334,12 +358,17 @@ fn an_in_flight_program_lookup_cannot_overwrite_a_refreshed_result() {
                     scanned.send(()).unwrap();
                     after_refresh.recv().unwrap();
                 });
-                program_cache::get_or_lookup(home, env, name, || found(old))
+                program_cache::get_or_lookup(&mut Default::default(), home, env, name, || {
+                    found(old)
+                })
             }
         });
         after_scan.recv().unwrap();
         refresh();
-        let current = program_cache::get_or_lookup(&home, &env, name, || found(&new));
+        let current =
+            program_cache::get_or_lookup(&mut Default::default(), &home, &env, name, || {
+                found(&new)
+            });
         resume.send(()).unwrap();
 
         assert_eq!(
@@ -347,9 +376,10 @@ fn an_in_flight_program_lookup_cannot_overwrite_a_refreshed_result() {
             std::slice::from_ref(&old)
         );
         assert_eq!(current.paths(), std::slice::from_ref(&new));
-        let reused = program_cache::get_or_lookup(&home, &env, name, || {
-            panic!("the pre-refresh lookup displaced the cached result")
-        });
+        let reused =
+            program_cache::get_or_lookup(&mut Default::default(), &home, &env, name, || {
+                panic!("the pre-refresh lookup displaced the cached result")
+            });
         assert_eq!(reused.paths(), [new]);
     });
 }

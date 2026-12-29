@@ -35,6 +35,7 @@ static CACHE: OnceLock<Mutex<ProgramCache>> = OnceLock::new();
 #[cfg(test)]
 thread_local! {
     static LOOKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static WATCH: std::cell::RefCell<Option<(PathBuf, usize)>> = const { std::cell::RefCell::new(None) };
     static BEFORE_PUBLISH: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
         const { std::cell::RefCell::new(None) };
 }
@@ -60,7 +61,16 @@ pub(crate) fn lookup_count() -> u64 {
     LOOKUPS.get()
 }
 
+/// Scoped to one passive inventory. Different program names share their
+/// search directories. Never carry a directory sample into the next pass.
+#[derive(Default)]
+pub(crate) struct Checks {
+    generation: u64,
+    dirs: HashMap<PathBuf, Option<SystemTime>>,
+}
+
 pub(crate) fn get_or_lookup(
+    checks: &mut Checks,
     home: &Path,
     env: &Environment,
     name: &str,
@@ -80,7 +90,11 @@ pub(crate) fn get_or_lookup(
         let cache = cache().lock().unwrap_or_else(PoisonError::into_inner);
         (cache.generation, cache.entries.get(&key).cloned())
     };
-    if let Some(entry) = cached.filter(|entry| entry_valid(entry)) {
+    if checks.generation != generation {
+        checks.generation = generation;
+        checks.dirs.clear();
+    }
+    if let Some(entry) = cached.filter(|entry| entry_valid(entry, checks)) {
         return entry.value.clone();
     }
     #[cfg(test)]
@@ -144,7 +158,22 @@ fn file_stamp(path: &Path) -> Option<FileStamp> {
     Some((file.len(), file.modified().ok()?, file.created().ok()))
 }
 
+#[cfg(test)]
+pub(crate) fn count_directory_checks(path: &Path, read: impl FnOnce()) -> usize {
+    WATCH.replace(Some((path.to_owned(), 0)));
+    read();
+    WATCH.take().unwrap().1
+}
+
 fn dir_mtime(path: &Path) -> Option<SystemTime> {
+    #[cfg(test)]
+    WATCH.with_borrow_mut(|watch| {
+        if let Some((watched, count)) = watch {
+            if watched == path {
+                *count += 1;
+            }
+        }
+    });
     std::fs::metadata(path)
         .and_then(|meta| meta.modified())
         .ok()
@@ -192,14 +221,21 @@ fn watch_dirs_for(looked: &[PathBuf]) -> Vec<PathBuf> {
         .collect()
 }
 
-fn entry_valid(entry: &CachedPrograms) -> bool {
+fn entry_valid(entry: &CachedPrograms, checks: &mut Checks) -> bool {
     entry.checked_at.elapsed() < PROGRAMS_CACHE_TTL
         && entry
             .watch_files
             .iter()
             .all(|(path, prev)| file_stamp(path) == Some(*prev))
-        && entry
-            .watch_dirs
-            .iter()
-            .all(|(dir, prev)| dir_mtime(dir) == *prev)
+        && entry.watch_dirs.iter().all(|(dir, prev)| {
+            let stamp = match checks.dirs.get(dir) {
+                Some(stamp) => *stamp,
+                None => {
+                    let stamp = dir_mtime(dir);
+                    checks.dirs.insert(dir.clone(), stamp);
+                    stamp
+                }
+            };
+            stamp == *prev
+        })
 }
