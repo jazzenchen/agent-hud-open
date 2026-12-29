@@ -408,4 +408,15 @@ fn official_codex_subscription_route_counts_toward_plan_value_and_catalog_pricin
     assert!(!core.logs[&routed].list_cost_priced());
     core.request("refresh", json!({})).unwrap();
     assert_eq!(core.logs[&routed].costs.unwrap().unpriced_tokens, 0);
+
+    // The provider changed while the app was closed. No new call or
+    // successful quota reading will tell the new process to reprice it.
+    drop(core);
+    crate::pricing::set_subscription_routes(Default::default());
+    let mut reopened = fixture(temp.path());
+    reopened.request("refresh", json!({})).unwrap();
+    assert!(
+        reopened.logs[&routed].costs.unwrap().unpriced_tokens > 0,
+        "a previous run's subscription price is not authoritative"
+    );
 }

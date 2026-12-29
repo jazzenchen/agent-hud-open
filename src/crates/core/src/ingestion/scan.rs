@@ -352,7 +352,6 @@ impl AgentHudCore {
                     .is_none_or(|existing| log.usage.total() >= existing.usage.total());
             let mut head = LogHead::from_log(&log);
             let mut payload_bytes = 0;
-            let mut costs = (None, None);
             let now_ms = self.next_timestamp_ms();
             let committed = if let Some(database) = &mut self.database {
                 let result = (|| -> Result<bool, String> {
@@ -399,12 +398,9 @@ impl AgentHudCore {
                     let marked = metering::write_marks(&transaction, &path_str, &log.meter_marks)
                         .map_err(|e| e.to_string())?;
                     // The session's costs follow its calls as they are now.
-                    let mut priced = head.clone();
-                    priced
-                        .price(&transaction, &path_str)
+                    head.price(&transaction, &path_str)
                         .map_err(|e| e.to_string())?;
-                    costs = (priced.costs, priced.account_cost);
-                    let encoded_head = serde_json::to_string(&priced)
+                    let encoded_head = serde_json::to_string(&head)
                         .map_err(|_| "Checkpoint head encoding failed".to_owned())?;
                     checkpoints::upsert_log(
                         &transaction,
@@ -482,10 +478,6 @@ impl AgentHudCore {
             {
                 // Another copy now speaks for the session.
                 self.usage_projection = None;
-            }
-            if self.database.is_some() {
-                head.account_cost = costs.1;
-                head.set_list_cost(costs.0);
             }
             let held = path.to_string_lossy().into_owned();
             if self.indexing_run.is_some() && !reminder_only {
