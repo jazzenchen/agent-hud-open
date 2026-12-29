@@ -288,6 +288,7 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
         pending.sort(
           (a, b) =>
             Number(a.prompt.at) - Number(b.prompt.at) ||
+            Number(a.prompt.subMsNanos ?? 0) - Number(b.prompt.subMsNanos ?? 0) ||
             String(a.prompt.id).localeCompare(String(b.prompt.id)),
         );
         for (const { file, prompt } of pending)

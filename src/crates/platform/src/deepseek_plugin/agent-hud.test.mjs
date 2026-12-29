@@ -219,6 +219,26 @@ test("words left for a session are queued through the session controller", async
   assert.equal(sent.length, 2, "a taken prompt is never submitted again");
 });
 
+test("Harness gets messages within a millisecond in order, including older files", async (t) => {
+  const { h, plugin, channel } = setup(t);
+  h.agents.set(session, { id: session });
+  const sent = [];
+  h.ctx.controller = {
+    prompt: async ({ requestId }) => {
+      sent.push(requestId);
+      return { accepted: true };
+    },
+  };
+  const dir = path.join(channel, "prompts", session);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [id, at, subMsNanos] of [["old", 1], ["z", 2, 100_000], ["a", 2, 200_000]]) {
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, text: id, at, subMsNanos }));
+  }
+  plugin.tick();
+  await until(() => sent.length === 3);
+  assert.deepEqual(sent, ["old", "z", "a"]);
+});
+
 test("words behind a turn wait in Harness's queue, start when a turn takes them, and can be withdrawn there", async (t) => {
   const { h, plugin, channel, json } = setup(t);
   const inbox = { nextTurn: [], nextStep: [] };
