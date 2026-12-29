@@ -66,7 +66,7 @@ fn look_for(
         .flatten()
         .any(|path| path.exists())
     {
-        mark(found, "configured", "configuration-file");
+        mark(found, "configured", ProviderDiscovery::CLIENT_SETTINGS);
     }
     // One budget for a client's session folders; a location with
     // profile folders gives each its own, as each is an installation.

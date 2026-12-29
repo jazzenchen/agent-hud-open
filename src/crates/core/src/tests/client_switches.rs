@@ -24,6 +24,37 @@ fn session_ids(snapshot: &Value) -> Vec<String> {
 }
 
 #[test]
+fn a_key_used_by_another_agent_finds_the_provider_but_not_its_session_client() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut backend = fixture(temp.path());
+    for (evidence, present) in [
+        (vec!["codex-provider-route"], false),
+        (vec!["claude-provider-route", "pi-provider-route"], false),
+        (vec!["configuration-file", "codex-provider-route"], true),
+    ] {
+        backend.set_provider_discovery(vec![ProviderDiscovery {
+            id: "deepseek".into(),
+            configured: true,
+            evidence: evidence.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
+        }]);
+        let snapshot = backend.request("snapshot", json!({})).unwrap();
+        let api = snapshot["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == "deepseek")
+            .unwrap();
+        assert_eq!(api["detected"], true);
+        assert_eq!(
+            client(&snapshot, "deepseek")["detected"],
+            present,
+            "{evidence:?}"
+        );
+    }
+}
+
+#[test]
 fn a_desktop_app_is_switched_apart_from_its_command_line() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join(".claude/projects/test");

@@ -1049,7 +1049,12 @@ fn a_deepseek_harness_reply_reads_from_its_compressed_log() {
     let mut core = fixture(temp.path());
     core.provider_roots
         .push((temp.path().join(".dsh/sessions"), "deepseek"));
-    core.request("snapshot", json!({})).unwrap();
+    let snapshot = core.request("snapshot", json!({})).unwrap();
+    assert!(snapshot["clients"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|client| client["id"] == "deepseek" && client["detected"] == true));
     let id = "deepseek:session-f8d6";
 
     // The end Agent HUD's messaging reads, and the pages from the start.
