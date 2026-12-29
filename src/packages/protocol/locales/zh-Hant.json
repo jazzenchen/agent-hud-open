@@ -1113,6 +1113,7 @@
   "The 30-day API value divided by the monthly list price": "近 30 天 API 價值除以每月定價",
   "The Antigravity CLI can't be connected.": "無法連線 Antigravity CLI。",
   "The Antigravity CLI's quota could not be read": "讀取不到 Antigravity CLI 的額度",
+  "Sign in to agy in a terminal, then refresh your quota.": "請在終端機中執行 agy 並登入，然後重新整理額度。",
   "The Antigravity CLI status line or Agent HUD installation record was modified externally; restore its previous configuration first.": "Antigravity CLI 的狀態列或 Agent HUD 安裝記錄已被其他程式修改，請先恢復原有設定。",
   "The Claude Code engine returned unrecognised usage data": "Claude Code 引擎傳回了無法辨識的額度資料",
   "The Claude account changed during the quota query; retrying shortly": "讀取額度時 Claude 登入帳號發生了變化，稍後自動重試",

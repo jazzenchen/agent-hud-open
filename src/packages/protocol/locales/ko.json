@@ -1113,6 +1113,7 @@
   "The 30-day API value divided by the monthly list price": "30일간의 API 가치를 월 정가로 나눈 값",
   "The Antigravity CLI can't be connected.": "Antigravity CLI에 연결할 수 없습니다.",
   "The Antigravity CLI's quota could not be read": "Antigravity CLI의 사용량 한도를 읽을 수 없습니다",
+  "Sign in to agy in a terminal, then refresh your quota.": "터미널에서 agy에 로그인한 다음 사용 한도를 새로 고치세요.",
   "The Antigravity CLI status line or Agent HUD installation record was modified externally; restore its previous configuration first.": "Antigravity CLI 상태 표시줄이나 Agent HUD 설치 기록이 외부에서 수정되었습니다. 먼저 이전 구성을 복원하세요.",
   "The Claude Code engine returned unrecognised usage data": "Claude Code 엔진이 인식할 수 없는 사용량 데이터를 반환했습니다",
   "The Claude account changed during the quota query; retrying shortly": "사용량 한도를 조회하는 동안 Claude 계정이 바뀌었습니다. 곧 다시 시도합니다",

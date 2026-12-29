@@ -1123,6 +1123,7 @@
   "The 30-day API value divided by the monthly list price": "Der API-Wert von 30 Tagen geteilt durch den monatlichen Listenpreis",
   "The Antigravity CLI can't be connected.": "Die Antigravity CLI kann nicht verbunden werden.",
   "The Antigravity CLI's quota could not be read": "Das Kontingent der Antigravity CLI konnte nicht gelesen werden",
+  "Sign in to agy in a terminal, then refresh your quota.": "Melde dich im Terminal bei agy an und aktualisiere dann dein Kontingent.",
   "The Antigravity CLI status line or Agent HUD installation record was modified externally; restore its previous configuration first.": "Die Statuszeile der Antigravity CLI oder der Installationseintrag von Agent HUD wurde extern geändert; stellen Sie zuerst die vorherige Konfiguration wieder her.",
   "The Claude Code engine returned unrecognised usage data": "Die Claude Code-Engine hat unbekannte Nutzungsdaten zurückgegeben",
   "The Claude account changed during the quota query; retrying shortly": "Der Claude-Account hat sich während der Kontingentabfrage geändert; gleich erneuter Versuch",

@@ -18,6 +18,16 @@ fn failure() -> String {
     tr!("The Antigravity CLI's quota could not be read")
 }
 
+/// `agy usage --json` reports a missing sign-in on stderr with no JSON.
+/// Never copy the diagnostic itself into the quota cache or the UI.
+fn no_output(stderr: Option<&str>) -> String {
+    if stderr.is_some_and(|text| text.contains("Please sign in to view account usage.")) {
+        tr!("Sign in to agy in a terminal, then refresh your quota.")
+    } else {
+        failure()
+    }
+}
+
 /// The installed CLI, never the desktop IDE's launcher of the same name,
 /// which would open the IDE rather than answer
 /// ([`super::process::is_command_line`]): the first copy that is the CLI,
@@ -53,12 +63,11 @@ fn run(host: &dyn Host, executable: &Path, args: &[&str]) -> Result<Reading, Str
         folder: "antigravity",
         env: &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true".into())],
     })?;
-    let body = process
-        .joined(Instant::now() + Duration::from_secs(60))
-        .ok_or_else(failure)?;
+    let body = process.joined(Instant::now() + Duration::from_secs(60));
     if !process.ended() {
         return Err(failure());
     }
+    let body = body.ok_or_else(|| no_output(process.stderr_preview(400).as_deref()))?;
     parse(
         &host
             .home()
@@ -240,6 +249,20 @@ mod tests {
             parse("/u", &json!({"status": "ERROR"})).err(),
             Some(failure())
         );
+    }
+
+    #[test]
+    fn a_missing_sign_in_reports_the_next_step_without_forwarding_stderr() {
+        let stderr = "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\r\nhttps://example.invalid/private";
+        assert_eq!(
+            no_output(Some(stderr)),
+            "Sign in to agy in a terminal, then refresh your quota."
+        );
+        assert_eq!(
+            no_output(Some("Request failed. https://example.invalid/private")),
+            failure()
+        );
+        assert_eq!(no_output(None), failure());
     }
 
     #[test]
