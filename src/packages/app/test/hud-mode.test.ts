@@ -19,9 +19,12 @@ test("a free drop alone is not an override of the shared style", () => {
     screens: { side: position },
   };
   assert.deepEqual(
-    getScreenHUDConfig(store, plain).floatingPosition,
+    getScreenHUDConfig(store, { ...plain, floatingDrag: true })
+      .floatingPosition,
     position.floatingPosition,
   );
+  assert.equal(getScreenHUDConfig(store, plain).floatingPosition, null);
+  assert.deepEqual(store.screens.side, position);
   assert.equal(hasHUDStyleOverrides(position, false), false);
   assert.equal(
     hasHUDStyleOverrides({ ...position, autoHide: true }, false),

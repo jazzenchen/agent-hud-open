@@ -105,6 +105,7 @@ pub(super) fn display_catalog(app: &tauri::AppHandle) -> Result<Vec<Display>, St
                     height: work.size.height,
                 },
                 scale_factor: monitor.scale_factor(),
+                floating_drag: host::floating_drag(),
                 notch,
                 notch_coordinate_space: "global-logical-top-left",
             };

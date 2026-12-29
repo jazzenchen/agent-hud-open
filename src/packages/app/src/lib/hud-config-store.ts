@@ -17,6 +17,7 @@ export interface HUDScreenContext {
   id: string;
   monitorIndex: number;
   notch: NativeHUDMonitor["notch"];
+  floatingDrag?: boolean;
 }
 
 export function hudScreenContext(monitor: NativeHUDMonitor): HUDScreenContext {
@@ -24,6 +25,7 @@ export function hudScreenContext(monitor: NativeHUDMonitor): HUDScreenContext {
     id: monitor.screenId,
     monitorIndex: monitor.index,
     notch: monitor.notch,
+    floatingDrag: monitor.floatingDrag,
   };
 }
 type HardwareField = "monitorIndex" | "hasNotch" | "notchWidth" | "notchHeight";
@@ -317,6 +319,11 @@ export function getScreenHUDConfig(
     ...defaults,
     ...own,
     ...global,
+    // A display can reopen under a different compositor. Keep the free
+    // position saved for a host that supports it, with its edge as fallback.
+    floatingPosition: screen.floatingDrag
+      ? (own.floatingPosition ?? null)
+      : null,
     // A saved Notch (including a tab dragged out of it) needs a real notch.
     // Keep the dock's edge, offset and appearance on every other screen.
     ...(!screen.notch && { mode: "simple" as const, notchOut: false }),
