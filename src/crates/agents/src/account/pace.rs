@@ -34,7 +34,7 @@ pub const WAY_CLOCKS: &[(&str, &str, &str)] = &[
 ];
 /// Asking with the Claude desktop app's sign-in (`claude::desktop_pace`).
 pub const CLAUDE_DESKTOP: &str = "claude.desktop";
-/// Running `agy -p /usage` (`antigravity::usage`).
+/// The Antigravity CLI quota command (`antigravity::usage`).
 pub const ANTIGRAVITY_USAGE: &str = "antigravity.usage";
 
 /// A step of the slider, left to right.

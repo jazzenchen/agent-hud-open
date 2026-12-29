@@ -35,7 +35,7 @@ pub(super) static LANGUAGE_SERVER: Way = Way {
     // What the apps already have; Agent HUD cannot tell whose it asks.
     engines: &[Engine::Desktop, Engine::Ide],
 };
-/// `agy /usage`, run only when the person refreshes (`usage`).
+/// The CLI quota command, manual by default (`usage`).
 pub(super) static USAGE: Way = Way {
     id: "usage",
     kind: Kind::ClientAsks,
