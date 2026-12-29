@@ -69,13 +69,14 @@ fn lifecycle_start_and_uncertain_send_follow_only_their_own_turn() {
     let resumed = Lifecycle::install(&clients, &a.receipts());
     assert!(!resumed.interested("claude", &session));
     let mut facts = turn(&req.text, "ours", "failed");
+    let started = millis(SystemTime::now()) as i64;
     // Codex can put task_started and user_message in different reads.
     if let Fact::TurnStarted { at_ms, .. } = &mut facts[0] {
         *at_ms = None;
     }
     resumed.observe("codex", SESSION, &facts[..1], &|turn| {
         assert_eq!(turn, "ours");
-        Some(millis(SystemTime::now()) as i64)
+        Some(started)
     });
     resumed.maintain(&clients, &starts, |_, _| None);
     assert_eq!(
@@ -91,6 +92,14 @@ fn lifecycle_start_and_uncertain_send_follow_only_their_own_turn() {
     }
     eprintln!("10,000 idle lifecycle checks: {:?}", began.elapsed());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let progress = clients
+        .send_progress(Provider::Codex, SESSION, REQUEST)
+        .unwrap();
+    assert_eq!(progress["startedAtMs"], started);
+    assert!(
+        progress["queuedAtMs"].is_null(),
+        "an uncertain send is not a queue receipt"
+    );
     let bytes =
         fs::read_to_string(clients.attempt_path(Provider::Codex, SESSION, REQUEST)).unwrap();
     assert!(!bytes.contains(&req.text));
@@ -107,6 +116,42 @@ fn lifecycle_start_and_uncertain_send_follow_only_their_own_turn() {
         serde_json::from_str::<Value>(&bytes).unwrap()["trace"]["outcome"],
         "interrupted"
     );
+}
+
+#[test]
+fn only_the_matching_live_turn_can_supply_the_start_clock() {
+    let f = Fixture::new();
+    let a = StartFixture::new();
+    let starts = a.starts();
+    let clients = LocalClients::with_transport(
+        f.paths(),
+        vec![target(Provider::Codex)],
+        Arc::new(FakeCodex {
+            calls: Arc::new(AtomicUsize::new(0)),
+            uncertain: false,
+        }),
+        Duration::from_secs(2),
+    )
+    .unwrap();
+    let sent = clients.send(request(Provider::Codex)).unwrap();
+    let tracker = Lifecycle::install(&clients, &a.receipts());
+    let progress = || {
+        clients
+            .send_progress(Provider::Codex, SESSION, REQUEST)
+            .unwrap()
+    };
+    let look = |turn: &str, started: &str| {
+        let row = json!({"liveFacts":{"turnId":turn,"turnStartedAt":started}});
+        tracker.maintain(&clients, &starts, |_, _| Some(&row));
+    };
+    let now = chrono::Utc::now();
+    let id = sent.turn_id.as_deref().unwrap();
+    look("another", &now.to_rfc3339());
+    look(id, "unknown");
+    assert!(progress()["startedAtMs"].is_null());
+    look(id, &now.to_rfc3339());
+    assert_eq!(progress()["startedAtMs"], now.timestamp_millis());
+    assert!(progress()["queuedAtMs"].is_null());
 }
 
 #[test]
@@ -225,6 +270,11 @@ fn release(executable: Option<PathBuf>) {
     drop(db);
     let tracker = Lifecycle::install(&clients, &a.receipts());
     let idle = json!({"state":"idle","liveFacts":{"outcome":"completed"}});
+    let queued = clients
+        .send_progress(Provider::Codex, SESSION, REQUEST)
+        .unwrap();
+    assert!(queued["queuedAtMs"].is_number());
+    assert!(queued["startedAtMs"].is_null());
     let look = |t: &Lifecycle| t.maintain(&clients, &starts, |_, _| Some(&idle));
     look(&tracker);
     lock.unlock().unwrap();
@@ -260,5 +310,10 @@ fn release(executable: Option<PathBuf>) {
         .unwrap();
     assert_eq!(progress["state"], "completed");
     assert_eq!(progress["turnId"], "ours");
+    assert_eq!(progress["queuedAtMs"], queued["queuedAtMs"]);
+    assert_eq!(
+        progress["startedAtMs"].as_i64().unwrap() + 1,
+        progress["endedAtMs"].as_i64().unwrap()
+    );
     assert_eq!(a.fake.opened().len(), 1);
 }

@@ -16,9 +16,20 @@ fn progress(path: PathBuf, start: bool) -> Option<Value> {
     } else {
         receipt["state"].as_str()?
     };
-    Some(
-        serde_json::json!({"state":state,"turnId":turn,"endedAtMs":trace["endedAtMs"],"wakeRequested":trace["wakeRequested"]==true}),
-    )
+    // A queue receipt keeps its original timestamp even after a turn takes it.
+    // A start receipt has no such clock. Never substitute the submission time.
+    let queued = (receipt["channel"] == "queue"
+        && matches!(receipt["state"].as_str(), Some("queued" | "started")))
+    .then(|| receipt["atMs"].as_u64())
+    .flatten();
+    Some(serde_json::json!({
+        "state":state,
+        "turnId":turn,
+        "queuedAtMs":queued,
+        "startedAtMs":trace["startedAtMs"],
+        "endedAtMs":trace["endedAtMs"],
+        "wakeRequested":trace["wakeRequested"]==true
+    }))
 }
 
 impl LocalClients {

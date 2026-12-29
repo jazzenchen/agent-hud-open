@@ -30,6 +30,8 @@ pub(super) struct Trace {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     turn: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    started_at_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     outcome: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ended_at_ms: Option<i64>,
@@ -43,6 +45,7 @@ impl Trace {
             message_id: id.map(str::to_owned),
             submitted,
             turn: None,
+            started_at_ms: None,
             outcome: None,
             ended_at_ms: None,
             wake_requested: false,
@@ -73,6 +76,7 @@ struct Seen {
     session: String,
     turn: String,
     at: Option<i64>,
+    started_at_ms: Option<i64>,
     prompt: Option<String>,
     end: Option<String>,
 }
@@ -192,6 +196,12 @@ impl TurnObserver for Lifecycle {
                 session: session.into(),
                 turn: turn.clone(),
                 at,
+                // A user item can arrive mid-turn. Only use the turn's own clock.
+                started_at_ms: match fact {
+                    Fact::TurnStarted { .. } => at,
+                    Fact::Item(_) => started(turn),
+                    _ => None,
+                },
                 prompt: prompt.map(|text| {
                     journal::digest(crate::claude_plugin::unwrap_prompt(text).trim().as_bytes())
                 }),
@@ -332,6 +342,12 @@ impl Lifecycle {
                     w.trace.turn = Some(f.turn.clone());
                     update = true;
                 }
+                if w.trace.started_at_ms.is_none() && w.trace.turn.as_ref() == Some(&f.turn) {
+                    if let Some(at) = f.started_at_ms {
+                        w.trace.started_at_ms = Some(at);
+                        update = true;
+                    }
+                }
             }
             if let Some((at, outcome, _)) = w.acp_since.and_then(|since| {
                 clients
@@ -352,6 +368,15 @@ impl Lifecycle {
                     {
                         w.trace.turn = Some(turn.into());
                         update = true;
+                    }
+                    if w.trace.turn.as_deref() == Some(turn) && w.trace.started_at_ms.is_none() {
+                        if let Some(at) = l["turnStartedAt"]
+                            .as_str()
+                            .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+                        {
+                            w.trace.started_at_ms = Some(at.timestamp_millis());
+                            update = true;
+                        }
                     }
                     if w.trace.turn.as_deref() == Some(turn)
                         && w.trace.outcome.is_none()
