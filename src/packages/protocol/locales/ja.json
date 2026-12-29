@@ -774,6 +774,8 @@
   "Not available in the demo.": "デモでは利用できません。",
   "Not every running Antigravity service could be verified": "実行中の Antigravity サービスの一部を確認できませんでした",
   "Client not detected": "クライアント未検出",
+  "Quota only": "利用枠のみ",
+  "A quota or balance can come from another app’s API key. No local client was detected. Check the app or command line below and open a session there.": "利用枠や残高は別のアプリの API キーから取得される場合があります。このコンピューターでクライアントが検出されませんでした。下のアプリまたはコマンドラインを確認し、そこでセッションを開いてください。",
   "Not installed": "未インストール",
   "Not running": "実行されていません",
   "Not running.": "実行されていません。",

@@ -774,6 +774,8 @@
   "Not available in the demo.": "示範模式下不可用。",
   "Not every running Antigravity service could be verified": "部分正在執行的 Antigravity 服務無法核實",
   "Client not detected": "未偵測到用戶端",
+  "Quota only": "僅額度或餘額",
+  "A quota or balance can come from another app’s API key. No local client was detected. Check the app or command line below and open a session there.": "額度或餘額可能來自其他應用程式的 API 金鑰。未偵測到本機用戶端。請檢查下方的應用程式或命令列，並在其中開啟一個工作階段。",
   "Not installed": "未安裝",
   "Not running": "未執行",
   "Not running.": "未執行。",

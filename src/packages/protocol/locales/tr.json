@@ -783,6 +783,8 @@
   "Not available in the demo.": "Demoda kullanılamaz.",
   "Not every running Antigravity service could be verified": "Çalışan Antigravity hizmetlerinin tümü doğrulanamadı",
   "Client not detected": "İstemci algılanmadı",
+  "Quota only": "Yalnızca kota",
+  "A quota or balance can come from another app’s API key. No local client was detected. Check the app or command line below and open a session there.": "Kota veya bakiye başka bir uygulamanın API anahtarından okunabilir. Yerel istemci algılanmadı. Aşağıdaki uygulamayı veya komut satırını kontrol edin ve orada bir oturum açın.",
   "Not installed": "Kurulu değil",
   "Not running": "Çalışmıyor",
   "Not running.": "Çalışmıyor.",

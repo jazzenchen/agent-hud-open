@@ -783,6 +783,8 @@
   "Not available in the demo.": "No disponible en la demostración.",
   "Not every running Antigravity service could be verified": "No se pudieron verificar todos los servicios de Antigravity en ejecución",
   "Client not detected": "Cliente no detectado",
+  "Quota only": "Solo cuota",
+  "A quota or balance can come from another app’s API key. No local client was detected. Check the app or command line below and open a session there.": "La cuota o el saldo pueden proceder de la clave de API de otra aplicación. No se detectó ningún cliente local. Revisa la aplicación o la línea de comandos de abajo y abre una sesión allí.",
   "Not installed": "No instalado",
   "Not running": "No se está ejecutando",
   "Not running.": "No se está ejecutando.",

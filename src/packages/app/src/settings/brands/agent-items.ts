@@ -45,6 +45,11 @@ export function brandQuota(
   return quotaItems(snapshot, layout).find((one) => row.quota.includes(one.id));
 }
 
+/** A balance or quota is useful even without a local session client. */
+export function quotaOnly(row: BrandRow, quota: QuotaItem | undefined) {
+  return !row.here && !!quota && !quota.unread;
+}
+
 export function agentItems(
   t: Translate,
   snapshot: Snapshot,
@@ -62,8 +67,11 @@ export function agentItems(
     const ended = quota?.source.accountStatus?.failure === "signedOut";
     const unreadable =
       ended || quota?.unread === "signedOut" || quota?.unread === "failed";
+    const onlyQuota = quotaOnly(row, quota);
     const [dot, dotLabel]: [Dot, string] = !row.here
-      ? [quota && !quota.unread ? "green" : "gray", t("Not installed")]
+      ? onlyQuota
+        ? ["green", t("Quota only")]
+        : ["gray", t("Not installed")]
       : !on
         ? ["gray", t("Off")]
         : fittings
@@ -80,7 +88,7 @@ export function agentItems(
         aliases: row.quota,
         name: row.name,
         // Read through the web with nothing installed still counts as here.
-        absent: !row.here && !(quota && !quota.unread),
+        absent: !row.here && !onlyQuota,
         on: engines && row.here ? on : undefined,
         dot,
         dotLabel,

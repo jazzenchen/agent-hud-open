@@ -16,7 +16,13 @@ import { Menu, Segments } from "../SettingsControls";
 import { Collapsible, Notice, Page, Row, Section } from "../SettingsPrimitives";
 import { CustomAgentReports } from "./CustomAgentReports";
 import { GeminiAccess } from "./GeminiAccess";
-import { agentItems, brandOn, brandProblem, brandQuota } from "./agent-items";
+import {
+  agentItems,
+  brandOn,
+  brandProblem,
+  brandQuota,
+  quotaOnly,
+} from "./agent-items";
 import { BrandMessages } from "./BrandMessages";
 import { BrandQuota, RefreshButton } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
@@ -221,6 +227,13 @@ export function AgentsPage({
               {row.engines.length > 0 && (
                 <>
                   <h3 className="brand-part">{t("Messages")}</h3>
+                  {quotaOnly(row, quota) && (
+                    <Notice>
+                      {t(
+                        "A quota or balance can come from another app’s API key. No local client was detected. Check the app or command line below and open a session there.",
+                      )}
+                    </Notice>
+                  )}
                   <BrandMessages
                     t={t}
                     snapshot={snapshot}

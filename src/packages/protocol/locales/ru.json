@@ -1060,6 +1060,8 @@
   "Not every running Antigravity service could be verified": "Не удалось проверить все запущенные службы Antigravity",
   "Not found": "Не найдено",
   "Client not detected": "Клиент не обнаружен",
+  "Quota only": "Только квота",
+  "A quota or balance can come from another app’s API key. No local client was detected. Check the app or command line below and open a session there.": "Квоту или баланс можно получить по ключу API другого приложения. Локальный клиент не обнаружен. Проверьте приложение или командную строку ниже и откройте там сеанс.",
   "Not installed": "Не установлено",
   "Not on this computer, so there is nothing of it to read yet.": "Не установлено на этом компьютере, поэтому читать пока нечего.",
   "Not on this system": "Не поддерживается на этой системе",

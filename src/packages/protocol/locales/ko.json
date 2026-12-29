@@ -774,6 +774,8 @@
   "Not available in the demo.": "데모에서는 사용할 수 없습니다.",
   "Not every running Antigravity service could be verified": "실행 중인 Antigravity 서비스를 모두 확인하지는 못했습니다",
   "Client not detected": "클라이언트를 찾을 수 없음",
+  "Quota only": "한도만 표시",
+  "A quota or balance can come from another app’s API key. No local client was detected. Check the app or command line below and open a session there.": "다른 앱의 API 키로 한도나 잔액을 읽을 수 있습니다. 로컬 클라이언트를 찾지 못했습니다. 아래 앱이나 명령줄을 확인하고 거기에서 세션을 여세요.",
   "Not installed": "설치되지 않음",
   "Not running": "실행 중 아님",
   "Not running.": "실행 중 아님.",
