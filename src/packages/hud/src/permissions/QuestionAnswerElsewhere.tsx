@@ -7,6 +7,7 @@ import { alertText, permissionColors } from "../tokens";
 import { useGround } from "../ground";
 import { cardColumn } from "../card-column";
 import { CardButton } from "./CardButton";
+import { HUD_MONO_FONT } from "../scene/hud-ground";
 
 /** Settings' page for what Agent HUD installs into each client. */
 /** The agent's own page in Settings, where its plugin is installed and
@@ -65,7 +66,7 @@ export function QuestionAnswerElsewhere({
     <code
       key={key}
       style={{
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+        fontFamily: HUD_MONO_FONT,
         fontSize: 10,
         padding: "0 4px",
         borderRadius: 4,

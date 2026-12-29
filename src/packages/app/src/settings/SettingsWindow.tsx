@@ -46,7 +46,7 @@ import { GuideLayer } from "../guide/GuideLayer";
 import type { ProductGuide } from "../guide/plan";
 import { openSettingsSteps } from "../guide/steps";
 import type { SettingsPaneProps } from "./SettingsPrimitives";
-import { WindowCaption } from "../window-caption/WindowCaption";
+import { ownCaption, WindowCaption } from "../window-caption/WindowCaption";
 import { useOverlayScrollbars } from "../lib/use-overlay-scrollbars";
 
 // A resting HUD does not need the settings panes.
@@ -215,6 +215,7 @@ export function SettingsWindow({
           ref={setWindowRoot}
           className="apple-app overlay-scrollbars"
           data-theme={theme}
+          data-own-caption={ownCaption ? "true" : undefined}
           data-main-view={
             Sessions ? (inSessions ? "sessions" : "settings") : undefined
           }
