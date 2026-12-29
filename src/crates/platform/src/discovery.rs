@@ -399,25 +399,40 @@ mod tests {
 }
 
 #[test]
-fn muse_discovers_consent_only_in_the_selected_hud_folder() {
+fn usage_consent_follows_the_active_hud_data_folder() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path();
-    let normal = home.join(".agenthud");
+    let normal = crate::data_folder::resolve(&crate::os::data_parent(home), crate::os::DATA_FOLDER);
     let custom = home.join("elsewhere");
-    for path in [&normal, &custom] {
-        std::fs::create_dir(path).unwrap();
-    } // plain directory
-    let found = |env: &HashMap<String, String>| {
-        look_for("muse", agent_hud_agents::muse::AGENT.discovery, home, env).configured
-    };
+    fs::create_dir_all(&normal).unwrap();
+    fs::create_dir_all(&custom).unwrap();
+    let supported = crate::os::OS == agent_hud_agents::Os::Windows;
     let redirected = HashMap::from([(
         "AGENTHUD_DATA_DIR".into(),
         custom.to_string_lossy().into_owned(),
     )]);
-    assert!(!found(&HashMap::new()));
-    fs::write(normal.join("muse-usage.opt-in"), b"1").unwrap();
-    assert!(found(&HashMap::new()));
-    assert!(!found(&redirected));
-    fs::write(custom.join("muse-usage.opt-in"), b"1").unwrap();
-    assert!(found(&redirected));
+    for id in ["muse", "gemini-web"] {
+        let file = format!("{id}-usage.opt-in");
+        let found = |env: &HashMap<String, String>| {
+            look_for(
+                id,
+                agent_hud_agents::by_id(id).unwrap().discovery,
+                home,
+                env,
+            )
+            .configured
+        };
+        assert!(!found(&HashMap::new()));
+        fs::write(normal.join(&file), b"1").unwrap();
+        assert_eq!(
+            found(&HashMap::new()),
+            supported,
+            "{id} in default data folder"
+        );
+        assert!(!found(&redirected));
+        fs::write(custom.join(&file), b"0").unwrap();
+        assert!(!found(&redirected));
+        fs::write(custom.join(&file), b"1").unwrap();
+        assert_eq!(found(&redirected), supported);
+    }
 }
