@@ -41,7 +41,7 @@ for line in sys.stdin:
 fn drivers(fixture: &Fixture, executable: PathBuf) -> SessionDrivers {
     let queue = Some(QueueRoute {
         executable: Some(executable),
-        environment: [("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into(),
+        environment: codex_stub_environment(),
         applications: Vec::new(),
     });
     let clients = LocalClients::with_transport(

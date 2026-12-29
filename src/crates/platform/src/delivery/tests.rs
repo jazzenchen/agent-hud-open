@@ -25,6 +25,14 @@ mod turn_controls;
 const SESSION: &str = "00000000-0000-4000-8000-000000000001";
 const THREAD: &str = "00000000-0000-4000-8000-000000000002";
 const REQUEST: &str = "00000000-0000-4000-8000-000000000003";
+
+/// The stand-in app-servers use /usr/bin/env python3. The Linux Python
+/// image installs it in /usr/local/bin. Keep the user's PATH out of tests.
+#[cfg(unix)]
+fn codex_stub_environment() -> std::collections::BTreeMap<String, String> {
+    [("PATH".into(), "/usr/bin:/bin:/usr/local/bin".into())].into()
+}
+
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
