@@ -186,13 +186,21 @@ fn manifest_packages_resolve_executables_in_descending_version_order() {
 #[ignore = "Live probe: times HKCU AppModel registry lookup on this Windows machine"]
 fn live_registry_codex_lookup_timing() {
     let start = Instant::now();
-    let apps = query_registered_applications();
+    let apps = registered_desktops().expect("a readable current-user Store catalog");
     let elapsed = start.elapsed();
     println!(
-        "HKCU AppModel registry lookup: {} executable(s) in {:.3} ms: {apps:?}",
+        "actual Store package lookup: {} desktop executable(s) in {:.3} ms",
         apps.len(),
         elapsed.as_secs_f64() * 1000.0
     );
+    let start = Instant::now();
+    let official = query_appx();
+    println!(
+        "actual Store Get-AppxPackage lookup: {:.3} ms",
+        start.elapsed().as_secs_f64() * 1000.0
+    );
+    assert_eq!(apps.first(), official.first());
+    assert!(apps.iter().all(|app| official.contains(app)));
 }
 
 #[test]
@@ -220,4 +228,27 @@ fn manifest_ignores_comments_extensions_and_non_package_paths() {
         applications_from_packages(&[("OpenAI.Codex_26.1218.6710.0_x64__abc".into(), package)]),
         [live],
     );
+}
+
+#[test]
+fn registry_enumeration_terminates_on_the_first_failure() {
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_MORE_DATA};
+    for error in [ERROR_ACCESS_DENIED, ERROR_MORE_DATA] {
+        let mut calls = 0;
+        let names = package_names(|index, name, len| {
+            calls += 1;
+            assert!(calls <= 2);
+            assert_eq!(*len as usize, name.len());
+            if index == 0 {
+                let sample = wide_nul("OpenAI.Codex_26.1218.6710.0_x64__abc");
+                name[..sample.len()].copy_from_slice(&sample);
+                *len = sample.len() as u32 - 1;
+                return ERROR_SUCCESS;
+            }
+            error
+        });
+        assert!(names.is_none());
+        assert_eq!(calls, 2);
+    }
+    assert_eq!(package_names(|_, _, _| ERROR_NO_MORE_ITEMS), Some(vec![]));
 }

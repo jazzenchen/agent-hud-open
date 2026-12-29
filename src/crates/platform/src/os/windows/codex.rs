@@ -4,7 +4,8 @@
 //! Xe/He locate resources/codex.exe; rt relocates a Store runtime into
 //! LOCALAPPDATA/OpenAI/Codex/bin/<first 16 SHA-256 hex digits> with these siblings.
 //! The current user's package entry comes from its HKCU AppModel registry entry
-//! and AppxManifest.xml, with no PowerShell or guessed WindowsApps scan.
+//! and AppxManifest.xml. If the AppModel store is inaccessible, retain the
+//! existing bounded Get-AppxPackage query.
 //! Package name: learn.chatgpt.com/docs/enterprise/windows-deployment.
 use super::{local_app, variable, Environment};
 use sha2::{Digest, Sha256};
@@ -14,14 +15,15 @@ use std::{
     io::Read,
     os::windows::ffi::{OsStrExt, OsStringExt},
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock, PoisonError},
+    process::{Command, Stdio},
+    sync::{mpsc, Mutex, OnceLock, PoisonError},
     time::{Duration, Instant, SystemTime},
 };
 use windows_sys::Win32::{
-    Foundation::{ERROR_NO_MORE_ITEMS, ERROR_SUCCESS},
+    Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS},
+    Storage::Packaging::Appx::GetPackagePathByFullName,
     System::Registry::{
-        RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
-        RRF_RT_REG_SZ,
+        RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
     },
 };
 
@@ -292,94 +294,143 @@ fn applications_from_packages(packages: &[(String, PathBuf)]) -> Vec<PathBuf> {
     found
 }
 
-fn read_registry_string(parent: HKEY, subkey: &str, value_name: &str) -> Option<String> {
-    let subkey_w = wide_nul(subkey);
-    let value_w = wide_nul(value_name);
-    let mut buffer = vec![0u16; 4096];
-    let mut bytes = (buffer.len() * 2) as u32;
-    // SAFETY: `subkey_w` and `value_w` are NUL-terminated UTF-16 strings and
-    // `buffer` holds `bytes` bytes for `RRF_RT_REG_SZ`.
-    let status = unsafe {
-        RegGetValueW(
-            parent,
-            subkey_w.as_ptr(),
-            value_w.as_ptr(),
-            RRF_RT_REG_SZ,
-            std::ptr::null_mut(),
-            buffer.as_mut_ptr().cast(),
-            &mut bytes,
-        )
-    };
-    if status != ERROR_SUCCESS {
+/// Use the current user's registrations as names only. Windows resolves the
+/// installed root, so a writable PackageRootFolder value never selects an exe.
+fn package_root(name: &str) -> Option<PathBuf> {
+    let name = wide_nul(name);
+    let mut size = 0;
+    // SAFETY: the name is terminated and the zero-capacity call requests the size.
+    let result =
+        unsafe { GetPackagePathByFullName(name.as_ptr(), &mut size, std::ptr::null_mut()) };
+    if result != ERROR_INSUFFICIENT_BUFFER || size == 0 {
         return None;
     }
-    let units = (bytes as usize / 2).min(buffer.len());
-    let length = buffer[..units]
-        .iter()
-        .position(|unit| *unit == 0)
-        .unwrap_or(units);
-    let text = OsString::from_wide(&buffer[..length])
-        .to_string_lossy()
-        .into_owned();
-    (!text.is_empty()).then_some(text)
+    let mut path = vec![0; size as usize];
+    // SAFETY: path has the requested number of UTF-16 units, including the terminator.
+    let result = unsafe { GetPackagePathByFullName(name.as_ptr(), &mut size, path.as_mut_ptr()) };
+    if result != ERROR_SUCCESS {
+        return None;
+    }
+    let units = path.get(..size as usize)?.strip_suffix(&[0])?;
+    let root = PathBuf::from(OsString::from_wide(units));
+    root.is_absolute().then_some(root)
 }
 
-/// Reads the current user's registered `OpenAI.Codex` packages directly from
-/// HKCU's AppModel repository without spawning PowerShell.
 fn query_registered_applications() -> Vec<PathBuf> {
-    let subkey_w = wide_nul(APPMODEL_PACKAGES_SUBKEY);
-    let mut raw_key = std::ptr::null_mut();
-    // SAFETY: `subkey_w` is NUL-terminated and `raw_key` receives the opened handle.
-    let status = unsafe {
-        RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            subkey_w.as_ptr(),
-            0,
-            KEY_READ,
-            &mut raw_key,
-        )
-    };
-    if status != ERROR_SUCCESS || raw_key.is_null() {
-        return Vec::new();
+    registered_desktops().unwrap_or_else(query_appx)
+}
+
+fn registered_desktops() -> Option<Vec<PathBuf>> {
+    let subkey = wide_nul(APPMODEL_PACKAGES_SUBKEY);
+    let mut handle = std::ptr::null_mut();
+    // SAFETY: subkey is NUL-terminated and handle receives an owned key.
+    let status =
+        unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_READ, &mut handle) };
+    if status != ERROR_SUCCESS || handle.is_null() {
+        return None;
     }
-    let packages_key = RegistryKey(raw_key);
-    let mut packages = Vec::new();
-    let mut index = 0u32;
-    let mut name_buf = [0u16; 260];
-    loop {
-        let mut name_len = name_buf.len() as u32;
-        // SAFETY: `packages_key.0` is an open registry key and `name_buf` has
-        // `name_len` UTF-16 units available.
-        let status = unsafe {
+    let key = RegistryKey(handle);
+    let names = package_names(|index, name, len| {
+        // SAFETY: key remains open during enumeration. The length is reset to
+        // the capacity of the UTF-16 name buffer before each call.
+        unsafe {
             RegEnumKeyExW(
-                packages_key.0,
+                key.0,
                 index,
-                name_buf.as_mut_ptr(),
-                &mut name_len,
+                name.as_mut_ptr(),
+                len,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
             )
-        };
-        if status == ERROR_NO_MORE_ITEMS {
-            break;
         }
-        index += 1;
-        if status != ERROR_SUCCESS {
-            continue;
-        }
-        let full_name = OsString::from_wide(&name_buf[..name_len as usize])
-            .to_string_lossy()
-            .into_owned();
-        if parse_codex_package_version(&full_name).is_none() {
-            continue;
-        }
-        if let Some(root) = read_registry_string(packages_key.0, &full_name, "PackageRootFolder") {
-            packages.push((full_name, PathBuf::from(root)));
+    })?;
+    if names.is_empty() {
+        return Some(Vec::new());
+    }
+    let packages = names
+        .into_iter()
+        .filter_map(|name| {
+            let path = package_root(&name)?;
+            Some((name, path))
+        })
+        .collect::<Vec<_>>();
+    let apps = applications_from_packages(&packages);
+    (!apps.is_empty()).then_some(apps)
+}
+
+/// End of enumeration is different from a failed read. On failure do not
+/// retry indefinitely or publish a partial result under the cache lock.
+fn package_names(mut next: impl FnMut(u32, &mut [u16], &mut u32) -> u32) -> Option<Vec<String>> {
+    let mut names = Vec::new();
+    let mut buffer = [0u16; 260];
+    for index in 0..u32::MAX {
+        let mut len = buffer.len() as u32;
+        match next(index, &mut buffer, &mut len) {
+            ERROR_NO_MORE_ITEMS => return Some(names),
+            ERROR_SUCCESS => {
+                let name = String::from_utf16_lossy(buffer.get(..len as usize)?);
+                if parse_codex_package_version(&name).is_some() {
+                    names.push(name);
+                }
+            }
+            _ => return None,
         }
     }
-    applications_from_packages(&packages)
+    None
+}
+
+fn query_appx() -> Vec<PathBuf> {
+    let Some(system) = std::env::var_os("SystemRoot") else {
+        return Vec::new();
+    };
+    let mut command =
+        Command::new(PathBuf::from(system).join("System32/WindowsPowerShell/v1.0/powershell.exe"));
+    super::configure_command(&mut command);
+    command
+        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"])
+        .arg(include_str!(
+            "../../../scripts/windows/codex-installation.ps1"
+        ))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let Ok(mut child) = super::spawn(&mut command) else {
+        return Vec::new();
+    };
+    let stdout = child.stdout.take().unwrap();
+    let (sender, receiver) = mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let result = stdout.take(64 * 1024 + 1).read_to_end(&mut bytes);
+        let _ = sender.send((result, bytes));
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let success = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break false;
+            }
+        }
+    };
+    let Ok((Ok(_), bytes)) = receiver.recv_timeout(Duration::from_millis(100)) else {
+        return Vec::new();
+    };
+    if !success || bytes.len() > 64 * 1024 {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&bytes)
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .filter_map(|line| serde_json::from_str::<String>(line).ok())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute() && path.is_file())
+        .collect()
 }
 
 #[cfg(test)]
