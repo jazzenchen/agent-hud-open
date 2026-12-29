@@ -36,6 +36,8 @@ export interface HeldMessage {
   /** Why it waits, as a code the screen words (`heldReason`); the reason its
    * sender was told is never sent here. */
   code: string;
+  /** What currently blocks an explicit wait. Older hosts only report the wait. */
+  waitingFor?: string | null;
   /** Queued: it still goes in by itself, should its session take it. Parked:
    * nothing has it. Unsure: it may have gone in, and is never sent again.
    * Too late: it went in before it could be withdrawn. */

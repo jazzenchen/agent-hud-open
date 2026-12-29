@@ -167,7 +167,9 @@ fn an_explicit_wait_for_the_language_server_plans_one_try_when_it_opens() {
     let held = world.messaging.held.get(id).unwrap();
     let (sent_at, tries) = (held.sent_at_ms, held.tries);
     world.act(id, "queue", sent_at + 1_000).unwrap();
-    assert_eq!(world.shown()[0]["code"], "waiting");
+    let waiting = world.shown();
+    assert_eq!(waiting[0]["code"], "waiting");
+    assert_eq!(waiting[0]["waitingFor"], "languageServerOff");
     world.maintain(sent_at + 5_000);
     assert_eq!(world.messaging.held.get(id).unwrap().tries, tries);
 
@@ -180,6 +182,7 @@ fn an_explicit_wait_for_the_language_server_plans_one_try_when_it_opens() {
     );
     // A plan is enough. This test never contacts a real language server.
     assert_eq!(world.antigravity_row()["reachable"], Value::Null);
+    assert!(world.shown()[0]["waitingFor"].is_null());
     let query = world.transcripts.query();
     let host = Host {
         snapshot: &world.snapshot,

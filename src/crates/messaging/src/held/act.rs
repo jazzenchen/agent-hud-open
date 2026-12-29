@@ -95,6 +95,13 @@ impl Messaging {
                 true => shown::ARCHIVED.to_owned(),
                 false => row.shown_code(),
             };
+            // Waiting is the person's choice. The switch blocking it can change
+            // without the saved message changing, including across restarts.
+            let waiting_for = if code == shown::WAITING && to.client == "antigravity" {
+                self.clients.antigravity_refusal(&to.session_id)
+            } else {
+                None
+            };
             json!({
                 "id": id,
                 "sentAtMs": row.sent_at_ms,
@@ -102,6 +109,7 @@ impl Messaging {
                 "to": {"client": to.client, "title": to.title, "sessionId": to.session_id},
                 "text": row.text.chars().take(SHOWN_TEXT).collect::<String>(),
                 "code": code,
+                "waitingFor": waiting_for,
                 "stage": row.stage,
                 "actions": actions,
                 "takeover": takeover,
