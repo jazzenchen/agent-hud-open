@@ -319,7 +319,10 @@ export const register: Register = on => {
             if (typeof prompt.text !== 'string' || prompt.takenAt !== undefined || prompt.cancelledAt !== undefined || prompt.expiredAt !== undefined) continue
             pending.push({ path, cancel: path.slice(0, -5) + '.cancel', prompt })
           }
-          pending.sort((a, b) => Number(a.prompt.at) - Number(b.prompt.at) || String(a.prompt.id).localeCompare(String(b.prompt.id)))
+          pending.sort((a, b) =>
+            Number(a.prompt.at) - Number(b.prompt.at) ||
+            Number(a.prompt.subMsNanos ?? 0) - Number(b.prompt.subMsNanos ?? 0) ||
+            String(a.prompt.id).localeCompare(String(b.prompt.id)))
           for (const { path, cancel, prompt } of pending) {
             const now = await $.clock.now()
             // Withdrawals and expiries are answered while a turn runs too.
