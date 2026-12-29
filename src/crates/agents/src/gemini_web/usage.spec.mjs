@@ -29,6 +29,13 @@ test("Gemini usage checks the complete visible timestamp", async ({ page }) => {
   }
   expect(await read("1 小时 <span>2 分钟前更新</span>")).toBeNull();
   expect(await read("1 小时 <span>2 分钟前更新</span>", true)).toBeNull();
+  expect(await read("１ 小时零 <span>2 分钟前更新</span>", true)).toBeNull();
+  expect(
+    await read(
+      "<span>1</span><span>hour</span><span>Updated 2 minutes ago</span>",
+      true,
+    ),
+  ).toBeNull();
   expect(
     await read("<span>1 小时</span><span>2 分钟前更新</span>", true),
   ).toBeNull();

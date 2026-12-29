@@ -132,50 +132,45 @@
   while (group && group !== document.body && !group.contains(two[0]))
     group = group.parentElement;
   if (!group || group === document.body) return null;
-  let age = null;
-  let stamp = null;
-  const wrappers = [];
-  const text = (el) =>
-    el.innerText.normalize("NFKC").trim().replace(/\s+/g, " ");
-  const marker = /更新|分钟\s*前|\bupdated\b|\bago\b/i;
-  const scope = group.parentElement || group;
-  const duration = /^\s*\d+\s*(?:小时|天|hours?|hrs?|days?)\s*$/i;
-  // DOM order visits the enclosing timestamp before any minutes-only
-  // fragment. Recognize one complete label, never two competing clocks.
-  for (const el of [scope, ...scope.querySelectorAll("*")]) {
-    if (el.contains(one[0]) || el.contains(two[0])) {
-      // A bare text fragment beside the rows has no separate timestamp
-      // container. Do not silently drop it and accept only a minutes child.
-      for (const node of el.childNodes || []) {
-        if (
-          node.nodeType === 3 &&
-          (marker.test(node.data) || duration.test(node.data))
-        )
-          return null;
+  // Read each run of siblings beside the quota rows as a whole. Descending
+  // into a timestamp would let a minutes child hide hours in its parent,
+  // a text node or another span. Never combine text across a quota row.
+  const regions = [];
+  function collect(parent) {
+    let line = "";
+    for (const node of parent.childNodes) {
+      if (node.nodeType === 3) {
+        line += node.data;
+      } else if (node.nodeType === 1) {
+        if (node.contains(one[0]) || node.contains(two[0])) {
+          regions.push(line);
+          line = "";
+          if (node !== one[0] && node !== two[0]) collect(node);
+        } else if (visible(node)) {
+          line += node.innerText ?? "";
+        }
       }
-      continue;
     }
-    if (stamp?.contains(el) || !visible(el) || typeof el.innerText !== "string")
+    regions.push(line);
+  }
+  collect(group.parentElement || group);
+  let age = null;
+  for (const line of regions) {
+    const s = line
+      .normalize("NFKC")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^(?:Help|帮助)\s*|\s*(?:Help|帮助)$/gi, "");
+    if (!/更新|(?:秒钟?|分钟|小时|天|周|个月|年)\s*前|updated|\bago\b/i.test(s))
       continue;
-    const s = text(el);
-    if (!marker.test(s) && !duration.test(s)) continue;
+    // An unsupported or competing timestamp is not an absent timestamp.
+    if (age !== null) return null;
     const m = s.match(
       /^(?:(?:上次更新\s*:?\s*)?(\d{1,3})\s*分钟\s*前(?:\s*更新)?|(?:Last )?Updated\s*:?\s*(\d{1,3})\s+min(?:ute)?s?\s+ago)$/i,
     );
-    if (m || /^(刚刚更新|(?:Last )?Updated just now)$/i.test(s)) {
-      if (stamp) return null;
-      stamp = el;
-      age = m ? Number(m[1] || m[2]) : 0;
-    } else {
-      wrappers.push(el);
-    }
-  }
-  // Formatting and adjacent controls can wrap a valid label. Reject any
-  // extra time component, including one outside the recognized child.
-  for (const el of wrappers) {
-    if (!stamp || !el.contains(stamp)) return null;
-    const rest = text(el).replace(text(stamp), "").trim();
-    if (rest && !/^(?:Help|帮助)$/i.test(rest)) return null;
+    if (m) age = Number(m[1] || m[2]);
+    else if (/^(刚刚更新|(?:Last )?Updated just now)$/i.test(s)) age = 0;
+    else return null;
   }
   return { current: a.n, week: b.n, reset: a.time, weekReset: b.time, age };
 })();

@@ -17,6 +17,7 @@ function run({
   nested = false,
 } = {}) {
   const common = {
+    nodeType: 1,
     childElementCount: 0,
     closest: () => null,
     getClientRects: () => [1],
@@ -35,14 +36,14 @@ function run({
   const parts = nested
     ? age
         .split(/(?<!\d)(?=\d+\s*(?:hours|minutes|分钟|小时))/)
-        .map((t) => timestamp(t.trim()))
+        .map((t) => timestamp(t))
     : [];
   const stamp = timestamp(age, parts);
   const wrapper = timestamp(age + " Help", [stamp, timestamp("Help")]);
   const group = {
     ...common,
     contains: () => true,
-    querySelectorAll: () => [wrapper, stamp, ...parts, wrapper.children[1]],
+    childNodes: nested ? [...parts, wrapper.children[1]] : [wrapper],
   };
   const make = (title, content) => ({
     ...common,
@@ -174,6 +175,10 @@ test("A minutes child never hides an hour or an ambiguous timestamp", () => {
     "Updated in 2 minutes",
     "2 分钟后更新",
     "1 天 2 分钟前更新",
+    "1 小时前",
+    "1天前",
+    "１ 小时零 2 分钟前更新",
+    "1 week Updated 2 minutes ago",
     "Last updated 2 minutes ago Updated just now",
   ])
     assert.equal(run({ age, nested: true }), null, age);
