@@ -118,12 +118,17 @@ pub(crate) fn hook_configuration(
     flag: &str,
     current: &serde_json::Value,
     executable: Option<&Path>,
+    environment: &super::Environment,
 ) -> Result<serde_json::Value, String> {
-    agent_hud_agents::patch_configuration_for_windows(
+    // The desktop client running the hook may not inherit the HUD's environment.
+    let data_dir = super::environment_value(environment, agent_hud_agents::DATA_DIR_VARIABLE)
+        .filter(|value| !value.is_empty());
+    agent_hud_agents::patch_configuration_for_windows_with_data_dir(
         source,
         flag,
         current,
         executable.and_then(Path::to_str),
+        data_dir,
     )
 }
 
@@ -163,6 +168,80 @@ pub(crate) fn stand_in_launcher(dir: &Path, name: &str) -> io::Result<std::path:
 #[cfg(test)]
 mod tests {
     use super::{complete_json, user_transcript};
+
+    /// Exercise the actual Windows PowerShell parser, including its smart quotes.
+    /// This child writes only the value it inherited, never a real hook event.
+    #[test]
+    fn codex_powershell_passes_the_literal_data_folder_to_the_callback() {
+        let temp = tempfile::tempdir().unwrap();
+        let callback = temp.path().join("Agent HUD's.cmd");
+        let result = temp.path().join("received.txt");
+        std::fs::write(
+            &callback,
+            "@powershell.exe -NoProfile -NonInteractive -Command \"[IO.File]::WriteAllText($env:HUD_PROBE, $env:AGENTHUD_DATA_DIR)\"\r\n",
+        )
+        .unwrap();
+        let folder = r"D:\O'Brien\下一个’s $folder\‘one’‚two‛\main";
+        let environment =
+            super::super::Environment::from([("AgentHud_Data_Dir".into(), folder.into())]);
+        let config = super::hook_configuration(
+            "codex",
+            "--session-origin-hook",
+            &serde_json::json!({}),
+            Some(&callback),
+            &environment,
+        )
+        .unwrap();
+        let command = config["hooks"]["SessionStart"][0]["hooks"][0]["commandWindows"]
+            .as_str()
+            .unwrap();
+        let mut parts = command.split_ascii_whitespace();
+        assert_eq!(parts.next(), Some("powershell.exe"));
+        let output = std::process::Command::new("powershell.exe")
+            .args(parts)
+            .env("HUD_PROBE", &result)
+            .env(agent_hud_agents::DATA_DIR_VARIABLE, "inherited")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(std::fs::read_to_string(result).unwrap(), folder);
+    }
+
+    #[test]
+    fn codex_hooks_take_only_the_data_override_from_the_host_environment() {
+        let executable = std::path::Path::new(r"C:\Agent HUD.exe");
+        let render = |env| {
+            super::hook_configuration(
+                "codex",
+                "--permission-hook",
+                &serde_json::json!({}),
+                Some(executable),
+                &env,
+            )
+            .unwrap()
+        };
+        let plain = render(Default::default());
+        let mut env = super::super::Environment::from([
+            ("Other".into(), "unrelated".into()),
+            ("AgentHud_Data_Dir".into(), String::new()),
+        ]);
+        assert_eq!(render(env.clone()), plain);
+        let folder = r"D:\HUD data";
+        env.insert("AgentHud_Data_Dir".into(), folder.into());
+        let custom = render(env);
+        assert_ne!(custom, plain);
+        assert_eq!(
+            custom,
+            render(super::super::Environment::from([(
+                agent_hud_agents::DATA_DIR_VARIABLE.into(),
+                folder.into()
+            )]))
+        );
+    }
 
     /// What this process writes is owned by the user, or for an elevated
     /// process by the Administrators group; a transcript read accepts both.

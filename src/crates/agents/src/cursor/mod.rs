@@ -24,7 +24,7 @@ const fn turn_log(base: Base, folder: &'static [&'static str]) -> Source {
         reads_as: "cursor",
         location: Location {
             base,
-            env: &["AGENTHUD_DATA_DIR"],
+            env: &[crate::DATA_DIR_VARIABLE],
             folders: folder,
             profiles: None,
             path: "clients/cursor",
