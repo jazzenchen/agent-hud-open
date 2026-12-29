@@ -92,7 +92,8 @@ pub static IDE_FOUND: Discovery = Discovery {
 };
 pub static CLI_FOUND: Discovery = Discovery {
     storage: &[gemini("antigravity-cli")],
-    commands: &["agy"],
+    commands: &[super::process::PROGRAM],
+    cli_task: Some(super::process::task),
     ..Discovery::NONE
 };
 

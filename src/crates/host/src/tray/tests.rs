@@ -274,13 +274,9 @@ fn web_routes_show_greyed_with_their_reason() {
 }
 
 #[test]
-fn hud_visibility_changes_the_projected_menu() {
-    let snapshot =
-        json!({"language": "en", "quotas": [], "billing": [], "providers": [], "sessions": []});
-    let shown = project(&snapshot, &[], true, false, None, 0).with_hud_visible(true);
-    let hidden = shown.clone().with_hud_visible(false);
-    assert!(shown.hud_visible);
-    assert!(!hidden.hud_visible);
-    // `apply` skips an unchanged presentation, so toggling HUD visibility must redraw the menu.
-    assert!(shown != hidden);
+fn hud_visibility_does_not_change_the_projected_menu() {
+    let mut snapshot = json!({"language": "en", "settings": {"hudVisible": true}});
+    let shown = project(&snapshot, &[], true, false, None, 0);
+    snapshot["settings"]["hudVisible"] = json!(false);
+    assert!(shown == project(&snapshot, &[], true, false, None, 0));
 }

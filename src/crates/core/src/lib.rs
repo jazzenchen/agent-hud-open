@@ -22,7 +22,9 @@ mod client_switches;
 mod clients;
 mod compressed;
 mod conversation;
-pub use conversation::native::{Feed as ConversationFeed, Location as ConversationLocation};
+pub use conversation::native::{
+    Feed as ConversationFeed, History as ConversationHistory, Location as ConversationLocation,
+};
 mod conversation_collect;
 pub mod conversation_feed;
 mod data_version;
@@ -176,7 +178,8 @@ pub struct AgentHudCore {
     conversation_awaiting: HashMap<PathBuf, String>,
     /// Each log's tool calls whose results are still to come
     /// (`conversation_collect::Gathered::open`).
-    conversation_calls: HashMap<PathBuf, std::collections::VecDeque<(String, bool)>>,
+    conversation_calls:
+        HashMap<PathBuf, std::collections::VecDeque<conversation_collect::OpenCall>>,
     workbuddy_metering: agent_hud_agents::buddy::transcript::WorkBuddyMeteringReading,
     /// What each listed session's row shows of its breakdown (a key of its
     /// logs' read offsets, and the value), until its logs move.

@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod agents;
 pub mod choice;
+pub mod cli;
 pub mod conversation;
 pub mod hooked;
 pub mod install;

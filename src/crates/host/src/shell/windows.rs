@@ -112,6 +112,10 @@ pub(crate) fn glass_tint() -> Option<f64> {
 /// Acrylic is the window's own and follows its size.
 pub(crate) fn window_resized(_window: &tauri::WebviewWindow) {}
 
+pub(crate) fn caption_center(_window: &tauri::WebviewWindow) -> Option<f64> {
+    None
+}
+
 /// No system title bar: the page's top strip is the title bar, dragging the
 /// window from its empty parts, with minimize, maximize and close drawn at
 /// its right (WindowCaption.tsx). The system still gives the window its

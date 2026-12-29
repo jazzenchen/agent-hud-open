@@ -93,7 +93,7 @@ impl View {
                     Some(
                         "tab_stop_Allow"
                         | "tab_stop_Cancel"
-                        | "tab_stop_允许一次"
+                        | "tab_stop_允许一次" // l10n-ignore: Gemini accessibility identifier
                         | "tab_stop_Allow once",
                     ) => view.approval = true,
                     Some("send_button") => view.submit = Some(node),

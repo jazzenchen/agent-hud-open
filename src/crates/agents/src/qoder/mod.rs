@@ -96,6 +96,7 @@ static QODER_DISCOVERY: Discovery = Discovery {
     settings: &[Location::home(&[], &[".qoder"], "settings.json")],
     sessions: &[QODER_PROJECTS, QODER_IDE_PROJECTS, QODER_EVENTS],
     commands: &["qoder", "qodercli"],
+    cli_task: Some(hooks::task),
     apps: &["Qoder"],
     ..Discovery::NONE
 };
@@ -108,6 +109,7 @@ static QODER_CN_DISCOVERY: Discovery = Discovery {
     settings: &[Location::home(&[], &[".qoder-cn"], "settings.json")],
     sessions: &[QODER_CN_PROJECTS, QODER_CN_STORE],
     commands: &["qoder-cn"],
+    cli_task: Some(hooks::task),
     apps: &["Qoder CN", "QoderCN"],
     ..Discovery::NONE
 };

@@ -27,6 +27,7 @@ static DISCOVERY: Discovery = Discovery {
     ],
     sessions: &[Location::home(&[], &[".factory"], "sessions")],
     commands: &["droid"],
+    cli_task: Some(|argv| (hooks::task(argv)).then(|| crate::brand::cli::Task::new(argv.get(2)))),
     apps: &["Factory"],
     credentials_env: &["FACTORY_API_KEY"],
     ..Discovery::NONE

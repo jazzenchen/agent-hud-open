@@ -30,7 +30,7 @@ import { snapshotLanguage } from "@agent-hud/ui/format";
 import type { AgentPluginItem } from "./settings/agent-plugins/types";
 import type { AppExtensionPage } from "./settings/pages";
 import type { ProductGuide } from "./guide/plan";
-import { SettingsWindow } from "./settings/SettingsWindow";
+import { SettingsWindow, type SessionsView } from "./settings/SettingsWindow";
 import { SourceMenu } from "./SourceMenu";
 import { StatisticsWindow } from "./StatisticsWindow";
 import { hudEndsLink } from "./lib/hud-ends-link";
@@ -44,6 +44,7 @@ import "./lib/animation-handlers";
 const NativeHUDSurface = lazy(() => import("./HUDSurface"));
 
 export interface AppProps {
+  sessionsView?: SessionsView;
   extensionPages?: AppExtensionPage[];
   /** Rows a product build adds to a client's page on Agents, and agent tools of its own. */
   agentPlugins?: AgentPluginItem[];
@@ -73,6 +74,7 @@ export default function App(props: AppProps = {}) {
   return <AppContent {...props} />;
 }
 function AppContent({
+  sessionsView,
   extensionPages = [],
   agentPlugins = [],
   guide,
@@ -166,8 +168,10 @@ function AppContent({
     snapshot?.settings.hudVisible,
   );
   const { theme, ink } = useWindowTheme(snapshot, store, surface, statistics);
-  // SettingsWindow still takes Chinese or not.
-  const sourceMenu = <SourceMenu hudVisible={hudVisible} act={act} />;
+  const sessions = demo ? undefined : sessionsView;
+  const sourceMenu = sessions ? null : (
+    <SourceMenu hudVisible={hudVisible} act={act} />
+  );
   const hudGlass = useHUDGlassService(surface);
   const panelServices: PanelServices = {
     footerActions: surface ? footerActions : undefined,
@@ -337,6 +341,7 @@ function AppContent({
   return provide(
     <PanelServicesProvider value={panelServices}>
       <SettingsWindow
+        sessionsView={sessions}
         extensionPages={extensionPages}
         guide={guide}
         agentPlugins={agentPlugins}

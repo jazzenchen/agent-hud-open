@@ -65,6 +65,10 @@ pub(crate) fn window_resized(_window: &tauri::WebviewWindow) {}
 /// No snap layouts here.
 pub(crate) fn snap_layouts(_window: &tauri::WebviewWindow) {}
 
+pub(crate) fn caption_center(_window: &tauri::WebviewWindow) -> Option<f64> {
+    None
+}
+
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {

@@ -2,9 +2,12 @@ import {
   Fragment,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -26,6 +29,7 @@ import type {
   SourcePreferences,
 } from "@agent-hud/protocol";
 import appIcon from "../assets/app-icon.png";
+import { SidebarFooter, SidebarMode } from "../SourceMenu";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { LoadingState } from "../LoadingState";
 import { ViewErrorBoundary } from "../ViewErrorBoundary";
@@ -57,9 +61,16 @@ const MOVED: Record<string, string> = {
   quota: "agents",
 };
 
+export type SessionsView = ComponentType<{
+  theme: "dark" | "light";
+  onSidebar: (width: number) => void;
+  onReady: () => void;
+}>;
+
 /** The Settings window: the sidebar of pages, and the chosen page's header
  * and pane. */
 export function SettingsWindow({
+  sessionsView: Sessions,
   extensionPages,
   guide,
   agentPlugins,
@@ -87,6 +98,7 @@ export function SettingsWindow({
   preferences,
   onPreferences,
 }: {
+  sessionsView?: SessionsView;
   extensionPages: AppExtensionPage[];
   guide?: ProductGuide;
   agentPlugins: AgentPluginItem[];
@@ -120,6 +132,31 @@ export function SettingsWindow({
     () => sidebarPages(extensionPages, t, language),
     [extensionPages, t, language],
   );
+  // Keep Settings visible during the first themed paint. Once the frame
+  // is ready, switching views preserves conversations and drafts.
+  const [mode, setMode] = useState<
+    "initial" | "opening" | "settings" | "sessions"
+  >("initial");
+  const sessionsReady = useCallback(() => {
+    setMode((current) => (current === "opening" ? "sessions" : current));
+  }, []);
+  const sidebar = useRef<HTMLElement>(null);
+  // Dragging only changes the overlay's geometry. Keep the full settings
+  // tree out of the frame loop, even while the settings pane is mounted.
+  const resizeSidebar = useCallback((width: number) => {
+    const element = sidebar.current;
+    if (!element) return;
+    element.style.setProperty("--session-width", `${width}px`);
+    element.toggleAttribute("data-collapsed", width === 0);
+  }, []);
+  const inSessions = mode === "sessions";
+  const select = (next: "settings" | "sessions") => {
+    setMode((current) => {
+      const cold = current === "initial" || current === "opening";
+      if (next === "sessions" && Sessions) return cold ? "opening" : "sessions";
+      return cold ? "initial" : "settings";
+    });
+  };
   const [page, setPage] = useState<Page>("overview");
   // On Agents, the client whose page a link opened ("agents/claude"); on a
   // product's page, the part of it a link named ("remote/browser").
@@ -133,6 +170,8 @@ export function SettingsWindow({
   // A page by id, or one agent's page; a product page that takes a built-in
   // page's place answers for it.
   const go = (id: string) => {
+    if (id === "sessions" || id === "settings") return select(id);
+    select("settings");
     const [name = "", ...rest] = id.split("/");
     const moved = MOVED[name] ?? name;
     const target =
@@ -161,11 +200,11 @@ export function SettingsWindow({
     };
     const take = () =>
       void invoke<string | null>("take_settings_page").then(open);
-    take();
-    const subscription = getCurrentWebviewWindow().listen<string>(
+    const subscription = getCurrentWebviewWindow().listen(
       "settings:page",
       take,
     );
+    void subscription.then(take);
     return () => void subscription.then((unlisten) => unlisten());
   }, []);
   const currentPage = allPages.find((item) => item.id === page);
@@ -177,11 +216,31 @@ export function SettingsWindow({
           className="apple-app overlay-scrollbars"
           data-theme={theme}
           data-own-caption={ownCaption ? "true" : undefined}
+          data-main-view={
+            Sessions ? (inSessions ? "sessions" : "settings") : undefined
+          }
         >
           <WindowCaption />
-          <aside className="apple-sidebar">
+          {Sessions && mode !== "initial" && (
+            <div
+              className="sessions-surface"
+              inert={!inSessions}
+              aria-busy={mode === "opening"}
+              data-tauri-drag-region
+            >
+              <Sessions
+                theme={theme}
+                onSidebar={resizeSidebar}
+                onReady={sessionsReady}
+              />
+            </div>
+          )}
+          <aside ref={sidebar} className="apple-sidebar">
             <div className="sidebar-drag-space" data-tauri-drag-region />
-            <nav aria-label={t("Settings")}>
+            {Sessions && (
+              <SidebarMode inSessions={inSessions} select={select} />
+            )}
+            <nav aria-label={t("Settings")} inert={inSessions}>
               {pageGroups.map((group) => {
                 const items = allPages.filter((item) => item.group === group);
                 if (!items.length) return null;
@@ -218,18 +277,25 @@ export function SettingsWindow({
                 );
               })}
             </nav>
-            <div className="sidebar-product">
-              <img src={appIcon} alt="Agent HUD" width={32} height={32} />
-              <div>
-                <strong>{productName}</strong>
-                <span>
-                  {runningVersion ?? version} · {demo ? t("Demo") : t("Live")}
-                </span>
+            {Sessions ? (
+              <SidebarFooter
+                productName={productName}
+                version={runningVersion}
+              />
+            ) : (
+              <div className="sidebar-product">
+                <img src={appIcon} alt="" width={32} height={32} />
+                <div>
+                  <strong>{productName}</strong>
+                  <span>
+                    {runningVersion ?? version} · {demo ? t("Demo") : t("Live")}
+                  </span>
+                </div>
+                {sourceMenu}
               </div>
-              {sourceMenu}
-            </div>
+            )}
           </aside>
-          <main className="apple-content">
+          <main className="apple-content" inert={inSessions}>
             <div className="settings-header" data-tauri-drag-region="deep">
               <div className="settings-column">
                 <h1>{currentPage?.label}</h1>

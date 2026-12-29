@@ -137,15 +137,15 @@ fn asks(payload: &Value) -> bool {
     }
 }
 
+pub(super) fn task(argv: &[String]) -> bool {
+    argv.get(1).is_some_and(|s| s == "exec")
+}
+
 /// A `droid exec` run, which nobody watches: its calls beyond the level
 /// fail rather than ask, so its requests stay with it.
 fn unattended(caller: &Caller) -> bool {
     caller.ancestors.iter().any(|process| {
-        crate::process::native_program(&process.executable, "droid")
-            && process
-                .arguments
-                .get(1)
-                .is_some_and(|first| first == "exec")
+        crate::process::native_program(&process.executable, "droid") && task(&process.arguments)
     })
 }
 

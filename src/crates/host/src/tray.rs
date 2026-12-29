@@ -38,9 +38,9 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "tray-toggle-hud" => crate::coordinator::toggle_session_hud_visible(app),
-            "tray-settings" => crate::auxiliary::show(app),
+            "tray-settings" => crate::auxiliary::show_settings_page(app, "settings".into()),
             "tray-statistics" => statistics(app),
+            "tray-workbench" => crate::auxiliary::show_settings_page(app, "sessions".into()),
             "tray-web-local" => web::open(app, WebRoute::Local),
             "tray-web-tailscale" => web::open(app, WebRoute::Tailscale),
             "tray-web-remote" => web::open(app, WebRoute::Remote),
@@ -119,8 +119,20 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
     platform_menu::append_entries(app, &menu, state)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     if !state.web.is_empty() {
-        let workbench =
-            Submenu::with_id(app, "tray-web", tr_in(language, "Open web workbench"), true)?;
+        let workbench = Submenu::with_id(
+            app,
+            "tray-workbench-menu",
+            tr_in(language, "Open workbench"),
+            true,
+        )?;
+        workbench.append(&MenuItem::with_id(
+            app,
+            "tray-workbench",
+            tr_in(language, "Desktop app"),
+            true,
+            None::<&str>,
+        )?)?;
+        workbench.append(&PredefinedMenuItem::separator(app)?)?;
         for (route, route_state) in &state.web {
             workbench.append(&MenuItem::with_id(
                 app,
@@ -132,20 +144,6 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
         }
         menu.append(&workbench)?;
     }
-    menu.append(&MenuItem::with_id(
-        app,
-        "tray-toggle-hud",
-        tr_in(
-            language,
-            if state.hud_visible {
-                "Hide HUD"
-            } else {
-                "Show HUD"
-            },
-        ),
-        true,
-        None::<&str>,
-    )?)?;
     menu.append(&MenuItem::with_id(
         app,
         "tray-statistics",

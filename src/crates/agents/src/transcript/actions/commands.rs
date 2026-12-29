@@ -10,11 +10,12 @@ pub(super) fn command(line: &str) -> Value {
 
 /// The command line of a shell call: `command` or `cmd`, as text or as the
 /// words of a process (`["bash","-lc","…"]` is the script it runs).
-pub(super) fn command_line(arguments: &Value) -> Option<String> {
+pub(super) fn command_line(arguments: &Value, shell: impl FnOnce(&Value)) -> Option<String> {
     let value = ["command", "cmd", "CommandLine"]
         .iter()
         .map(|key| &arguments[*key])
         .find(|value| !value.is_null())?;
+    shell(value);
     if let Some(text) = value.as_str() {
         return Some(text.to_owned()).filter(|text| !text.trim().is_empty());
     }

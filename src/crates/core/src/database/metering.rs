@@ -64,16 +64,15 @@ fn usage(row: &rusqlite::Row<'_>, start: usize) -> rusqlite::Result<Usage> {
 }
 
 pub(crate) fn reset(db: &Connection, path: &str) -> rusqlite::Result<bool> {
-    let events = db.execute(
+    let mut removed = 0;
+    for sql in [
         "DELETE FROM usage_meter_event WHERE contribution=?1",
-        [path],
-    )?;
-    let buckets = db.execute(
         "DELETE FROM usage_meter_bucket WHERE contribution=?1",
-        [path],
-    )?;
-    let marks = db.execute("DELETE FROM usage_meter_mark WHERE contribution=?1", [path])?;
-    Ok(events > 0 || buckets > 0 || marks > 0)
+        "DELETE FROM usage_meter_mark WHERE contribution=?1",
+    ] {
+        removed += db.prepare_cached(sql)?.execute([path])?;
+    }
+    Ok(removed > 0)
 }
 
 pub(crate) fn move_contribution(

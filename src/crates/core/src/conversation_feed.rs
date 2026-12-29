@@ -18,6 +18,8 @@ pub enum Kind {
     Text,
     Tool,
     Thinking,
+    /// A receipt visible only to the timeline, separate from activity and chat.
+    Timeline,
 }
 
 /// One unit the agent or the user wrote inside a turn.
@@ -39,10 +41,47 @@ pub struct Item {
     /// Tool items of a call that is a plan step, an edit or a command: JSON
     /// `{"call","actions":[…]}`, the actions as `agents::transcript::actions`
     /// shapes them. What such a call returned: `{"result":{"call","failed",
-    /// "output"?,"outputCut"?}}`. None for every other item.
+    /// "output"?,"outputCut"?}}`. Timeline items carry a TimelineEvent.
     pub detail: Option<String>,
     /// When the line says it was written, in Unix milliseconds.
     pub at_ms: Option<i64>,
+}
+
+/// Extra facts carried by tool receipts. Never include the CLI command,
+/// its prompt or its output in these records.
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TimelineEvent {
+    Message(String),
+    Cli {
+        client: String,
+        failed: bool,
+        completed_at_ms: Option<i64>,
+        /// Separate shell results live on another line. Native completions
+        /// carry both halves at the receipt's own position.
+        result_offset: Option<u64>,
+    },
+}
+
+impl TimelineEvent {
+    pub(crate) fn receipt(
+        self,
+        turn: Option<String>,
+        id: &str,
+        order: u64,
+        at_ms: Option<i64>,
+    ) -> Item {
+        Item {
+            turn,
+            id: format!("timeline:{id}"),
+            order,
+            role: Role::Assistant,
+            kind: Kind::Timeline,
+            text: String::new(),
+            detail: serde_json::to_string(&self).ok(),
+            at_ms,
+        }
+    }
 }
 
 /// A change in one session's conversation, in the order its log holds it.
@@ -103,6 +142,8 @@ impl crate::AgentHudCore {
 
 /// A consumer of native changes. Called outside the collector and backend lock.
 pub trait ConversationSink: Send + Sync {
+    /// An initial read stopped short of the beginning of this native log.
+    fn history(&self, _cursor: crate::ConversationHistory) {}
     /// Keeps a batch. An error leaves the store's position where it was, and
     /// core replays from there on a later pass.
     fn deliver(&self, batch: Batch) -> Result<(), String>;

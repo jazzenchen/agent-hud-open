@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
         <item>
-            <title>0.7.22</title>
-            <pubDate>Sun, 27 Dec 2026 01:24:18 +0800</pubDate>
-            <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.22</link>
-            <sparkle:version>539</sparkle:version>
-            <sparkle:shortVersionString>0.7.22</sparkle:shortVersionString>
+            <title>0.7.23</title>
+            <pubDate>Mon, 28 Dec 2026 20:37:41 +0800</pubDate>
+            <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.23</link>
+            <sparkle:version>540</sparkle:version>
+            <sparkle:shortVersionString>0.7.23</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"># Agent HUD 0.7.22
+            <description sparkle:format="markdown"># Agent HUD 0.7.23
 
 ## Compatibility
 
@@ -64,13 +64,13 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-- Keep long Settings menus at the position you scrolled to while the HUD refreshes. The API page now explains when another balance or quota takes priority on a saved icon.
-- Keep the balance visible on API cards with no spending data. Hide empty period and metric controls while preserving readings from longer periods.
-- Count a short quota cycle that crosses midnight only once in each weekly column on the Usage page.
-- Match the main folder of a DeepSeek Harness 0.4 workspace when starting a session, including Windows paths with different capitalization or separators.
-- Exclude calls to other vendors’ models from the value of a single-vendor subscription. Those calls still count toward the client’s total usage.
+- Switch between Settings and Sessions in one desktop window without losing your draft. Use Open workbench in the tray to choose the desktop app or a browser connection.
+- Collapse the entire session sidebar and restore it at its previous width. Search and filter next to the sidebar title. Web Remote keeps its navigation rail and lets you switch between Sessions and Dashboard.
+- Expand command-line tasks and results in the timeline and revisit their history.
+- Save multiple license keys and choose which one to use on this computer. Adding a key alone does not take a seat.
+- See the account and plan together in Statistics and the HUD. Plans with no published monthly price are distinguished from free plans.
 </description>
-            <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.22/Agent-HUD-0.7.22-arm64.dmg" length="66341161" type="application/octet-stream" sparkle:edSignature="mJaC+Hs6revNE+uptaEtwlO+CXn9Zd9rzXrrgzA+bkQDGv88jcBCuFWXeKDEZjccI9EVpZCbnexnY7HdtHHRDg==" />
+            <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.23/Agent-HUD-0.7.23-arm64.dmg" length="66471974" type="application/octet-stream" sparkle:edSignature="YGQ9PI42fByAToPTX47If2VX85S5AZj/ANr8MBGFmx/jUAseEwYwX4Mupoe4TAQlAOT4MF97C+MIwUEG9ag+DA==" />
             <agenthudMacOnly>false</agenthudMacOnly>
             <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
         </item>

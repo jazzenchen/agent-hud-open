@@ -47,6 +47,17 @@ const REWAKE: Rewake = Rewake {
     background,
 };
 
+const PRINT_FLAGS: &[&str] = &["-p", "--prompt", "--print"];
+
+pub(super) fn task(argv: &[String]) -> Option<crate::brand::cli::Task<'_>> {
+    crate::brand::cli::flag(argv, PRINT_FLAGS, |s| {
+        matches!(
+            s,
+            "--model" | "-m" | "--output-format" | "--input-format" | "--resume"
+        )
+    })
+}
+
 /// Whether Qoder CLI runs its rewake hooks in the background: only while it
 /// is interactive. As 1.1.86 decides, it is not when it was given a prompt
 /// to print (`-p`, `--prompt`, `--print`) or runs in CI (and not when its
@@ -54,8 +65,7 @@ const REWAKE: Rewake = Rewake {
 /// for the hook to end.
 fn background(arguments: &[String], env: &dyn Fn(&str) -> Option<String>) -> bool {
     let printing = arguments.iter().any(|argument| {
-        matches!(argument.as_str(), "-p" | "--prompt" | "--print")
-            || argument.starts_with("--prompt=")
+        PRINT_FLAGS.contains(&argument.as_str()) || argument.starts_with("--prompt=")
     });
     let ci = ["CI", "GITHUB_ACTIONS"]
         .iter()

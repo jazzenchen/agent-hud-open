@@ -41,6 +41,11 @@ static CLI_DISCOVERY: Discovery = Discovery {
         Location::home(&["GROK_HOME"], &[".grok"], "logs"),
     ],
     commands: &["grok"],
+    cli_task: Some(|argv| {
+        crate::brand::cli::flag(argv, &["-p", "--single"], |s| {
+            matches!(s, "--model" | "-m" | "--cwd" | "--output-format")
+        })
+    }),
     ..Discovery::NONE
 };
 /// A Grok Bot session opens on its bot, the last part of its id

@@ -50,6 +50,7 @@ static DISCOVERY: Discovery = Discovery {
         Location::home(&["COPILOT_HOME"], &[".copilot"], "session-store.db"),
     ],
     commands: &["copilot"],
+    cli_task: Some(process::task),
     ..Discovery::NONE
 };
 

@@ -121,6 +121,7 @@ pub fn run_with_options(
                 startup_mode,
                 appearance::window_appearance,
                 window_caption::window_caption,
+                window_caption::window_caption_center,
                 appearance::glass_available,
                 appearance::system_glass_tint,
                 glass_lab::glass_lab_apply,
@@ -158,10 +159,10 @@ pub fn run_with_options(
                 coordinator::open_update,
                 web_sign_in::web_sign_in,
             ];
-            // A sign-in window shows another site's page: none of Agent
-            // HUD's commands answer it, whatever its capabilities say.
+            // Sign-in pages do not use desktop commands.
             move |invoke| {
-                if web_sign_in::foreign(invoke.message.webview_ref().label()) {
+                let label = invoke.message.webview_ref().label();
+                if web_sign_in::foreign(label) {
                     invoke
                         .resolver
                         .reject("Agent HUD's commands are not open to this page");
@@ -171,6 +172,10 @@ pub fn run_with_options(
             }
         })
         .setup(move |app| {
+            // A product can register a scheme used by the first window.
+            if let Some(product) = &extension {
+                product.setup_native(app.handle())?;
+            }
             appearance::open_initial(app.handle(), initial_window.as_ref())?;
             glass_lab::open_if_asked(app.handle());
             // Hear about the system's shutdown before any background reading
@@ -209,9 +214,6 @@ pub fn run_with_options(
             }
             app.manage(presentation);
             coordinator::prepare(app.handle());
-            if let Some(product) = &extension {
-                product.setup_native(app.handle())?;
-            }
             app.manage(activity::WindowActivity::default());
             activity::notify(app.handle(), "main");
             if app.state::<AppState>().demo {

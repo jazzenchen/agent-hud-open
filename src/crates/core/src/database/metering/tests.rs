@@ -954,6 +954,52 @@ fn the_meter_view_matches_its_queries_and_reads_a_changed_log_alone() {
 }
 
 #[test]
+fn calls_written_together_or_moved_leave_what_a_rebuild_makes() {
+    let db = test_database();
+    let mut seed = 1u64;
+    let mut random = |below: u64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % below
+    };
+    let stored = |db: &Connection, sql: &str| -> Vec<String> {
+        db.prepare(sql)
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let gaps = "SELECT event_key||' '||at_ms||' '||coalesce(gap_ms,'none') FROM usage_meter_event ORDER BY event_key";
+    let buckets = "SELECT model||' '||at_ms||' '||input||' '||output||' '||cache_read||' '||cache_write||' '||reasoning
+        FROM usage_meter_bucket WHERE input+output+cache_read+cache_write+reasoning>0 ORDER BY model,at_ms";
+    // Forty calls, some at the same time, written over and over: moved,
+    // counted again or on another model, several to a write.
+    for _ in 0..60 {
+        let events = (0..1 + random(12))
+            .map(|_| Event {
+                key: format!("call-{}", random(40)),
+                model: ["one", "two", ""][random(3) as usize].into(),
+                at: 1_800_000_000_000 + random(20) as i64 * 400_000,
+                usage: Usage {
+                    input: random(50),
+                    output: random(50),
+                    read: random(50),
+                    write: random(50),
+                    reasoning: random(50),
+                },
+                ..Default::default()
+            })
+            .collect::<Vec<_>>();
+        write(&db, "/l", "claude", &events).unwrap();
+        let written = (stored(&db, gaps), stored(&db, buckets));
+        rebuild(&db, "/l").unwrap();
+        assert_eq!(written, (stored(&db, gaps), stored(&db, buckets)));
+    }
+}
+
+#[test]
 fn a_call_timed_by_a_later_line_changes_its_duration_alone() {
     let db = test_database();
     let now = Utc::now().timestamp_millis();

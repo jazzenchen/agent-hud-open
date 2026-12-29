@@ -39,7 +39,7 @@ export function useOverview({
   providers,
   models,
   timeZone,
-  accounts,
+  planRevision,
   quotaSpan,
   reading,
   rangeKey,
@@ -53,8 +53,8 @@ export function useOverview({
   providers: string[] | null;
   models: string[] | null;
   timeZone: string;
-  /** Changes when a signed-in account or its plan does. */
-  accounts: string;
+  /** Changes with the ledger, signed-in accounts or their plans. */
+  planRevision: string;
   /** The quota days' stretch: its first local midnight to the latest reading. */
   quotaSpan: { from: number; to: number };
   /** The history is being read: a stretch with nothing in it yet counts as
@@ -129,7 +129,7 @@ export function useOverview({
     "plan_value",
     { hiddenModels: [] },
     active,
-    `${revision}|${accounts}`,
+    planRevision,
   );
   const quota = useCoreQuery<QuotaHistoryResponse>(
     action,

@@ -118,6 +118,32 @@ fn app_data_dir<'a>(caller: &'a Caller) -> Option<&'a str> {
     None
 }
 
+const PRINT_FLAGS: &[&str] = &["-p", "--print", "--prompt"];
+
+pub(super) fn task(argv: &[String]) -> Option<crate::brand::cli::Task<'_>> {
+    crate::brand::cli::flag(argv, PRINT_FLAGS, |option| {
+        matches!(
+            option,
+            "--add-dir"
+                | "--agent"
+                | "--conversation"
+                | "-r"
+                | "--resume"
+                | "--effort"
+                | "--hub-port"
+                | "--input-format"
+                | "--json-schema"
+                | "--log-file"
+                | "--mode"
+                | "--model"
+                | "--output-format"
+                | "--print-timeout"
+                | "--project"
+                | "--settings"
+        )
+    })
+}
+
 /// Whether CLI arguments start an interactive terminal session rather than a
 /// one-shot prompt, a run that reads its prompts from standard input
 /// (`--input-format`, which no other kind takes) or an `agentapi` command.
@@ -127,10 +153,9 @@ fn interactive(arguments: &[String]) -> bool {
             break;
         }
         let option = argument.split('=').next().unwrap_or("");
-        if matches!(
-            option,
-            "-p" | "--print" | "--prompt" | "--input-format" | "--headless" | "agentapi"
-        ) {
+        if PRINT_FLAGS.contains(&option)
+            || matches!(option, "--input-format" | "--headless" | "agentapi")
+        {
             return false;
         }
     }
