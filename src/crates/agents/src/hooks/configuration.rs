@@ -140,7 +140,8 @@ pub fn agent_hud_command(source: &str, command: &str) -> bool {
     let Ok((id, hooks)) = hooks_of(source) else {
         return false;
     };
-    let mut words = command.trim_end().rsplit(' ');
+    let script = super::windows::powershell_script(command);
+    let mut words = script.as_deref().unwrap_or(command).trim_end().rsplit(' ');
     let (Some(name), Some(flag)) = (words.next(), words.next()) else {
         return false;
     };
