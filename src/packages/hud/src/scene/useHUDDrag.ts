@@ -23,7 +23,7 @@ export interface HUDDragStartArgs {
 
 export type HUDDragPreview = Pick<
   HUDConfig,
-  "mode" | "edge" | "offset" | "monitorIndex"
+  "mode" | "edge" | "offset" | "monitorIndex" | "floatingPosition"
 >;
 
 interface DragCandidate {

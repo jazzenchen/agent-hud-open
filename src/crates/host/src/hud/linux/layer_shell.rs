@@ -6,7 +6,7 @@ use gtk::{
     gdk,
     glib::translate::{from_glib_none, ToGlibPtr},
 };
-use std::{ffi::CString, os::raw::c_int};
+use std::ffi::{c_char, c_int, CString};
 
 type GBoolean = c_int;
 
@@ -15,7 +15,7 @@ extern "C" {
     fn gtk_layer_is_supported() -> GBoolean;
     fn gtk_layer_init_for_window(window: *mut gtk::ffi::GtkWindow);
     fn gtk_layer_is_layer_window(window: *mut gtk::ffi::GtkWindow) -> GBoolean;
-    fn gtk_layer_set_namespace(window: *mut gtk::ffi::GtkWindow, name_space: *const i8);
+    fn gtk_layer_set_namespace(window: *mut gtk::ffi::GtkWindow, name_space: *const c_char);
     fn gtk_layer_set_layer(window: *mut gtk::ffi::GtkWindow, layer: c_int);
     fn gtk_layer_set_keyboard_mode(window: *mut gtk::ffi::GtkWindow, mode: c_int);
     fn gtk_layer_set_exclusive_zone(window: *mut gtk::ffi::GtkWindow, exclusive_zone: c_int);

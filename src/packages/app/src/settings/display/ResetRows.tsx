@@ -30,6 +30,7 @@ const styleKeys = [
   "glowGridDensity",
   "edge",
   "offset",
+  "floatingPosition",
   "simpleSize",
   "simpleGapScale",
   "ringWidth",
@@ -67,7 +68,8 @@ export function ResetStyleRows({
   const resetStyle = () => {
     const keys = styleKeys.filter((key) => {
       if (key === "mode") return !isAll && config.hasNotch;
-      if (key === "edge" || key === "offset") return !isAll;
+      if (key === "edge" || key === "offset" || key === "floatingPosition")
+        return !isAll;
       if (key === "mergesBubbles") return showsNotchSettings;
       return true;
     });

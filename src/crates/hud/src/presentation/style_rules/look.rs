@@ -8,14 +8,14 @@ use crate::presentation::surface::{self, SurfaceKind};
 /// except hardware, presence, global-only keys, and panel layout keys.
 fn look_key(key: &str) -> bool {
     !HARDWARE.contains(&key)
-        && !PRESENCE.contains(&key)
+        && !SCREEN_FIELDS.presence.contains(&key)
         && !GLOBAL.contains(&key)
         && !super::panel_keys::panel_key(key)
 }
 
 /// Inheritable HUD look key (allowed on `"all"` and saved in presets).
 pub(super) fn inheritable_key(key: &str) -> bool {
-    look_key(key) && !PHYSICAL_STORED.contains(&key) && key != "solidTransparency"
+    look_key(key) && !SCREEN_FIELDS.physical.contains(&key) && key != "solidTransparency"
 }
 
 fn attach_legacy_hud_surface(style: &mut Map<String, Value>) {

@@ -57,10 +57,7 @@ impl Presentation {
         }
         if id != "all" && patch.get("resetHudOverrides") == Some(&json!(true)) {
             if let Some(screen) = s.saved.screens.get_mut(id).and_then(Value::as_object_mut) {
-                screen.retain(|k, _| {
-                    style_rules::PHYSICAL_STORED.contains(&k.as_str())
-                        || PRESENCE.contains(&k.as_str())
-                });
+                screen.retain(|k, _| keep_on_style_reset(k));
             }
             s.styles.remove(id);
         }
@@ -89,7 +86,7 @@ impl Presentation {
                     }
                 }
             } else {
-                if id == "all" && style_rules::PHYSICAL_STORED.contains(&k.as_str()) {
+                if id == "all" && SCREEN_FIELDS.physical.contains(&k.as_str()) {
                     continue;
                 }
                 style_patch.insert(k.clone(), v.clone());
