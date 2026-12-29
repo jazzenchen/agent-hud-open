@@ -9,12 +9,26 @@ impl SessionStarts {
         let home =
             crate::hud_tools::Places::new(&self.config.home, &self.client_environment()).deepseek;
         let file = read_json(&home.join("storages").join("workspace.json"));
-        let table = &file["tables"]["workspaces"];
+        let tables = &file["tables"];
         file["global"]["workspaceIds"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|id| table[id.as_str()?]["path"].as_str())
+            .filter_map(|id| {
+                let workspace = &tables["workspaces"][id.as_str()?];
+                // Harness 0.4 moved the starting directory to the first
+                // resource of the default environment. Additional resources
+                // are accessible folders, never alternative start locations.
+                if let Some(path) = workspace["path"].as_str() {
+                    return Some(path);
+                }
+                let environment = workspace["defaultEnvironmentId"].as_str()?;
+                let first = &tables["environments"][environment]["resources"][0];
+                if first["kind"] != "dir" {
+                    return None;
+                }
+                first["path"].as_str()
+            })
             .map(PathBuf::from)
             .filter(|path| path.is_absolute())
             .collect()
