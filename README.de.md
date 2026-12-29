@@ -39,6 +39,8 @@ npx @agenthud/install                            # Mac, Windows oder Linux, mit 
 
 Oder lade das [Release](https://agenthud.app/mac) herunter. Wenn dir Agent HUD hilft, unterstützt ein Stern auf GitHub andere dabei, es zu entdecken.
 
+[Installation und erste Sitzung](https://agenthud.app/docs/en/getting-started/install/)
+
 ## Eine Werkbank, in jedem Browser.
 
 **Alle Sitzungen an einem Ort.** Das [Release](https://agenthud.app/mac) stellt die oben gezeigte Oberfläche direkt von deinem Computer bereit. Öffne sie auf diesem Computer oder auf einem Smartphone, Tablet oder einem anderen Rechner im selben Netzwerk.
@@ -108,12 +110,14 @@ Installiere die Agenten, die du verfolgen möchtest, und melde dich darin an; Ag
 | **Antigravity** | ✓ | ✓ | Opt-in | Opt-in | Opt-in | App | Opt-in |
 | **DeepSeek&nbsp;Harness** | Guthaben | ✓ | ✓ | ✓ | ✓ | Fenster | ✓ |
 
-**Bekanntes Problem: Antigravity.** Die oben als Opt-in markierten Funktionen sind standardmäßig deaktiviert. Agent HUD kann auf zwei Arten mit Antigravity zusammenarbeiten. Du aktivierst eine davon manuell unter Settings → Agents → Antigravity → Route, nachdem du die jeweiligen Risiken gelesen hast – die Wahl liegt bei dir.
+**Antigravity**
 
-- **`agy`, die Kommandozeile von Antigravity (empfohlen).** [Googles Nutzungsbedingungen](https://antigravity.google/terms) erlauben dies. Du kannst eine Sitzung starten, Modelle auflisten, dein Kontingent aktualisieren und Folge-Nachrichten an von Agent HUD verwaltete CLI-Sitzungen senden. Für die Interaktion mit Antigravity Desktop oder der IDE ist der Language Server erforderlich, selbst wenn die Unterhaltung im Leerlauf ist. `agy` hat einen bekannten Fehler: Seit Version 1.5.17 kann ein neu gestartetes `agy` eine Unterhaltung übernehmen, die gerade von einem anderen `agy` ausgeführt wird ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), was deine Arbeit stören und – manchmal erheblich – Kontingent verbrauchen kann. Wir haben das Problem in 1.5.18 und 1.5.21 reproduziert und keine Möglichkeit gefunden, es von außen zu verhindern. Daher empfehlen wir, diesen Weg nur zu nutzen, wenn keine andere Antigravity-CLI-Sitzung aktiv ist.
+Agent HUD verwaltet seine eigenen CLI-Sitzungen mit `agy`. Unter **Einstellungen → Agenten → Antigravity** findest du getrennte Einstellungen für Nachrichten anderer Agenten und den lokalen Sprachserver.
+
+- **`agy`, die Kommandozeile von Antigravity (empfohlen).** [Googles Nutzungsbedingungen](https://antigravity.google/terms) erlauben dies. Du kannst eine Sitzung starten, Modelle auflisten, dein Kontingent aktualisieren und Folge-Nachrichten an von Agent HUD verwaltete CLI-Sitzungen senden. Für die Interaktion mit Antigravity Desktop oder der IDE ist der Language Server erforderlich, selbst wenn die Unterhaltung im Leerlauf ist. Ältere Versionen von `agy` können [eine laufende Sitzung stören](https://github.com/google-antigravity/antigravity-cli/issues/1884) und zusätzliches Kontingent verbrauchen. Agent HUD speichert seine Sitzungen in einem eigenen Ordner. [Tests mit 1.5.22 und 1.6.5](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165).
 - **Der lokale Language Server von Antigravity.** Er bietet alle oben genannten Opt-in-Funktionen, auch in der Desktop-App. Der Google-Support hat jedoch erklärt, dass Drittanbieter-Apps [diese interne Schnittstelle niemals aufrufen sollten](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602), und Googles Bedingungen erlauben nur unterstützte Schnittstellen und weisen darauf hin, dass der Antigravity-Zugang bei Verstößen (mit Einspruchsmöglichkeit) gesperrt werden kann. Wir empfehlen stattdessen `agy`.
 
-Unabhängig vom gewählten Weg – oder ganz ohne – öffnet „Ein Klick zurück“ Antigravity bzw. den Ordner der Sitzung, nicht die genaue Unterhaltung, und Agent HUD liest niemals die gespeicherten Anmeldedaten von Antigravity aus. Ohne aktivierte Route funktionieren Sitzungen, Tokens, Live-Status und das Kontingent aus der Statuszeile der CLI weiterhin; unter Windows, wo sich die Statuszeile nicht installieren lässt, benötigt das Kontingent eine der beiden Routen. Mehr dazu: [unsere Anfrage an Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) und [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
+Unabhängig vom gewählten Weg – oder ganz ohne – öffnet „Ein Klick zurück“ Antigravity bzw. den Ordner der Sitzung, nicht die genaue Unterhaltung, und Agent HUD liest niemals die gespeicherten Anmeldedaten von Antigravity aus. Ohne aktivierte Route funktionieren Sitzungen, Tokens, Live-Status und das Kontingent aus der Statuszeile der CLI weiterhin. Mehr dazu: [unsere Anfrage an Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) und [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
 <summary><strong>Die anderen 25 Agenten und was jeweils funktioniert</strong></summary>

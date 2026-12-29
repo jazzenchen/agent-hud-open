@@ -39,6 +39,8 @@ npx @agenthud/install                            # Mac、Windows、Linux（Node.
 
 または[リリース版](https://agenthud.app/mac)を直接ダウンロードできます。Agent HUD が役に立ったら、Star を付けていただけると他の人にも見つけてもらいやすくなります。
 
+[インストールと最初のセッション](https://agenthud.app/docs/en/getting-started/install/)
+
 ## ひとつのワークベンチを、どのブラウザからでも
 
 **すべてのセッションを 1 か所に。** [リリース版](https://agenthud.app/mac)は上のページをあなたのコンピュータ自身から配信します。そのコンピュータからはもちろん、同じネットワーク上のスマートフォン、タブレット、別のコンピュータからも開けます。
@@ -108,12 +110,14 @@ npx @agenthud/install                            # Mac、Windows、Linux（Node.
 | **Antigravity** | ✓ | ✓ | オプトイン | オプトイン | オプトイン | アプリ | オプトイン |
 | **DeepSeek&nbsp;Harness** | 残高 | ✓ | ✓ | ✓ | ✓ | ウィンドウ | ✓ |
 
-**既知の問題：Antigravity。** 上表の「オプトイン」機能はデフォルトでオフです。Agent HUD と Antigravity を連携する方法は 2 通りあります。リスクを確認したうえで、Settings → Agents → Antigravity → Route からご自身の判断で手動有効化してください。
+**Antigravity**
 
-- **`agy`（Antigravity のコマンドラインツール・推奨）。** [Google の利用規約](https://antigravity.google/terms)で認められています。セッション開始、モデル一覧の取得、クォータ更新、Agent HUD が管理する CLI セッションへの追加メッセージ送信が可能です。Antigravity Desktop や IDE とのやり取りには、会話がアイドル状態であっても Language Server が必要です。`agy` には既知のバグがあり、1.5.17 以降、新しく起動した `agy` が別の `agy` が実行中の会話を乗っ取ることがあります（[antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)）。作業の妨げになり、クォータを（場合によっては大量に）消費する恐れがあります。1.5.18 および 1.5.21 で再現を確認しており外部から防ぐ手段がないため、他の Antigravity CLI セッションが稼働していないときのみ使用することを推奨します。
+Agent HUD は自身が開始した CLI セッションを `agy` で管理します。**設定 → エージェント → Antigravity** で、他のエージェントからのメッセージとローカル言語サーバーの設定を個別に確認できます。
+
+- **`agy`（Antigravity のコマンドラインツール・推奨）。** [Google の利用規約](https://antigravity.google/terms)で認められています。セッション開始、モデル一覧の取得、クォータ更新、Agent HUD が管理する CLI セッションへの追加メッセージ送信が可能です。Antigravity Desktop や IDE とのやり取りには、会話がアイドル状態であっても Language Server が必要です。旧版の `agy` は[実行中のセッションに干渉](https://github.com/google-antigravity/antigravity-cli/issues/1884)し、クォータを余分に消費することがあります。Agent HUD は自身が開始したセッションを専用フォルダに保存します。[1.5.22 と 1.6.5 のテスト結果](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165)をご覧ください。
 - **Antigravity のローカル Language Server。** デスクトップアプリを含め、上表のすべてのオプトイン機能が利用できます。ただし Google のサポートは、サードパーティ製アプリが[この内部インターフェースを呼び出すべきではない](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)と明言しており、Google の利用規約でもサポート対象外のインターフェース利用は禁止され、違反した場合は Antigravity へのアクセスが停止される可能性がある（異議申し立て手段あり）と定められています。代わりに `agy` の利用を推奨します。
 
-いずれのルートを有効にした場合もしない場合も、「ワンクリックで戻る」が開くのは Antigravity 本体またはセッションのフォルダであり、個別の会話ではありません。また Agent HUD が Antigravity に保存されたサインイン情報を読み取ることは一切ありません。ルートを有効にしなくても、セッション、トークン、ライブステータス、CLI ステータスライン経由のクォータは動作します（ステータスラインをインストールできない Windows では、クォータ表示にいずれかのルートが必要です）。詳細：[Google への質問](https://github.com/google-antigravity/antigravity-cli/issues/2053)および [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
+いずれのルートを有効にした場合もしない場合も、「ワンクリックで戻る」が開くのは Antigravity 本体またはセッションのフォルダであり、個別の会話ではありません。また Agent HUD が Antigravity に保存されたサインイン情報を読み取ることは一切ありません。ルートを有効にしなくても、セッション、トークン、ライブステータス、CLI ステータスライン経由のクォータは動作します。詳細：[Google への質問](https://github.com/google-antigravity/antigravity-cli/issues/2053)および [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
 
 <details>
 <summary><strong>その他 25 のエージェントと各対応機能</strong></summary>

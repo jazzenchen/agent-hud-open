@@ -39,6 +39,8 @@ npx @agenthud/install                            # Mac, Windows or Linux, with N
 
 أو نزّل [الإصدار](https://agenthud.app/mac). وإن كان Agent HUD مفيدًا لك، فإن النجمة تساعد الآخرين على العثور عليه.
 
+[التثبيت والجلسة الأولى](https://agenthud.app/docs/en/getting-started/install/)
+
 ## مساحة عمل واحدة، في أي متصفح.
 
 **كل الجلسات في مكان واحد.** يقدّم [الإصدار](https://agenthud.app/mac) الصفحة أعلاه من حاسوبك نفسه. افتحها على هذا الحاسوب، أو على هاتف أو جهاز لوحي أو حاسوب آخر على الشبكة نفسها.
@@ -108,12 +110,14 @@ npx @agenthud/install                            # Mac, Windows or Linux, with N
 | **Antigravity** | ✓ | ✓ | اختيارية | اختيارية | اختيارية | التطبيق | اختيارية |
 | **DeepSeek&nbsp;Harness** | الرصيد | ✓ | ✓ | ✓ | ✓ | النافذة | ✓ |
 
-**مشكلة معروفة: Antigravity.** الميزات المعلَّمة بـ«اختيارية» أعلاه معطّلة افتراضيًا. يمكن أن يعمل Agent HUD مع Antigravity بطريقتين. تفعّل إحداهما يدويًا من Settings → Agents → Antigravity → Route، بعد أن تقرأ المخاطر التي تنطوي عليها، والقرار قرارك.
+**Antigravity**
 
-- **سطر أوامر Antigravity، وهو `agy` (موصى به).** [شروط Google](https://antigravity.google/terms) تسمح به. يمكنك بدء جلسة، وعرض النماذج، وتحديث حصتك، وإرسال متابعات إلى جلسات CLI التي يديرها Agent HUD. ويتطلب التفاعل مع Antigravity Desktop أو IDE وجود خادم اللغة (language server)، حتى حين تكون المحادثة خاملة. في `agy` خطأ معروف (bug): منذ الإصدار 1.5.17، يمكن لمثيل `agy` بدأ تشغيله حديثًا أن يستولي على محادثة يشغّلها مثيل `agy` آخر ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884))، وقد يؤدي ذلك إلى تعطيل عملك واستهلاك الحصة، وأحيانًا بكميات كبيرة. أعدنا إنتاج المشكلة على الإصدارين 1.5.18 و 1.5.21 ولم نجد طريقة لمنعها من الخارج، لذا ننصح باستخدام هذا المسار فقط حين لا تعمل أي جلسة Antigravity CLI أخرى.
+يستخدم Agent HUD أداة `agy` لجلسات سطر الأوامر التي يبدأها. في **Settings → Agents → Antigravity**، راجع إذن المراسلة للوكلاء الآخرين وخيار خادم اللغة المحلي كلًّا على حدة.
+
+- **سطر أوامر Antigravity، وهو `agy` (موصى به).** [شروط Google](https://antigravity.google/terms) تسمح به. يمكنك بدء جلسة، وعرض النماذج، وتحديث حصتك، وإرسال متابعات إلى جلسات CLI التي يديرها Agent HUD. ويتطلب التفاعل مع Antigravity Desktop أو IDE وجود خادم اللغة (language server)، حتى حين تكون المحادثة خاملة. قد [تؤثر الإصدارات القديمة من `agy` في جلسة جارية](https://github.com/google-antigravity/antigravity-cli/issues/1884) وتستهلك حصة إضافية. يحفظ Agent HUD جلساته في مجلد منفصل. [نتائج اختبار الإصدارين 1.5.22 و1.6.5](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165).
 - **خادم اللغة المحلي في Antigravity.** يوفّر كل الميزات الاختيارية أعلاه، في تطبيق سطح المكتب أيضًا. قال دعم Google إن تطبيقات الأطراف الثالثة [يجب ألا تستدعي هذه الواجهة الداخلية أبدًا](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)، وإن شروط Google لا تسمح إلا بالواجهات المدعومة وتنص على أن Google قد تعلّق وصولك إلى Antigravity عند مخالفتها، مع إتاحة طريقة للاستئناف. نوصي باستخدام `agy` بدلًا من ذلك.
 
-مع أي من المسارين أو بدونهما، تفتح العودة بنقرة واحدة تطبيق Antigravity أو مجلد الجلسة، لا المحادثة نفسها بالضبط، ولا يقرأ Agent HUD أبدًا تسجيل الدخول المحفوظ في Antigravity. وبدون تفعيل أي مسار، تظل الجلسات والرموز والحالة المباشرة والحصة من سطر الحالة في CLI تعمل؛ أما على Windows، حيث لا يمكن تثبيت سطر الحالة، فتحتاج الحصة إلى أحد المسارين. للمزيد: [سؤالنا إلى Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) و [&lrm;#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
+مع أي من المسارين أو بدونهما، تفتح العودة بنقرة واحدة تطبيق Antigravity أو مجلد الجلسة، لا المحادثة نفسها بالضبط، ولا يقرأ Agent HUD أبدًا تسجيل الدخول المحفوظ في Antigravity. وبدون تفعيل أي مسار، تظل الجلسات والرموز والحالة المباشرة والحصة من سطر الحالة في CLI تعمل. للمزيد: [سؤالنا إلى Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) و [&lrm;#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
 <summary dir="rtl"><strong>الوكلاء الآخرون وعددهم 25، وما يعمل مع كل منهم</strong></summary>

@@ -39,6 +39,8 @@ npx @agenthud/install                            # macOS, Windows или Linux, 
 
 Либо скачайте готовый [релиз](https://agenthud.app/mac). Если Agent HUD оказался полезен, звёздочка на GitHub поможет другим разработчикам найти проект.
 
+[Установка и первый сеанс](https://agenthud.app/docs/en/getting-started/install/)
+
 ## Единое рабочее пространство в любом браузере
 
 **Все сессии в одном окне.** [Релиз](https://agenthud.app/mac) открывает локальную веб-панель прямо с вашего компьютера. Её можно открыть на этом же ПК, а также с телефона, планшета или другого компьютера в той же сети.
@@ -108,9 +110,11 @@ npx @agenthud/install                            # macOS, Windows или Linux, 
 | **Antigravity** | ✓ | ✓ | По выбору | По выбору | По выбору | Приложение | По выбору |
 | **DeepSeek&nbsp;Harness** | Баланс | ✓ | ✓ | ✓ | ✓ | Окно | ✓ |
 
-**Известная особенность: Antigravity.** Перечисленные функции «По выбору» отключены по умолчанию. Agent HUD может работать с Antigravity двумя способами — нужный включается вручную в «Настройки → Агенты → Antigravity → Маршрут» после ознакомления с рисками:
+**Antigravity**
 
-- **`agy`, CLI Antigravity (рекомендуется).** Разрешён [условиями Google](https://antigravity.google/terms). Позволяет запускать сессии, получать список моделей, обновлять квоту и отправлять уточнения в CLI-сессии под управлением Agent HUD. Взаимодействие с Antigravity Desktop/IDE требует Language Server. У `agy` есть известный баг начиная с версии 1.5.17: новый процесс `agy` может перехватить диалог другого запущенного `agy` ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), поэтому используйте этот маршрут только когда не активна другая CLI-сессия Antigravity.
+Agent HUD использует `agy` для собственных сессий CLI. В разделе **Настройки → Агенты → Antigravity** отдельно настраиваются сообщения от других агентов и доступ к локальному языковому серверу.
+
+- **`agy`, CLI Antigravity (рекомендуется).** Разрешён [условиями Google](https://antigravity.google/terms). Позволяет запускать сессии, получать список моделей, обновлять квоту и отправлять уточнения в CLI-сессии под управлением Agent HUD. Взаимодействие с Antigravity Desktop/IDE требует Language Server. Старые версии `agy` могут [помешать текущей сессии](https://github.com/google-antigravity/antigravity-cli/issues/1884) и дополнительно израсходовать квоту. Agent HUD сохраняет свои сессии в отдельной папке. [Результаты тестов 1.5.22 и 1.6.5](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165).
 - **Локальный Language Server Antigravity.** Включает все опциональные функции, включая десктопное приложение. Поддержка Google указывала, что сторонним приложениям [не следует вызывать этот внутренний интерфейс](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602). Мы рекомендуем использовать `agy`.
 
 При любом маршруте (или без него) возврат в 1 клик открывает Antigravity или папку сессии, а сохранённые учётные данные Antigravity никогда не читаются. Подробнее: [наш вопрос к Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) и [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).

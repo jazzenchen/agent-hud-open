@@ -39,6 +39,8 @@ npx @agenthud/install                            # Mac, Windows ou Linux, avec N
 
 Ou téléchargez la [version prête à l'emploi](https://agenthud.app/mac). Si Agent HUD vous est utile, une étoile aide d'autres personnes à le découvrir.
 
+[Installation et première session](https://agenthud.app/docs/en/getting-started/install/)
+
 ## Un seul établi, dans n'importe quel navigateur.
 
 **Toutes vos sessions, au même endroit.** La [version prête à l'emploi](https://agenthud.app/mac) sert la page ci-dessus directement depuis votre ordinateur. Ouvrez-la sur cette machine, ou depuis un téléphone, une tablette ou un autre ordinateur sur le même réseau.
@@ -108,12 +110,14 @@ Installez les agents que vous souhaitez suivre et connectez-vous ; Agent HUD les
 | **Antigravity** | ✓ | ✓ | Sur option | Sur option | Sur option | App | Sur option |
 | **DeepSeek&nbsp;Harness** | Solde | ✓ | ✓ | ✓ | ✓ | Fenêtre | ✓ |
 
-**Problème connu : Antigravity.** Les fonctions « Sur option » ci-dessus sont désactivées par défaut. Agent HUD peut fonctionner avec Antigravity de deux manières. Vous activez celle de votre choix manuellement dans **Réglages → Agents → Antigravity → Route**, après avoir pris connaissance des risques.
+**Antigravity**
 
-- **`agy`, la ligne de commande d'Antigravity (recommandé).** Les [conditions de Google](https://antigravity.google/terms) l'autorisent. Vous pouvez démarrer une session, lister les modèles, actualiser votre quota et envoyer des relances aux sessions CLI gérées par Agent HUD. Interagir avec Antigravity Desktop ou l'IDE nécessite le Language Server, même lorsque la conversation est inactive. `agy` présente un bug connu : depuis la version 1.5.17, une instance `agy` nouvellement lancée peut prendre le contrôle d'une conversation déjà exécutée par une autre instance `agy` ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), ce qui peut perturber votre travail et consommer du quota, parfois beaucoup. Nous l'avons reproduit en 1.5.18 et 1.5.21 sans trouver de moyen de l'empêcher de l'extérieur ; nous conseillons donc de n'utiliser cette voie que lorsqu'aucune autre session CLI Antigravity n'est active.
+Agent HUD gère ses propres sessions en ligne de commande avec `agy`. Sous **Réglages → Agents → Antigravity**, vérifiez séparément les autorisations pour les messages des autres agents et pour le serveur de langage local.
+
+- **`agy`, la ligne de commande d'Antigravity (recommandé).** Les [conditions de Google](https://antigravity.google/terms) l'autorisent. Vous pouvez démarrer une session, lister les modèles, actualiser votre quota et envoyer des relances aux sessions CLI gérées par Agent HUD. Interagir avec Antigravity Desktop ou l'IDE nécessite le Language Server, même lorsque la conversation est inactive. Les anciennes versions d’`agy` peuvent [perturber une session en cours](https://github.com/google-antigravity/antigravity-cli/issues/1884) et consommer davantage de quota. Agent HUD conserve ses sessions dans un dossier distinct. [Essais avec les versions 1.5.22 et 1.6.5](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165).
 - **Le serveur de langage local d'Antigravity.** Il active toutes les fonctions « Sur option » ci-dessus, y compris dans l'application de bureau. Le support Google a indiqué que les applications tierces [ne doivent jamais appeler cette interface interne](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602), et les conditions de Google n'autorisent que les interfaces prises en charge, précisant qu'une infraction peut entraîner la suspension de votre accès à Antigravity (avec possibilité de recours). Nous recommandons plutôt `agy`.
 
-Quelle que soit la voie choisie (ou sans aucune), le retour en un clic ouvre Antigravity ou le dossier de la session, pas la conversation exacte, et Agent HUD ne lit jamais les identifiants enregistrés d'Antigravity. Sans aucune voie activée, les sessions, les tokens, le statut en direct et le quota issu de la ligne d'état du CLI fonctionnent tout de même ; sous Windows, où la ligne d'état ne peut pas être installée, le quota nécessite l'une des deux voies. En savoir plus : [notre question à Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) et [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
+Quelle que soit la voie choisie (ou sans aucune), le retour en un clic ouvre Antigravity ou le dossier de la session, pas la conversation exacte, et Agent HUD ne lit jamais les identifiants enregistrés d'Antigravity. Sans aucune voie activée, les sessions, les tokens, le statut en direct et le quota issu de la ligne d'état du CLI fonctionnent tout de même. En savoir plus : [notre question à Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) et [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
 <summary><strong>Les 25 autres agents et les fonctions prises en charge pour chacun</strong></summary>

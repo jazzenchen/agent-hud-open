@@ -1,5 +1,8 @@
 # Common questions
 
+- **Which download do I need?** Choose the file for your system and check the first session in [Install Agent HUD](https://agenthud.app/docs/en/getting-started/install/).
+- **Why can I see a balance but no conversation?** An API key can provide a balance on its own. [Check the local client and its sessions](https://agenthud.app/docs/en/troubleshooting/), then [test a message to an existing session](https://agenthud.app/docs/en/mcp/messaging/).
+
 - **How much of my Claude Code or Codex limit is left, and when does it reset?** Every limit sits at the edge of your screen with the share used and its reset time. [Claude Code](https://agenthud.app/guides/how-to-check-claude-code-usage) · [Codex](https://agenthud.app/guides/how-to-check-codex-usage)
 - **Why did my Codex limit reset early, and can I be told when it resets?** OpenAI sometimes resets limits early. Agent HUD alerts you once a new reading confirms a reset. [Codex limit resets](https://agenthud.app/guides/codex-limit-reset)
 - **Will my limit last until it resets?** Each limit shows its burn rate and, at that pace, when it runs out. [Quota forecast](https://agenthud.app/guides/quota-windows)

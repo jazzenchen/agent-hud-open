@@ -39,6 +39,8 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，使
 
 或直接下載[發行版](https://agenthud.app/mac)。如果 Agent HUD 對你有幫助，點個 Star 能讓更多人發現它。
 
+[安裝與首次連線](https://agenthud.app/docs/zh/getting-started/install/)
+
 ## 一個工作台，任何瀏覽器都能開啟
 
 **所有工作階段，集中一處。** [發行版](https://agenthud.app/mac)會從你自己的電腦提供上述頁面。你可以在這台電腦上開啟，也可以在同一網路下的手機、平板或另一台電腦上開啟。
@@ -108,12 +110,14 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，使
 | **Antigravity** | ✓ | ✓ | 需手動開啟 | 需手動開啟 | 需手動開啟 | App | 需手動開啟 |
 | **DeepSeek&nbsp;Harness** | 餘額 | ✓ | ✓ | ✓ | ✓ | 視窗 | ✓ |
 
-**已知問題：Antigravity。** 上表中標示為「需手動開啟」的功能預設關閉。Agent HUD 提供兩種方式與 Antigravity 協作，你可以在閱讀風險說明後，於「設定 → Agents → Antigravity → 路由（Route）」中手動開啟其中一種，選擇權完全在你手中。
+**Antigravity**
 
-- **`agy`，Antigravity 的命令列工具（建議）。** [Google 條款](https://antigravity.google/terms)允許此方式。你可以啟動工作階段、列出模型、重新整理額度，並向由 Agent HUD 託管的 CLI 工作階段傳送後續訊息。與 Antigravity 桌面版或 IDE 互動時，即使對話處於閒置狀態，也必須使用 Language Server。`agy` 有一個已知臭蟲：自 1.5.17 起，新啟動的 `agy` 可能會接管另一個 `agy` 正在執行的對話（[antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)），這可能會干擾你的工作並消耗額度，有時甚至消耗大量額度。我們在 1.5.18 與 1.5.21 上重現了此問題，且無法從外部預防，因此建議僅在沒有其他 Antigravity CLI 工作階段運作時使用此路由。
+Agent HUD 透過 `agy` 管理自己啟動的 CLI 工作階段。請到**設定 → Agent → Antigravity**，分別檢查其他 Agent 傳送訊息的權限與本機語言伺服器的開關。
+
+- **`agy`，Antigravity 的命令列工具（建議）。** [Google 條款](https://antigravity.google/terms)允許此方式。你可以啟動工作階段、列出模型、重新整理額度，並向由 Agent HUD 託管的 CLI 工作階段傳送後續訊息。與 Antigravity 桌面版或 IDE 互動時，即使對話處於閒置狀態，也必須使用 Language Server。舊版 `agy` 可能[干擾執行中的工作階段](https://github.com/google-antigravity/antigravity-cli/issues/1884)，額外消耗配額。Agent HUD 會將自己啟動的工作階段存放在獨立的資料夾中。詳見 [1.5.22 和 1.6.5 的隔離測試](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165)。
 - **Antigravity 的本機 Language Server。** 可啟用上表所有「需手動開啟」的功能，包含桌面應用程式中的對話。Google 支援人員曾表示，第三方應用程式[絕不應呼叫此內部介面](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)；Google 條款僅允許使用受支援的介面，並註明違反條款可能導致 Antigravity 存取權遭到停權（提供申訴管道）。我們建議改用 `agy`。
 
-無論開啟哪一種路由或皆不開啟，「一鍵返回」都只會開啟 Antigravity 或工作階段所在的資料夾，無法定位至特定對話；Agent HUD 也絕不會讀取 Antigravity 儲存的登入資訊。未開啟任何路由時，工作階段、Token、即時狀態以及來自 CLI 狀態列的額度仍可正常運作；在無法安裝狀態列的 Windows 上，則需要開啟其中一種路由才能檢視額度。詳情請見[我們向 Google 提出的問題](https://github.com/google-antigravity/antigravity-cli/issues/2053)與 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
+無論開啟哪一種路由或皆不開啟，「一鍵返回」都只會開啟 Antigravity 或工作階段所在的資料夾，無法定位至特定對話；Agent HUD 也絕不會讀取 Antigravity 儲存的登入資訊。未開啟任何路由時，工作階段、Token、即時狀態以及來自 CLI 狀態列的額度仍可正常運作。詳情請見[我們向 Google 提出的問題](https://github.com/google-antigravity/antigravity-cli/issues/2053)與 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
 
 <details>
 <summary><strong>其餘 25 款 Agent，以及各款支援的功能</strong></summary>
