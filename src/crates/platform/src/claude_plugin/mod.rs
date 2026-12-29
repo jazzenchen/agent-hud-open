@@ -227,7 +227,7 @@ impl ClaudeChannel {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),
         };
-        let mut items: Vec<(u64, String, PathBuf, Value)> = files
+        let mut items: Vec<_> = files
             .filter_map(|entry| {
                 let path = entry.ok()?.path();
                 let id = path.file_stem()?.to_str()?.to_string();
@@ -235,7 +235,11 @@ impl ClaudeChannel {
                     return None;
                 }
                 let value: Value = serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
-                Some((value["at"].as_u64().unwrap_or(0), id, path, value))
+                let sent = (
+                    value["at"].as_u64().unwrap_or(0),
+                    value["subMsNanos"].as_u64().unwrap_or(0),
+                );
+                Some((sent, id, path, value))
             })
             .collect();
         items.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));

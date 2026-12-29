@@ -335,6 +335,42 @@ fn an_unreached_session_names_the_step_that_lets_the_hud_answer() {
     assert!(replies.reaches("claude", SESSION).is_ok());
 }
 
+/// Kimi can return the oldest prompt to its stop hook after finding the
+/// session busy. The random request ids say nothing about their order.
+#[test]
+fn the_stop_hook_takes_prompts_in_order_within_a_millisecond() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = ClaudeChannel::new(temp.path().join("channel"));
+    let now = UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+    let first = now + Duration::from_micros(100);
+    let second = now + Duration::from_micros(200);
+    channel.leave("s1", "z", "First", false, first).unwrap();
+    channel.leave("s1", "a", "Second", false, second).unwrap();
+    channel.claim("s1", "z", second).unwrap().unwrap();
+    channel.put_back("s1", "z").unwrap();
+    for id in ["z", "a"] {
+        assert_eq!(channel.take_next("s1", second).unwrap().unwrap().0, id);
+    }
+    assert_eq!(channel.take_next("s1", second), Ok(None));
+}
+
+#[test]
+fn old_prompts_keep_their_millisecond_then_id_order() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = ClaudeChannel::new(temp.path().join("channel"));
+    for (id, at) in [("z", 1), ("b", 2), ("a", 2)] {
+        write_json(
+            &channel.prompt("s1", id).unwrap(),
+            &json!({"id":id, "text":id, "at":at}),
+        )
+        .unwrap();
+    }
+    for id in ["z", "a", "b"] {
+        let prompt = channel.take_next("s1", SystemTime::now()).unwrap().unwrap();
+        assert_eq!(prompt.0, id);
+    }
+}
+
 /// A sender that claims words itself (Kimi Code over ACP): they read taken,
 /// not started, until it says the session took them.
 #[test]
