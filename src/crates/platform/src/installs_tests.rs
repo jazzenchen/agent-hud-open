@@ -476,3 +476,7 @@ fn a_codex_older_than_its_queue_needs_is_reminded_of_the_version() {
     reminders::remind(&mut new, "codex", true);
     assert!(new.problem_kind.is_none());
 }
+
+#[cfg(target_os = "windows")]
+#[path = "installs_cache_tests.rs"]
+mod cache_tests;

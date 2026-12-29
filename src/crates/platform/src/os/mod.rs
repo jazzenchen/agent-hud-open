@@ -32,6 +32,21 @@ mod unix;
 #[cfg(target_os = "macos")]
 pub use target::registered_applications;
 pub(crate) use target::*;
+
+#[cfg(unix)]
+pub(crate) mod program_cache {
+    use super::{Environment, Path};
+    use crate::installs::Programs;
+    pub(crate) fn forget() {}
+    pub(crate) fn get_or_lookup(
+        _: &Path,
+        _: &Environment,
+        _: &str,
+        lookup: impl FnOnce() -> Programs,
+    ) -> Programs {
+        lookup()
+    }
+}
 #[cfg(not(target_os = "macos"))]
 pub(crate) mod gemini {
     use crate::delivery::Failure;
