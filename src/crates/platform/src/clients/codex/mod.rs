@@ -49,18 +49,23 @@ pub(crate) fn daemon_terminal(
     crate::hooks::origins::iterm_session(&env)
 }
 
-#[test]
-fn codex_profiles_are_fixed_before_launching_in_another_directory() {
-    let temp = tempfile::tempdir().unwrap();
-    let home = temp.path();
-    let profile =
-        |value: &str| data_directory_in(home, &[("CODEX_HOME".into(), value.into())].into());
-    assert_eq!(profile(""), home.join(".codex"));
-    assert_eq!(profile("   "), home.join(".codex"));
-    assert_eq!(
-        profile("profiles/工作 A"),
-        std::env::current_dir().unwrap().join("profiles/工作 A")
-    );
-    let custom = home.join("another profile");
-    assert_eq!(profile(&format!(" {} ", custom.display())), custom);
+#[cfg(test)]
+mod tests {
+    use super::data_directory_in;
+
+    #[test]
+    fn codex_profiles_are_fixed_before_launching_in_another_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path();
+        let profile =
+            |value: &str| data_directory_in(home, &[("CODEX_HOME".into(), value.into())].into());
+        assert_eq!(profile(""), home.join(".codex"));
+        assert_eq!(profile("   "), home.join(".codex"));
+        assert_eq!(
+            profile("profiles/工作 A"),
+            std::env::current_dir().unwrap().join("profiles/工作 A")
+        );
+        let custom = home.join("another profile");
+        assert_eq!(profile(&format!(" {} ", custom.display())), custom);
+    }
 }
