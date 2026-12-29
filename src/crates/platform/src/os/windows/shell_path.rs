@@ -105,9 +105,7 @@ pub(super) fn expanded(text: &str, env: &Environment) -> String {
     out
 }
 
-/// Whether two paths name the same place, as this host reads names: either
-/// slash, in any case.
-pub(crate) fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
-    let text = |path: &std::path::Path| path.to_string_lossy().replace('/', "\\").to_lowercase();
-    text(a) == text(b)
+/// Either slash and any case name the same place in an install lookup.
+pub(crate) fn path_key(path: &std::path::Path) -> std::borrow::Cow<'_, str> {
+    std::borrow::Cow::Owned(path.to_string_lossy().replace('/', "\\").to_lowercase())
 }

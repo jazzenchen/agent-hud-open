@@ -15,6 +15,44 @@ fn write(path: &Path, text: &str) {
 }
 
 #[test]
+fn a_lookup_checks_path_aliases_once_and_sees_a_new_preferred_copy_immediately() {
+    use crate::installs::{programs_given, Given, Source};
+    let temp = tempdir().unwrap();
+    let home = temp.path();
+    let first = home.join("first");
+    let second = home.join("Éditeur");
+    let path = std::env::join_paths([&first, &second]).unwrap();
+    let env = Environment::from([("Path".into(), path.into_string().unwrap())]);
+    let given = Given {
+        path: vec![second
+            .to_string_lossy()
+            .to_lowercase()
+            .replace('\\', "/")
+            .into()],
+        ..Given::default()
+    };
+    let old = second.join("zzhudprobe.exe");
+    let new = first.join("zzhudprobe.exe");
+    write(&old, "MZ");
+    let lookup = || programs_given(home, &env, "zzhudprobe", &given);
+    let before = lookup();
+    assert_eq!(before.paths(), [old.clone()]);
+    assert_eq!(before.found[0].source, Source::Path);
+    assert_eq!(
+        before
+            .looked
+            .iter()
+            .filter(|p| p.ends_with("zzhudprobe.exe") && p.is_file())
+            .count(),
+        1
+    );
+    write(&new, "MZ");
+    let after = lookup();
+    assert_eq!(after.paths(), [new, old]);
+    assert_eq!(after.looked, before.looked);
+}
+
+#[test]
 fn codex_profile_environment_is_case_insensitive() {
     let temp = tempdir().unwrap();
     let data = temp.path().join("profile A");
