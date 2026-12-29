@@ -75,6 +75,30 @@ const NO_QUEUE: &str = r#"{"error": {"code": -32600, "message": "Invalid request
 const QUEUED: &str = r#"{"result": {"queuedSubmission": {"id": "q1"}}}"#;
 
 #[test]
+fn another_messages_receipt_never_confirms_or_requeues_this_message() {
+    let temp = tempfile::tempdir().unwrap();
+    let bin = temp.path().join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let log = bin.join("calls.log");
+    let other = stand_in(
+        &bin,
+        "other",
+        r#"{"result": {"queuedSubmission": {"id": "q1", "clientUserMessageId": "agent-hud:other"}}}"#,
+        &log,
+    );
+    let next = stand_in(&bin, "next", QUEUED, &log);
+    let result = codex::enqueue_through(
+        &[other, next],
+        &[("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into(),
+        &temp.path().join("data"),
+        json!({"threadId": THREAD, "clientUserMessageId":"agent-hud:mine", "input":[]}),
+        Duration::from_secs(10),
+    );
+    assert_eq!(result, Err(Failure::AcceptanceUncertain));
+    assert_eq!(fs::read_to_string(&log).unwrap(), "other\n");
+}
+
+#[test]
 fn a_codex_without_a_queue_gives_way_to_the_next_copy() {
     let temp = tempfile::tempdir().unwrap();
     let bin = temp.path().join("bin");
