@@ -644,6 +644,7 @@
   "Follow All screens": "Как для всех экранов",
   "For Claude Code compatible agents, choose the executable and a separate configuration directory.": "Для агентов, совместимых с Claude Code, выберите исполняемый файл и отдельный каталог конфигурации.",
   "For quota, open Settings → Usage limits in Gemini in English, then refresh here. Review Task requests in Gemini.": "Чтобы прочитать квоту, откройте «Settings → Usage limits» в англоязычном интерфейсе Gemini, а затем нажмите «Обновить» здесь. Запросы Task проверяйте в Gemini.",
+  "Open Settings → Usage limits in Gemini Desktop and refresh again.": "Откройте Settings → Usage limits в Gemini Desktop и обновите данные ещё раз.",
   "Forget this path": "Забыть этот путь",
   "Found": "Найдено",
   "Found in an agent's settings": "Найдено в настройках агента",

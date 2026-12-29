@@ -80,15 +80,18 @@ fn children(node: &CFType, key: &str) -> Vec<CFType> {
         .map(|v| unsafe { CFType::wrap_under_get_rule(v) })
         .collect()
 }
-const OPEN: &str = "Open Settings → Usage limits in Gemini Desktop and refresh again.";
+fn open_usage_limits() -> String {
+    tr!("Open Settings → Usage limits in Gemini Desktop and refresh again.")
+}
+
 fn application() -> Result<CFType, String> {
     let apps = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(
         agent_hud_agents::gemini::BUNDLE,
     ));
-    let app = apps.firstObject().ok_or_else(|| tr!(OPEN))?;
+    let app = apps.firstObject().ok_or_else(open_usage_limits)?;
     let pid = app.processIdentifier();
     if pid <= 0 {
-        return Err(tr!(OPEN));
+        return Err(open_usage_limits());
     }
     let root = unsafe {
         if !AXIsProcessTrusted() {
@@ -96,7 +99,7 @@ fn application() -> Result<CFType, String> {
         }
         let raw = AXUIElementCreateApplication(pid);
         if raw.is_null() {
-            return Err(tr!(OPEN));
+            return Err(open_usage_limits());
         }
         CFType::wrap_under_create_rule(raw)
     };
@@ -107,12 +110,12 @@ pub(crate) fn usage(refresh: bool) -> Result<Value, String> {
     let window = children(&root, "AXWindows")
         .into_iter()
         .find(|w| text(w, "AXTitle").as_deref() == Some("Usage limits"))
-        .ok_or_else(|| tr!(OPEN))?;
+        .ok_or_else(open_usage_limits)?;
     let deadline = Instant::now() + Duration::from_secs(6);
     let mut pressed = false;
     loop {
         if text(&window, "AXTitle").as_deref() != Some("Usage limits") {
-            return Err(tr!(OPEN));
+            return Err(open_usage_limits());
         }
         let mut stack = vec![window.clone()];
         let mut labels = vec![];
@@ -139,7 +142,7 @@ pub(crate) fn usage(refresh: bool) -> Result<Value, String> {
                 _ => {}
             }
         }
-        let button = reload.ok_or_else(|| tr!(OPEN))?;
+        let button = reload.ok_or_else(open_usage_limits)?;
         let enabled = attribute(&button, "AXEnabled")
             .and_then(|v| v.downcast_into::<core_foundation::boolean::CFBoolean>())
             .is_some_and(bool::from);
@@ -160,7 +163,7 @@ pub(crate) fn usage(refresh: bool) -> Result<Value, String> {
                 )
             } != 0
             {
-                return Err(tr!(OPEN));
+                return Err(open_usage_limits());
             }
             pressed = true;
         }
