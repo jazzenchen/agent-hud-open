@@ -767,6 +767,51 @@ fn codex_titles_come_from_completed_prompts_then_agent_names_and_turns_carry_pro
 }
 
 #[test]
+fn codex_index_renames_update_the_same_session_in_search_and_details() {
+    use std::io::Write;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".codex/sessions");
+    fs::create_dir_all(&root).unwrap();
+    let id = "11111111-1111-4111-8111-111111111111";
+    let at = Utc::now().to_rfc3339();
+    fs::write(
+        root.join(format!("rollout-a-{id}.jsonl")),
+        rollout(id, &at, json!({}), &[]),
+    )
+    .unwrap();
+    let index = temp.path().join(".codex/session_index.jsonl");
+    let mut core = fixture(temp.path());
+    core.provider_roots.push((index.clone(), "codex-index"));
+    core.request("snapshot", json!({})).unwrap();
+
+    // Codex appends on rename without touching the rollout.
+    for title in ["First name", "历史会话改名"] {
+        let record = json!({"id":id,"thread_name":title,"updated_at":at});
+        let mut out = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&index)
+            .unwrap();
+        writeln!(out, "{record}").unwrap();
+        drop(out);
+        core.file_changes(Some([index.clone()].into()));
+        core.request("snapshot", json!({})).unwrap();
+        let page = core
+            .request("sessions", json!({"scope":"all","search":title}))
+            .unwrap();
+        let items = page["items"].as_array().unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0]["id"], id);
+        assert_eq!(items[0]["title"], title);
+        let entry = core
+            .request("session_entry", json!({"source":"codex","id":id}))
+            .unwrap();
+        assert_eq!(entry["session"]["title"], title);
+    }
+}
+
+#[test]
 fn session_search_matches_the_client_name() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join(".claude/projects/test");
