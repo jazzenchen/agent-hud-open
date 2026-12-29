@@ -96,7 +96,7 @@ fn look_for(
     // name (the Antigravity IDE's `agy`) is not the client.
     use crate::installs::Source;
     if discovery.commands.iter().any(|name| {
-        let look = crate::installs::programs(home, env, name);
+        let look = crate::installs::inventory_programs(home, env, name);
         !look.seen.is_empty()
             || look
                 .found

@@ -58,11 +58,33 @@ pub(super) fn installation(home: &Path, env: &Environment) -> Installation {
     found
 }
 
+fn runtime_cache(home: &Path, env: &Environment) -> PathBuf {
+    local_app(home, env).join("OpenAI/Codex/bin")
+}
+
+/// The desktop executable and its bundled CLI at each standard install location.
+fn desktop_candidates(home: &Path, env: &Environment) -> impl Iterator<Item = (PathBuf, PathBuf)> {
+    [
+        local_app(home, env).join("Programs"),
+        variable(env, "ProgramFiles").unwrap_or_else(|| PathBuf::from("C:/Program Files")),
+    ]
+    .into_iter()
+    .flat_map(|directory| {
+        ["Codex", "ChatGPT"].map(|name| {
+            let app = directory.join(name);
+            (
+                app.join(format!("{name}.exe")),
+                app.join("resources/codex.exe"),
+            )
+        })
+    })
+}
+
 fn locate(home: &Path, env: &Environment, registered: &[PathBuf]) -> Installation {
     let mut installed = false;
     let mut engines = Vec::new();
     let mut applications = Vec::new();
-    let cache = local_app(home, env).join("OpenAI/Codex/bin");
+    let cache = runtime_cache(home, env);
     // Older Store builds relocate their runtime; app-contained-core builds
     // can use the package directly. Prefer the official copy of these exact
     // package binaries when present, before the bundled executable itself.
@@ -85,21 +107,13 @@ fn locate(home: &Path, env: &Environment, registered: &[PathBuf]) -> Installatio
             }
         }
     }
-    for directory in [
-        local_app(home, env).join("Programs"),
-        variable(env, "ProgramFiles").unwrap_or_else(|| PathBuf::from("C:/Program Files")),
-    ] {
-        for name in ["Codex", "ChatGPT"] {
-            let app = directory.join(name);
-            installed |= app.is_dir();
-            let program = app.join(format!("{name}.exe"));
-            if program.is_file() {
-                applications.push(program);
-            }
-            let engine = app.join("resources/codex.exe");
-            if engine.is_file() && !engines.contains(&engine) {
-                engines.push(engine);
-            }
+    for (program, engine) in desktop_candidates(home, env) {
+        installed |= program.parent().is_some_and(Path::is_dir);
+        if program.is_file() {
+            applications.push(program);
+        }
+        if engine.is_file() && !engines.contains(&engine) {
+            engines.push(engine);
         }
     }
     // rt writes .staging-<hash>-* first, then atomically renames a complete

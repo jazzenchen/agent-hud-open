@@ -2,9 +2,86 @@ use super::super::{joined_path, path_entries};
 use super::shims::{cmd_target, scoop_target, script_host};
 use super::{app_support, local_app, variable, Environment};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::{Mutex, OnceLock, PoisonError},
+    time::{Duration, Instant, SystemTime},
 };
+
+const STORE_SCAN_TTL: Duration = Duration::from_secs(30);
+const RACY_DIR_WINDOW: Duration = Duration::from_secs(2);
+
+struct StoreAgyCache {
+    checked_at: Instant,
+    packages_mtime: Option<SystemTime>,
+    racy: bool,
+    dirs: Vec<PathBuf>,
+}
+
+fn store_agy_cache() -> &'static Mutex<HashMap<PathBuf, StoreAgyCache>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, StoreAgyCache>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub(super) fn forget_store_agy_cache() {
+    store_agy_cache()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
+}
+
+fn is_racy_mtime(mtime: Option<SystemTime>) -> bool {
+    let Some(mtime) = mtime else {
+        return false;
+    };
+    match SystemTime::now().duration_since(mtime) {
+        Ok(age) => age < RACY_DIR_WINDOW,
+        Err(_) => true,
+    }
+}
+
+fn cached_store_agy_dirs(
+    cache: &mut HashMap<PathBuf, StoreAgyCache>,
+    local_app_dir: &Path,
+) -> Vec<PathBuf> {
+    let packages_mtime = std::fs::metadata(local_app_dir.join("Packages"))
+        .and_then(|meta| meta.modified())
+        .ok();
+    let entry = match cache.entry(local_app_dir.to_path_buf()) {
+        std::collections::hash_map::Entry::Occupied(entry)
+            if !entry.get().racy
+                && entry.get().checked_at.elapsed() < STORE_SCAN_TTL
+                && entry.get().packages_mtime == packages_mtime =>
+        {
+            entry.into_mut()
+        }
+        entry => entry
+            .insert_entry(scan_store_agy_candidates(local_app_dir, packages_mtime))
+            .into_mut(),
+    };
+    // An existing package can gain a CLI without changing Packages' mtime.
+    entry
+        .dirs
+        .iter()
+        .filter(|dir| dir.is_dir())
+        .cloned()
+        .collect()
+}
+
+fn scan_store_agy_candidates(
+    local_app_dir: &Path,
+    packages_mtime: Option<SystemTime>,
+) -> StoreAgyCache {
+    StoreAgyCache {
+        checked_at: Instant::now(),
+        packages_mtime,
+        racy: is_racy_mtime(packages_mtime),
+        dirs: find_store_packages(local_app_dir, "")
+            .into_iter()
+            .map(|package| package.join("LocalCache/Local/agy/bin"))
+            .collect(),
+    }
+}
 
 fn program_files(env: &Environment) -> PathBuf {
     variable(env, "ProgramFiles").unwrap_or_else(|| PathBuf::from("C:/Program Files"))
@@ -93,16 +170,16 @@ fn antigravity_cli_dirs(home: &Path, env: &Environment, include_store: bool) -> 
     // The CLI's own installer (antigravity.google/cli/install.ps1), then the
     // desktop apps.
     let mut dirs = vec![local_app(home, env).join("agy/bin")];
-    // A Store app installing agy writes to its own redirected AppData.
-    // Looking for that copy walks every package, so only do it for agy
-    // itself and for the PATH given to child processes (#359).
     if include_store {
-        dirs.extend(
-            find_store_packages(&local_app(home, env), "")
-                .into_iter()
-                .map(|package| package.join("LocalCache/Local/agy/bin"))
-                .filter(|dir| dir.is_dir()),
-        );
+        // The same installer run from inside a packaged app, as when the Codex
+        // or Claude app from the Store is asked to install agy: Windows sends
+        // what such an app writes under AppData to the package's own copy
+        // (`Packages\<package>\LocalCache\Local`), while the app itself reports
+        // the usual `AppData\Local\agy\bin`.
+        let mut cache = store_agy_cache()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        dirs.extend(cached_store_agy_dirs(&mut cache, &local_app(home, env)));
     }
     for root in roots {
         dirs.push(root.join("bin"));
@@ -120,11 +197,11 @@ pub(super) fn dedup_paths(paths: &mut Vec<PathBuf>) {
     });
 }
 
-pub(crate) fn executable_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
-    search_dirs(home, env, false)
-}
-
-fn search_dirs(home: &Path, env: &Environment, include_store_agy: bool) -> Vec<PathBuf> {
+fn executable_dirs_with_store_agy(
+    home: &Path,
+    env: &Environment,
+    include_store_agy: bool,
+) -> Vec<PathBuf> {
     let mut dirs = path_entries(env);
     dirs.extend([
         home.join(".local/bin"),
@@ -155,6 +232,10 @@ fn search_dirs(home: &Path, env: &Environment, include_store_agy: bool) -> Vec<P
     dirs.extend(antigravity_cli_dirs(home, env, include_store_agy));
     dedup_paths(&mut dirs);
     dirs
+}
+
+pub(crate) fn executable_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
+    executable_dirs_with_store_agy(home, env, false)
 }
 
 pub(crate) fn discovered_executable(path: &Path) -> bool {
@@ -236,7 +317,7 @@ pub(crate) fn engine_places(
         home.join(".bun/bin"),
         home.join(".claude/local"),
     ];
-    dirs.extend(search_dirs(
+    dirs.extend(executable_dirs_with_store_agy(
         home,
         env,
         name == agent_hud_agents::antigravity::process::PROGRAM,
@@ -292,5 +373,42 @@ pub(crate) fn engine_places(
 }
 
 pub(crate) fn engine_path(home: &Path, env: &Environment) -> String {
-    joined_path(search_dirs(home, env, true))
+    joined_path(executable_dirs_with_store_agy(home, env, true))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, os::windows::fs::OpenOptionsExt};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES,
+    };
+
+    #[test]
+    fn a_stable_store_cache_hit_checks_for_bin_inside_an_existing_package() {
+        let temp = tempfile::tempdir().unwrap();
+        let local_app = temp.path();
+        let packages = local_app.join("Packages");
+        let package = packages.join("OpenAI.Codex_2p2nqsd0c76g0");
+        fs::create_dir_all(&package).unwrap();
+        fs::OpenOptions::new()
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(&packages)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(60))
+            .unwrap();
+
+        let mut cache = HashMap::new();
+        assert!(cached_store_agy_dirs(&mut cache, local_app).is_empty());
+        let entry = &cache[local_app];
+        assert!(!entry.racy);
+        let (checked_at, packages_mtime) = (entry.checked_at, entry.packages_mtime);
+
+        let bin = package.join("LocalCache/Local/agy/bin");
+        fs::create_dir_all(&bin).unwrap();
+        assert_eq!(cached_store_agy_dirs(&mut cache, local_app), [bin]);
+        assert_eq!(cache[local_app].packages_mtime, packages_mtime);
+        assert_eq!(cache[local_app].checked_at, checked_at);
+    }
 }

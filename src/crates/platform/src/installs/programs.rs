@@ -1,7 +1,8 @@
 //! Where a client's command line is: the path set in Settings, or the
 //! host's places, the shell's `PATH` and editors' extensions.
 use super::{
-    commands_of, extensions::extension_programs, Given, Problem, Program, Programs, Source,
+    commands_of, extensions::extension_programs, program_cache, Given, Problem, Program, Programs,
+    Source,
 };
 use crate::os::{self, Environment};
 use std::{
@@ -27,7 +28,12 @@ pub fn set_program_paths(saved: &serde_json::Value) {
             manual.insert((*command).to_owned(), PathBuf::from(path));
         }
     }
-    *MANUAL.write().unwrap_or_else(PoisonError::into_inner) = manual;
+    let mut active = MANUAL.write().unwrap_or_else(PoisonError::into_inner);
+    if *active != manual {
+        *active = manual;
+        drop(active);
+        program_cache::forget();
+    }
 }
 
 /// Reads what the shell sets again ([`super::refresh`]). A read that gives

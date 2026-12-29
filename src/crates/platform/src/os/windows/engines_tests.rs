@@ -423,3 +423,28 @@ fn agy_installed_from_inside_a_packaged_app_is_found() {
         .looked
         .contains(&home.join("AppData/Local/agy/bin/agy.exe")));
 }
+
+/// Probing every Store package's redirected `LocalCache/Local/agy/bin` is only
+/// for `agy` lookups and constructing child `PATH`, never for unrelated CLIs.
+#[test]
+fn store_agy_dirs_are_scoped_to_agy_and_child_path() {
+    let temp = tempdir().unwrap();
+    let home = temp.path().join("home");
+    let local = home.join("AppData/Local");
+    let store_agy = local.join("Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/agy/bin");
+    fs::create_dir_all(store_agy.ancestors().nth(4).unwrap()).unwrap();
+    let env = Environment::from([
+        ("LOCALAPPDATA".into(), local.to_string_lossy().into_owned()),
+        (
+            "APPDATA".into(),
+            home.join("AppData/Roaming").to_string_lossy().into_owned(),
+        ),
+    ]);
+
+    assert!(!executable_dirs(&home, &env).contains(&store_agy));
+    assert!(!engine_candidates(&home, &env, "codex").contains(&store_agy.join("codex.exe")));
+    assert!(!engine_candidates(&home, &env, "agy").contains(&store_agy.join("agy.exe")));
+    fs::create_dir_all(&store_agy).unwrap();
+    assert!(engine_candidates(&home, &env, "agy").contains(&store_agy.join("agy.exe")));
+    assert!(std::env::split_paths(&engine_path(&home, &env)).any(|dir| dir == store_agy));
+}
