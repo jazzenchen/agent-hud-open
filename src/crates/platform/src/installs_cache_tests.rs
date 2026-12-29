@@ -331,3 +331,37 @@ fn an_in_flight_program_lookup_cannot_overwrite_a_refreshed_result() {
         assert_eq!(reused.paths(), [new]);
     });
 }
+
+/// A still runnable lower priority copy is not evidence that it is still first.
+#[test]
+fn a_higher_priority_copy_wins_on_the_first_lookup_while_the_old_one_stays() {
+    let _guard = cache_test_guard();
+    let (temp, home, env) = fixture();
+    let name = "zzcache-prepend";
+    let last = program(&on_path(&temp), name);
+    assert_eq!(programs(&home, &env, name).paths(), [last.clone()]);
+    let first = program(&home.join(".local/bin"), name);
+    assert_eq!(programs(&home, &env, name).paths(), [first, last]);
+}
+
+#[test]
+fn a_new_workbuddy_install_wins_while_the_machine_copy_still_exists() {
+    let _guard = cache_test_guard();
+    let (temp, home, mut env) = fixture();
+    let machine = temp.path().join("programs");
+    env.insert(
+        "ProgramFiles".into(),
+        machine.to_string_lossy().into_owned(),
+    );
+    let last = program(&machine.join("WorkBuddy"), "WorkBuddy");
+    let paths = || {
+        programs(&home, &env, "workbuddy-app")
+            .paths()
+            .into_iter()
+            .filter(|file| file.starts_with(temp.path()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(paths(), [last.clone()]);
+    let first = program(&home.join("AppData/Local/Programs/WorkBuddy"), "WorkBuddy");
+    assert_eq!(paths(), [first, last]);
+}
