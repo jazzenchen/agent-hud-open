@@ -355,6 +355,12 @@ fn agy_installed_from_inside_a_packaged_app_is_found() {
     fs::create_dir_all(&bin).unwrap();
     let cli = bin.join("agy.exe");
     super::stand_in_executable(&cli).unwrap();
+    // A redirected agy install belongs on the child PATH, but unrelated
+    // command lookups must not walk the Store directories (#359).
+    assert!(std::env::split_paths(&engine_path(&home, &env)).any(|dir| dir == bin));
+    assert!(!executable_dirs(&home, &env).contains(&bin));
+    let other = programs_given(&home, &env, "other", &Given::default());
+    assert!(!other.looked.iter().any(|path| path.starts_with(&bin)));
     let look = programs_given(&home, &env, "agy", &Given::default());
     assert!(
         look.found

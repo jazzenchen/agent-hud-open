@@ -85,7 +85,7 @@ pub(crate) fn bundle_path(id: &str) -> Option<PathBuf> {
     super::apps::desktop_for(&home, id).into_iter().next()
 }
 
-fn antigravity_cli_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
+fn antigravity_cli_dirs(home: &Path, env: &Environment, include_store: bool) -> Vec<PathBuf> {
     let roots = [
         local_app(home, env).join("Programs/antigravity"),
         program_files(env).join("Antigravity"),
@@ -93,17 +93,17 @@ fn antigravity_cli_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     // The CLI's own installer (antigravity.google/cli/install.ps1), then the
     // desktop apps.
     let mut dirs = vec![local_app(home, env).join("agy/bin")];
-    // The same installer run from inside a packaged app, as when the Codex
-    // or Claude app from the Store is asked to install agy: Windows sends
-    // what such an app writes under AppData to the package's own copy
-    // (`Packages\<package>\LocalCache\Local`), while the app itself reports
-    // the usual `AppData\Local\agy\bin`.
-    dirs.extend(
-        find_store_packages(&local_app(home, env), "")
-            .into_iter()
-            .map(|package| package.join("LocalCache/Local/agy/bin"))
-            .filter(|dir| dir.is_dir()),
-    );
+    // A Store app installing agy writes to its own redirected AppData.
+    // Looking for that copy walks every package, so only do it for agy
+    // itself and for the PATH given to child processes (#359).
+    if include_store {
+        dirs.extend(
+            find_store_packages(&local_app(home, env), "")
+                .into_iter()
+                .map(|package| package.join("LocalCache/Local/agy/bin"))
+                .filter(|dir| dir.is_dir()),
+        );
+    }
     for root in roots {
         dirs.push(root.join("bin"));
         dirs.push(root.join("resources/app/bin"));
@@ -121,6 +121,10 @@ pub(super) fn dedup_paths(paths: &mut Vec<PathBuf>) {
 }
 
 pub(crate) fn executable_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
+    search_dirs(home, env, false)
+}
+
+fn search_dirs(home: &Path, env: &Environment, include_store_agy: bool) -> Vec<PathBuf> {
     let mut dirs = path_entries(env);
     dirs.extend([
         home.join(".local/bin"),
@@ -148,7 +152,7 @@ pub(crate) fn executable_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     if let Some(fnm) = variable(env, "FNM_MULTISHELL_PATH") {
         dirs.push(fnm);
     }
-    dirs.extend(antigravity_cli_dirs(home, env));
+    dirs.extend(antigravity_cli_dirs(home, env, include_store_agy));
     dedup_paths(&mut dirs);
     dirs
 }
@@ -232,7 +236,11 @@ pub(crate) fn engine_places(
         home.join(".bun/bin"),
         home.join(".claude/local"),
     ];
-    dirs.extend(executable_dirs(home, env));
+    dirs.extend(search_dirs(
+        home,
+        env,
+        name == agent_hud_agents::antigravity::process::PROGRAM,
+    ));
     dedup_paths(&mut dirs);
 
     for dir in &dirs {
@@ -284,5 +292,5 @@ pub(crate) fn engine_places(
 }
 
 pub(crate) fn engine_path(home: &Path, env: &Environment) -> String {
-    joined_path(executable_dirs(home, env))
+    joined_path(search_dirs(home, env, true))
 }
