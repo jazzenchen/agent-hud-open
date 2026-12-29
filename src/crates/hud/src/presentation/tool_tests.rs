@@ -206,6 +206,64 @@ fn a_screen_proposal_of_the_shared_layout_uses_it() {
 }
 
 #[test]
+fn a_free_drop_survives_reload_and_style_reset_but_yields_to_edge_placement() {
+    let (folder, owner) = owner();
+    let point = json!({"x": 0.22, "y": 0.83});
+    owner
+        .update(json!({"screen": "side", "patch": {
+            "edge": "top", "offset": 0.5, "floatingPosition": point, "simpleSize": 32
+        }}))
+        .unwrap();
+    let reloaded = Presentation::new(folder.path().to_path_buf()).unwrap();
+    assert_eq!(
+        reloaded.view()["store"]["screens"]["side"]["floatingPosition"],
+        point
+    );
+    let reset = reloaded
+        .update(json!({"screen": "side", "patch": {"resetHudOverrides": true}}))
+        .unwrap();
+    assert_eq!(
+        reset["store"]["screens"]["side"],
+        json!({
+            "edge": "top", "offset": 0.5, "floatingPosition": point
+        })
+    );
+    let moved = reloaded
+        .update(json!({"screen": "side", "patch": {"offset": 0.1}}))
+        .unwrap();
+    assert!(moved["store"]["screens"]["side"]
+        .get("floatingPosition")
+        .is_none());
+    let all = reloaded
+        .update(json!({"screen": "all", "patch": {"floatingPosition": point}}))
+        .unwrap();
+    assert!(all["store"]["screenDefaults"]
+        .get("floatingPosition")
+        .is_none());
+}
+
+#[test]
+fn a_position_alone_survives_following_the_shared_style() {
+    let (_folder, owner) = owner();
+    let position = json!({"floatingPosition": {"x": 0.78, "y": 0.56}});
+    owner
+        .update(json!({"screen": "side", "patch": position}))
+        .unwrap();
+    let view = owner
+        .update(json!({"screen": "side", "patch": {"resetHudOverrides": true}}))
+        .unwrap();
+    assert_eq!(view["store"]["screens"]["side"], position);
+    draft(&owner, json!({"screen": "side", "hud": {"edge": "bottom"}}));
+    assert!(owner.view()["store"]["screens"]["side"]
+        .get("floatingPosition")
+        .is_none());
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    assert!(owner.view()["store"]["screens"]["side"]
+        .get("floatingPosition")
+        .is_none());
+}
+
+#[test]
 fn a_saved_notch_on_a_plain_display_lists_and_edits_as_a_dock() {
     let (_folder, owner) = owner();
     owner

@@ -142,6 +142,13 @@ fn merge(target: &mut Map<String, Value>, patch: &Map<String, Value>) {
 /// Merge a HUD style patch into `target`, deep-merging `hudSurface` and
 /// treating `null` values as clearing an override back to defaults.
 pub(super) fn merge_style_patch(target: &mut Map<String, Value>, patch: &Map<String, Value>) {
+    // A free drop carries its edge fallback too. Only an edge placement on
+    // its own replaces the free position, in Settings and in a draft or Save.
+    if !patch.contains_key("floatingPosition")
+        && (patch.contains_key("edge") || patch.contains_key("offset"))
+    {
+        target.remove("floatingPosition");
+    }
     for (k, v) in patch {
         if k == "hudSurface" {
             if v.is_null() {
