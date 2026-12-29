@@ -1733,6 +1733,45 @@ fn stopping_page_reading_clears_the_restart_copy() {
 }
 
 #[test]
+fn page_readings_need_their_own_consent_even_after_an_interrupted_shutdown() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let checked = chrono::Utc::now().to_rfc3339();
+    let entries = ["muse", "gemini-web", "codex"]
+        .into_iter()
+        .map(|id| {
+            let mut reading = AccountReading::empty(id);
+            reading.quotas.push(json!({"id":"weekly","usedPercent":42}));
+            (id, entry(reading, Some(&checked), false))
+        })
+        .collect();
+    restart_copy::save(data, &restart_copy::copy(&entries, &HashMap::new()));
+    let restored = || {
+        restart_copy::load(data, agents::ACCOUNTS)
+            .readings
+            .into_iter()
+            .map(|entry| entry.reading.provider)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(restored(), ["codex"]);
+    for id in ["muse", "gemini-web"] {
+        let supported = crate::os::OS == agents::Os::Windows;
+        let change = |enable| crate::set_page_consent(data, id, enable);
+        assert_eq!(change(true).is_ok(), supported);
+        assert_eq!(change(true).is_ok(), supported);
+        assert_eq!(restored().contains(&id), supported);
+        assert_eq!(restored().len(), 1 + usize::from(supported));
+        // Stop between deleting the marker and rewriting the old snapshot.
+        assert_eq!(change(false).is_ok(), supported);
+        assert_eq!(restored(), ["codex"]);
+        std::fs::write(data.join(format!("{id}-usage.opt-in")), b"10").unwrap();
+        assert!(change(true).is_err());
+        assert_eq!(restored(), ["codex"]);
+    }
+    assert!(crate::set_page_consent(data, "codex", true).is_err());
+}
+
+#[test]
 fn revocation_after_read_cannot_restore_a_page() {
     revoke_during_publication(false);
 }
