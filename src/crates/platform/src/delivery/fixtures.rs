@@ -108,10 +108,13 @@ impl ProcessRunner for FakeClaude {
             timed_out: false,
         };
         // A start names its permission level first, as Claude Code takes it.
-        let arguments = match plan.arguments.first().map(String::as_str) {
-            Some("--permission-mode") => &plan.arguments[2.min(plan.arguments.len())..],
-            _ => &plan.arguments[..],
-        };
+        let mut arguments = plan.arguments.as_slice();
+        while let [option, _, rest @ ..] = arguments {
+            if !matches!(option.as_str(), "--permission-mode" | "--append-system-prompt") {
+                break;
+            }
+            arguments = rest;
+        }
         // As Claude Code 2.1.341 refuses a background job in Bypass
         // permissions before the person accepted its warning once.
         let consented = fs::read(self.claude_config.join("settings.json"))

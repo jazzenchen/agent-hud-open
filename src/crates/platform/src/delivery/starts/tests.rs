@@ -190,6 +190,30 @@ fn manager_starts_are_scoped_to_one_provisioned_folder_and_request() {
 }
 
 #[test]
+fn side_chat_adds_a_trusted_instruction_and_keeps_its_parent_on_retry() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    let request = fixture.request();
+    let start =
+        |id| starts.start_side_chat(request.clone(), &starts.offers, By::default(), id, false);
+    assert_eq!(start(REQUEST).unwrap().state, "started");
+    assert_eq!(start(REQUEST).unwrap().state, "started");
+    assert!(matches!(start(SESSION), Err(Failure::IdentityConflict)));
+    assert!(matches!(
+        starts.start(request.clone()),
+        Err(Failure::IdentityConflict)
+    ));
+    let calls = fixture.fake.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    let args = &calls[0];
+    assert_eq!(args[0], "--append-system-prompt");
+    assert!(args[1].contains(REQUEST) && args[1].contains("hud_session"));
+    assert!(!args[1].contains(&request.text));
+    assert_eq!(args.last(), Some(&request.text));
+}
+
+#[test]
 fn a_claude_start_moves_only_where_the_desktop_app_is_installed() {
     let fixture = StartFixture::new();
     let mut starts = fixture.starts();

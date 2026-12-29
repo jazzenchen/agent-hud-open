@@ -5,6 +5,13 @@ use super::*;
 use crate::delivery::journal::digest;
 use serde_json::json;
 
+enum Launch<'a> {
+    Normal,
+    Managed,
+    Manager(&'a Path),
+    SideChat { parent: &'a str, managed: bool },
+}
+
 impl SessionStarts {
     pub fn start(&self, request: StartRequest) -> Result<StartReceipt> {
         self.start_with(request, &self.offers)
@@ -32,7 +39,25 @@ impl SessionStarts {
         by: By,
         message_id: Option<&str>,
     ) -> Result<StartReceipt> {
-        self.start_checked(request, offers, by, message_id, false, None)
+        self.start_checked(request, offers, by, message_id, Launch::Normal)
+    }
+
+    /// A side chat has a parent ID, never a caller-supplied system prompt.
+    pub fn start_side_chat(
+        &self,
+        request: StartRequest,
+        offers: &[StartOffer],
+        by: By,
+        parent: &str,
+        managed: bool,
+    ) -> Result<StartReceipt> {
+        self.start_checked(
+            request,
+            offers,
+            by,
+            None,
+            Launch::SideChat { parent, managed },
+        )
     }
 
     /// Start through Agent HUD's own writer only. A normal CLI start may
@@ -43,7 +68,7 @@ impl SessionStarts {
         offers: &[StartOffer],
         by: By,
     ) -> Result<StartReceipt> {
-        self.start_checked(request, offers, by, None, true, None)
+        self.start_checked(request, offers, by, None, Launch::Managed)
     }
 
     /// A stable, host-provisioned working directory for a workspace manager.
@@ -62,7 +87,7 @@ impl SessionStarts {
                 "Invalid manager working directory".into(),
             ));
         }
-        self.start_checked(request, offers, by, None, true, Some(folder))
+        self.start_checked(request, offers, by, None, Launch::Manager(folder))
     }
 
     fn start_checked(
@@ -71,9 +96,14 @@ impl SessionStarts {
         offers: &[StartOffer],
         by: By,
         message_id: Option<&str>,
-        managed: bool,
-        manager_folder: Option<&Path>,
+        launch: Launch<'_>,
     ) -> Result<StartReceipt> {
+        let (managed, manager_folder, parent) = match launch {
+            Launch::Normal => (false, None, None),
+            Launch::Managed => (true, None, None),
+            Launch::Manager(folder) => (true, Some(folder), None),
+            Launch::SideChat { parent, managed } => (managed, None, Some(parent)),
+        };
         if managed
             && (request.app != Some(StartApp::Cli) || !choices::managed_cli(request.provider))
         {
@@ -99,7 +129,9 @@ impl SessionStarts {
         let key = receipt_path(&self.receipts, request.provider, &request.request_id);
         // A previously accepted background start must never count as a
         // managed one. Preserve the identity of all ordinary starts.
-        let identity = if let Some(folder) = manager_folder {
+        let identity = if let Some(parent) = parent {
+            serde_json::to_vec(&("side-chat", parent, managed, &request))
+        } else if let Some(folder) = manager_folder {
             serde_json::to_vec(&("manager", folder, &request))
         } else if managed {
             serde_json::to_vec(&("managed", &request))
@@ -267,14 +299,14 @@ impl SessionStarts {
             // line, the first way that starts a session.
             Provider::Claude => match start_way(request.provider, request.model.is_some()) {
                 Some(agent_hud_agents::brand::Means::Run) => {
-                    self.start_claude(&folder, &request, managed)
+                    self.start_claude(&folder, &request, managed, parent)
                 }
                 _ => Err(Failure::Unsupported(
                     "Agent HUD has no way to start a Claude session here".into(),
                 )),
             },
             Provider::Codex => match start_way(request.provider, false) {
-                Some(_) => self.start_codex(&folder, &request, codex_project.as_ref()),
+                Some(_) => self.start_codex(&folder, &request, codex_project.as_ref(), parent),
                 None => Err(Failure::Unsupported(
                     "Agent HUD has no way to start a Codex session here".into(),
                 )),
