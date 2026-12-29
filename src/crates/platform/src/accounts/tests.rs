@@ -1731,3 +1731,81 @@ fn stopping_page_reading_clears_the_restart_copy() {
             .unwrap();
     assert!(copy["providers"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn revocation_after_read_cannot_restore_a_page() {
+    revoke_during_publication(false);
+}
+
+#[test]
+fn revocation_before_save_cannot_restore_a_pending_snapshot() {
+    revoke_during_publication(true);
+}
+
+fn revoke_during_publication(before_save: bool) {
+    use std::sync::mpsc::channel;
+    fn collect(_: &dyn agents::Host) -> Result<AccountReading, Unread> {
+        let mut reading = AccountReading::empty("muse");
+        reading.quotas.push(json!({"id":"weekly","usedPercent":42}));
+        Ok(reading)
+    }
+    static PAGES: [&Provider; 1] = [&PAGE];
+    static PAGE: Provider = Provider::new("muse", collect);
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    crate::os::private_directory(&data).unwrap();
+    let gate = CollectionGate::default();
+    let service = AccountService::with_readers(
+        dir.path().join("home"),
+        data.clone(),
+        HashSet::new(),
+        gate.clone(),
+        &PAGES,
+    )
+    .unwrap();
+
+    let timeout = Duration::from_secs(5);
+    let (paused, ready) = channel();
+    let (resume, wait) = channel();
+    let wait = Mutex::new(wait);
+    let (done, finished) = channel();
+    service.set_waker(Arc::new(move || done.send(()).unwrap()));
+    let hook = if before_save {
+        &service.shared.before_save
+    } else {
+        &service.shared.before_publish
+    };
+    hook.get_or_init(|| {
+        Arc::new(move || {
+            paused.send(()).unwrap();
+            wait.lock().unwrap().recv_timeout(timeout).unwrap();
+        })
+    });
+    service.update_sources(&json!({"providers":[{"id":"muse","enabled":true,"detected":true}]}));
+    ready.recv_timeout(timeout).unwrap();
+
+    // Revoke immediately if the worker left a gap. Otherwise it must finish
+    // publishing before the revocation can acquire the same gate as the host.
+    if let Some(_turn) = gate.try_lock() {
+        service.forget_page("muse");
+        resume.send(()).unwrap();
+    } else {
+        resume.send(()).unwrap();
+        let _turn = gate
+            .try_lock_for(timeout)
+            .expect("worker released the gate");
+        service.forget_page("muse");
+    }
+    finished.recv_timeout(timeout).unwrap();
+    let copy: Value =
+        serde_json::from_slice(&std::fs::read(data.join("last-account-readings.json")).unwrap())
+            .unwrap();
+    assert_eq!(copy["providers"], json!([]));
+    assert!(!service
+        .shared
+        .state
+        .lock()
+        .unwrap()
+        .entries
+        .contains_key("muse"));
+}
