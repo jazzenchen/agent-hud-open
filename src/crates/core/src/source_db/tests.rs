@@ -942,15 +942,20 @@ fn minimax_code_uses_the_local_ledger_and_resumes_without_double_counting() {
     db.execute_batch(
         "PRAGMA journal_mode=WAL;
          CREATE TABLE local_runtime_sessions (
-            session_id TEXT PRIMARY KEY, title TEXT, workspace_dir TEXT, updated_at_ms INTEGER
+            session_id TEXT PRIMARY KEY, title TEXT, workspace_dir TEXT, updated_at_ms INTEGER,
+            created_at_ms INTEGER
          );
          CREATE TABLE local_runtime_token_usage (
             id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, model TEXT,
             ts INTEGER NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
             reasoning_tokens INTEGER NOT NULL, cache_read_tokens INTEGER NOT NULL,
             cache_write_tokens INTEGER NOT NULL
-         );
-         INSERT INTO local_runtime_sessions VALUES ('s1','A MiniMax session','/repo',NULL);",
+         );",
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO local_runtime_sessions VALUES ('s1','A MiniMax session','/repo',?1,?1)",
+        [now - 80_000],
     )
     .unwrap();
     let insert = |at| {
@@ -972,17 +977,47 @@ fn minimax_code_uses_the_local_ledger_and_resumes_without_double_counting() {
     let mut backend = AgentHudCore::new(vec![source()], hud.clone());
     assert_eq!(refresh(&mut backend)["totals"]["total"], 52);
     assert_eq!(refresh(&mut backend)["totals"]["total"], 52);
-    insert(now - 30_000);
-    assert_eq!(refresh(&mut backend)["totals"]["total"], 104);
-    let listed = backend
-        .request(
-            "sessions",
-            json!({"scope":"all","sources":["minimax-code"]}),
-        )
-        .unwrap();
+    let list = |backend: &mut AgentHudCore| {
+        backend
+            .request(
+                "sessions",
+                json!({"scope":"all","sources":["minimax-code"]}),
+            )
+            .unwrap()
+    };
+    let listed = list(&mut backend);
     assert_eq!(listed["total"], 1);
     assert_eq!(listed["items"][0]["id"], "minimax-code:s1");
     assert_eq!(listed["items"][0]["title"], "A MiniMax session");
+
+    // Neither change writes a token row; a title can change without a new
+    // timestamp as well.
+    db.execute(
+        "UPDATE local_runtime_sessions SET title='Renamed' WHERE session_id='s1'",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO local_runtime_sessions VALUES ('s2','No calls yet','/other',NULL,?1)",
+        [now - 50_000],
+    )
+    .unwrap();
+    assert_eq!(refresh(&mut backend)["totals"]["total"], 52);
+    let check_sessions = |backend: &mut AgentHudCore| {
+        let listed = list(backend);
+        assert_eq!(listed["total"], 2);
+        let items = listed["items"].as_array().unwrap();
+        assert!(items
+            .iter()
+            .any(|s| s["id"] == "minimax-code:s1" && s["title"] == "Renamed"));
+        assert!(items
+            .iter()
+            .any(|s| s["id"] == "minimax-code:s2" && s["title"] == "No calls yet"));
+    };
+    check_sessions(&mut backend);
+    assert_eq!(refresh(&mut backend)["totals"]["total"], 52);
+    insert(now - 30_000);
+    assert_eq!(refresh(&mut backend)["totals"]["total"], 104);
     let iso = |at| {
         chrono::DateTime::from_timestamp_millis(at)
             .unwrap()
@@ -998,9 +1033,30 @@ fn minimax_code_uses_the_local_ledger_and_resumes_without_double_counting() {
         .unwrap();
     assert_eq!(stats["totals"]["selectedTokens"], 44);
     assert_eq!(stats["providers"][0]["id"], "minimax-code");
+    // Restore the v1 reader's completed checkpoint, keeping its last call.
+    // No changes are made to the source between this and the v2 refresh.
+    let path = crate::log_files::native_path(&store);
+    let (mut checkpoint, _) = backend.load_parser(&path).unwrap();
+    checkpoint.reader_version = 1;
+    let generation = checkpoint.source_state["generation"].clone();
+    assert_eq!(checkpoint.source_state["watermark"]["after"], 2);
+    let updated = backend.next_timestamp_ms();
+    checkpoints::upsert_log(
+        backend.database.as_ref().unwrap(),
+        &path.to_string_lossy(),
+        &serde_json::to_string(&checkpoint).unwrap(),
+        &serde_json::to_string(&LogHead::from_log(&checkpoint)).unwrap(),
+        updated,
+    )
+    .unwrap();
     drop(backend);
     let mut backend = AgentHudCore::new(vec![source()], hud);
     assert_eq!(refresh(&mut backend)["totals"]["total"], 104);
+    check_sessions(&mut backend);
+    let (checkpoint, _) = backend.load_parser(&path).unwrap();
+    assert_eq!(checkpoint.reader_version, 2);
+    assert_eq!(checkpoint.source_state["watermark"]["after"], 2);
+    assert_eq!(checkpoint.source_state["generation"], generation);
 }
 
 #[test]

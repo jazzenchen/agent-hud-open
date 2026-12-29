@@ -93,6 +93,9 @@ pub(crate) fn reader_version(path: &Path, source: &str) -> u16 {
     } else if source == "zcode" {
         // 2: a deleted session is told from an archived one.
         2
+    } else if source == "minimax-code" {
+        // 2: discover session metadata even without usage records.
+        2
     } else {
         1
     }

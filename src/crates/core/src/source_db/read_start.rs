@@ -59,12 +59,16 @@ impl AgentHudCore {
                 || old.reader_version != reader_version
                 || old.gone
         });
+        // MiniMax's metadata-only upgrade keeps the existing usage watermark.
+        // Its call IDs and their interpretation have not changed.
+        let minimax_metadata_upgrade = stamp.source == "minimax-code" && reader_version == 2;
         let can_grow_incrementally = !continuing
             && !new_file
             && previous.as_ref().is_some_and(|old| {
                 (stamp.length >= old.length || same_file)
                     && old.parser_version == PARSER_VERSION
-                    && old.reader_version == reader_version
+                    && (old.reader_version == reader_version
+                        || (minimax_metadata_upgrade && old.reader_version == 1))
                     && !old.gone
             });
         let append_batch = source_batches::accepts(path, stamp.source)
@@ -101,6 +105,7 @@ impl AgentHudCore {
             log
         } else if resume_watermark {
             let mut log = stored.unwrap();
+            log.reader_version = reader_version;
             log.source_state["cursor"] = log.source_state["watermark"].clone();
             log.source_state["dirty"] = json!(false);
             log
