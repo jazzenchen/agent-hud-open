@@ -10,11 +10,20 @@ import type {
 import { defaultHUDConfig, type HUDConfig } from "@agent-hud/hud/model";
 import { usageStyle } from "@agent-hud/hud/usage-meter/arcs";
 import { glassTransparencyFromTint } from "@agent-hud/hud/hud-ground";
+import type { NativeHUDMonitor } from "./use-hud-geometry";
 
 export interface HUDScreenContext {
   id: string;
   monitorIndex: number;
-  hasNotch: boolean;
+  notch: NativeHUDMonitor["notch"];
+}
+
+export function hudScreenContext(monitor: NativeHUDMonitor): HUDScreenContext {
+  return {
+    id: monitor.screenId,
+    monitorIndex: monitor.index,
+    notch: monitor.notch,
+  };
 }
 type HardwareField = "monitorIndex" | "hasNotch" | "notchWidth" | "notchHeight";
 // IslandPane's behavior and Bot logos use global Settings bindings. Expanded-panel
@@ -284,10 +293,12 @@ export function getScreenHUDConfig(
   }
   return {
     ...defaultHUDConfig,
-    mode: screen.hasNotch ? "notch" : "simple",
     ...defaults,
     ...own,
     ...global,
+    // A saved Notch (including a tab dragged out of it) needs a real notch.
+    // Keep the dock's edge, offset and appearance on every other screen.
+    ...(!screen.notch && { mode: "simple" as const, notchOut: false }),
     hudSurface,
     panelSurface,
     solidTransparency:
@@ -299,7 +310,9 @@ export function getScreenHUDConfig(
       legacyDockT ??
       defaultHUDConfig.dockTransparency,
     monitorIndex: screen.monitorIndex,
-    hasNotch: screen.hasNotch,
+    hasNotch: Boolean(screen.notch),
+    notchWidth: screen.notch?.width ?? 0,
+    notchHeight: screen.notch?.height ?? 0,
     panelLayout: layout,
     ...(store.layouts || store.sharedLayout
       ? {

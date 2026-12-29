@@ -1,4 +1,4 @@
-//! The auxiliary windows, Settings and Statistics, built again each time they
+//! The auxiliary windows, built again each time they
 //! open, with the page or tab they open on; and the menus' Quit.
 use crate::{activity, shell};
 use serde::{Deserialize, Serialize};
@@ -45,11 +45,15 @@ fn show_settings(app: &tauri::AppHandle) -> Result<(), String> {
                 .map_err(|error| format!("Could not create the Settings window: {error}"))?
         }
     };
-    shell::window_opened(&window);
-    crate::placement::bring_to_pointer(&window);
+    present(&window)
+}
+
+fn present(window: &tauri::WebviewWindow) -> Result<(), String> {
+    shell::window_opened(window);
+    crate::placement::bring_to_pointer(window);
     window.unminimize().map_err(|error| error.to_string())?;
     window.show().map_err(|error| error.to_string())?;
-    activity::notify(app, "main");
+    activity::notify(window.app_handle(), window.label());
     window.set_focus().map_err(|error| error.to_string())
 }
 
@@ -99,13 +103,8 @@ pub(crate) async fn hud_show_main(
     app: tauri::AppHandle,
     page: Option<String>,
 ) -> Result<(), String> {
-    if let Some(page) = page {
-        show_settings_page(&app, page);
-        return Ok(());
-    }
-    tauri::async_runtime::spawn_blocking(move || show_settings(&app))
-        .await
-        .map_err(|error| format!("Settings window worker failed: {error}"))?
+    show_settings_page(&app, page.unwrap_or_else(|| "settings".into()));
+    Ok(())
 }
 
 /// Quit from the Settings and Statistics windows' menu, as the menu bar's Quit.
@@ -153,8 +152,7 @@ pub(crate) fn take_statistics_target(
         .take()
 }
 
-/// The windows that end their page when closed (Settings, Statistics, the
-/// markup window); the others hide and keep it.
+/// The windows that end their page when closed. The others hide and keep it.
 pub(crate) fn closes(label: &str) -> bool {
     matches!(
         label,
@@ -192,10 +190,5 @@ pub(crate) fn show_statistics(app: &tauri::AppHandle) -> Result<(), String> {
             window
         }
     };
-    shell::window_opened(&window);
-    crate::placement::bring_to_pointer(&window);
-    window.unminimize().map_err(|error| error.to_string())?;
-    window.show().map_err(|error| error.to_string())?;
-    activity::notify(app, "statistics");
-    window.set_focus().map_err(|error| error.to_string())
+    present(&window)
 }

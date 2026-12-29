@@ -119,3 +119,136 @@ fn expired_or_removed_registered_apps_are_queried_again() {
     assert!(absent.reusable(now + Duration::from_secs(59)));
     assert!(!absent.reusable(now + Duration::from_secs(60)));
 }
+
+#[test]
+fn package_version_parsing_matches_only_codex_packages_numerically() {
+    assert_eq!(
+        parse_codex_package_version("OpenAI.Codex_26.1209.4107.0_x64__2p2nqsd0c76g0"),
+        Some([26, 1209, 4107, 0])
+    );
+    assert_eq!(
+        parse_codex_package_version("openai.codex_26.900.1.0_x64__2p2nqsd0c76g0"),
+        Some([26, 900, 1, 0])
+    );
+    assert_eq!(
+        parse_codex_package_version("OpenAI.ChatGPT_26.1209.4107.0_x64__2p2nqsd0c76g0"),
+        None
+    );
+    assert_eq!(parse_codex_package_version("OpenAI.Codex_bad_x64"), None);
+}
+
+#[test]
+fn manifest_packages_resolve_executables_in_descending_version_order() {
+    let root = tempfile::tempdir().unwrap();
+    let older = root.path().join("OpenAI.Codex_26.900.1.0_x64__abc");
+    let newer = root.path().join("OpenAI.Codex_26.1209.4107.0_x64__abc");
+    let other = root.path().join("Other.App_99.0.0.0_x64__xyz");
+
+    let old_exe = older.join(r"app\ChatGPT.exe");
+    let new_exe = newer.join(r"app\ChatGPT.exe");
+    let new_runner = newer.join(r"app\resources\codex-command-runner.exe");
+    let other_exe = other.join(r"app\Other.exe");
+    for path in [&old_exe, &new_exe, &new_runner, &other_exe] {
+        file(path);
+    }
+
+    fs::write(
+        older.join("AppxManifest.xml"),
+        r#"<Package><Applications><Application Id="App" Executable="app/ChatGPT.exe"/></Applications></Package>"#,
+    )
+    .unwrap();
+    fs::write(
+        newer.join("AppxManifest.xml"),
+        r#"<Package><Applications>
+            <Application Id="RunnerFirst" Executable="app/resources/codex-command-runner.exe" />
+            <Application Id="App" Executable="app/ChatGPT.exe" />
+            <Application Id="Skydive" Executable="app\ChatGPT.exe" />
+            <Application Id='Runner' Executable='app\resources\codex-command-runner.exe' />
+            <Application Id="Missing" Executable="app/Missing.exe" />
+        </Applications></Package>"#,
+    )
+    .unwrap();
+    fs::write(
+        other.join("AppxManifest.xml"),
+        r#"<Package><Applications><Application Id="App" Executable="app/Other.exe"/></Applications></Package>"#,
+    )
+    .unwrap();
+
+    let found = applications_from_packages(&[
+        ("OpenAI.Codex_26.900.1.0_x64__abc".into(), older),
+        ("Other.App_99.0.0.0_x64__xyz".into(), other),
+        ("OpenAI.Codex_26.1209.4107.0_x64__abc".into(), newer),
+    ]);
+    assert_eq!(found, vec![new_exe, old_exe]);
+}
+
+#[test]
+#[ignore = "Live probe: times HKCU AppModel registry lookup on this Windows machine"]
+fn live_registry_codex_lookup_timing() {
+    let start = Instant::now();
+    let apps = registered_desktops().expect("a readable current-user Store catalog");
+    let elapsed = start.elapsed();
+    println!(
+        "actual Store package lookup: {} desktop executable(s) in {:.3} ms",
+        apps.len(),
+        elapsed.as_secs_f64() * 1000.0
+    );
+    let start = Instant::now();
+    let official = query_appx();
+    println!(
+        "actual Store Get-AppxPackage lookup: {:.3} ms",
+        start.elapsed().as_secs_f64() * 1000.0
+    );
+    assert_eq!(apps.first(), official.first());
+    assert!(apps.iter().all(|app| official.contains(app)));
+}
+
+#[test]
+fn manifest_ignores_comments_extensions_and_non_package_paths() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = dir.path().join("package");
+    let live = package.join("new & live/ChatGPT.exe");
+    file(&live);
+    file(&package.join("old/Codex.exe"));
+    file(&dir.path().join("Codex.exe"));
+    fs::write(
+        package.join("AppxManifest.xml"),
+        r#"<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
+            <Applications>
+                <!-- <Application Id="App" Executable="old/Codex.exe" /> -->
+                <Application Id="App" Executable="../Codex.exe" />
+                <Application Id="App" Executable='new &amp; live/ChatGPT.exe'>
+                    <Extensions><Application Id="App" Executable="old/Codex.exe"/></Extensions>
+                </Application>
+            </Applications>
+        </Package>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        applications_from_packages(&[("OpenAI.Codex_26.1218.6710.0_x64__abc".into(), package)]),
+        [live],
+    );
+}
+
+#[test]
+fn registry_enumeration_terminates_on_the_first_failure() {
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_MORE_DATA};
+    for error in [ERROR_ACCESS_DENIED, ERROR_MORE_DATA] {
+        let mut calls = 0;
+        let names = package_names(|index, name, len| {
+            calls += 1;
+            assert!(calls <= 2);
+            assert_eq!(*len as usize, name.len());
+            if index == 0 {
+                let sample = wide_nul("OpenAI.Codex_26.1218.6710.0_x64__abc");
+                name[..sample.len()].copy_from_slice(&sample);
+                *len = sample.len() as u32 - 1;
+                return ERROR_SUCCESS;
+            }
+            error
+        });
+        assert!(names.is_none());
+        assert_eq!(calls, 2);
+    }
+    assert_eq!(package_names(|_, _, _| ERROR_NO_MORE_ITEMS), Some(vec![]));
+}

@@ -1504,6 +1504,49 @@ fn claude_starts_never_take_the_desktop_apps_copy() {
 }
 
 #[test]
+fn codex_start_prefers_the_apps_own_copy_over_an_older_cli_on_path() {
+    use crate::installs::{Program, Programs, Source};
+    let fixture = StartFixture::new();
+    let stale_cli = fixture.home().join(".local/bin/codex");
+    let app_bundled = fixture
+        .home()
+        .join("WindowsApps/OpenAI.Codex_26.1218.6710.0/app/resources/codex");
+    let programs = |found: Vec<Program>| Programs {
+        found,
+        ..Programs::default()
+    };
+    assert_eq!(
+        codex_program(programs(vec![
+            Program {
+                path: stale_cli.clone(),
+                source: Source::Path,
+            },
+            Program {
+                path: app_bundled.clone(),
+                source: Source::App,
+            },
+        ])),
+        Some(app_bundled)
+    );
+    assert_eq!(
+        codex_program(programs(vec![Program {
+            path: stale_cli.clone(),
+            source: Source::Path,
+        }])),
+        Some(stale_cli)
+    );
+    let manual = fixture.home().join("chosen/codex");
+    assert_eq!(
+        codex_program(programs(vec![Program {
+            path: manual.clone(),
+            source: Source::Manual,
+        }])),
+        Some(manual)
+    );
+    assert_eq!(codex_program(programs(Vec::new())), None);
+}
+
+#[test]
 fn start_receipts_keep_the_actual_channel_and_read_older_rows_without_one() {
     use agent_hud_agents::brand::Means;
     let mut receipt = StartReceipt::blank(Provider::Codex, REQUEST.into());

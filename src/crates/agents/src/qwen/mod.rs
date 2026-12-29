@@ -21,6 +21,14 @@ static DISCOVERY: Discovery = Discovery {
     ],
     sessions: &[Location::home(&["QWEN_HOME"], &[".qwen"], "projects")],
     commands: &["qwen"],
+    cli_task: Some(|argv| {
+        crate::brand::cli::flag(argv, &["-p", "--prompt"], |s| {
+            matches!(
+                s,
+                "--model" | "-m" | "--output-format" | "--input-format" | "--approval-mode"
+            )
+        })
+    }),
     ..Discovery::NONE
 };
 

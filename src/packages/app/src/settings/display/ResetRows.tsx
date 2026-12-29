@@ -54,29 +54,29 @@ export function ResetStyleRows({
   update,
   t,
   isAll = false,
+  showsNotchSettings,
   hasHudOverrides = false,
-}: DisplayProps & { isAll?: boolean; hasHudOverrides?: boolean }) {
+}: DisplayProps & {
+  isAll?: boolean;
+  showsNotchSettings: boolean;
+  hasHudOverrides?: boolean;
+}) {
   const previousStyle = useRef<Partial<HUDConfig> | null>(null);
   // The ref doesn't render; this does, so Undo enables and disables.
   const [revision, setRevision] = useState(0);
   const resetStyle = () => {
+    const keys = styleKeys.filter((key) => {
+      if (key === "mode") return !isAll && config.hasNotch;
+      if (key === "edge" || key === "offset") return !isAll;
+      if (key === "mergesBubbles") return showsNotchSettings;
+      return true;
+    });
     previousStyle.current = {
-      ...Object.fromEntries(styleKeys.map((key) => [key, config[key]])),
+      ...Object.fromEntries(keys.map((key) => [key, config[key]])),
       hudSurface: config.hudSurface,
     };
     update({
-      ...Object.fromEntries(
-        styleKeys
-          .filter(
-            (key) =>
-              !(
-                isAll &&
-                (key === "mode" || key === "edge" || key === "offset")
-              ),
-          )
-          .map((key) => [key, defaultHUDConfig[key]]),
-      ),
-      ...(isAll ? {} : { mode: config.hasNotch ? "notch" : "simple" }),
+      ...Object.fromEntries(keys.map((key) => [key, defaultHUDConfig[key]])),
       hudSurface: null,
     });
     setRevision(revision + 1);
@@ -105,7 +105,11 @@ export function ResetStyleRows({
       )}
       <Row
         title={t("Reset HUD style")}
-        subtitle={t("Mode, position, sizes, look and glow.")}
+        subtitle={
+          config.hasNotch
+            ? t("Mode, position, sizes, look and glow.")
+            : undefined
+        }
       >
         <SmallButton disabled={!previousStyle.current} onClick={revertStyle}>
           {t("Undo")}

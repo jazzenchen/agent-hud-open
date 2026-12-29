@@ -28,7 +28,7 @@ export function pageStyle(theme: StatsTheme, light: boolean): CSSProperties {
     flexDirection: "column",
     gap: 14,
     minWidth: 0,
-    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+    fontFamily: "var(--font-sans)",
     fontSize: 13,
     lineHeight: 1.35,
     color: `var(--statistics-text, ${theme.text})`,

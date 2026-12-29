@@ -246,8 +246,15 @@ function registerHud(server: McpServer) {
 }
 
 serveStdio(() => {
-  const server = new McpServer({ name: "agent-hud", version: "0.1.0" });
   const gemini = process.env.AGENTHUD_MCP_CLIENT === "geminiDesktop";
+  const server = new McpServer(
+    { name: "agent-hud", version: "0.1.0" },
+    {
+      instructions: gemini
+        ? undefined
+        : "Agent HUD shows local coding sessions. For user-authorized collaboration with Antigravity (agy), Codex, Claude Code or other agents, check list_sessions first. When available, prefer start_session for a new task or send_message for an existing session so the user can track it in Agent HUD. Use get_replies for replies. Only call list_models when the user asks for a model. Respect the user's chosen route and permissions.",
+    },
+  );
   if (!gemini) registerHud(server);
   const hosted = new Map<
     string,

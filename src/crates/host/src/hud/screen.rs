@@ -1,7 +1,7 @@
 //! A screen's display preferences as its HUD draws them, over the checked-in
 //! defaults; the coordinator reads the primary screen's for the menu bar.
 use super::Mode;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::sync::OnceLock;
 
 fn defaults() -> &'static Value {
@@ -49,10 +49,7 @@ impl<'a> Screen<'a> {
         .into_iter()
         .find(fits)
         .cloned()
-        .unwrap_or_else(|| match key {
-            "mode" => json!(if self.has_notch { "notch" } else { "simple" }),
-            _ => fallback.clone(),
-        })
+        .unwrap_or_else(|| fallback.clone())
     }
 
     pub(super) fn number(&self, key: &str) -> f64 {
@@ -98,17 +95,17 @@ impl<'a> Screen<'a> {
 
     /// The mode the person chose for this screen. Dragging never changes it.
     pub(crate) fn chosen_mode(&self) -> Mode {
-        serde_json::from_value(self.value("mode")).unwrap_or(if self.has_notch {
-            Mode::Notch
-        } else {
-            Mode::Simple
-        })
+        match agent_hud_hud::presentation::screen_mode(self.has_notch, self.value("mode").as_str())
+        {
+            "notch" => Mode::Notch,
+            _ => Mode::Simple,
+        }
     }
 
     /// The mode the HUD draws: the chosen one, except that a Simple dock
     /// resting in the notch draws as the notch until it is dragged out, and a
     /// Notch dragged out of the notch is placed as a dock folded to its logos
-    /// at its edge, in the notch's look (drawn-mode.ts `drawnConfig`).
+    /// at its edge, in the notch's look (model.ts `drawnConfig`).
     pub(crate) fn mode(&self) -> Mode {
         match self.chosen_mode() {
             Mode::Simple if self.rests_in_notch() => Mode::Notch,

@@ -25,7 +25,8 @@ export function useStripMetrics(
       config.panelLayout,
       config.notchWidth,
       config.notchHeight,
-      config.hasNotch,
+      config.notchDocked,
+      config.notchLogos,
     ],
   );
 }

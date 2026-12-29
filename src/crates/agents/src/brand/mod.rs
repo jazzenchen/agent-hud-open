@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod agents;
 pub mod choice;
+pub mod cli;
 pub mod conversation;
 pub mod hooked;
 pub mod install;
@@ -46,6 +47,8 @@ pub static ALL: &[&Brand] = &[
     &crate::codex::brand::BRAND,
     &crate::antigravity::brand::BRAND,
     &crate::gemini::BRAND,
+    &crate::gemini_web::BRAND,
+    &crate::muse::BRAND,
     &crate::deepseek::brand::BRAND,
     &crate::kimi::brand::BRAND,
     &crate::cursor::brand::BRAND,

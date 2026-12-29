@@ -1,6 +1,7 @@
 //! The application service shared by desktop, CLI and MCP transports.
 pub use agent_hud_core::StandardEvent;
 use agent_hud_core::{AccountProjection, AgentHudCore, SourceRoot};
+pub use agent_hud_platform::set_page_consent;
 pub use agent_hud_platform::WebSignInDesk;
 use agent_hud_platform::{AccountService, FileChanges, NativePlatform};
 use serde_json::{json, Value};
@@ -336,6 +337,28 @@ impl Runtime {
         self.log_reminders.remind(paths);
         let due = self.log_reminders.due(std::time::Instant::now());
         !due.is_empty() && self.core.remind_paths(due) > 0
+    }
+    /// Register the desktop page reader. AccountService owns scheduling.
+    pub fn set_page_reader(
+        &self,
+        reader: impl Fn(&str, &'static str, &dyn Fn() -> bool) -> Option<Value> + Send + Sync + 'static,
+    ) {
+        if let Some(accounts) = &self.accounts {
+            accounts.set_page_reader(reader);
+        }
+    }
+    /// Tray opt-in changed. Like an explicit refresh, recheck discovery.
+    /// Do not make an unrelated provider perform a user-requested read.
+    pub fn page_consent_changed(&mut self, id: &str) {
+        if self.discover_host {
+            self.core
+                .set_provider_discovery(self.platform.discover_providers());
+            self.core
+                .set_client_discovery(self.platform.discover_clients());
+            if let Some(accounts) = &self.accounts {
+                accounts.forget_page(id);
+            }
+        }
     }
     pub fn stop_accounts(&self) {
         if let Some(accounts) = &self.accounts {

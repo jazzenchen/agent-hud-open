@@ -52,6 +52,20 @@ static DISCOVERY: Discovery = Discovery {
         "sessions",
     )],
     commands: &["pi"],
+    cli_task: Some(|argv| {
+        crate::brand::cli::flag(argv, &["-p", "--print"], |s| {
+            matches!(
+                s,
+                "--model"
+                    | "--provider"
+                    | "--mode"
+                    | "--thinking"
+                    | "--session"
+                    | "--tools"
+                    | "--system-prompt"
+            )
+        })
+    }),
     ..Discovery::NONE
 };
 

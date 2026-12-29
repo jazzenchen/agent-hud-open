@@ -29,6 +29,12 @@ Deliberate differences:
 - Demo mode only through `--demo`.
 - The LAN token-usage and session service, which Open does not have.
 - The Windows and Linux adapters. Windows can also [send manual text to an existing MiniMax Code session](../agent-messages.md#minimax-code-continue-a-local-session-on-windows) through its own ACP server from the Sessions page.
+- Optional Gemini Web quota on Windows. The usage page works without an open
+  Gemini Desktop window and has no session access. It shares the serial page
+  reader with Muse. See [account usage](../accounts.md#gemini-web-usage-on-windows).
+- Opt-in personal Muse usage on Windows. A hidden WebView2 reads the visible
+  usage controls because the Swift reference has no personal Muse reader.
+  This adds no session or task source. See [account usage](../accounts.md#personal-muse-usage-on-windows).
 - Decided 2026-10-20:
   - during the preview, client hooks default off and install only with a delegated fixed executable, so a preview build never rewrites existing client hooks;
   - the Settings window opens at launch with a Dock icon (since 2026-10-21 the HUD shows from the first run, as in Open; hiding it stays an extra choice);

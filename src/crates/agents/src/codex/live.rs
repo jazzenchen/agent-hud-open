@@ -110,13 +110,7 @@ impl LiveLog {
                 newer(&mut self.last_event, at);
             }
             "task_complete" => {
-                let error = &payload["error"];
-                let carries_error = !error.is_null() && error.as_str() != Some("");
-                let outcome = if carries_error {
-                    codex_outcome(error)
-                } else {
-                    "completed"
-                };
+                let outcome = completion(&payload["error"]);
                 let turn_id = payload["turn_id"].as_str();
                 self.terminal(turn_id, at, Some(outcome), None);
                 // The answer is the one Codex reports with the completion,
@@ -221,7 +215,10 @@ impl LiveLog {
     }
 }
 
-fn codex_outcome(error: &Value) -> &'static str {
+pub(super) fn completion(error: &Value) -> &'static str {
+    if error.is_null() || error.as_str() == Some("") {
+        return "completed";
+    }
     let info = &error["codex_error_info"];
     if info == "usage_limit_exceeded"
         || info

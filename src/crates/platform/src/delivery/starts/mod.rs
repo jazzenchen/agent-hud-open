@@ -95,9 +95,15 @@ impl StartConfig {
     /// Settings, one an update moved (a Windows Store package's folder names
     /// its version) or one installed later is found without a restart
     /// (agent-hud-open#231). A fixed one is taken while it is still there.
+    /// Otherwise the apps' own copies come before older standalone copies on
+    /// `PATH`, matching [`QueueRoute::programs`] (agent-hud-open#248).
     pub fn codex(&self) -> Option<PathBuf> {
         crate::os::follow_engine(self.codex_executable.as_deref(), || {
-            crate::os::find_engine(&self.home, &client_environment(self), "codex")
+            codex_program(crate::installs::programs(
+                &self.home,
+                &client_environment(self),
+                "codex",
+            ))
         })
     }
     /// Where the Codex desktop app is: its app folders on macOS, its own
@@ -105,6 +111,12 @@ impl StartConfig {
     pub fn codex_applications(&self) -> Vec<PathBuf> {
         host::codex_applications(&self.home)
     }
+}
+/// First Codex executable in [`codex::queue_order`]: the Settings path if set,
+/// else the Codex/ChatGPT desktop app's bundled copy before standalone CLI
+/// copies on `PATH`.
+pub(super) fn codex_program(programs: crate::installs::Programs) -> Option<PathBuf> {
+    codex::queue_order(programs).into_iter().next()
 }
 /// Whether a started Claude job can move into the desktop app now.
 #[derive(Clone, Debug, PartialEq, Eq)]

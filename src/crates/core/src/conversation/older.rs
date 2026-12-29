@@ -71,11 +71,11 @@ impl AgentHudCore {
         let path = selected.as_ref();
         use agent_hud_agents::transcript::{items, native::Source};
         let read = match items::of(&log.source).native.source {
-            Source::Database(read) => database(path, end, log, read),
+            Source::Database(read) => database(path, end, &log.source, &log.id, Some(log), read),
             Source::Lines if source_db::accepts(path, &log.source) => {
                 return Ok(json!({"text":"unread","facts":[]}))
             }
-            Source::Lines => file(path, end, log),
+            Source::Lines => file(path, end, &log.source, Some(log)),
         };
         let Ok(stretch) = read else {
             // Taken away, or held by its program, since the last pass.
@@ -96,9 +96,14 @@ impl AgentHudCore {
 
 /// The last stretch of `path` before `to`; its `first` is where the one
 /// before it ends, None at the log's start.
-fn file(path: &Path, to: u64, log: &LogHead) -> Result<Stretch, String> {
+pub(super) fn file(
+    path: &Path,
+    to: u64,
+    source: &str,
+    log: Option<&LogHead>,
+) -> Result<Stretch, String> {
     let length = if compressed::is_archive(path) {
-        compressed::text_length(path).unwrap_or(log.offset)
+        compressed::text_length(path).unwrap_or_else(|| log.map_or(to, |head| head.offset))
     } else {
         path.metadata().map_err(|e| e.to_string())?.len()
     };
@@ -111,10 +116,10 @@ fn file(path: &Path, to: u64, log: &LogHead) -> Result<Stretch, String> {
         let start = match from {
             0 => Some(0),
             _ if compressed::is_archive(path) => None,
-            _ => turn_start_before(&log.source, path, from),
+            _ => turn_start_before(source, path, from),
         };
         let mut reading = Reading::default();
-        reading.read(&log.source, path, start, from, to)?;
+        reading.read(source, path, start, from, to)?;
         let mut stretch = reading.end(log);
         if start == Some(0) {
             stretch.first = None;
@@ -129,22 +134,24 @@ fn file(path: &Path, to: u64, log: &LogHead) -> Result<Stretch, String> {
 }
 
 /// The same of a session whose messages are rows of ZCode's database.
-fn database(
+pub(super) fn database(
     path: &Path,
     to: u64,
-    log: &LogHead,
+    source: &str,
+    session: &str,
+    log: Option<&LogHead>,
     read: agent_hud_agents::transcript::native::ReadRows,
 ) -> Result<Stretch, String> {
     let from = to.saturating_sub(ROWS);
     let read = read(
         path,
-        &log.id,
+        session,
         (to != u64::MAX).then_some(from),
         ROWS as usize,
     )?;
     let mut reading = Reading::default();
     for (place, value) in read.lines.iter().filter(|(place, _)| *place < to) {
-        reading.line(&log.source, value, *place);
+        reading.line(source, value, *place);
     }
     let mut stretch = reading.end(log);
     stretch.first = read

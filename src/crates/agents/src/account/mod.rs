@@ -192,6 +192,8 @@ pub struct Provider {
     pub fallback_way: Option<&'static ways::Way>,
     /// The vendor's public status page.
     pub status: Option<&'static StatusPage>,
+    /// A desktop usage page that requires separate, per-installation consent.
+    pub usage_page: Option<UsagePage>,
     /// Where the user may sign in on the vendor's site, inside Agent HUD's own
     /// window, for a quota no client keeps (`WebSignIn`).
     pub web: Option<&'static WebSignIn>,
@@ -209,6 +211,7 @@ impl Provider {
             reported: None,
             fallback_way: None,
             status: None,
+            usage_page: None,
             web: None,
             ways: &[],
         }
@@ -220,6 +223,23 @@ impl Provider {
         } else {
             self.work_sources
         }
+    }
+}
+
+/// Permission for an isolated desktop page. Signing in is not consent.
+#[derive(Clone, Copy)]
+pub struct UsagePage {
+    pub os: crate::Os,
+    pub consent_file: &'static str,
+}
+impl UsagePage {
+    pub const GRANTED: &'static [u8] = b"1";
+
+    pub fn enabled(self, host: &dyn Host, id: &str) -> bool {
+        host.os() == self.os
+            && host.quota_reading(id) == QuotaReading::Full
+            && !host.cancelled()
+            && host.read_own(self.consent_file, 1).found().as_deref() == Some(Self::GRANTED)
     }
 }
 

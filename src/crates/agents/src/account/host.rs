@@ -114,6 +114,16 @@ pub enum Occasion {
 /// What an account reader may ask of the machine it runs on. Platform
 /// implements it once per operating system.
 pub trait Host {
+    /// Read an opted-in desktop usage page on the serial account worker.
+    /// Headless hosts have no browser and return no observation.
+    fn usage_page(
+        &self,
+        _provider: &str,
+        _script: &'static str,
+        _cancel: &dyn Fn() -> bool,
+    ) -> Option<Value> {
+        None
+    }
     /// The operating system the engine runs on.
     fn os(&self) -> Os;
     /// The user's home folder.

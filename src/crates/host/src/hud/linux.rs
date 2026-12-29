@@ -183,9 +183,7 @@ pub(super) fn place(
         // GTK moves an X11 window when the window manager gets to it, and
         // tao's outer position is a copy kept from the last configure event:
         // read right after the move it is still the old place (0,0 for a new
-        // window). The page centres the notch stand-in on the screen from this
-        // rect, so a stale x put it off-centre (940 px canvas at x=490 under
-        // XFCE). The frame lies inside the work area, where the window
+        // window). The frame lies inside the work area, where the window
         // manager leaves it, so it is where the window is.
         return Ok(requested(frame, scale));
     }

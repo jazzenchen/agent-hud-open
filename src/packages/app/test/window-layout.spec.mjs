@@ -109,3 +109,60 @@ test("Windows caption and guide overlays stay fixed inside Settings and Statisti
   expect(statsMetrics.captionRect.right).toBe(960);
   expect(statsMetrics.afterContent).toBe("none");
 });
+
+test("Windows caption clearance, font fallbacks, and overlay scrollbar hit-testing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 680 });
+  const [captionCss, globalCss, settingsCss] = await Promise.all([
+    readFile(join(root, "src/window-caption/window-caption.css"), "utf8"),
+    readFile(join(root, "../ui/src/global.css"), "utf8"),
+    readFile(join(root, "src/settings/settings.css"), "utf8"),
+  ]);
+
+  await page.setContent(`<!doctype html>
+    <div class="apple-app overlay-scrollbars" data-own-caption="true">
+      <div class="window-caption" data-active="true">
+        <button type="button">-</button>
+        <button type="button">[]</button>
+        <button type="button" class="window-caption-close">x</button>
+      </div>
+      <aside class="apple-sidebar">
+        <div class="sidebar-drag-space"></div>
+      </aside>
+      <main class="apple-content">
+        <div class="settings-header"><h1>General</h1></div>
+      </main>
+    </div>
+    <div class="overlay-scrollbar-thumb" id="hidden-thumb"></div>
+    <div class="overlay-scrollbar-thumb" id="shown-thumb" data-visible=""></div>`);
+
+  for (const content of [captionCss, globalCss, settingsCss]) {
+    await page.addStyleTag({ content });
+  }
+
+  const metrics = await page.evaluate(() => {
+    const rootStyle = getComputedStyle(document.documentElement);
+    const dragSpace = document.querySelector(".sidebar-drag-space");
+    const header = document.querySelector(".settings-header");
+    const hiddenThumb = document.getElementById("hidden-thumb");
+    const shownThumb = document.getElementById("shown-thumb");
+    return {
+      fontSans: rootStyle.getPropertyValue("--font-sans"),
+      fontMono: rootStyle.getPropertyValue("--font-mono"),
+      dragSpaceHeight: dragSpace.getBoundingClientRect().height,
+      headerPaddingTop: parseFloat(getComputedStyle(header).paddingTop),
+      hiddenThumbPointerEvents: getComputedStyle(hiddenThumb).pointerEvents,
+      shownThumbPointerEvents: getComputedStyle(shownThumb).pointerEvents,
+    };
+  });
+
+  expect(metrics.fontSans).toContain("Segoe UI Variable");
+  expect(metrics.fontSans).toContain("Microsoft YaHei UI");
+  expect(metrics.fontMono).toContain("Cascadia Mono");
+  expect(metrics.fontMono).toContain("Consolas");
+  expect(metrics.dragSpaceHeight).toBe(14);
+  expect(metrics.headerPaddingTop).toBeGreaterThanOrEqual(34);
+  expect(metrics.hiddenThumbPointerEvents).toBe("none");
+  expect(metrics.shownThumbPointerEvents).toBe("auto");
+});

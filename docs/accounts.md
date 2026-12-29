@@ -106,6 +106,53 @@ After a Keychain refusal, restart Agent HUD to let macOS ask again. A valid
 cache retains its original observation time. A temporary server failure
 keeps the last reading and respects the server's retry delay.
 
+## Gemini Web usage on Windows
+
+The **Gemini Web** tray menu reads the personal
+[Usage page](https://gemini.google.com/usage). Choose **Sign in…**, complete
+sign-in and close the window. **Enable usage reading** grants access separately.
+**Stop reading usage** removes that consent and clears the restart snapshot.
+Use Google's own sign-out controls to end the login. An embedded sign-in that
+Google declines cannot be used. No browser profile is imported.
+
+This source has its own WebView2 profile, independent of Muse and Gemini
+Desktop. It does not need an open browser or Desktop usage pane. It uses the
+same serial worker and 14-second deadline as Muse, so two consecutive timeouts
+can delay other collection by up to 28 seconds. No extra timer is installed.
+
+The two rows report current and weekly percentages **used**. Both labels and
+their values must be visible in the English or Simplified Chinese page.
+Unknown resets stay blank. The timestamp is a local observation adjusted for
+any recognized age on the page. It cannot establish when Google's servers
+last updated. The site can change or require sign-in again. No account ID is
+available from these controls. If you also enable a Desktop reader, the two
+sources can describe the same allowance. Do not add them together.
+
+## Personal Muse usage on Windows
+
+The Windows desktop host offers **Meta Muse** in the tray. Choose **Sign in…**,
+sign in on the first-party site and close that window. Choose **Enable usage
+reading** separately to opt in. Closing a sign-in window alone never enables
+background reads. **Stop reading usage** removes the local opt-in, not the site
+login. To sign out, use the site's own controls in the sign-in window. The
+standard quota level and pace also apply.
+
+This source covers personal muse.ai, not Muse Code or task activity. It uses a
+dedicated WebView2 folder under the HUD data directory. It does not import
+browser credentials or require a browser extension. The account worker opens
+a fresh hidden page under the collection gate. It reads the Settings → General
+usage section and closes the page. Other collection waits during a read, with
+a 14-second deadline. No chat history or raw page text is included in the
+reading. Normal account snapshot and retention rules apply.
+
+The weekly and optional extra bars report percentages used. The extra
+remaining-token label is approximate and keeps the displayed unit. A weekly
+reset is shown only for a recognized unambiguous date. The current reader
+supports Chinese and English usage labels and Chinese reset dates. Site
+changes, a sign-in challenge or an unavailable WebView2 profile can prevent
+a read. The observation time records a successful local read, not a server
+sync. An externally forced WebView2 user-data folder disables the reader.
+
 ## Web sign-in
 
 Some quotas are shown only on the vendor's own site: Qoder's model credits,
@@ -274,11 +321,19 @@ receiving its account reports. The paths are saved as
 `settings.antigravityCliSettings`; they identify CLI settings, not credential
 stores or invented profile directories.
 
-Agent HUD connects the CLI's official status-line callback, preserving an
-existing status-line command and its visible output. Clearing the list and
-connecting again disconnects the callbacks and restores the original settings.
-The installer currently supports macOS and Linux. On Windows, the connection
-controls report that callbacks are unavailable and leave CLI settings untouched.
+Connecting requires a fixed executable, as described in
+[Build from source](build-from-source.md). On Windows the official CLI runs
+the callback through `cmd /c`. It keeps the built-in status line visible.
+The owner must be on a local drive. An active custom renderer or an unsafe
+path stops the connection without changing any files. A disabled renderer
+stays inactive. On macOS and Linux
+the callback can also chain an existing renderer. Clear the list and connect
+again to restore the original settings.
+
+Reports arrive as the interactive CLI changes state. They use the same
+account refresh schedule as the other providers. An idle CLI may send no
+new reports. Rereading an old report preserves its observation time.
+
 The callback retains only email, plan, quota percentages, reset times and the
 observation time. It does not retain the callback's workspace, conversation or
 transcript fields. A current report's email is the account a language server
@@ -296,8 +351,8 @@ Unknown percentages remain unavailable.
 Anything more needs one of Antigravity's two routes, off by default, which the
 person turns on in Settings → Agents → Antigravity → Route after reading its
 notice ("What Agent HUD has closed" in [agent-messages.md](agent-messages.md),
-Open #214). With none on, a computer with no status-line report, such as
-Windows, shows no Antigravity quota, and the notice says how to see it.
+Open #214). With none on, a computer with no status-line report, for example
+before a connected CLI sends its first report, shows no Antigravity quota, and the notice says how to see it.
 Changing the route drops what the other one read, with a reading in progress,
 and reads again.
 
@@ -307,8 +362,7 @@ starts can resume conversations another one is running
 ([antigravity-cli 1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)),
 which the route's notice says.
 
-With no status-line report, as on Windows, where the callback cannot be
-installed, Agent HUD runs the installed CLI's `agy -p "/usage"
+With no status-line report, Agent HUD runs the installed CLI's `agy -p "/usage"
 --output-format json`. It takes no model turn and names no account, so its
 reading is labeled **Antigravity CLI**; automatic updates are disabled for the
 short-lived query. Each run makes Antigravity refresh the quota on its servers

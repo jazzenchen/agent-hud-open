@@ -1,3 +1,5 @@
+import { HUD_MONO_FONT } from "../scene/hud-ground";
+
 /** Most a preview drawer grows to before it scrolls, in pixels. */
 export const PREVIEW_DRAWER_MAX_HEIGHT = 160;
 
@@ -23,7 +25,7 @@ export function PreviewDrawer({
         borderRadius: 5,
         background: light ? "rgba(0,0,0,0.04)" : "rgba(0,0,0,0.25)",
         border: `1px solid ${ink(0.08)}`,
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+        fontFamily: HUD_MONO_FONT,
         fontSize: 9.5,
         lineHeight: 1.4,
         color: ink(0.82),

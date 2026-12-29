@@ -41,11 +41,13 @@ export function StyleSection({
   update,
   t,
   isAll = false,
+  showsNotchSettings,
   hasHudOverrides = false,
 }: DisplayProps & {
   snapshot: Snapshot;
   active: boolean;
   isAll?: boolean;
+  showsNotchSettings: boolean;
   hasHudOverrides?: boolean;
 }) {
   const { slider, toggle, pt } = displayControls({
@@ -67,16 +69,10 @@ export function StyleSection({
           )
         : t("A small dock you can drag to any edge.")
       : out
-        ? config.hasNotch
-          ? t(
-              "Out of the notch, at its edge. Drop it back on the notch to send it home.",
-            )
-          : t(
-              "Out of its place, at its edge. Drop it back at the top centre to send it home.",
-            )
-        : config.hasNotch
-          ? t("Uses this screen's notch.")
-          : t("No notch here, so it draws a stand-in bar.");
+        ? t(
+            "Out of the notch, at its edge. Drop it back on the notch to send it home.",
+          )
+        : t("Uses this screen's notch.");
 
   const dragHint =
     config.mode === "notch"
@@ -92,7 +88,7 @@ export function StyleSection({
   return (
     <Section title={t("Style")} footer={isAll ? undefined : dragHint}>
       <SmallHUDPreview snapshot={snapshot} config={config} active={active} />
-      {!isAll && (
+      {!isAll && showsNotchSettings && (
         <Row anchor="hud-mode" title={t("Mode")} subtitle={modeSubtitle}>
           <Segments
             label={t("Mode")}
@@ -107,7 +103,8 @@ export function StyleSection({
           />
         </Row>
       )}
-      {(isAll || (config.mode === "notch" && !out) || inNotch) &&
+      {showsNotchSettings &&
+        (isAll || (config.mode === "notch" && !out) || inNotch) &&
         toggle(
           "mergesBubbles",
           t("Merge bubbles"),
@@ -149,6 +146,7 @@ export function StyleSection({
         update={update}
         t={t}
         isAll={isAll}
+        showsNotchSettings={showsNotchSettings}
         hasHudOverrides={hasHudOverrides}
       />
     </Section>

@@ -1,28 +1,23 @@
 //! An explicit, reversible status-line subscription to agy's own quota reports.
-//! Settings retain their renderer and options; the silent callback receives the
-//! same stdin before the existing renderer runs. No CLI or app is launched here.
+//! Each host either preserves the visible line or refuses the change.
+//! No CLI or app is launched here.
 use super::{install, InstallContext};
 use agent_hud_core::l10n::tr;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
+#[path = "statusline_install/unix.rs"]
+mod command;
+#[cfg(windows)]
+#[path = "statusline_install/windows.rs"]
+mod command;
 mod line;
 
 use line::plan_file;
 
 const METADATA: &str = "_agentHudAntigravityStatusLine";
 const FLAG: &str = "--antigravity-statusline-hook";
-
-fn supported() -> bool {
-    agent_hud_agents::hooks::POSIX_ONLY
-        .on(crate::os::OS)
-        .value()
-        .is_some()
-}
-
-fn unavailable() -> String {
-    tr!("Antigravity CLI status-line callbacks are unavailable on this system; settings were not changed.")
-}
 
 fn conflict() -> String {
     tr!("The Antigravity CLI status line or Agent HUD installation record was modified externally; restore its previous configuration first.")
@@ -33,9 +28,7 @@ pub(super) fn status(context: Option<&InstallContext>) -> Value {
         .map(|context| context.home.clone())
         .or_else(|| crate::os::home_dir().ok())
         .map(|home| home.join(".gemini/antigravity-cli/settings.json"));
-    let notice = if !supported() {
-        Some(unavailable())
-    } else if let Some(context) = context {
+    let notice = if let Some(context) = context {
         install::canonical(context).err()
     } else {
         Some(tr!("No fixed hook-owner executable has been delegated; Antigravity CLI settings were not changed."))
@@ -136,9 +129,6 @@ fn plan(
     previous: &[PathBuf],
     next: &[PathBuf],
 ) -> Result<AntigravityCliChange, String> {
-    if !supported() {
-        return Err(unavailable());
-    }
     install::canonical(context)?;
     let expand = |path: &Path| {
         let text = path

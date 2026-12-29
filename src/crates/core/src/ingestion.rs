@@ -17,6 +17,7 @@ mod scan;
 mod sync;
 mod waiting;
 
+use lines::read_ahead;
 pub(crate) use lines::{line, read_lines};
 
 /// Logs whose last read failed. Each is tried again only after a pause that

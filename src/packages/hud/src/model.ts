@@ -152,7 +152,7 @@ export interface HUDConfig {
    * of each section an agent added to the panel. */
   panelSections: string[];
   panelOrder: string[];
-  /** Native host measurements; the defaults are a non-notched display's stand-in. */
+  /** Native host measurements. Only a physical notch can host Notch mode. */
   hasNotch: boolean;
   notchWidth: number;
   notchHeight: number;

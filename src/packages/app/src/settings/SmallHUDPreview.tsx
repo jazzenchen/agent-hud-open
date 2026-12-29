@@ -181,7 +181,7 @@ export function SmallHUDPreview({
                       8,
                       metrics.radius,
                     )}
-                    fill={sample.hasNotch ? "#000" : surface}
+                    fill="#000"
                   />
                 </svg>
               )}

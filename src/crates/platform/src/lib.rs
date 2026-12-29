@@ -34,6 +34,7 @@ pub mod standard_plugins;
 #[cfg(target_os = "windows")]
 #[path = "windows/session.rs"]
 pub mod windows_session;
+pub use accounts::page::set_page_consent;
 pub use accounts::{AccountService, CollectionGate, WebSignInDesk};
 pub use navigation::session_url;
 pub use os::gemini::{gemini_accessibility, GeminiTasks};
@@ -261,9 +262,6 @@ impl NativePlatform {
         os::reveal_transcript(path)
     }
 }
-
-/// Names the data folder in development and tests.
-const DATA_DIR_VARIABLE: &str = "AGENTHUD_DATA_DIR";
 
 fn directory(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)

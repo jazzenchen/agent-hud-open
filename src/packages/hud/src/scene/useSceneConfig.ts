@@ -50,7 +50,6 @@ export function useSceneConfig(
     vendors,
     sourceConfig,
     config,
-    chosenMode: chosen.mode,
     movable: onDragStart,
   };
 }

@@ -35,7 +35,6 @@ pub(super) use model_list::{models, persist_started_thread, thread_start};
 pub(super) use projects::{project_for_folder, projects};
 #[cfg(all(test, unix))]
 pub(super) use queue::enqueue_through;
-#[cfg(all(test, unix))]
 pub(super) use route::queue_order;
 pub use route::QueueRoute;
 

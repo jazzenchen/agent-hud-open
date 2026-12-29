@@ -1665,3 +1665,187 @@ fn gemini_window_access_gates_scheduled_and_global_refresh() {
     assert!(!state.force.contains("gemini"));
     assert!(!state.asked.contains("gemini"));
 }
+
+#[test]
+fn desktop_usage_reads_run_under_the_collection_gate() {
+    fn collect(host: &dyn agents::Host) -> Result<AccountReading, Unread> {
+        host.usage_page("test-page", "fixture", &|| false)
+            .ok_or_else(|| Unread::transient("No page"))?;
+        Ok(AccountReading::empty("test-page"))
+    }
+    static PAGES: [&Provider; 1] = [&PAGE];
+    static PAGE: Provider = Provider::new("test-page", collect);
+    let folder = tempfile::tempdir().unwrap();
+    let data = folder.path().join("data");
+    crate::os::private_directory(&data).unwrap();
+    let gate = CollectionGate::default();
+    let service = AccountService::with_readers(
+        folder.path().join("home"),
+        data,
+        HashSet::new(),
+        gate.clone(),
+        &PAGES,
+    )
+    .unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    service.set_page_reader(move |id, script, _cancel| {
+        assert_eq!((id, script), ("test-page", "fixture"));
+        tx.send(gate.try_lock().is_none()).unwrap();
+        Some(json!({}))
+    });
+    service
+        .update_sources(&json!({"providers":[{"id":"test-page","enabled":true,"detected":true}]}));
+    assert!(rx.recv_timeout(Duration::from_secs(5)).unwrap());
+}
+
+#[test]
+fn stopping_page_reading_clears_the_restart_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    crate::os::private_directory(&data).unwrap();
+    let service = AccountService::with_readers(
+        dir.path().join("home"),
+        data.clone(),
+        HashSet::new(),
+        CollectionGate::default(),
+        &[],
+    )
+    .unwrap();
+    let mut reading = AccountReading::empty("muse");
+    reading.quotas.push(json!({"id":"weekly","usedPercent":0}));
+    {
+        let mut state = service.shared.state.lock().unwrap();
+        state.entries.insert(
+            "muse",
+            entry(reading, Some(&chrono::Utc::now().to_rfc3339()), false),
+        );
+        state.enabled.insert("muse".into());
+        state.force.insert("muse".into());
+    }
+    service.forget_page("muse");
+    let state = service.shared.state.lock().unwrap();
+    assert!(!state.enabled.contains("muse") && !state.force.contains("muse"));
+    assert!(!state.entries.contains_key("muse"));
+    let copy: Value =
+        serde_json::from_slice(&std::fs::read(data.join("last-account-readings.json")).unwrap())
+            .unwrap();
+    assert!(copy["providers"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn page_readings_need_their_own_consent_even_after_an_interrupted_shutdown() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = &dir.path().join("data");
+    crate::os::private_directory(data).unwrap();
+    let checked = chrono::Utc::now().to_rfc3339();
+    let entries = ["muse", "gemini-web", "codex"]
+        .into_iter()
+        .map(|id| {
+            let mut reading = AccountReading::empty(id);
+            reading.quotas.push(json!({"id":"weekly","usedPercent":42}));
+            (id, entry(reading, Some(&checked), false))
+        })
+        .collect();
+    restart_copy::save(data, &restart_copy::copy(&entries, &HashMap::new()));
+    let restored = || {
+        restart_copy::load(data, agents::ACCOUNTS)
+            .readings
+            .into_iter()
+            .map(|entry| entry.reading.provider)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(restored(), ["codex"]);
+    for id in ["muse", "gemini-web"] {
+        let supported = crate::os::OS == agents::Os::Windows;
+        let change = |enable| crate::set_page_consent(data, id, enable);
+        assert_eq!(change(true).is_ok(), supported);
+        assert_eq!(change(true).is_ok(), supported);
+        assert_eq!(restored().contains(&id), supported);
+        assert_eq!(restored().len(), 1 + usize::from(supported));
+        // Stop between deleting the marker and rewriting the old snapshot.
+        assert_eq!(change(false).is_ok(), supported);
+        assert_eq!(restored(), ["codex"]);
+        std::fs::write(data.join(format!("{id}-usage.opt-in")), b"10").unwrap();
+        assert!(change(true).is_err());
+        assert_eq!(restored(), ["codex"]);
+    }
+    assert!(crate::set_page_consent(data, "codex", true).is_err());
+}
+
+#[test]
+fn revocation_after_read_cannot_restore_a_page() {
+    revoke_during_publication(false);
+}
+
+#[test]
+fn revocation_before_save_cannot_restore_a_pending_snapshot() {
+    revoke_during_publication(true);
+}
+
+fn revoke_during_publication(before_save: bool) {
+    use std::sync::mpsc::channel;
+    fn collect(_: &dyn agents::Host) -> Result<AccountReading, Unread> {
+        let mut reading = AccountReading::empty("muse");
+        reading.quotas.push(json!({"id":"weekly","usedPercent":42}));
+        Ok(reading)
+    }
+    static PAGES: [&Provider; 1] = [&PAGE];
+    static PAGE: Provider = Provider::new("muse", collect);
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    crate::os::private_directory(&data).unwrap();
+    let gate = CollectionGate::default();
+    let service = AccountService::with_readers(
+        dir.path().join("home"),
+        data.clone(),
+        HashSet::new(),
+        gate.clone(),
+        &PAGES,
+    )
+    .unwrap();
+
+    let timeout = Duration::from_secs(5);
+    let (paused, ready) = channel();
+    let (resume, wait) = channel();
+    let wait = Mutex::new(wait);
+    let (done, finished) = channel();
+    service.set_waker(Arc::new(move || done.send(()).unwrap()));
+    let hook = if before_save {
+        &service.shared.before_save
+    } else {
+        &service.shared.before_publish
+    };
+    hook.get_or_init(|| {
+        Arc::new(move || {
+            paused.send(()).unwrap();
+            wait.lock().unwrap().recv_timeout(timeout).unwrap();
+        })
+    });
+    service.update_sources(&json!({"providers":[{"id":"muse","enabled":true,"detected":true}]}));
+    ready.recv_timeout(timeout).unwrap();
+
+    // Revoke immediately if the worker left a gap. Otherwise it must finish
+    // publishing before the revocation can acquire the same gate as the host.
+    if let Some(_turn) = gate.try_lock() {
+        service.forget_page("muse");
+        resume.send(()).unwrap();
+    } else {
+        resume.send(()).unwrap();
+        let _turn = gate
+            .try_lock_for(timeout)
+            .expect("worker released the gate");
+        service.forget_page("muse");
+    }
+    finished.recv_timeout(timeout).unwrap();
+    let copy: Value =
+        serde_json::from_slice(&std::fs::read(data.join("last-account-readings.json")).unwrap())
+            .unwrap();
+    assert_eq!(copy["providers"], json!([]));
+    assert!(!service
+        .shared
+        .state
+        .lock()
+        .unwrap()
+        .entries
+        .contains_key("muse"));
+}

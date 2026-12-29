@@ -22,6 +22,7 @@ use std::{
     sync::{LazyLock, Mutex, PoisonError},
     time::{SystemTime, UNIX_EPOCH},
 };
+pub use style_rules::screen_mode;
 static DEFAULTS: LazyLock<Map<String, Value>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../packages/protocol/hud-defaults.json"))
         .expect("checked-in defaults")

@@ -3,7 +3,8 @@
 //! which items is each client's own rule (`Agent::items`); the turn they
 //! belong to is the parser's own turn tracking (`LiveLog::turns`), so a line
 //! needs no second read and no look-back.
-use crate::conversation_feed::{Fact, Item, Kind, Role};
+use crate::conversation_feed::{Fact, Item, Kind, Role, TimelineEvent};
+use agent_hud_agents::brand::cli;
 use agent_hud_agents::transcript::{
     actions,
     items::{self, LineItem, LineKind, LineRole},
@@ -36,10 +37,25 @@ pub(crate) struct Gathered {
     pub facts: Vec<Fact>,
     pub awaiting: Option<String>,
     /// The calls whose actions were kept and whose results are still to
-    /// come, by call id: whether what the call returns is kept whole (a
-    /// command's output). Kept between reads of the log, like `awaiting`;
-    /// oldest first, and the oldest is let go once there are too many.
-    pub open: VecDeque<(String, bool)>,
+    /// come. Oldest first, retained between reads of the log.
+    pub open: VecDeque<OpenCall>,
+}
+
+#[derive(Clone)]
+pub(crate) struct OpenCall {
+    id: String,
+    keeps_output: bool,
+    task: Option<PendingTask>,
+}
+
+/// Some clients log the shell request and its result separately. Keep the
+/// call's position for the receipt, never its arguments.
+#[derive(Clone)]
+struct PendingTask {
+    client: &'static str,
+    turn: Option<String>,
+    order: u64,
+    at_ms: Option<i64>,
 }
 
 /// The most calls waiting for a result that one log is remembered to have.
@@ -119,7 +135,18 @@ impl Gathered {
         let Some(tool) = line.tool.as_ref().filter(|_| item.kind == Kind::Tool) else {
             return;
         };
-        let found = actions::actions(&tool.name, &tool.arguments);
+        let mut task = None;
+        let found = actions::with_shell(&tool.name, &tool.arguments, |command| {
+            if items::of(source).native.execution.is_some() || !items::logs_results(source) {
+                return;
+            }
+            task = cli::from_command(command).map(|run| PendingTask {
+                client: run.client,
+                turn: item.turn.clone(),
+                order: item.order,
+                at_ms: item.at_ms,
+            });
+        });
         if found.is_empty() {
             return;
         }
@@ -129,8 +156,11 @@ impl Gathered {
             if self.open.len() >= OPEN_CALLS {
                 self.open.pop_front();
             }
-            self.open
-                .push_back((call.clone(), actions::keeps_output(&found)));
+            self.open.push_back(OpenCall {
+                id: call.clone(),
+                keeps_output: actions::keeps_output(&found),
+                task,
+            });
         }
         item.detail = Some(json!({"call":call,"actions":found}).to_string());
     }
@@ -148,9 +178,25 @@ impl Gathered {
             return None;
         }
         let call = line.tool_call_id.as_ref()?;
-        let place = self.open.iter().position(|(open, _)| open == call)?;
-        let (_, keeps) = self.open.remove(place)?;
-        let mut result = actions::result(line.text.as_deref(), line.failed, keeps);
+        let place = self.open.iter().position(|open| &open.id == call)?;
+        let open = self.open.remove(place)?;
+        let mut result = actions::result(line.text.as_deref(), line.failed, open.keeps_output);
+        let completed_at_ms = line
+            .timestamp
+            .as_deref()
+            .and_then(crate::metering::date_ms)
+            .or(at_ms);
+        if let Some(task) = open.task.filter(|task| &task.turn == turn) {
+            let event = TimelineEvent::Cli {
+                client: task.client.into(),
+                failed: result["failed"] == true,
+                completed_at_ms,
+                result_offset: Some(offset),
+            };
+            self.facts.push(Fact::Item(
+                event.receipt(task.turn, call, task.order, task.at_ms),
+            ));
+        }
         result["call"] = json!(call);
         Some(Item {
             turn: turn.clone(),
@@ -160,11 +206,7 @@ impl Gathered {
             kind: Kind::Tool,
             text: String::new(),
             detail: Some(json!({"result":result}).to_string()),
-            at_ms: line
-                .timestamp
-                .as_deref()
-                .and_then(crate::metering::date_ms)
-                .or(at_ms),
+            at_ms: completed_at_ms,
         })
     }
 
@@ -286,7 +328,7 @@ pub(crate) fn item(
 }
 
 /// Where an entry is in its log (`Item::order`).
-fn order(offset: u64, index: usize) -> u64 {
+pub(crate) fn order(offset: u64, index: usize) -> u64 {
     offset
         .saturating_mul(64)
         .saturating_add(index.min(63) as u64)

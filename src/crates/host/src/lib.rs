@@ -38,6 +38,12 @@ mod shell;
 mod system;
 mod tools;
 mod tray;
+#[cfg(target_os = "windows")]
+#[path = "usage_windows.rs"]
+mod usage;
+#[cfg(not(target_os = "windows"))]
+#[path = "usage_other.rs"]
+mod usage;
 mod web_sign_in;
 mod window_caption;
 mod window_events;
@@ -121,6 +127,7 @@ pub fn run_with_options(
                 startup_mode,
                 appearance::window_appearance,
                 window_caption::window_caption,
+                window_caption::window_caption_center,
                 appearance::glass_available,
                 appearance::system_glass_tint,
                 glass_lab::glass_lab_apply,
@@ -158,10 +165,10 @@ pub fn run_with_options(
                 coordinator::open_update,
                 web_sign_in::web_sign_in,
             ];
-            // A sign-in window shows another site's page: none of Agent
-            // HUD's commands answer it, whatever its capabilities say.
+            // Sign-in pages do not use desktop commands.
             move |invoke| {
-                if web_sign_in::foreign(invoke.message.webview_ref().label()) {
+                let label = invoke.message.webview_ref().label();
+                if web_sign_in::foreign(label) {
                     invoke
                         .resolver
                         .reject("Agent HUD's commands are not open to this page");
@@ -171,6 +178,10 @@ pub fn run_with_options(
             }
         })
         .setup(move |app| {
+            // A product can register a scheme used by the first window.
+            if let Some(product) = &extension {
+                product.setup_native(app.handle())?;
+            }
             appearance::open_initial(app.handle(), initial_window.as_ref())?;
             glass_lab::open_if_asked(app.handle());
             // Hear about the system's shutdown before any background reading
@@ -209,9 +220,6 @@ pub fn run_with_options(
             }
             app.manage(presentation);
             coordinator::prepare(app.handle());
-            if let Some(product) = &extension {
-                product.setup_native(app.handle())?;
-            }
             app.manage(activity::WindowActivity::default());
             activity::notify(app.handle(), "main");
             if app.state::<AppState>().demo {
@@ -233,6 +241,7 @@ pub fn run_with_options(
                     true,
                     legacy.as_ref().and_then(|v| v.get("settings")).cloned(),
                 )?;
+                usage::install(app.handle(), &runtime);
                 runtime.install_standard_plugins();
                 // Client hooks add to the app; it starts without them, and Settings says what is missing (Open #16).
                 if let Some(path) = &options.canonical_executable {

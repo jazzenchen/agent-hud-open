@@ -198,10 +198,24 @@ export function AgentsPage({
           const row = rows.find((one) => one.id === id);
           if (!row) return null;
           const quota = brandQuota(snapshot, layout, row);
+          const unsupported = row.supportedOnOs === false;
           return (
             <>
+              {unsupported && (
+                <Notice>
+                  {row.onlyOs
+                    ? t(
+                        "{{agent}} integration is currently supported on {{os}} only.",
+                        { agent: row.name, os: row.onlyOs },
+                      )
+                    : t(
+                        "{{agent}} integration is not supported on this operating system.",
+                        { agent: row.name },
+                      )}
+                </Notice>
+              )}
               {/* What Agent HUD can do with it, and what it added to it. */}
-              {row.engines.length > 0 && (
+              {!unsupported && row.engines.length > 0 && (
                 <>
                   <BrandAbilities
                     t={t}
@@ -239,7 +253,8 @@ export function AgentsPage({
                     save={(value) => set("geminiWindowAccess", value)}
                   />
                 )}
-              {row.quota.length > 0 &&
+              {!unsupported &&
+                row.quota.length > 0 &&
                 (row.id !== "gemini" ||
                   settings.geminiWindowAccess === true) && (
                   <>

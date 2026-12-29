@@ -65,8 +65,7 @@ pub(crate) fn in_sight(label: &str) -> bool {
     sight::seen(label)
 }
 
-/// The app keeps a Dock icon only while Settings, Statistics or a sign-in
-/// window is open.
+/// The app keeps a Dock icon while a regular window is open.
 pub(crate) fn windows_changed(app: &tauri::AppHandle) {
     let any_open = app.webview_windows().iter().any(|(label, w)| {
         (matches!(label.as_str(), "main" | "statistics") || crate::web_sign_in::foreign(label))
@@ -202,6 +201,16 @@ pub(crate) fn glass_tint() -> Option<f64> {
     defaults.objectForKey(&key)?;
     let tint = defaults.doubleForKey(&key);
     tint.is_finite().then_some(tint)
+}
+
+pub(crate) fn caption_center(window: &tauri::WebviewWindow) -> Option<f64> {
+    use objc2_app_kit::{NSWindow, NSWindowButton};
+    let _main = objc2::MainThreadMarker::new()?;
+    // The synchronous command keeps the window alive on the main thread.
+    let native = unsafe { window.ns_window().ok()?.cast::<NSWindow>().as_ref() }?;
+    let button = native.standardWindowButton(NSWindowButton::CloseButton)?;
+    let rect = button.convertRect_toView(button.bounds(), None);
+    Some(native.frame().size.height - rect.origin.y - rect.size.height / 2.0)
 }
 
 pub(crate) fn toolbar_chrome<'a>(

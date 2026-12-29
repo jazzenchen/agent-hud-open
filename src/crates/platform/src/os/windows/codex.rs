@@ -3,17 +3,28 @@
 //! Official ChatGPT 26.1016.61520 app.asar, application-network-startup-BG13czUt.js:
 //! Xe/He locate resources/codex.exe; rt relocates a Store runtime into
 //! LOCALAPPDATA/OpenAI/Codex/bin/<first 16 SHA-256 hex digits> with these siblings.
-//! The current user's package entry comes from its manifest, not a guessed
-//! WindowsApps folder. Package name: learn.chatgpt.com/docs/enterprise/windows-deployment.
+//! The current user's package entry comes from its HKCU AppModel registry entry
+//! and AppxManifest.xml. If the AppModel store is inaccessible, retain the
+//! existing bounded Get-AppxPackage query.
+//! Package name: learn.chatgpt.com/docs/enterprise/windows-deployment.
 use super::{local_app, variable, Environment};
 use sha2::{Digest, Sha256};
 use std::{
+    ffi::{OsStr, OsString},
     fs,
     io::Read,
+    os::windows::ffi::{OsStrExt, OsStringExt},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{mpsc, Mutex, OnceLock, PoisonError},
     time::{Duration, Instant, SystemTime},
+};
+use windows_sys::Win32::{
+    Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS},
+    Storage::Packaging::Appx::GetPackagePathByFullName,
+    System::Registry::{
+        RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+    },
 };
 
 const CACHE_FILES: [&str; 4] = [
@@ -47,11 +58,33 @@ pub(super) fn installation(home: &Path, env: &Environment) -> Installation {
     found
 }
 
+fn runtime_cache(home: &Path, env: &Environment) -> PathBuf {
+    local_app(home, env).join("OpenAI/Codex/bin")
+}
+
+/// The desktop executable and its bundled CLI at each standard install location.
+fn desktop_candidates(home: &Path, env: &Environment) -> impl Iterator<Item = (PathBuf, PathBuf)> {
+    [
+        local_app(home, env).join("Programs"),
+        variable(env, "ProgramFiles").unwrap_or_else(|| PathBuf::from("C:/Program Files")),
+    ]
+    .into_iter()
+    .flat_map(|directory| {
+        ["Codex", "ChatGPT"].map(|name| {
+            let app = directory.join(name);
+            (
+                app.join(format!("{name}.exe")),
+                app.join("resources/codex.exe"),
+            )
+        })
+    })
+}
+
 fn locate(home: &Path, env: &Environment, registered: &[PathBuf]) -> Installation {
     let mut installed = false;
     let mut engines = Vec::new();
     let mut applications = Vec::new();
-    let cache = local_app(home, env).join("OpenAI/Codex/bin");
+    let cache = runtime_cache(home, env);
     // Older Store builds relocate their runtime; app-contained-core builds
     // can use the package directly. Prefer the official copy of these exact
     // package binaries when present, before the bundled executable itself.
@@ -74,21 +107,13 @@ fn locate(home: &Path, env: &Environment, registered: &[PathBuf]) -> Installatio
             }
         }
     }
-    for directory in [
-        local_app(home, env).join("Programs"),
-        variable(env, "ProgramFiles").unwrap_or_else(|| PathBuf::from("C:/Program Files")),
-    ] {
-        for name in ["Codex", "ChatGPT"] {
-            let app = directory.join(name);
-            installed |= app.is_dir();
-            let program = app.join(format!("{name}.exe"));
-            if program.is_file() {
-                applications.push(program);
-            }
-            let engine = app.join("resources/codex.exe");
-            if engine.is_file() && !engines.contains(&engine) {
-                engines.push(engine);
-            }
+    for (program, engine) in desktop_candidates(home, env) {
+        installed |= program.parent().is_some_and(Path::is_dir);
+        if program.is_file() {
+            applications.push(program);
+        }
+        if engine.is_file() && !engines.contains(&engine) {
+            engines.push(engine);
         }
     }
     // rt writes .staging-<hash>-* first, then atomically renames a complete
@@ -216,7 +241,161 @@ fn registered_applications() -> Vec<PathBuf> {
     applications
 }
 
+const APPMODEL_PACKAGES_SUBKEY: &str = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
+const CODEX_PACKAGE_PREFIX: &str = "openai.codex_";
+
+struct RegistryKey(HKEY);
+
+impl Drop for RegistryKey {
+    fn drop(&mut self) {
+        // SAFETY: `self.0` was opened by `RegOpenKeyExW` and is closed once on drop.
+        unsafe { RegCloseKey(self.0) };
+    }
+}
+
+fn wide_nul(text: &str) -> Vec<u16> {
+    OsStr::new(text).encode_wide().chain(Some(0)).collect()
+}
+
+/// Parses the 4-part version from an `OpenAI.Codex_<major>.<minor>.<build>.<rev>_...`
+/// package full name, matching `Get-AppxPackage -Name 'OpenAI.Codex'`.
+fn parse_codex_package_version(full_name: &str) -> Option<[u64; 4]> {
+    let rest = full_name
+        .get(..CODEX_PACKAGE_PREFIX.len())
+        .filter(|prefix| prefix.eq_ignore_ascii_case(CODEX_PACKAGE_PREFIX))
+        .map(|_| &full_name[CODEX_PACKAGE_PREFIX.len()..])?;
+    let version = rest.split('_').next()?;
+    let mut parts = version.split('.').map(|part| part.parse::<u64>().ok());
+    let parsed = [
+        parts.next()??,
+        parts.next()??,
+        parts.next()??,
+        parts.next()??,
+    ];
+    parts.next().is_none().then_some(parsed)
+}
+
+/// Resolves installed executables from `(package_full_name, install_root)` pairs
+/// ordered by descending package version, skipping missing or non-absolute paths.
+fn applications_from_packages(packages: &[(String, PathBuf)]) -> Vec<PathBuf> {
+    let mut matched = packages
+        .iter()
+        .filter_map(|(full_name, root)| {
+            Some((
+                parse_codex_package_version(full_name)?,
+                full_name.as_str(),
+                root.as_path(),
+            ))
+        })
+        .collect::<Vec<_>>();
+    matched.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(a.1)));
+
+    let mut found = Vec::new();
+    for (_, _, root) in matched {
+        let Ok(manifest) = fs::read_to_string(root.join("AppxManifest.xml")) else {
+            continue;
+        };
+        let Some(entries) = super::apps::package_programs(super::apps::CODEX, &manifest) else {
+            continue;
+        };
+        for relative in entries {
+            let candidate = root.join(relative);
+            if candidate.is_absolute() && candidate.is_file() && !found.contains(&candidate) {
+                found.push(candidate);
+            }
+        }
+    }
+    found
+}
+
+/// Use the current user's registrations as names only. Windows resolves the
+/// installed root, so a writable PackageRootFolder value never selects an exe.
+fn package_root(name: &str) -> Option<PathBuf> {
+    let name = wide_nul(name);
+    let mut size = 0;
+    // SAFETY: the name is terminated and the zero-capacity call requests the size.
+    let result =
+        unsafe { GetPackagePathByFullName(name.as_ptr(), &mut size, std::ptr::null_mut()) };
+    if result != ERROR_INSUFFICIENT_BUFFER || size == 0 {
+        return None;
+    }
+    let mut path = vec![0; size as usize];
+    // SAFETY: path has the requested number of UTF-16 units, including the terminator.
+    let result = unsafe { GetPackagePathByFullName(name.as_ptr(), &mut size, path.as_mut_ptr()) };
+    if result != ERROR_SUCCESS {
+        return None;
+    }
+    let units = path.get(..size as usize)?.strip_suffix(&[0])?;
+    let root = PathBuf::from(OsString::from_wide(units));
+    root.is_absolute().then_some(root)
+}
+
 fn query_registered_applications() -> Vec<PathBuf> {
+    registered_desktops().unwrap_or_else(query_appx)
+}
+
+fn registered_desktops() -> Option<Vec<PathBuf>> {
+    let subkey = wide_nul(APPMODEL_PACKAGES_SUBKEY);
+    let mut handle = std::ptr::null_mut();
+    // SAFETY: subkey is NUL-terminated and handle receives an owned key.
+    let status =
+        unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_READ, &mut handle) };
+    if status != ERROR_SUCCESS || handle.is_null() {
+        return None;
+    }
+    let key = RegistryKey(handle);
+    let names = package_names(|index, name, len| {
+        // SAFETY: key remains open during enumeration. The length is reset to
+        // the capacity of the UTF-16 name buffer before each call.
+        unsafe {
+            RegEnumKeyExW(
+                key.0,
+                index,
+                name.as_mut_ptr(),
+                len,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        }
+    })?;
+    if names.is_empty() {
+        return Some(Vec::new());
+    }
+    let packages = names
+        .into_iter()
+        .filter_map(|name| {
+            let path = package_root(&name)?;
+            Some((name, path))
+        })
+        .collect::<Vec<_>>();
+    let apps = applications_from_packages(&packages);
+    (!apps.is_empty()).then_some(apps)
+}
+
+/// End of enumeration is different from a failed read. On failure do not
+/// retry indefinitely or publish a partial result under the cache lock.
+fn package_names(mut next: impl FnMut(u32, &mut [u16], &mut u32) -> u32) -> Option<Vec<String>> {
+    let mut names = Vec::new();
+    let mut buffer = [0u16; 260];
+    for index in 0..u32::MAX {
+        let mut len = buffer.len() as u32;
+        match next(index, &mut buffer, &mut len) {
+            ERROR_NO_MORE_ITEMS => return Some(names),
+            ERROR_SUCCESS => {
+                let name = String::from_utf16_lossy(buffer.get(..len as usize)?);
+                if parse_codex_package_version(&name).is_some() {
+                    names.push(name);
+                }
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+fn query_appx() -> Vec<PathBuf> {
     let Some(system) = std::env::var_os("SystemRoot") else {
         return Vec::new();
     };
@@ -264,7 +443,11 @@ fn query_registered_applications() -> Vec<PathBuf> {
         .lines()
         .filter_map(|line| serde_json::from_str::<String>(line).ok())
         .map(PathBuf::from)
-        .filter(|path| path.is_absolute() && path.is_file())
+        .filter(|path| {
+            path.is_absolute()
+                && super::apps::names_application(super::apps::CODEX, path)
+                && path.is_file()
+        })
         .collect()
 }
 

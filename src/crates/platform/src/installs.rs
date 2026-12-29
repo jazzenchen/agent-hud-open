@@ -17,11 +17,11 @@
 //! (`problem`), beside what the lookup would have found without the path
 //! (`elsewhere`).
 //!
-//! A lookup only reads the disk, so it is made at each use and never goes
-//! stale. Two things are kept: the shell's `PATH`, read again by
-//! [`refresh`] (at launch, on "Check again", when the setting changes), and
-//! a program's version, kept while the file stays the same.
-use crate::os::{self, Environment};
+//! On Windows only, passive inventory reads can reuse a recent scan of
+//! stable folders. Launching a command or querying its version always looks
+//! it up afresh. The shell's PATH is re-read by [`refresh`] and a version is
+//! kept only while the file stays the same.
+use crate::os::{self, program_cache, Environment};
 use agent_hud_agents::{split, Discovery};
 use std::path::{Path, PathBuf};
 
@@ -92,6 +92,7 @@ pub struct Given {
 /// launch, "Check again" and a changed setting, never a timer.
 pub fn refresh() {
     programs::read_shell();
+    program_cache::forget();
     versions::forget();
 }
 
@@ -159,6 +160,11 @@ pub fn record(home: &Path, env: &Environment, versions: bool) -> Vec<Install> {
     record
 }
 
+/// For discovery only. Never use a previous inventory to choose what to run.
+pub(crate) fn inventory_programs(home: &Path, env: &Environment, name: &str) -> Programs {
+    program_cache::get_or_lookup(home, env, name, || programs(home, env, name))
+}
+
 /// The command-line end of a client: the first of its command lines found.
 pub fn command_line(
     home: &Path,
@@ -184,7 +190,11 @@ pub fn command_line(
         also: Vec::new(),
     };
     for name in commands {
-        let look = programs(home, env, name);
+        let look = if with_version {
+            programs(home, env, name)
+        } else {
+            inventory_programs(home, env, name)
+        };
         install.looked.extend(look.looked);
         install.written = install.written.or(look.written);
         if let (None, Some((kind, text))) = (&install.problem, look.problem) {

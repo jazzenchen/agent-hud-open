@@ -42,7 +42,10 @@ export function DisplayPane({
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
   const isAll = selectedScreenId === "all";
-  const shared = { config, update, t };
+  const showsNotchSettings = isAll
+    ? monitors.some((monitor) => monitor.notch !== null)
+    : config.hasNotch;
+  const shared = { config, update, t, showsNotchSettings };
   const { fadeSlide } = displayControls(shared);
   return (
     <Page>
@@ -67,9 +70,7 @@ export function DisplayPane({
             title={isAll ? t("Visible on screens") : t("On this screen")}
             footer={
               !isAll && config.hidden
-                ? t(
-                    "Nothing shows here, cards included. The menu bar's Hide HUD still turns it off on every screen.",
-                  )
+                ? t("Nothing shows here, cards included.")
                 : undefined
             }
           >

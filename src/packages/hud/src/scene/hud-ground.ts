@@ -170,7 +170,11 @@ export function glassFill(
 
 /** The HUD's type: the system's text face. */
 export const HUD_FONT =
-  '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif';
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", sans-serif';
+
+/** The HUD's fixed-width face for commands, selectors, and code previews. */
+export const HUD_MONO_FONT =
+  'ui-monospace, "SF Mono", "Cascadia Mono", "Cascadia Code", Consolas, monospace';
 
 /** How the panel and the resting HUD read, light or dark, and the panel's
  * ground. Each takes its own surface's style, glass and transparency; the

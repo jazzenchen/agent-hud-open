@@ -11,10 +11,7 @@ import {
 import { useHUD } from "./lib/use-hud";
 import { useWindowActivity } from "./lib/use-window-activity";
 import { useBotDirections } from "./lib/use-bot-directions";
-import {
-  effectiveHudVisible,
-  type HUDScreenContext,
-} from "./lib/hud-config-store";
+import { effectiveHudVisible, hudScreenContext } from "./lib/hud-config-store";
 import { useHUDConfig } from "./lib/use-hud-config";
 import { useHUDGeometry } from "./lib/use-hud-geometry";
 import { useSelectedScreen } from "./lib/use-selected-screen";
@@ -30,7 +27,7 @@ import { snapshotLanguage } from "@agent-hud/ui/format";
 import type { AgentPluginItem } from "./settings/agent-plugins/types";
 import type { AppExtensionPage } from "./settings/pages";
 import type { ProductGuide } from "./guide/plan";
-import { SettingsWindow } from "./settings/SettingsWindow";
+import { SettingsWindow, type SessionsView } from "./settings/SettingsWindow";
 import { SourceMenu } from "./SourceMenu";
 import { StatisticsWindow } from "./StatisticsWindow";
 import { hudEndsLink } from "./lib/hud-ends-link";
@@ -44,6 +41,7 @@ import "./lib/animation-handlers";
 const NativeHUDSurface = lazy(() => import("./HUDSurface"));
 
 export interface AppProps {
+  sessionsView?: SessionsView;
   extensionPages?: AppExtensionPage[];
   /** Rows a product build adds to a client's page on Agents, and agent tools of its own. */
   agentPlugins?: AgentPluginItem[];
@@ -73,6 +71,7 @@ export default function App(props: AppProps = {}) {
   return <AppContent {...props} />;
 }
 function AppContent({
+  sessionsView,
   extensionPages = [],
   agentPlugins = [],
   guide,
@@ -114,13 +113,8 @@ function AppContent({
     monitors,
     settings,
   );
-  const screenContexts = useMemo<HUDScreenContext[]>(
-    () =>
-      monitors.map((monitor) => ({
-        id: monitor.screenId,
-        monitorIndex: monitor.index,
-        hasNotch: monitor.notch !== null,
-      })),
+  const screenContexts = useMemo(
+    () => monitors.map(hudScreenContext),
     [monitors],
   );
   const {
@@ -144,21 +138,11 @@ function AppContent({
   useWebLinks((url) => act("open_link", { url }));
   const botDirections = useBotDirections(surface && windowActive);
   const measured = geometries[selectedId] ?? null;
-  const selectedMonitor = monitors.find(
-    (monitor) => monitor.screenId === selectedId,
-  );
   const config: HUDConfig = {
     ...storedConfig,
     // One Appearance for the app: its windows, the menu bar and every
     // screen's HUD and panel.
     appearance: snapshot?.settings.appearance ?? storedConfig.appearance,
-    hasNotch: measured?.hasNotch ?? Boolean(selectedMonitor?.notch),
-    notchWidth: measured?.notch?.width ?? selectedMonitor?.notch?.width ?? 200,
-    notchHeight:
-      measured?.notch?.height ??
-      selectedMonitor?.notch?.height ??
-      measured?.menuBarHeight ??
-      24,
   };
   const glowHidden = presentation?.glowHidden ?? false;
   const hudVisible = effectiveHudVisible(
@@ -166,8 +150,10 @@ function AppContent({
     snapshot?.settings.hudVisible,
   );
   const { theme, ink } = useWindowTheme(snapshot, store, surface, statistics);
-  // SettingsWindow still takes Chinese or not.
-  const sourceMenu = <SourceMenu hudVisible={hudVisible} act={act} />;
+  const sessions = demo ? undefined : sessionsView;
+  const sourceMenu = sessions ? null : (
+    <SourceMenu hudVisible={hudVisible} act={act} />
+  );
   const hudGlass = useHUDGlassService(surface);
   const panelServices: PanelServices = {
     footerActions: surface ? footerActions : undefined,
@@ -326,7 +312,9 @@ function AppContent({
   const hasHudOverrides =
     selectedId !== "all" &&
     Object.keys(store.screens[selectedId] ?? {}).some(
-      (key) => !physicalHudKeys.has(key),
+      (key) =>
+        !physicalHudKeys.has(key) &&
+        (config.hasNotch || (key !== "notchLogos" && key !== "mergesBubbles")),
     );
   const ownPanelSurface =
     selectedId === "all"
@@ -337,6 +325,7 @@ function AppContent({
   return provide(
     <PanelServicesProvider value={panelServices}>
       <SettingsWindow
+        sessionsView={sessions}
         extensionPages={extensionPages}
         guide={guide}
         agentPlugins={agentPlugins}
