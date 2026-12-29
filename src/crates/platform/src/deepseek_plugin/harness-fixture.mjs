@@ -26,6 +26,20 @@ export function apply(ctx, config) {
 
 const model = { provider: "hud-fixture", model: "offline" };
 
+// Harness appends zstd frames. Node 24.18–24.21 can return after the
+// first frame, while 24.22.3 reads them all in one call.
+function readTurns(file) {
+  let data = fs.readFileSync(file);
+  const chunks = [];
+  while (data.length) {
+    const { buffer, engine } = zstdDecompressSync(data, { info: true });
+    if (!engine.bytesWritten) throw new Error("Incomplete Harness frame");
+    chunks.push(buffer);
+    data = data.subarray(engine.bytesWritten);
+  }
+  return Buffer.concat(chunks).toString().trim().split("\n").map(JSON.parse);
+}
+
 // Register through the test version's own LLM API, so Harness offers
 // the model to the plugin and writes real turns to the compressed log.
 async function register(ctx, module) {
@@ -91,8 +105,7 @@ async function check(ctx, home, module) {
       if (!file) continue;
       let rows;
       try {
-        const text = zstdDecompressSync(fs.readFileSync(path.join(sessions, file))).toString();
-        rows = text.trim().split("\n").map(JSON.parse);
+        rows = readTurns(path.join(sessions, file));
       } catch {
         // Harness may be appending the next frame.
         continue;
