@@ -122,16 +122,22 @@ export function change(now: number, before: number | null | undefined) {
   return now / before - 1;
 }
 
-/** The plans' monthly prices in US dollars, by agent. */
+/** Usage is combined by provider. Dividing it by only the known part of
+ * the monthly price could overstate the return. A free tier costs zero. */
 export function planPrices(
   plans: PlanValueResponse | null,
 ): Map<string, number> {
   const prices = new Map<string, number>();
+  const unpriced = new Set<string>();
   for (const account of plans?.accounts ?? []) {
     const price = account.plan?.monthlyUSD;
-    if (!price) continue;
+    if (!price) {
+      if (!account.free) unpriced.add(account.provider);
+      continue;
+    }
     prices.set(account.provider, (prices.get(account.provider) ?? 0) + price);
   }
+  for (const provider of unpriced) prices.delete(provider);
   return prices;
 }
 

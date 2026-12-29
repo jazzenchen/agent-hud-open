@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { StatisticsResponse } from "@agent-hud/protocol";
+import type { PlanValueAccount, StatisticsResponse } from "@agent-hud/protocol";
 import {
   DAY,
   addDays,
   cacheHit,
   dayKey,
+  planPrices,
   planReturn,
   rangeSpan,
   startOfDay,
@@ -130,6 +131,50 @@ const use = (provider: string, usd: number, partial = false) => ({
   series: [],
   unpriced: false,
   partial,
+});
+
+test("a provider's combined usage needs all of its subscription prices", () => {
+  const paid: PlanValueAccount = {
+    id: "first",
+    name: "First",
+    provider: "codex",
+    planLabel: null,
+    plan: { id: "plus", name: "Plus", monthlyUSD: 20, multiple: 1 },
+    value: null,
+    ratio: null,
+    partial: false,
+    unavailable: null,
+    advice: null,
+  };
+  const unknown = { ...paid, id: "second", plan: null, planLabel: "Custom" };
+  const other = { ...paid, provider: "claude", id: "third" };
+  const prices = (accounts: PlanValueAccount[]) =>
+    planPrices({
+      kind: "plan_value",
+      generatedAt: "",
+      checked: "",
+      from: "",
+      to: "",
+      accounts,
+    });
+  const span = { from: 0, to: 30 * DAY };
+  const data = response(0, [], {
+    planUse: [use("codex", 60), use("claude", 40)],
+  });
+  for (const pair of [
+    [paid, unknown],
+    [unknown, paid],
+  ]) {
+    assert.equal(planReturn(data, prices(pair), span), null);
+    assert.deepEqual(planReturn(data, prices([...pair, other]), span), {
+      value: 40,
+      price: 20,
+      ratio: 2,
+      partial: false,
+    });
+  }
+  assert.equal(prices([paid, { ...paid, id: "second" }]).get("codex"), 40);
+  assert.equal(prices([paid, { ...unknown, free: true }]).get("codex"), 20);
 });
 
 test("the plans' return prices the plans for as long as the range", () => {
