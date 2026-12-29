@@ -7,6 +7,12 @@ use serde_json::Value;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
+/// Both stand-in app-servers use /usr/bin/env python3. The Linux Python
+/// image installs it in /usr/local/bin. Keep the user's PATH out of tests.
+pub(super) fn codex_stub_environment() -> std::collections::BTreeMap<String, String> {
+    [("PATH".into(), "/usr/bin:/bin:/usr/local/bin".into())].into()
+}
+
 fn copy(path: &str, source: Source) -> Program {
     Program {
         path: PathBuf::from(path),
