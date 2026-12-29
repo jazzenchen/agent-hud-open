@@ -7,6 +7,9 @@ use super::{
 use crate::{pricing, Usage};
 use rusqlite::{params, Connection};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static VIEW_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 impl Reply {
     /// A call read as at_ms, duration_ms, gap_ms, output + reasoning from
@@ -189,6 +192,7 @@ impl View {
     /// The selected logs' buckets summed by source, model and start, as
     /// `SUM … GROUP BY source,model,at_ms HAVING total>0 ORDER BY at_ms`, priced.
     fn aggregate(&mut self, regions: &crate::pricing::PriceRegions) {
+        self.generation = VIEW_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
         let mut sums = BTreeMap::<(i64, u32), Usage>::new();
         for part in self.parts.values() {
             for (key, at, u) in &part.buckets {

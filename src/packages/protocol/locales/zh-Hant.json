@@ -2098,5 +2098,9 @@
   "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 整合目前僅支援 {{os}}。",
   "{{agent}} integration is not supported on this operating system.": "{{agent}} 整合暫不支援目前作業系統。",
   "Filter settings…": "篩選設定…",
-  "No matching settings": "沒有符合的設定項目"
+  "No matching settings": "沒有符合的設定項目",
+  "Monthly price": "月費價格",
+  "0 is free; used for plan value and return ratios.": "0 表示免費；用於計算訂閱價值與回報倍數。",
+  "Subscriptions": "訂閱方案",
+  "Monthly subscription prices used for plan value and return ratios.": "用於計算各訂閱端價值與回報倍數的自訂月費。"
 }

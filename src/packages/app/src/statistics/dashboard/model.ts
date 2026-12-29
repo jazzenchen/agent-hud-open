@@ -9,6 +9,8 @@ import type {
   StatisticsTokens,
 } from "@agent-hud/protocol";
 
+import { planMonthlyPrice } from "@agent-hud/ui/lib/plan-value";
+
 export const DAY = 86_400_000;
 
 export type RangeId = "today" | "7d" | "30d" | "90d" | "1y";
@@ -122,22 +124,26 @@ export function change(now: number, before: number | null | undefined) {
   return now / before - 1;
 }
 
-/** Usage is combined by provider. Dividing it by only the known part of
- * the monthly price could overstate the return. A free tier costs zero. */
+/** The overview combines calls per provider in USD. Only compare them
+ * with a complete USD subscription price. A free account costs zero. */
 export function planPrices(
   plans: PlanValueResponse | null,
 ): Map<string, number> {
   const prices = new Map<string, number>();
-  const unpriced = new Set<string>();
+  const incomplete = new Set<string>();
   for (const account of plans?.accounts ?? []) {
-    const price = account.plan?.monthlyUSD;
-    if (!price) {
-      if (!account.free) unpriced.add(account.provider);
+    const monthly = planMonthlyPrice(account);
+    if (monthly?.amount === 0 || (!monthly && account.free)) continue;
+    if (!monthly || monthly.currency !== "USD") {
+      incomplete.add(account.provider);
       continue;
     }
-    prices.set(account.provider, (prices.get(account.provider) ?? 0) + price);
+    prices.set(
+      account.provider,
+      (prices.get(account.provider) ?? 0) + monthly.amount,
+    );
   }
-  for (const provider of unpriced) prices.delete(provider);
+  for (const provider of incomplete) prices.delete(provider);
   return prices;
 }
 

@@ -147,6 +147,11 @@ test("a provider's combined usage needs all of its subscription prices", () => {
     advice: null,
   };
   const unknown = { ...paid, id: "second", plan: null, planLabel: "Custom" };
+  const cny: PlanValueAccount = {
+    ...paid,
+    id: "second",
+    monthlyPrice: { currency: "CNY", amount: 148, origin: "custom" },
+  };
   const other = { ...paid, provider: "claude", id: "third" };
   const prices = (accounts: PlanValueAccount[]) =>
     planPrices({
@@ -162,6 +167,8 @@ test("a provider's combined usage needs all of its subscription prices", () => {
     planUse: [use("codex", 60), use("claude", 40)],
   });
   for (const pair of [
+    [paid, cny],
+    [cny, paid],
     [paid, unknown],
     [unknown, paid],
   ]) {
@@ -175,6 +182,13 @@ test("a provider's combined usage needs all of its subscription prices", () => {
   }
   assert.equal(prices([paid, { ...paid, id: "second" }]).get("codex"), 40);
   assert.equal(prices([paid, { ...unknown, free: true }]).get("codex"), 20);
+  assert.equal(
+    prices([
+      paid,
+      { ...cny, monthlyPrice: { ...cny.monthlyPrice!, amount: 0 }, free: true },
+    ]).get("codex"),
+    20,
+  );
 });
 
 test("the plans' return prices the plans for as long as the range", () => {
@@ -211,6 +225,51 @@ test("the plans' return is a lower bound where one of its plans' worth is", () =
     ]),
     { value: 400, price: 200, ratio: 2, partial: false },
   );
+});
+
+test("planPrices uses custom USD overrides and excludes CNY plans from USD totals", () => {
+  const prices = planPrices({
+    kind: "plan_value",
+    generatedAt: "2026-12-26T00:00:00Z",
+    checked: "2026-11-29",
+    from: "2026-11-26T00:00:00Z",
+    to: "2026-12-26T00:00:00Z",
+    accounts: [
+      {
+        id: "claude:a",
+        provider: "claude",
+        name: "a",
+        planLabel: "Ultra",
+        plan: {
+          id: "claude.max20x",
+          name: "Ultra",
+          monthlyUSD: 200,
+          multiple: 10,
+        },
+        monthlyPrice: { currency: "USD", amount: 120, origin: "custom" },
+        value: null,
+        ratio: null,
+        partial: false,
+        unavailable: null,
+        advice: null,
+      },
+      {
+        id: "glm:a",
+        provider: "glm",
+        name: "g",
+        planLabel: "Pro",
+        plan: null,
+        monthlyPrice: { currency: "CNY", amount: 49, origin: "custom" },
+        value: null,
+        ratio: null,
+        partial: false,
+        unavailable: null,
+        advice: null,
+      },
+    ],
+  });
+  assert.equal(prices.get("claude"), 120);
+  assert.equal(prices.has("glm"), false);
 });
 
 test("the heatmap shows the asked weeks and marks the days before the record", () => {

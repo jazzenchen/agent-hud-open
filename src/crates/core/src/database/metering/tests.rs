@@ -191,7 +191,7 @@ fn a_logs_list_cost_prices_each_call_on_its_tier() {
         .sum();
     let tokens = calls.iter().map(|event| event.usage.total()).sum();
     assert_eq!(
-        list_cost(&db, "/logs/s.jsonl").unwrap(),
+        list_cost(&db, "/logs/s.jsonl").unwrap().0,
         Some(ListCost {
             priced: [
                 Some(Priced {
@@ -214,7 +214,7 @@ fn a_logs_list_cost_prices_each_call_on_its_tier() {
         }],
     )
     .unwrap();
-    let partial = list_cost(&db, "/logs/s.jsonl").unwrap().unwrap();
+    let partial = list_cost(&db, "/logs/s.jsonl").unwrap().0.unwrap();
     assert_eq!(
         partial.shown(),
         Some(("USD", one_by_one)),
@@ -223,7 +223,7 @@ fn a_logs_list_cost_prices_each_call_on_its_tier() {
     assert_eq!(partial.unpriced_tokens, call("d", 1, 0).usage.total());
     assert_eq!(partial.complete(), None, "and the whole cost unknown");
     assert_eq!(
-        list_cost(&db, "/logs/none.jsonl").unwrap(),
+        list_cost(&db, "/logs/none.jsonl").unwrap().0,
         None,
         "a log without calls has no cost"
     );

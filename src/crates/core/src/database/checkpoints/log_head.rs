@@ -23,6 +23,16 @@ struct OldTurn {
     cache: u64,
 }
 
+/// A catalog date survives restart. A price that depended on a custom
+/// subscription route is valid only in this run. As an untagged unit it
+/// serializes as null, which earlier checkpoints also read as unpriced.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum PriceStamp {
+    Catalog(String),
+    ThisRun,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct LogHead {
     pub path: PathBuf,
@@ -87,7 +97,7 @@ pub(crate) struct LogHead {
     /// Catalog snapshot used for this estimate. Cleared when usage or
     /// pricing settings change. Older heads have no snapshot.
     #[serde(default)]
-    pub priced_on: Option<String>,
+    pub priced_on: Option<PriceStamp>,
     /// How heads kept their cost before `costs` did, in pico US dollars, with
     /// yuan among the unpriced: read once (`take_old_costs`).
     #[serde(default, rename = "list_cost", skip_serializing)]
@@ -242,13 +252,21 @@ impl LogHead {
     }
 
     pub(crate) fn list_cost_priced(&self) -> bool {
-        self.priced_on.as_deref() == Some(crate::pricing::checked_on())
+        match &self.priced_on {
+            Some(PriceStamp::Catalog(date)) => date == crate::pricing::checked_on(),
+            Some(PriceStamp::ThisRun) => true,
+            None => false,
+        }
     }
 
     /// Records the log's list cost (`metering::list_cost`).
-    pub(crate) fn set_list_cost(&mut self, cost: Option<metering::ListCost>) {
+    pub(crate) fn set_list_cost(&mut self, cost: Option<metering::ListCost>, subscription: bool) {
         self.costs = cost;
-        self.priced_on = Some(crate::pricing::checked_on().to_owned());
+        self.priced_on = Some(if subscription {
+            PriceStamp::ThisRun
+        } else {
+            PriceStamp::Catalog(crate::pricing::checked_on().to_owned())
+        });
         self.prepare();
     }
 
@@ -256,7 +274,8 @@ impl LogHead {
     /// account's prices, from the ledger as it is now.
     pub fn price(&mut self, db: &Connection, path: &str) -> rusqlite::Result<()> {
         self.account_cost = metering::account_cost(db, path, &self.source)?;
-        self.set_list_cost(metering::list_cost(db, path)?);
+        let (cost, subscription) = metering::list_cost(db, path)?;
+        self.set_list_cost(cost, subscription);
         Ok(())
     }
 

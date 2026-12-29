@@ -93,7 +93,7 @@ pub(super) fn build(
     let mut recent_models = vec![BTreeMap::<&str, Total>::new(); 3];
     let mut heat = vec![vec![BTreeMap::<&str, u64>::new(); 24]; 7];
     let mut activity = Activity::new(periods.len(), previous_from, &roots);
-    let mut plan_use = PlanUse::new(query, periods.len());
+    let mut plan_use = PlanUse::new(query, &ctx.custom_plan_providers, periods.len());
     for bucket in rows {
         let (id, region) = &known[&(bucket.source.as_str(), bucket.model.as_str())];
         let id = id.as_str();

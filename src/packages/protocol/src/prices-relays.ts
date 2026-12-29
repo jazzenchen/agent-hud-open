@@ -8,6 +8,28 @@ export interface CustomPrice {
   cacheRead: number | null;
   cacheWrite: number | null;
 }
+/** An owner-configured monthly subscription price, by account id or provider id. */
+export interface CustomPlanPrice {
+  currency: "USD" | "CNY";
+  monthly: number;
+}
+/** One signed-in subscription account on the price page. */
+export interface PlanPriceRow {
+  /** Account id (or provider id for a standalone saved override). */
+  id: string;
+  provider: string;
+  providerName: string;
+  name: string;
+  planLabel: string | null;
+  free: boolean;
+  /** Effective monthly price from custom override or catalog; null when unpriced. */
+  monthlyPrice: {
+    currency: "USD" | "CNY";
+    amount: number;
+    origin: "custom" | "catalog";
+  } | null;
+  custom: CustomPlanPrice | null;
+}
 /** One model used in the last 30 days, on the price page. */
 export interface PriceRow {
   id: string;
@@ -33,6 +55,7 @@ export interface PriceRow {
 /** From Core (`price_list`): the price page. */
 export interface PriceList {
   kind: "prices";
+  plans?: PlanPriceRow[];
   models: PriceRow[];
   relays: { host: string; multiplier: number | null; listed: boolean }[];
   localHosts: { host: string; kind: "model" | "gateway" | null }[];

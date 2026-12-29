@@ -2141,5 +2141,9 @@
   "{{agent}} integration is currently supported on {{os}} only.": "La integración con {{agent}} actualmente solo es compatible con {{os}}.",
   "{{agent}} integration is not supported on this operating system.": "La integración con {{agent}} no es compatible con este sistema operativo.",
   "Filter settings…": "Filtrar ajustes…",
-  "No matching settings": "No hay ajustes coincidentes"
+  "No matching settings": "No hay ajustes coincidentes",
+  "Monthly price": "Precio mensual",
+  "0 is free; used for plan value and return ratios.": "0 es gratis; se usa para el valor del plan y la relación de retorno.",
+  "Subscriptions": "Suscripciones",
+  "Monthly subscription prices used for plan value and return ratios.": "Precios mensuales de suscripción usados para el valor del plan y el retorno."
 }

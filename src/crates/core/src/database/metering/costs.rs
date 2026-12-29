@@ -180,7 +180,9 @@ pub(crate) fn write_currency(row: &mut Value, currency: Option<&str>) {
 /// priced in and on the
 /// tier its prompt reaches (agent-hud-native-open `ListPricing`). A call with
 /// no list price leaves the others priced; None when the log has no calls.
-pub(crate) fn list_cost(db: &Connection, path: &str) -> rusqlite::Result<Option<ListCost>> {
+/// The second value reports whether a subscription route supplied a price
+/// that must be confirmed again by the next process.
+pub(crate) fn list_cost(db: &Connection, path: &str) -> rusqlite::Result<(Option<ListCost>, bool)> {
     let models = {
         let mut statement = db.prepare_cached(
             "SELECT DISTINCT source, model FROM usage_meter_event WHERE contribution=?1",
@@ -191,8 +193,13 @@ pub(crate) fn list_cost(db: &Connection, path: &str) -> rusqlite::Result<Option<
         rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     if models.is_empty() {
-        return Ok(None);
+        return Ok((None, false));
     }
+    let subscription = models.iter().any(|(source, model)| {
+        model
+            .split_once('#')
+            .is_some_and(|(_, route)| pricing::is_subscription_route(source, route))
+    });
     let mut cost = ListCost::default();
     // `+model`: the partial index on calls with no model makes SQLite prepare a
     // statement again whenever the value bound to `model` changes.
@@ -232,7 +239,7 @@ pub(crate) fn list_cost(db: &Connection, path: &str) -> rusqlite::Result<Option<
             cost.add(priced.as_ref(), used.total());
         }
     }
-    Ok(Some(cost))
+    Ok((Some(cost), subscription))
 }
 
 /// The logs with calls to a model `wanted` takes, given its client and name.
