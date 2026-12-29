@@ -277,6 +277,37 @@ fn the_codex_apps_own_codex_comes_first_and_batch_files_last() {
     );
 }
 
+/// A PATH hit must not hide a desktop installation that appears later.
+/// Neither the standalone executable nor the Store runtime folder changes.
+#[test]
+fn codex_discovers_a_new_bundled_copy_while_the_old_cli_still_exists() {
+    use crate::installs::{programs, Source};
+    let tmp = tempdir().unwrap();
+    let home = tmp.path();
+    let local = home.join("AppData/Local");
+    let cli = home.join(".local/bin/codex.exe");
+    let app = local.join("Programs/Codex/resources/codex.exe");
+    let env = Environment::from([
+        ("LOCALAPPDATA".into(), local.to_string_lossy().into_owned()),
+        (
+            "PATH".into(),
+            home.join(".local/bin").to_string_lossy().into_owned(),
+        ),
+    ]);
+    let copies = || {
+        programs(home, &env, "codex")
+            .found
+            .into_iter()
+            .filter(|program| program.path == cli || program.path == app)
+            .map(|program| program.source)
+            .collect::<Vec<_>>()
+    };
+    write(&cli, "MZ");
+    assert_eq!(copies(), [Source::Path]);
+    write(&app, "MZ");
+    assert_eq!(copies(), [Source::App, Source::Path]);
+}
+
 /// The registry keeps `PATH` with its `%NAME%` parts; each is the variable's
 /// value, whatever its case, and one that is not set stays as written.
 #[test]
