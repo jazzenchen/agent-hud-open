@@ -809,7 +809,7 @@
   "One ring per window round the logo, the first outermost.": "枠ごとにロゴの周りに 1 本のリング。最初の枠がいちばん外側です。",
   "One ring round the logo, split into a segment per window.": "ロゴの周りに 1 本のリングを、枠ごとのセグメントに分けて表示します。",
   "One settings.json per line. Restart the CLI after connecting; removing a path undoes the change.": "settings.json を 1 行に 1 つ入力します。接続後に CLI を再起動してください。パスを削除すると変更は元に戻ります。",
-  "One {{variable}} folder per line. Your default account is always read.": "{{variable}} フォルダを 1 行に 1 つ入力します。デフォルトのアカウントは常に読み込まれます。",
+  "Enter one {{variable}} folder per line to check quotas alongside the default account. Sessions and messages still use the default configuration.": "既定のアカウントに加えて利用枠を確認するには、{{variable}} フォルダーを 1 行に 1 つ入力します。セッションとメッセージには引き続き既定の設定が使われます。",
   "Online": "オンライン",
   "Only observed usage in its known cycle is counted.": "既知のサイクル内で記録された使用量のみを集計します。",
   "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "このペースでは、割り当ての全量は約 {{value}} です。{{from}} から {{to}} までに、アカウントは割り当ての {{percent}} を使用しました。使用量と費用はこのコンピューターのデータのみから推定しています。他の端末での使用も割り当てに含まれます。",

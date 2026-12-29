@@ -818,7 +818,7 @@
   "One ring per window round the logo, the first outermost.": "Un anneau par fenêtre autour du logo, la première à l’extérieur.",
   "One ring round the logo, split into a segment per window.": "Un anneau autour du logo, divisé en un segment par fenêtre.",
   "One settings.json per line. Restart the CLI after connecting; removing a path undoes the change.": "Un settings.json par ligne. Redémarrez la CLI après la connexion ; supprimer un chemin annule la modification.",
-  "One {{variable}} folder per line. Your default account is always read.": "Un dossier {{variable}} par ligne. Votre compte par défaut est toujours lu.",
+  "Enter one {{variable}} folder per line to check quotas alongside the default account. Sessions and messages still use the default configuration.": "Saisissez un dossier {{variable}} par ligne pour consulter les quotas en plus de ceux du compte par défaut. Les sessions et les messages utilisent toujours la configuration par défaut.",
   "Online": "En ligne",
   "Only observed usage in its known cycle is counted.": "Seul l’usage observé dans son cycle connu est compté.",
   "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "À ce rythme, un quota complet équivaut à environ {{value}}. Du {{from}} au {{to}}, le compte a utilisé {{percent}} de son quota. L’utilisation et le coût sont estimés à partir des données de cet ordinateur uniquement. L’usage sur d’autres appareils compte aussi dans le quota.",

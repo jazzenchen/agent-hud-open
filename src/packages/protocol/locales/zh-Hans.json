@@ -809,7 +809,7 @@
   "One ring per window round the logo, the first outermost.": "每项一圈，环绕标志，第一项在最外圈。",
   "One ring round the logo, split into a segment per window.": "标志外一圈，按项分段，第一段在最上面。",
   "One settings.json per line. Restart the CLI after connecting; removing a path undoes the change.": "每行一个 settings.json。连接后重启 CLI；移除路径即可还原。",
-  "One {{variable}} folder per line. Your default account is always read.": "每行一个 {{variable}} 文件夹，默认账户总会读取。",
+  "Enter one {{variable}} folder per line to check quotas alongside the default account. Sessions and messages still use the default configuration.": "每行填写一个 {{variable}} 目录，额外读取这些账号的额度。默认账号仍会读取。会话和消息仍使用默认配置。",
   "Online": "在线",
   "Only observed usage in its known cycle is counted.": "只计入已知周期内观察到的用量。",
   "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "按此速率，整周期额度约为 {{value}}。从 {{from}} 到 {{to}}，账号消耗了 {{percent}} 的额度。用量和费用仅依据本机数据估算。其他设备的用量也计入账号额度。",

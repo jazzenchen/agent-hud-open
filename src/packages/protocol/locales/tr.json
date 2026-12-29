@@ -818,7 +818,7 @@
   "One ring per window round the logo, the first outermost.": "Logonun çevresinde her pencere için bir halka, ilki en dışta.",
   "One ring round the logo, split into a segment per window.": "Logonun çevresinde, her pencere için bir dilime bölünmüş tek halka.",
   "One settings.json per line. Restart the CLI after connecting; removing a path undoes the change.": "Her satıra bir settings.json. Bağladıktan sonra CLI'ı yeniden başlatın; bir yolu kaldırmak değişikliği geri alır.",
-  "One {{variable}} folder per line. Your default account is always read.": "Her satıra bir {{variable}} klasörü. Varsayılan hesabınız her zaman okunur.",
+  "Enter one {{variable}} folder per line to check quotas alongside the default account. Sessions and messages still use the default configuration.": "Varsayılan hesabın yanı sıra diğer hesapların kotalarını da görmek için her satıra bir {{variable}} klasörü girin. Oturum ve mesajlar varsayılan yapılandırmayı kullanmaya devam eder.",
   "Online": "Çevrimiçi",
   "Only observed usage in its known cycle is counted.": "Yalnızca bilinen döngüsündeki gözlemlenen kullanım sayılır.",
   "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "Bu hızla tam kota yaklaşık {{value}} eder. Hesap, {{from}} ile {{to}} arasında kotasının {{percent}} kadarını kullandı. Kullanım ve maliyet yalnızca bu bilgisayarın verileriyle tahmin edilir. Diğer cihazlardaki kullanım da kotaya dâhildir.",

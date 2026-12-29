@@ -24,7 +24,7 @@ export default function AccountHomes({
     <Section
       title={label}
       footer={t(
-        "One {{variable}} folder per line. Your default account is always read.",
+        "Enter one {{variable}} folder per line to check quotas alongside the default account. Sessions and messages still use the default configuration.",
         { variable },
       )}
     >

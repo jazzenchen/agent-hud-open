@@ -1115,7 +1115,7 @@
   "One ring per window round the logo, the first outermost.": "По кольцу на каждое окно вокруг логотипа, первое снаружи.",
   "One ring round the logo, split into a segment per window.": "Одно кольцо вокруг логотипа, разделённое на сегменты по числу окон.",
   "One settings.json per line. Restart the CLI after connecting; removing a path undoes the change.": "По одному файлу settings.json на строку. Перезапустите CLI после подключения; удаление пути отменит изменение.",
-  "One {{variable}} folder per line. Your default account is always read.": "По одной папке {{variable}} на строку. Аккаунт по умолчанию считывается всегда.",
+  "Enter one {{variable}} folder per line to check quotas alongside the default account. Sessions and messages still use the default configuration.": "Укажите по одной папке {{variable}} в строке, чтобы проверять квоты и других аккаунтов. Для сеансов и сообщений по-прежнему используются настройки по умолчанию.",
   "Online": "В сети",
   "Only a bar stays, in the colour below, with the glow round it.": "Остаётся только полоска выбранного ниже цвета со свечением вокруг.",
   "Only enable trusted plugins. Commands run with your account permissions. Webhooks send data to the listed sites.": "Включайте только доверенные плагины. Команды выполняются с правами вашего аккаунта. Вебхуки отправляют данные на указанные сайты.",
