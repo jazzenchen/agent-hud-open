@@ -124,8 +124,8 @@ impl Pace {
 }
 
 /// The safest step for `clock`: `agy /usage` only on Refresh (Google's
-/// answer on antigravity-cli #2053, and any `agy` that starts can take over
-/// one at work); the Claude desktop app's sign-in, another app's, every 5
+/// answer on antigravity-cli #2053, and older versions can disturb a
+/// running turn); the Claude desktop app's sign-in, another app's, every 5
 /// minutes (owner, 2026-11-22); every other clock every 3 minutes, the pace
 /// it has always had.
 pub fn default(clock: &str) -> Pace {

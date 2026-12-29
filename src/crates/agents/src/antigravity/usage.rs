@@ -6,7 +6,7 @@
 //! on a timer, and calls running it when the person presses Refresh
 //! reasonable
 //! (<https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602>).
-//! And any `agy` that starts can disturb one at work (`routes::AGY`). The
+//! Older CLIs can disturb a concurrent turn even on `/usage`. The
 //! person may still give it a step of its own (`pace::ANTIGRAVITY_USAGE`,
 //! owner 2026-12-09), Settings saying why it is off by default. While it is
 //! the way Antigravity is read, the provider's schedule follows that step

@@ -267,8 +267,8 @@ trigger renewal unless you selected that directory with `KIMI_CODE_HOME`.
 ## Antigravity accounts
 
 In **Settings → Agents → Antigravity → Antigravity CLI accounts**, add the
-CLI's `settings.json` files, one per line, then select **Connect accounts**.
-**Add default configuration** supplies
+CLI's `settings.json` files, one per line, then select **Connect**.
+**Add default** supplies
 `~/.gemini/antigravity-cli/settings.json`. Restart each connected CLI to begin
 receiving its account reports. The paths are saved as
 `settings.antigravityCliSettings`; they identify CLI settings, not credential
@@ -306,50 +306,26 @@ Cached reports expire after 30 days. Disconnecting a configuration removes
 its readings from the selected sources.
 Unknown percentages remain unavailable.
 
-Anything more needs one of Antigravity's two routes, off by default, which the
-person turns on in Settings → Agents → Antigravity → Route after reading its
-notice ("What Agent HUD has closed" in [agent-messages.md](agent-messages.md),
-Open #214). With none on, a computer with no status-line report, for example
-before a connected CLI sends its first report, shows no Antigravity quota, and the notice says how to see it.
-Changing the route drops what the other one read, with a reading in progress,
-and reads again.
+**Manual CLI refresh.** Without a status-line report, Agent HUD can read
+`agy -p "/usage" --output-format json`. The result names no account and appears as
+**Antigravity CLI**. It cannot replace a reading tied to a particular email.
+The desktop IDE's launcher can also be named `agy`. Only the native CLI is used.
+A window with a reset time in 1970 has no known reset.
 
-**On the `agy` route** (recommended), the language servers are never looked
-for. `/usage` starts `agy`'s own server, and from 1.5.17 on an `agy` that
-starts can resume conversations another one is running
-([antigravity-cli 1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)),
-which the route's notice says.
+By default, only an explicit refresh asks the CLI to update its reading. This is a
+backend quota refresh. [Google recommends against polling](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602).
+An explicit interval uses `pace::ANTIGRAVITY_USAGE`. The last result and attempt
+time are kept in `antigravity-usage.json`. A restart does not retrigger a recent
+attempt, a failure retains the last good sample and the usual expiry applies.
+[Earlier CLI versions](../src/tooling/antigravity-takeover/README.md#comparing-1522-and-165)
+could disturb a concurrent turn even on a quota query.
 
-With no status-line report, Agent HUD runs the installed CLI's `agy -p "/usage"
---output-format json`. It takes no model turn and names no account, so its
-reading is labeled **Antigravity CLI**; automatic updates are disabled for the
-short-lived query. Each run makes Antigravity refresh the quota on its servers
-and [Google advises against polling it](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602),
-so it is never on the account schedule. It runs only when the person refreshes (the
-panel, the menu, Settings; `antigravity/usage.rs`), not when Agent HUD starts
-or the route is turned on. The last reading is kept
-in Agent HUD's data folder (`antigravity-usage.json`) and shown at its own
-time: stale after five minutes, as a report is, and gone after 30 days. A run
-that failed is shown with its reason until the next one. `host.occasion()`
-tells a reader which of these a reading is: only `AccountService::refresh`
-makes it `Asked`, not a callback, a changed setting or a turn that ended.
-Only the native program named `agy` is run: the desktop IDE installs a
-launcher under the same name, which would open the IDE. `/usage` is never run
-to refresh an identified account, whose reports stay the reading however old.
-A window not in use comes with a reset time in 1970, which is read as none.
-
-**On the language server's route**, every readable running Antigravity
-language server also contributes its email/team account, and `/usage` is never
-run. Google's support has said that third-party apps should never call that
-server
-([antigravity-cli 2053](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)),
-which this route's notice says. Identified CLI weekly and five-hour windows take precedence
-over that same account's native model-family totals, whose window lengths are
-unknown. The original CLI observation time remains visible even when a native
-service is running. Different native team identities remain separate because
-the status-line payload provides no team identity.
-
-The CLI's saved sign-in is closed on both routes.
+**Local language server.** The switch under **Settings → Agents → Antigravity**
+is independent of the CLI. It is off by default. An existing opt-in survives
+migration from the older route setting. Each readable service identifies an
+email and, where available, a team. Different native teams remain separate.
+A source selected explicitly is read on its own. The merge rules above apply
+to automatic selection. The CLI's saved sign-in stays closed.
 
 The verified CLI contract and official references are recorded in
 [the Antigravity parity ledger](parity/c02b-antigravity-cursor.md#cli-account-selection-investigation-2026-10-22).
