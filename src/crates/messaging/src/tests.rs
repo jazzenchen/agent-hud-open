@@ -939,6 +939,7 @@ fn the_outbox_lists_this_sessions_own_sends_newest_first() {
     assert_eq!(outbox["count"], 2);
     assert_eq!(outbox["messages"][0]["to"]["sessionId"], QUIET);
     assert_eq!(outbox["messages"][0]["state"], "queued");
+    assert!(outbox["messages"][0]["repliedAtMs"].is_null());
     // The limit takes the newest only.
     let one = world.call(
         Some(("claude", CLAUDE)),
@@ -2601,6 +2602,12 @@ fn a_reply_settles_the_message_it_answers_and_is_the_one_plane_back() {
     // each other back and forth.
     assert!(words.ends_with("\n\nLooks fine"), "{words}");
     assert_eq!(world.replied_by(&id), Some(reply_id.clone()));
+    let outbox = world.call(Some(("claude", CLAUDE)), "list_sent_messages", json!({}));
+    assert_eq!(outbox["messages"][0]["id"], id);
+    assert_eq!(
+        outbox["messages"][0]["repliedAtMs"],
+        world.messaging.journal.find(&reply_id).unwrap().sent_at_ms
+    );
     world.live(
         QUIET,
         json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),

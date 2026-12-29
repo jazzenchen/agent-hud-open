@@ -23,7 +23,17 @@ To check your setup, send a message between two sessions connected to Agent HUD'
 
 Every journaled send and initial prompt carries a private correlation record alongside its receipt. The record contains a prompt digest and the original message ID when the caller supplied one. Each fallback has its own request ID. The existing collector supplies committed turn facts, and ACP supplies the end of turns the app drives. The five-second maintenance pass saves changes for pending requests. It restores watches from recent receipts on launch, within the seven-day receipt window.
 
-In `list_sent_messages`, `state` describes delivery. The optional `execution` field shows the latest receipt or matched turn, its `turnId`, `endedAtMs` and whether a deferred desktop wake was requested. A completed delivery can still lead to a failed or interrupted turn. Without matching evidence the outcome remains unconfirmed. Replaying a request reads its original receipt.
+In `list_sent_messages`, `state` describes delivery. The optional `execution` field shows the latest receipt or matched turn, its `turnId` and whether a deferred desktop wake was requested. A completed delivery can still lead to a failed or interrupted turn. Replaying a request reads its original receipt.
+
+To investigate a delay, follow one message ID and compare the times below. Times are Unix milliseconds. Older records or clients may leave a time empty. A missing time alone gives no reason to resend.
+
+| Field | Evidence |
+| --- | --- |
+| `sentAtMs` | Agent HUD recorded the outgoing message. |
+| `execution.queuedAtMs` | The client acknowledged adding the message to its queue. |
+| `execution.startedAtMs` | The matching turn began. A message steered into a running turn can arrive after this time. |
+| `execution.endedAtMs` | The turn ended. Check the execution state for its outcome. |
+| `repliedAtMs` | The recipient sent a linked reply through Agent HUD. |
 
 When another program held a Codex thread at submission and later releases it, Agent HUD can ask Codex Desktop once to open the thread. This requires an active thread, a completed last turn and the original HUD request still in Codex’s queue. Messages waiting after an interruption remain under the user’s control. A wake sends no prompt. An explicit Antigravity steer with no running turn stays available for the user to queue or cancel.
 

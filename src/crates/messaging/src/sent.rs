@@ -99,6 +99,9 @@ impl Messaging {
                     "state": state,
                     "execution": progress,
                     "sentAtMs": message.sent_at_ms,
+                    "repliedAtMs": message.replied_by.as_deref()
+                        .and_then(|id| self.journal.find(id))
+                        .map(|reply| reply.sent_at_ms),
                     "replyTo": message.reply_to.as_deref(),
                     // Agent HUD's follow-up on the sender's behalf, and the
                     // message it follows up.
