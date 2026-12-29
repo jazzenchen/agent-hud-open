@@ -15,6 +15,17 @@ fn write(path: &Path, text: &str) {
 }
 
 #[test]
+fn codex_profile_environment_is_case_insensitive() {
+    let temp = tempdir().unwrap();
+    let data = temp.path().join("profile A");
+    let env = [("Codex_Home".into(), data.to_string_lossy().into_owned())].into();
+    assert_eq!(
+        crate::clients::codex::data_directory_in(temp.path(), &env),
+        data
+    );
+}
+
+#[test]
 fn npm_claude_cmd_unwraps_to_native_exe_before_cmd_fallback() {
     let tmp = tempdir().unwrap();
     let home = tmp.path();

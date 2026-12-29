@@ -42,6 +42,11 @@ impl Places {
         }
     }
 
+    /// The Codex profile whose server entry this instance inspects.
+    pub fn codex_home(&self) -> PathBuf {
+        crate::clients::codex::data_directory_in(&self.home, &self.environment)
+    }
+
     /// Every home Harness runs in here: `deepseek`, and those of the desktop
     /// apps that keep their own (`clients::deepseek::homes`).
     pub fn deepseek_homes(&self) -> Vec<PathBuf> {
