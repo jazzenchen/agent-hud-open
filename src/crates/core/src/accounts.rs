@@ -133,11 +133,35 @@ impl crate::AgentHudCore {
             self.meters.view = None;
             self.statistics.revision = self.statistics.revision.wrapping_add(1);
         }
+        if pricing::set_subscription_routes(subscription_routes(&accounts.services)) {
+            for head in self.logs.values_mut() {
+                if head.costs.is_some_and(|costs| costs.unpriced_tokens > 0) {
+                    head.priced_on = None;
+                }
+            }
+            self.meters.view = None;
+            self.statistics.revision = self.statistics.revision.wrapping_add(1);
+            self.plan_value_cache = None;
+        }
         if self.accounts != accounts {
             self.render.accounts = self.render.accounts.wrapping_add(1);
             self.accounts = accounts;
         }
     }
+}
+
+/// Custom routes whose calls still spend the client's own subscription
+/// (`{client, product: "subscription-route", route}`).
+fn subscription_routes(services: &[Value]) -> std::collections::HashSet<(String, String)> {
+    services
+        .iter()
+        .filter(|row| row["product"] == "subscription-route")
+        .filter_map(|row| {
+            let client = row["client"].as_str()?;
+            let route = row["route"].as_str()?;
+            (!client.is_empty() && !route.is_empty()).then(|| (client.to_owned(), route.to_owned()))
+        })
+        .collect()
 }
 
 /// The relays' price lists the relay reader brought (`services` rows of

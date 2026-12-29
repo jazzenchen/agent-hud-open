@@ -2093,5 +2093,9 @@
   "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 연동은 현재 {{os}}에서만 지원됩니다.",
   "{{agent}} integration is not supported on this operating system.": "{{agent}} 연동은 이 운영 체제에서 지원되지 않습니다.",
   "Filter settings…": "설정 필터…",
-  "No matching settings": "일치하는 설정 없음"
+  "No matching settings": "일치하는 설정 없음",
+  "Monthly price": "월 요금",
+  "0 is free; used for plan value and return ratios.": "0은 무료이며, 요금제 가치와 효율 배수 계산에 사용됩니다.",
+  "Subscriptions": "구독",
+  "Monthly subscription prices used for plan value and return ratios.": "요금제 가치와 효율 배수 계산에 사용되는 월 구독 요금입니다."
 }

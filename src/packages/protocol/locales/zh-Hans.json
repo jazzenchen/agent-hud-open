@@ -2103,5 +2103,9 @@
   "{{agent}} integration is currently supported on {{os}} only.": "{{agent}} 集成目前仅支持 {{os}}。",
   "{{agent}} integration is not supported on this operating system.": "{{agent}} 集成暂不支持当前操作系统。",
   "Filter settings…": "筛选设置…",
-  "No matching settings": "没有匹配的设置项"
+  "No matching settings": "没有匹配的设置项",
+  "Monthly price": "月费价格",
+  "0 is free; used for plan value and return ratios.": "0 表示免费；用于计算订阅价值与回报倍数。",
+  "Subscriptions": "订阅套餐",
+  "Monthly subscription prices used for plan value and return ratios.": "用于计算各订阅端价值与回报倍数的自定义月费。"
 }

@@ -21,6 +21,9 @@ pub struct ModelProvider {
     pub env_key: Option<String>,
     /// A key written in the file itself (`experimental_bearer_token`).
     pub bearer: Option<String>,
+    /// Whether Codex authenticates this provider with the user's OpenAI /
+    /// ChatGPT sign-in (`requires_openai_auth = true`).
+    pub requires_openai_auth: bool,
 }
 
 impl ModelProvider {
@@ -30,6 +33,14 @@ impl ModelProvider {
         self.bearer
             .clone()
             .or_else(|| self.env_key.as_deref().and_then(env))
+    }
+
+    /// Whether this custom provider routes Codex calls to OpenAI's official
+    /// ChatGPT subscription backend (e.g., an HTTP-only workaround pointing at
+    /// `https://chatgpt.com/backend-api/codex` with `requires_openai_auth = true`).
+    pub fn is_chatgpt_subscription(&self) -> bool {
+        self.requires_openai_auth
+            && crate::endpoints::base_url_host(&self.base_url).as_deref() == Some("chatgpt.com")
     }
 }
 
@@ -66,7 +77,17 @@ pub fn parse(toml: &str) -> Vec<ModelProvider> {
         let Some((name, value)) = line.split_once('=') else {
             continue;
         };
+        let name = name.trim();
         let value = value.trim();
+        if name == "requires_openai_auth" {
+            let bare = value.split('#').next().unwrap_or(value).trim();
+            if bare == "true" {
+                provider.requires_openai_auth = true;
+            } else if bare == "false" {
+                provider.requires_openai_auth = false;
+            }
+            continue;
+        }
         let Some(value) = value
             .strip_prefix('"')
             .and_then(|rest| rest.split_once('"'))
@@ -74,7 +95,7 @@ pub fn parse(toml: &str) -> Vec<ModelProvider> {
         else {
             continue;
         };
-        match name.trim() {
+        match name {
             "base_url" => provider.base_url = value,
             "env_key" => provider.env_key = Some(value),
             "experimental_bearer_token" => provider.bearer = Some(value),
@@ -125,13 +146,15 @@ base_url = "https://ignored.example.com"
                     id: "relay".into(),
                     base_url: "https://relay.example.com/v1".into(),
                     env_key: Some("RELAY_KEY".into()),
-                    bearer: None
+                    bearer: None,
+                    requires_openai_auth: false,
                 },
                 ModelProvider {
                     id: "inline".into(),
                     base_url: "https://other.example.com/v1".into(),
                     env_key: None,
-                    bearer: Some("sk-inline".into())
+                    bearer: Some("sk-inline".into()),
+                    requires_openai_auth: false,
                 },
             ]
         );
@@ -161,5 +184,28 @@ base_url = "https://ignored.example.com"
         let providers = configured(&host);
         assert_eq!(providers.len(), 1);
         assert_eq!(providers[0].id, "deepseek");
+    }
+
+    #[test]
+    fn chatgpt_http_subscription_route_is_recognized_only_with_openai_auth_on_chatgpt_com() {
+        let toml = r#"
+[model_providers.chatgpt_http]
+name = "OpenAI"
+base_url = "https://chatgpt.com/backend-api/codex"
+requires_openai_auth = true
+supports_websockets = false
+
+[model_providers.relay_with_flag]
+base_url = "https://relay.example.com/v1"
+requires_openai_auth = true
+
+[model_providers.openai_api]
+base_url = "https://api.openai.com/v1"
+env_key = "OPENAI_API_KEY"
+"#;
+        let providers = parse(toml);
+        assert!(providers[0].is_chatgpt_subscription());
+        assert!(!providers[1].is_chatgpt_subscription());
+        assert!(!providers[2].is_chatgpt_subscription());
     }
 }

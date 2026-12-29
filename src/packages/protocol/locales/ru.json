@@ -2222,5 +2222,9 @@
   "{{agent}} integration is currently supported on {{os}} only.": "Интеграция {{agent}} сейчас поддерживается только на {{os}}.",
   "{{agent}} integration is not supported on this operating system.": "Интеграция {{agent}} не поддерживается в этой операционной системе.",
   "Filter settings…": "Фильтр настроек…",
-  "No matching settings": "Нет подходящих настроек"
+  "No matching settings": "Нет подходящих настроек",
+  "Monthly price": "Цена в месяц",
+  "0 is free; used for plan value and return ratios.": "0 — бесплатно; используется для расчёта ценности и окупаемости подписки.",
+  "Subscriptions": "Подписки",
+  "Monthly subscription prices used for plan value and return ratios.": "Ежемесячные цены подписок для расчёта ценности и окупаемости."
 }

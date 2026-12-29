@@ -2,11 +2,12 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { AgentLogo } from "./AgentLogo";
 import { useT } from "@agent-hud/ui/format-context";
 import {
+  listPrice,
   moneyAmount,
   snapshotLanguage,
   tokensShort,
 } from "@agent-hud/ui/format";
-import type { PriceList, PriceRow } from "@agent-hud/protocol";
+import type { PlanPriceRow, PriceList, PriceRow } from "@agent-hud/protocol";
 import {
   Collapsible,
   MoreRows,
@@ -19,6 +20,7 @@ import {
   type SettingsPaneProps,
 } from "./SettingsPrimitives";
 import { LinkButton, Segments } from "./SettingsControls";
+import { PlanPriceEditor } from "./PlanPriceFields";
 import { MultiplierInput, PriceEditor } from "./PriceFields";
 import { usePending } from "./use-pending";
 
@@ -35,6 +37,7 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
   const language = snapshotLanguage(snapshot);
   const [list, setList] = useState<PriceList | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [editingPlan, setEditingPlan] = useState<string | null>(null);
   const { pending, error, setError, run } = usePending();
   const load = useCallback(
     () =>
@@ -57,6 +60,7 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
       await load();
     });
   const customPrices = snapshot.settings.customPrices ?? {};
+  const customPlanPrices = snapshot.settings.customPlanPrices ?? {};
   const multipliers = snapshot.settings.relayMultipliers ?? {};
   const localKinds = snapshot.settings.localKinds ?? {};
   const origins: Record<string, [string, PillTone]> = {
@@ -121,6 +125,80 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
       </Fragment>
     );
   };
+  const plans = list?.plans ?? [];
+  const planOrigin = (row: PlanPriceRow): [string, PillTone] => {
+    if (row.monthlyPrice?.origin === "custom") return [t("Custom"), "blue"];
+    if (row.monthlyPrice?.origin === "catalog")
+      return [t("List price"), "gray"];
+    if (row.free) return [t("Free"), "green"];
+    return [t("Unpriced"), "gray"];
+  };
+  const planDetail = (row: PlanPriceRow) => {
+    const label = row.monthlyPrice
+      ? row.monthlyPrice.amount === 0
+        ? t("Free")
+        : t("{{price}}/mo", {
+            price: listPrice(
+              row.monthlyPrice.amount,
+              row.monthlyPrice.currency,
+              language,
+            ),
+          })
+      : row.free
+        ? t("Free")
+        : t("No monthly list price");
+    return row.name && row.name !== row.providerName
+      ? `${row.name} · ${label}`
+      : label;
+  };
+  const planRow = (row: PlanPriceRow) => {
+    const [label, tone] = planOrigin(row);
+    const custom =
+      customPlanPrices[row.id] ?? customPlanPrices[row.provider] ?? row.custom;
+    const title = row.planLabel
+      ? `${row.providerName} · ${row.planLabel}`
+      : row.providerName;
+    return (
+      <Fragment key={row.id}>
+        <Row
+          icon={<AgentLogo source={row.provider} size={18} />}
+          title={title}
+          detail={planDetail(row)}
+        >
+          <Pill tone={tone}>{label}</Pill>
+          {editingPlan !== row.id && (
+            <LinkButton
+              disabled={pending}
+              onClick={() => setEditingPlan(row.id)}
+            >
+              {custom ? t("Edit price") : t("Set price")}
+            </LinkButton>
+          )}
+        </Row>
+        {editingPlan === row.id && (
+          <PlanPriceEditor
+            row={row}
+            custom={custom}
+            pending={pending}
+            t={t}
+            onSave={async (price) => {
+              const next = { ...customPlanPrices };
+              if (price) {
+                next[row.id] = price;
+              } else {
+                delete next[row.id];
+                if (!customPlanPrices[row.id] && row.id !== row.provider) {
+                  delete next[row.provider];
+                }
+              }
+              if (await save("customPlanPrices", next)) setEditingPlan(null);
+            }}
+            onCancel={() => setEditingPlan(null)}
+          />
+        )}
+      </Fragment>
+    );
+  };
   return (
     <Page>
       {error && <Notice tone="error">{error}</Notice>}
@@ -129,7 +207,17 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
           <Row muted title={t("Reading prices…")} />
         </Section>
       )}
-      {list && list.models.length === 0 && (
+      {plans.length > 0 && (
+        <Section
+          title={t("Subscriptions")}
+          subtitle={t(
+            "Monthly subscription prices used for plan value and return ratios.",
+          )}
+        >
+          {plans.map(planRow)}
+        </Section>
+      )}
+      {list && list.models.length === 0 && plans.length === 0 && (
         <Section>
           <Row muted title={t("No model used in the last 30 days")} />
         </Section>

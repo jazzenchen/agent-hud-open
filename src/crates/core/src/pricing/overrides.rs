@@ -1,8 +1,9 @@
 //! Prices from outside the catalog: the routes a call can take, the relays'
 //! own lists, and what the owner set.
 use super::*;
+use std::collections::HashSet;
 #[cfg(not(test))]
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, RwLock};
 
 /// Whether a route reaches a model server on this computer or its network
 /// (a local model, `Ollama` and the like), whose calls are free: no list
@@ -87,6 +88,62 @@ pub(crate) fn set_route_prices(prices: HashMap<String, RoutePrices>) -> bool {
         held.routes = prices;
         changed
     })
+}
+
+#[cfg(not(test))]
+fn subscription_routes_lock() -> &'static RwLock<HashSet<(String, String)>> {
+    static ROUTES: OnceLock<RwLock<HashSet<(String, String)>>> = OnceLock::new();
+    ROUTES.get_or_init(Default::default)
+}
+
+#[cfg(test)]
+fn with_subscription_routes<R>(read: impl FnOnce(&mut HashSet<(String, String)>) -> R) -> R {
+    thread_local! {
+        static ROUTES: std::cell::RefCell<HashSet<(String, String)>> = Default::default();
+    }
+    ROUTES.with(|routes| read(&mut routes.borrow_mut()))
+}
+
+/// Replaces the custom client routes known to spend the client's own
+/// subscription (such as a Codex `chatgpt.com` HTTP provider); true when changed.
+pub(crate) fn set_subscription_routes(routes: HashSet<(String, String)>) -> bool {
+    #[cfg(not(test))]
+    {
+        let mut held = subscription_routes_lock()
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        let changed = *held != routes;
+        *held = routes;
+        changed
+    }
+    #[cfg(test)]
+    with_subscription_routes(|held| {
+        let changed = *held != routes;
+        *held = routes;
+        changed
+    })
+}
+
+/// Whether `(source, route)` is an official subscription route for `source`.
+pub(crate) fn is_subscription_route(source: &str, route: &str) -> bool {
+    #[cfg(not(test))]
+    {
+        let held = subscription_routes_lock()
+            .read()
+            .unwrap_or_else(PoisonError::into_inner);
+        held.contains(&(source.to_owned(), route.to_owned()))
+    }
+    #[cfg(test)]
+    with_subscription_routes(|held| held.contains(&(source.to_owned(), route.to_owned())))
+}
+
+/// Whether a recorded model (`<model>` or `<model>#<route>`) counts toward the
+/// client's own subscription plan value rather than a separate relay or API.
+pub(crate) fn counts_toward_plan(source: &str, model: &str) -> bool {
+    match model.split_once('#') {
+        None => true,
+        Some((_, route)) => is_subscription_route(source, route),
+    }
 }
 
 /// What a relay's list `models` says for `model`: by its exact name, else by

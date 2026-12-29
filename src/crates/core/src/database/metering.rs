@@ -170,6 +170,7 @@ pub(crate) struct Meters {
 /// (`update`), and replies summed in memory as the clock moves (`refresh_clock`).
 #[derive(Default)]
 pub(crate) struct View {
+    pub(crate) generation: u64,
     buckets: Vec<Bucket>,
     /// (source, model, within the hour, timed by its log) → (output +
     /// reasoning, span ms, calls).

@@ -30,8 +30,11 @@ impl AgentHudCore {
         self.ensure_usage_projection();
         self.prepare_meters()?;
         let now = chrono::Utc::now().timestamp_millis();
+        let plans = self.plan_price_rows();
         let Some(view) = self.meters.view.as_ref() else {
-            return Ok(json!({"kind":"prices","models":[],"relays":[],"localHosts":[]}));
+            return Ok(
+                json!({"kind":"prices","plans":plans,"models":[],"relays":[],"localHosts":[]}),
+            );
         };
         let settings = &self.settings;
         let regions = &self.price_regions;
@@ -82,6 +85,7 @@ impl AgentHudCore {
             .collect::<Vec<_>>();
         Ok(json!({
             "kind": "prices",
+            "plans": plans,
             "models": models,
             "relays": relays.into_values().collect::<Vec<_>>(),
             "localHosts": locals.into_values().collect::<Vec<_>>(),

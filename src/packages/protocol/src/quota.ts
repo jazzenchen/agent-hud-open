@@ -1,3 +1,4 @@
+import type { CustomPlanPrice } from "./prices-relays.ts";
 import type { QuotaOrigin } from "./providers.ts";
 // Quota windows, their metrics and history, and what a plan is worth.
 
@@ -200,6 +201,14 @@ export interface PlanValueAccount {
   /** The reported plan in words, for a plan the catalog does not price. */
   planLabel: string | null;
   plan: PlanTier | null;
+  /** Effective monthly subscription price (custom override or catalog list price). */
+  monthlyPrice?: {
+    currency: "USD" | "CNY";
+    amount: number;
+    origin: "custom" | "catalog";
+  } | null;
+  /** The owner's custom monthly subscription price for this account or provider, if set. */
+  customPrice?: CustomPlanPrice | null;
   /** The account is on the provider's free tier: no price, no multiple. */
   free?: boolean;
   /** The provider's calls on this Mac over the stretch at API list prices,
