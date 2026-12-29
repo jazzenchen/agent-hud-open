@@ -429,7 +429,11 @@ fn query_appx() -> Vec<PathBuf> {
         .lines()
         .filter_map(|line| serde_json::from_str::<String>(line).ok())
         .map(PathBuf::from)
-        .filter(|path| path.is_absolute() && path.is_file())
+        .filter(|path| {
+            path.is_absolute()
+                && super::apps::names_application(super::apps::CODEX, path)
+                && path.is_file()
+        })
         .collect()
 }
 

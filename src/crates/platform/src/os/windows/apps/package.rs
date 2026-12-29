@@ -53,20 +53,25 @@ pub(super) fn applications(manifest: &str) -> Option<Vec<(String, Option<String>
     xml.config_mut().expand_empty_elements = true;
     let mut depth = 0usize;
     let mut entries_at = None;
+    let mut package = false;
     let mut entries = Vec::new();
     loop {
         match xml.read_event().ok()? {
             Event::Start(tag) => {
-                if depth <= 1 && tag.name().as_ref() == b"Applications" {
+                if depth == 0 {
+                    package = tag.name().as_ref() == "Package";
+                }
+                if (depth == 0 || (depth == 1 && package)) && tag.name().as_ref() == "Applications"
+                {
                     entries_at = Some(depth + 1);
-                } else if entries_at == Some(depth) && tag.name().as_ref() == b"Application" {
+                } else if entries_at == Some(depth) && tag.name().as_ref() == "Application" {
                     let mut id = None;
                     let mut executable = None;
                     for attr in tag.attributes() {
                         let attr = attr.ok()?;
                         let field = match attr.key.as_ref() {
-                            b"Id" => &mut id,
-                            b"Executable" => &mut executable,
+                            "Id" => &mut id,
+                            "Executable" => &mut executable,
                             _ => continue,
                         };
                         *field = Some(
