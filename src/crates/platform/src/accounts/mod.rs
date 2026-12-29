@@ -140,6 +140,10 @@ struct Control {
     waker: Option<Waker>,
 }
 struct Shared {
+    #[cfg(test)]
+    before_publish: std::sync::OnceLock<Waker>,
+    #[cfg(test)]
+    before_save: std::sync::OnceLock<Waker>,
     state: Mutex<Control>,
     wake: Condvar,
 }
@@ -220,6 +224,10 @@ impl AccountService {
             occasion: Default::default(),
         };
         let shared = Arc::new(Shared {
+            #[cfg(test)]
+            before_publish: Default::default(),
+            #[cfg(test)]
+            before_save: Default::default(),
             state: Mutex::new(Control {
                 stopped: false,
                 force: HashSet::new(),
@@ -282,7 +290,6 @@ impl AccountService {
     }
     pub fn stop(&self) {
         self.context.cancelled.store(true, Ordering::Release);
-        let mut copy = None;
         {
             let mut state = self
                 .shared
@@ -291,13 +298,13 @@ impl AccountService {
                 .unwrap_or_else(PoisonError::into_inner);
             // The next launch starts from what the app shows now.
             if !state.stopped {
-                copy = Some(restart_copy::copy(&state.entries, &state.account_homes));
+                // Shutdown cannot wait for the collection gate. Finish the final
+                // write under the state lock so forget_page cannot clear it first.
+                let copy = restart_copy::copy(&state.entries, &state.account_homes);
+                restart_copy::save(&self.context.data_dir, &copy);
             }
             state.stopped = true;
             self.shared.wake.notify_all();
-        }
-        if let Some(copy) = copy {
-            restart_copy::save(&self.context.data_dir, &copy);
         }
         let children = self
             .context
