@@ -185,6 +185,7 @@ impl AgentHudCore {
     pub(crate) fn plan_price_rows(&self) -> Vec<Value> {
         let mut rows = Vec::new();
         let mut seen_keys = BTreeSet::new();
+        let providers = custom_plan_providers(&self.settings, &self.accounts.accounts);
         for account in self
             .accounts
             .accounts
@@ -213,7 +214,7 @@ impl AgentHudCore {
                     .any(|row| row["accountId"].as_str() == Some(id) && row["product"] != "relay")
             });
             if plans::catalog(provider).is_none()
-                && custom.is_none()
+                && !providers.contains(provider)
                 && !has_plan
                 && !has_quota
                 && !has_plan_service
@@ -305,6 +306,9 @@ impl AgentHudCore {
         let since = now - VALUE_MS;
         let db = self.database.as_ref().ok_or("Plan value is unavailable")?;
         let pending = self.pending_meter_bounds();
+        // The ledger groups calls by provider. Keep unpriced siblings in
+        // the response so a single override cannot claim the whole group.
+        let providers = custom_plan_providers(&self.settings, &self.accounts.accounts);
         let accounts = self
             .accounts
             .accounts
@@ -314,8 +318,7 @@ impl AgentHudCore {
                 let Some(provider) = account["provider"].as_str() else {
                     return false;
                 };
-                plans::catalog(provider).is_some()
-                    || custom_plan_price(&self.settings, account["id"].as_str(), provider).is_some()
+                plans::catalog(provider).is_some() || providers.contains(provider)
             })
             .collect::<Vec<_>>();
         // Scan the 30-day model distribution once instead of per account.

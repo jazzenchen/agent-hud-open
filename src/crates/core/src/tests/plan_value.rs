@@ -314,6 +314,43 @@ fn custom_subscription_monthly_prices_override_catalog_and_price_non_catalog_pla
 }
 
 #[test]
+fn an_unpriced_sibling_of_a_custom_plan_keeps_the_provider_shared() {
+    let home = tempfile::tempdir().unwrap();
+    let mut core = fixture(home.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"glm:one","provider":"glm","label":"one","plan":"Pro"}),
+            json!({"id":"glm:two","provider":"glm","label":"two","plan":"Pro"}),
+        ],
+        ..Default::default()
+    });
+    core.request(
+        "set_setting",
+        json!({"key":"customPlanPrices","value":{
+            "glm:one":{"currency":"USD","monthly":20}
+        }}),
+    )
+    .unwrap();
+    let value = core.request("plan_value", json!({})).unwrap();
+    let accounts = value["accounts"].as_array().unwrap();
+    assert_eq!(
+        accounts.len(),
+        2,
+        "a price on one account must not hide its sibling"
+    );
+    assert!(accounts
+        .iter()
+        .all(|row| row["ratio"].is_null() && row["unavailable"].is_string()));
+    assert_eq!(
+        accounts
+            .iter()
+            .filter(|row| row["monthlyPrice"].is_null())
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn official_codex_subscription_route_counts_toward_plan_value_and_catalog_pricing() {
     let temp = tempfile::tempdir().unwrap();
     let sessions = temp.path().join(".codex/sessions/2026/12/26");
