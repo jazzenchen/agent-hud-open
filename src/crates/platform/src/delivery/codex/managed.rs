@@ -1,4 +1,5 @@
-//! One stdio owner per live turn. Commands never attach to an external writer.
+//! Keep one connection for each HUD turn. For a Desktop turn the shared
+//! daemon checks the native turn id before accepting a control.
 use super::*;
 use process::StdioServer;
 use serde_json::json;
@@ -18,12 +19,15 @@ struct Live {
 static LIVE: Mutex<Vec<Live>> = Mutex::new(Vec::new());
 
 pub(in crate::delivery) fn turns(data: &Path) -> std::collections::BTreeMap<String, String> {
-    LIVE.lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .iter()
-        .filter(|live| live.data == data)
-        .map(|live| (live.thread.clone(), live.turn.clone()))
-        .collect()
+    let mut turns = shared::turns(data);
+    turns.extend(
+        LIVE.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .filter(|live| live.data == data)
+            .map(|live| (live.thread.clone(), live.turn.clone())),
+    );
+    turns
 }
 
 pub(in crate::delivery) fn current(data: &Path, thread: &str) -> Option<String> {
@@ -32,6 +36,7 @@ pub(in crate::delivery) fn current(data: &Path, thread: &str) -> Option<String> 
         .iter()
         .find(|live| live.data == data && live.thread == thread)
         .map(|live| live.turn.clone())
+        .or_else(|| shared::current(data, thread))
 }
 
 pub(in crate::delivery) fn control(data: &Path, request: &SendRequest) -> Result<String> {
@@ -42,8 +47,10 @@ pub(in crate::delivery) fn control(data: &Path, request: &SendRequest) -> Result
         .map_err(|_| stale())?
         .iter()
         .find(|live| live.data == data && live.thread == request.session_id && live.turn == turn)
-        .map(|live| live.sender.clone())
-        .ok_or_else(stale)?;
+        .map(|live| live.sender.clone());
+    let Some(sender) = sender else {
+        return shared::control(data, request);
+    };
     let (reply, answer) = mpsc::channel();
     sender
         .send(Control {

@@ -7,7 +7,7 @@ mod daemon;
 #[path = "daemon_windows.rs"]
 mod daemon;
 #[cfg(unix)]
-mod local_socket;
+pub(crate) mod local_socket;
 
 use serde_json::Value;
 use std::{

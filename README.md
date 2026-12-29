@@ -83,6 +83,8 @@ Or download the [release](https://agenthud.app/mac). If Agent HUD is useful to y
 
 **Continue a conversation.** When Agent HUD manages a compatible Claude Code or Codex session, you can choose the model and reasoning effort for the next turn. **Hand back** tries to reopen the original client. If Claude Desktop is waiting for your first message, queued agent messages follow that first turn.
 
+**Share Codex Desktop on macOS (experimental).** In Settings → Agents → Codex, enable **Share the Codex Desktop app-server**, then fully quit and reopen Codex Desktop. Both apps can steer and stop turns on the same local daemon. The switch defaults to off. While Agent HUD is running it sets `CODEX_APP_SERVER_WS_URL` in the login environment for future launches. Disabling it or quitting Agent HUD removes the override it set and leaves the daemon and any connected Codex window running. Reopen Codex to return to its usual connection. [OpenAI documents app-server](https://developers.openai.com/codex/app-server/), but the desktop launch override is undocumented and can change.
+
 **Messages waiting for you.** Queue a message for the original session, view the conversation, or send it to a new session without its history. **Cancel sending** stops further delivery attempts by Agent HUD. A message already accepted by the client may still run.
 
 **Your agents use Agent HUD too.** Through its built-in MCP server, Claude Code can ask a Codex session to review a change and get the answer back, or start a new session and hand the task over.

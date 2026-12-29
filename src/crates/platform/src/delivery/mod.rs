@@ -8,6 +8,8 @@ mod asked;
 mod choices;
 mod claude;
 mod codex;
+pub use agent_hud_agents::codex::brand::SHARING as CODEX_SHARING;
+pub use codex::shared::{configure_codex_sharing, stop_codex_sharing};
 mod controls;
 pub use controls::{Holding, TurnControls};
 /// The kind of engine the person chose alone for Codex, where one is (agents

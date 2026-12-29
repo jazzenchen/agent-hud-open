@@ -491,3 +491,24 @@ fn rows_report_os_support_for_single_os_and_cross_platform_brands() {
     assert!(!alma_linux.supported_on_os);
     assert_eq!(alma_linux.only_os, None);
 }
+
+#[test]
+fn codex_sharing_is_opt_in_on_mac_only() {
+    let mut context = here(&[]);
+    let read = |here: &Here<'_>| {
+        let codex = rows::rows(here, &|_, _| true)
+            .into_iter()
+            .find(|r| r.id == "codex")
+            .unwrap();
+        codex
+            .switches
+            .into_iter()
+            .find(|s| s.id == agent_hud_agents::codex::brand::SHARING.id)
+            .map(|s| s.on)
+    };
+    assert_eq!(read(&context), Some(false));
+    context.os = Os::Windows;
+    assert_eq!(read(&context), None);
+    context.os = Os::Linux;
+    assert_eq!(read(&context), None);
+}

@@ -239,7 +239,9 @@ impl LocalClients {
             self.managed_way(request) == Ok(route)
         } else {
             (request.provider == Provider::Codex
-                && self.taken_over(Provider::Codex, &request.session_id))
+                && (self.taken_over(Provider::Codex, &request.session_id)
+                    || (matches!(request.operation, Operation::Steer | Operation::Interrupt)
+                        && self.codex_turn(&request.session_id).is_some())))
                 || (request.provider == Provider::Claude
                     && self.claude_sessions.owns(&request.session_id))
                 || self.to_server(request.provider, &request.session_id)

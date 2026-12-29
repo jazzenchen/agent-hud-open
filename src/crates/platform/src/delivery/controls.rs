@@ -194,8 +194,8 @@ impl LocalClients {
         }
     }
 
-    /// A stop or a steer of a Codex turn, refused naming the program that
-    /// has it open: Codex's turns are stopped and steered only there.
+    /// Without a live turn from our own connection or the shared daemon,
+    /// tell the person which program can steer or stop the turn.
     pub(super) fn codex_turn_refused(&self, request: &SendRequest) -> Option<Failure> {
         let turn = matches!(request.operation, Operation::Steer | Operation::Interrupt);
         (request.provider == Provider::Codex

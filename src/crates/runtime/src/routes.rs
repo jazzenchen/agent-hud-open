@@ -97,7 +97,17 @@ impl Runtime {
         }
         let id = params["id"].as_str().ok_or("Switch is required")?;
         let on = params["on"].as_bool().ok_or("on must be true or false")?;
-        self.core.set_agent_switch(id, on)?;
+        let sharing = id == agent_hud_platform::delivery::CODEX_SHARING.id;
+        let previous = self.core.agent_switches()[id] == true;
+        if sharing {
+            agent_hud_platform::delivery::configure_codex_sharing(on)?;
+        }
+        if let Err(error) = self.core.set_agent_switch(id, on) {
+            if sharing {
+                agent_hud_platform::delivery::configure_codex_sharing(previous)?;
+            }
+            return Err(error);
+        }
         // A switch may turn a way on or off: everything that follows the
         // ways in use takes it at once.
         self.follow_routes()?;

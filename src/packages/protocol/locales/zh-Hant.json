@@ -1752,6 +1752,8 @@
   "Let other agents message Claude": "允許其他智慧體傳訊息給 Claude",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 的條款限制以自動化方式使用訂閱，但 Claude Code 的外掛文件介紹了這種用法。是否允許，目前尚無定論。",
   "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Messages.": "{{client}} 已關閉接收其他智慧體的訊息，使用者可在「設定 → Agent」中開啟。",
+  "Share the Codex Desktop app-server (experimental)": "與 Codex 桌面版共用 app-server（實驗性）",
+  "Fully quit and reopen Codex Desktop to steer and stop turns from either app. Uses the local Codex daemon and a macOS login environment setting while Agent HUD is running. OpenAI does not document this desktop setting. Quitting Agent HUD leaves Codex running.": "啟用後，請完全結束並重新開啟 Codex 桌面版。兩邊都能插話及停止目前回合。Agent HUD 執行期間會為目前的 macOS 登入環境設定本機 Codex 背景服務位址。OpenAI 未公開說明此桌面設定。結束 Agent HUD 後，Codex 仍會執行。",
   "Let other agents message Codex": "允許其他智慧體傳訊息給 Codex",
   "OpenAI lets local apps use Codex's app-server with your sign-in, and says commercial services may not. Whether that covers this is not settled.": "OpenAI 允許本機應用程式使用你的登入資訊呼叫 Codex 的 app-server，但不允許商業服務這樣做。此用法是否在允許範圍內，目前尚無定論。",
   "This source needs Quota reading set to {{level}}.": "此來源需要將「讀取額度」設為「{{level}}」。",

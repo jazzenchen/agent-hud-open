@@ -175,6 +175,9 @@ fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
         switches: brand
             .switches()
             .into_iter()
+            .filter(|switch| {
+                switch.id != agent_hud_agents::codex::brand::SHARING.id || here.os == Os::MacOs
+            })
             .filter(|switch| brand.agents.is_none_or(|own| own.id != switch.id))
             .map(|switch| switch_row(switch, (here.on)(switch)))
             .collect(),

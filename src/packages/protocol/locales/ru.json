@@ -836,6 +836,8 @@
   "Let agents decide": "На усмотрение агентов",
   "Let other agents message Antigravity": "Разрешить другим агентам писать в Antigravity",
   "Let other agents message Claude": "Разрешить другим агентам писать в Claude",
+  "Share the Codex Desktop app-server (experimental)": "Общий app-server с Codex Desktop (экспериментально)",
+  "Fully quit and reopen Codex Desktop to steer and stop turns from either app. Uses the local Codex daemon and a macOS login environment setting while Agent HUD is running. OpenAI does not document this desktop setting. Quitting Agent HUD leaves Codex running.": "Полностью закройте и снова откройте Codex Desktop, чтобы направлять и останавливать работу из обоих приложений. Во время работы Agent HUD задаёт адрес локальной службы Codex в окружении сеанса macOS. OpenAI не документирует этот параметр. При выходе из Agent HUD Codex продолжает работать.",
   "Let other agents message Codex": "Разрешить другим агентам писать в Codex",
   "Let other agents message Kimi Code": "Разрешить другим агентам писать в Kimi Code",
   "Let other agents message {{name}}": "Разрешить другим агентам писать в {{name}}",

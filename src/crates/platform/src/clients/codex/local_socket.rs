@@ -76,6 +76,9 @@ impl LocalSocket {
         }
         Ok(socket)
     }
+    pub(crate) fn set_deadline(&mut self, deadline: Instant) {
+        self.deadline = deadline;
+    }
     fn remaining(&self) -> Duration {
         self.deadline.saturating_duration_since(Instant::now())
     }

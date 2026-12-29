@@ -5,7 +5,8 @@
 //! desktop app, a terminal's Codex, another app's. A thread nobody holds is
 //! woken in the desktop app. On a computer without the desktop app nothing
 //! would ever run it, so a thread nobody holds runs the message in
-//! `codex exec resume` instead (`exec.rs`). Only a live owner in managed.rs controls a turn.
+//! `codex exec resume` instead (`exec.rs`). A managed connection or the
+//! opt-in local daemon can control the exact turn it is running.
 use super::*;
 use agent_hud_agents::brand::Kind;
 use std::path::Path;
@@ -14,6 +15,7 @@ pub(super) mod approvals;
 mod archive;
 mod exec;
 pub(super) mod managed;
+pub(crate) mod shared;
 pub(super) use exec::running;
 mod session;
 
@@ -346,7 +348,7 @@ fn deliver_own_in(
         .ok_or_else(|| Failure::InvalidInput("Codex thread identity".into()))?;
     let route = queue
         .ok_or_else(|| Failure::Unavailable("No Codex command line to run the message".into()))?;
-    if thread_open(data, thread) {
+    if thread_open(data, thread) && !shared::loaded(data, thread) {
         return Err(Failure::Unavailable(undelivered::REOPENED.into()));
     }
     let mut server = process::StdioServer::for_turn(

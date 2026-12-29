@@ -243,6 +243,7 @@ pub fn run_with_options(
                 )?;
                 usage::install(app.handle(), &runtime);
                 runtime.install_standard_plugins();
+                agent_hud_runtime::restore_codex_sharing();
                 // Client hooks add to the app; it starts without them, and Settings says what is missing (Open #16).
                 if let Some(path) = &options.canonical_executable {
                     if let Err(error) = runtime.delegate_hook_owner(path.clone()) {
@@ -298,6 +299,7 @@ pub fn run_with_options(
                 api.prevent_exit();
             }
             if matches!(event, tauri::RunEvent::Exit) {
+                agent_hud_runtime::stop_codex_sharing();
                 coordinator::stop(app);
                 screens::shutdown(app);
                 inspect::shutdown(app);
