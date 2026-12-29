@@ -913,6 +913,28 @@ fn a_pi_start_runs_pi_with_its_first_message_on_standard_input() {
         .unwrap();
     assert_eq!(again.session_id, receipt.session_id);
     assert_eq!(fixture.fake.launches().len(), 1);
+
+    let parent = format!("pi:{REQUEST}");
+    let side = starts
+        .start_side_chat(
+            StartRequest {
+                provider: Provider::Pi,
+                request_id: SESSION.into(),
+                text: text.into(),
+                ..fixture.request()
+            },
+            &starts.offers,
+            By::default(),
+            &parent,
+            false,
+        )
+        .unwrap();
+    assert_eq!(side.session_id, Some(format!("pi:{SESSION}")));
+    let launches = fixture.fake.launches();
+    let (plan, input) = &launches[1];
+    assert_eq!(plan.arguments[3], "--append-system-prompt");
+    assert!(plan.arguments[4].contains(&parent) && !plan.arguments[4].contains(text));
+    assert_eq!(input, text);
 }
 
 #[test]

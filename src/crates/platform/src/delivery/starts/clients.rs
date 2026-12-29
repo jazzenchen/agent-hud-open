@@ -11,8 +11,12 @@ use super::*;
 
 // Only provider constants and valid native IDs belong in privileged instructions.
 // The title, folder and excerpts stay in the first user message as quoted data.
-fn side_instructions(provider: Provider, parent: &str) -> String {
-    let id = if valid_uuid(parent) {
+pub(super) fn side_instructions(provider: Provider, parent: &str) -> String {
+    let native = match provider {
+        Provider::Pi => parent.strip_prefix("pi:").is_some_and(valid_uuid),
+        _ => valid_uuid(parent),
+    };
+    let id = if native {
         parent
     } else {
         "origin.sessionID in the first agenthud_sidechat block"

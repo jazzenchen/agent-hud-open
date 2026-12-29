@@ -23,12 +23,23 @@ const PI_SESSIONS: Location = Location::home(&["PI_CODING_AGENT_DIR"], &[".pi/ag
 const OPENCODE_DATABASE: Location = Location::data_home(&["opencode"], "opencode.db");
 
 impl SessionStarts {
-    pub(super) fn start_pi(&self, folder: &Path, request: &StartRequest) -> Result<StartReceipt> {
+    pub(super) fn start_pi(
+        &self,
+        folder: &Path,
+        request: &StartRequest,
+        parent: Option<&str>,
+    ) -> Result<StartReceipt> {
         let executable = self.run_command(Provider::Pi, request)?;
         // Pi takes the new session's id from its caller (`--session-id`,
         // since Pi 0.76.0): the request's own, which is a new one each time.
         let id = request.request_id.to_ascii_lowercase();
-        let arguments = vec!["-p".into(), "--session-id".into(), id.clone()];
+        let mut arguments = vec!["-p".into(), "--session-id".into(), id.clone()];
+        if let Some(parent) = parent {
+            arguments.extend([
+                "--append-system-prompt".into(),
+                clients::side_instructions(request.provider, parent),
+            ]);
+        }
         let launched = self.runner.launch(
             &self.run_plan(&executable, arguments, folder),
             &request.text,

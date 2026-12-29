@@ -348,7 +348,7 @@ impl SessionStarts {
                     )
                 }
             }
-            Provider::Pi => self.start_pi(&folder, &request),
+            Provider::Pi => self.start_pi(&folder, &request, parent),
             Provider::OpenCode => self.start_opencode(&folder, &request),
             provider if self.kap_drives(provider).is_some() => {
                 let kap = self.kap_drives(provider).cloned();
