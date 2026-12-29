@@ -133,35 +133,49 @@
     group = group.parentElement;
   if (!group || group === document.body) return null;
   let age = null;
-  const resolved = [],
-    unknown = [];
-  for (const el of (group.parentElement || group).querySelectorAll(
-    "span,p,div,time",
-  )) {
-    if (!visible(el) || el.contains(one[0]) || el.contains(two[0])) continue;
-    // The timestamp may be a nested <time> or a pair of spans. Never
-    // overwrite a recognizable but unsupported age with the local clock.
-    const s = el.innerText.trim().replace(/\s+/g, " ").normalize("NFKC");
+  let stamp = null;
+  const wrappers = [];
+  const text = (el) =>
+    el.innerText.normalize("NFKC").trim().replace(/\s+/g, " ");
+  const marker = /更新|分钟\s*前|\bupdated\b|\bago\b/i;
+  const scope = group.parentElement || group;
+  const duration = /^\s*\d+\s*(?:小时|天|hours?|hrs?|days?)\s*$/i;
+  // DOM order visits the enclosing timestamp before any minutes-only
+  // fragment. Recognize one complete label, never two competing clocks.
+  for (const el of [scope, ...scope.querySelectorAll("*")]) {
+    if (el.contains(one[0]) || el.contains(two[0])) {
+      // A bare text fragment beside the rows has no separate timestamp
+      // container. Do not silently drop it and accept only a minutes child.
+      for (const node of el.childNodes || []) {
+        if (
+          node.nodeType === 3 &&
+          (marker.test(node.data) || duration.test(node.data))
+        )
+          return null;
+      }
+      continue;
+    }
+    if (stamp?.contains(el) || !visible(el) || typeof el.innerText !== "string")
+      continue;
+    const s = text(el);
+    if (!marker.test(s) && !duration.test(s)) continue;
     const m = s.match(
-      /^(?:(?:上次更新[：:]?\s*)?(\d{1,3})\s*分钟前(?:更新)?|(?:Last )?Updated\s*[:：]?\s*(\d{1,3})\s+min(?:ute)?s?\s+ago)$/i,
+      /^(?:(?:上次更新\s*:?\s*)?(\d{1,3})\s*分钟\s*前(?:\s*更新)?|(?:Last )?Updated\s*:?\s*(\d{1,3})\s+min(?:ute)?s?\s+ago)$/i,
     );
-    if (m) {
-      age = Math.max(age || 0, Number(m[1] || m[2]));
-      resolved.push(el);
-    } else if (/^(刚刚更新|(?:Last )?Updated just now)$/i.test(s)) {
-      age ??= 0;
-      resolved.push(el);
-    } else if (/^(?:Last )?Updated\b|前更新$|^(?:上次更新|更新于)/i.test(s)) {
-      unknown.push(el);
+    if (m || /^(刚刚更新|(?:Last )?Updated just now)$/i.test(s)) {
+      if (stamp) return null;
+      stamp = el;
+      age = m ? Number(m[1] || m[2]) : 0;
+    } else {
+      wrappers.push(el);
     }
   }
-  // A wrapper may include a Help button, and a label may occupy only
-  // one child of a timestamp. Reject only unmatched update indicators.
-  if (
-    unknown.some(
-      (el) => !resolved.some((r) => r.contains(el) || el.contains(r)),
-    )
-  )
-    return null;
+  // Formatting and adjacent controls can wrap a valid label. Reject any
+  // extra time component, including one outside the recognized child.
+  for (const el of wrappers) {
+    if (!stamp || !el.contains(stamp)) return null;
+    const rest = text(el).replace(text(stamp), "").trim();
+    if (rest && !/^(?:Help|帮助)$/i.test(rest)) return null;
+  }
   return { current: a.n, week: b.n, reset: a.time, weekReset: b.time, age };
 })();

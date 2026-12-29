@@ -165,3 +165,24 @@ test("Resolve a timestamp once across its wrapper and split child labels", () =>
   assert.equal(run({ nested: true, age: "上次更新：9分钟前" }).age, 9);
   assert.equal(run({ nested: true, age: "Last updated 2 hours ago" }), null);
 });
+
+test("A minutes child never hides an hour or an ambiguous timestamp", () => {
+  for (const age of [
+    "1 小时 2 分钟前更新",
+    "上次更新：1 小时 2 分钟前",
+    "Updated 1 hour 2 minutes ago",
+    "Updated in 2 minutes",
+    "2 分钟后更新",
+    "1 天 2 分钟前更新",
+    "Last updated 2 minutes ago Updated just now",
+  ])
+    assert.equal(run({ age, nested: true }), null, age);
+});
+test("A complete split minutes-only timestamp still supplies its age", () => {
+  for (const age of [
+    "2 分钟前更新",
+    "上次更新： 2 分钟前",
+    "LAST UPDATED  2 Minutes ago",
+  ])
+    assert.equal(run({ age, nested: true }).age, 2, age);
+});
