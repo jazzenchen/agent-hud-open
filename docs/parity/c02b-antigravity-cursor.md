@@ -82,8 +82,10 @@ contains `email`, `plan_tier`, and quota buckets with `remaining_fraction` and
 `reset_time`. The ordinary
 [lifecycle hook payloads](https://www.antigravity.google/docs/hooks/) do not
 include those account fields. Agent HUD now installs a separate callback through
-the selected CLI settings files, chains an existing user status-line command,
-and restores that command on disconnect. The callback stores only account and
+the selected CLI settings files. On macOS and Linux it chains an existing
+command. On Windows it keeps the built-in display and declines to replace
+an active renderer because cmd cannot safely replay its input. Disconnecting
+restores the previous settings. The callback stores only account and
 quota facts, with the local observation time. It merges duplicate emails and
 retains each account's latest sample after switching sign-ins. Samples become
 stale after five minutes and expire after 30 days. This route supports multiple
