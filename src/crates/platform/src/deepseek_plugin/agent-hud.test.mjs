@@ -35,6 +35,9 @@ async function until(check, ms = 2000, interval = 5) {
 const harnessCli = process.env.AGENTHUD_TEST_DSH;
 if (harnessCli) test("installed Harness groups a new session and resumes it once", async () => {
   const { spawn } = await import("node:child_process");
+  const { createRequire } = await import("node:module");
+  const cli = path.resolve(harnessCli);
+  const llm = pathToFileURL(createRequire(cli).resolve("@deepseek-ai/dsh-llm")).href;
   const home = path.join(joined, "fixture home");
   const dsh = path.join(home, ".dsh");
   const cwd = path.join(home, "work");
@@ -43,7 +46,7 @@ if (harnessCli) test("installed Harness groups a new session and resumes it once
   const probe = path.join(joined, "harness-fixture.mjs");
   fs.copyFileSync(new URL("./harness-fixture.mjs", import.meta.url), probe);
   fs.writeFileSync(path.join(dsh, "cordis.patch.yml"), JSON.stringify([
-    { insert: [{ id: "hud-harness-test", name: probe, config: { result } }] },
+    { insert: [{ id: "hud-harness-test", name: probe, config: { result, llm } }] },
   ]));
   const env = {
     HOME: home, USERPROFILE: home, DSH_HOME: dsh,
@@ -56,7 +59,7 @@ if (harnessCli) test("installed Harness groups a new session and resumes it once
     env.PATH = [path.dirname(process.execPath), path.join(env.SystemRoot, "System32")].join(path.delimiter);
   }
   const child = spawn(process.execPath, [
-    path.resolve(harnessCli), "web", "--no-open", "--host", "127.0.0.1", "--port", "0",
+    cli, "web", "--no-open", "--host", "127.0.0.1", "--port", "0",
   ], { cwd, env, stdio: "ignore", windowsHide: true });
   const exited = new Promise((resolve) => child.once("close", resolve));
   let failed;

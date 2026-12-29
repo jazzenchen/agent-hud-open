@@ -1,6 +1,6 @@
 // Loaded only in the disposable Harness home made by agent-hud.test.mjs.
-// Use the real registry, sessions and channel files. Keep the entire prompt
-// boundary here: a fixture message must never reach an actual model.
+// Use the real registry and controllers. All prompts select a local model
+// implemented here. The test host has no account or credentials.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +9,7 @@ import { zstdDecompressSync } from "node:zlib";
 import { start, CHANNEL_VERSION } from "./agent-hud.mjs";
 
 export const name = "hud-harness-test";
-export const inject = ["agents", "workspaceRegistry", "sessionController"];
+export const inject = ["agents", "workspaceRegistry", "sessionController", "llm", "agentDefaultModel"];
 
 export function apply(ctx, config) {
   const result = (value) => {
@@ -17,14 +17,41 @@ export function apply(ctx, config) {
     fs.renameSync(config.result + ".tmp", config.result);
   };
   setImmediate(() => {
-    check(ctx, path.dirname(config.result)).then(
+    check(ctx, path.dirname(config.result), config.llm).then(
       () => result({ passed: true }),
       (error) => result({ error: String(error.stack ?? error) }),
     );
   });
 }
 
-async function check(ctx, home) {
+const model = { provider: "hud-fixture", model: "offline" };
+
+// Register through the test version's own LLM API, so Harness offers
+// the model to the plugin and writes real turns to the compressed log.
+async function register(ctx, module) {
+  const { LlmAdapter } = await import(module);
+  class Local extends LlmAdapter {
+    async listModels(provider) {
+      return [{ provider, id: model.model, name: "Offline fixture" }];
+    }
+    async *stream(options) {
+      assert.equal(options.provider, model.provider);
+      const followUp = JSON.stringify(options.messages).includes("fixture-again");
+      const text = options.purpose ? "Fixture title" : followUp ? "Second reply" : "First reply";
+      yield { type: "block-start", index: 0, blockType: "text" };
+      yield { type: "text-delta", index: 0, text };
+      yield { type: "block-end", index: 0, block: { type: "text", text } };
+      yield { type: "usage", usage: { inputTokens: 18, outputTokens: 5 } };
+      yield { type: "finish", reason: { kind: "stop" } };
+    }
+  }
+  ctx.get("llm").registerAdapter([model.provider], new Local());
+}
+
+async function check(ctx, home, module) {
+  await register(ctx, module);
+  const defaults = ctx.get("agentDefaultModel");
+  const before = defaults.currentSelection();
   const registry = ctx.get("workspaceRegistry");
   const controller = ctx.get("sessionController");
   const main = process.cwd();
@@ -36,23 +63,8 @@ async function check(ctx, home) {
       [main, other].map((dir) => ({ kind: "dir", path: dir })),
     );
   }
-  const prompts = [];
-  const local = {
-    workspaceRegistry: registry,
-    sessionController: {
-      create: (input) => controller.create(input),
-      prompt: async ({ sessionId }) => {
-        prompts.push(sessionId);
-        return { accepted: true };
-      },
-    },
-  };
   const channel = path.join(home, "channel");
-  const plugin = start(
-    { agents: ctx.agents, on() {}, get: (key) => local[key] },
-    channel,
-    { host: process.pid, promptPollMs: 60_000 },
-  );
+  const plugin = start(ctx, channel, { host: process.pid, promptPollMs: 60_000 });
   const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const request = async (id, options) => {
     const dir = options.cwd
@@ -61,7 +73,7 @@ async function check(ctx, home) {
     const file = path.join(dir, id + ".json");
     const at = Date.now();
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ id, text: "fixture", at, expiresAt: at + 15_000, ...options }));
+    fs.writeFileSync(file, JSON.stringify({ id, text: "fixture-" + id, at, expiresAt: at + 15_000, ...options }));
     for (let i = 0; i < 200; i++) {
       plugin.tick();
       const answer = read(file);
@@ -71,30 +83,58 @@ async function check(ctx, home) {
     }
     assert.fail("Harness did not acknowledge " + id);
   };
+  const sessions = path.join(home, ".dsh", "sessions");
+  const checkTurns = async (id, requests) => {
+    for (let i = 0; i < 200; i++) {
+      await delay(50);
+      const [file] = fs.globSync(`**/${id}/session.*.jsonl.zstd`, { cwd: sessions });
+      if (!file) continue;
+      let rows;
+      try {
+        const text = zstdDecompressSync(fs.readFileSync(path.join(sessions, file))).toString();
+        rows = text.trim().split("\n").map(JSON.parse);
+      } catch {
+        // Harness may be appending the next frame.
+        continue;
+      }
+      const ends = rows.filter((row) => row.type === "turn/end");
+      if (ends.length < requests.length) continue;
+      assert.equal(rows[0].id, id);
+      assert.deepEqual(ends.map((row) => row.data.reason.kind), requests.map(() => "completed"));
+      const sent = rows.filter((row) => row.type === "user/message" && row.data.source?.kind === "user");
+      assert.deepEqual(sent.map((row) => row.data.source.rpcId), requests);
+      const replies = rows.filter((row) => row.type === "assistant/message");
+      assert.deepEqual(
+        replies.map((row) => row.data.message.content.map((part) => part.text).join("")),
+        ["First reply", "Second reply"].slice(0, requests.length),
+      );
+      return rows[0];
+    }
+    assert.fail("Missing Harness turn for " + requests.at(-1));
+  };
   try {
     const link = path.join(home, "main-alias");
     fs.symlinkSync(main, link, "junction");
-    const first = await request("first", { cwd: link });
+    const first = await request("first", { cwd: link, model });
     assert.ok(first);
+    await checkTurns(first, ["first"]);
     if (controller.rename) {
       const title = "HUD 续聊";
       assert.equal((await controller.rename({ sessionId: first, title })).title, title);
     }
     await request("again", { sessionId: first });
-    const second = await request("other", { cwd: other });
+    const original = await checkTurns(first, ["first", "again"]);
+    const second = await request("other", { cwd: other, model });
     assert.ok(second && second !== first);
+    const separate = await checkTurns(second, ["other"]);
     plugin.tick();
-    assert.deepEqual(prompts, [first, first, second]);
+    assert.deepEqual(defaults.currentSelection(), before);
+    const host = read(path.join(channel, "hosts", process.pid + ".json"));
+    const group = host.models.groups.find((entry) => entry.id === model.provider);
+    assert.ok(group?.models.some((entry) => entry.id === model.model));
     assert.deepEqual(Array.from(workspace.sessionIds), [first]);
-    const sessions = path.join(home, ".dsh", "sessions");
-    const files = fs.globSync("**/session.*.jsonl.zstd", { cwd: sessions });
-    const headers = files.map((file) =>
-      JSON.parse(zstdDecompressSync(fs.readFileSync(path.join(sessions, file))).toString().split("\n")[0]),
-    );
-    assert.equal(headers.length, 2);
-    for (const [id, cwd] of [[first, main], [second, other]]) {
-      const saved = headers.find((h) => h.id === id)?.cwd;
-      assert.ok(saved, `Missing Harness session header for ${id}`);
+    assert.equal(fs.globSync("**/session.*.jsonl.zstd", { cwd: sessions }).length, 2);
+    for (const [{ id, cwd: saved }, cwd] of [[original, main], [separate, other]]) {
       assert.equal(path.relative(fs.realpathSync.native(saved), fs.realpathSync.native(cwd)), "");
       const seen = read(path.join(channel, "sessions", id + ".json"));
       assert.equal(seen.host, process.pid);

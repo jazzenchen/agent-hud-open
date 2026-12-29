@@ -77,11 +77,13 @@ CI runs the browser tests separately. Before the first local run, use
 For an optional DeepSeek Harness compatibility check, set `AGENTHUD_TEST_DSH`
 to the absolute path of an installed `@deepseek-ai/dsh/lib/bin.js` and run
 `pnpm run test:plugins` with a compatible Node runtime (tested with 24.22.3).
-The test starts a loopback web host with an empty temporary home, creates
-sessions through Harness, and checks grouping through a symlink or Windows
-junction, the secondary folder, session files and check-ins. A local recorder
-captures each prompt at the controller boundary, including the follow-up to
-the original session. No model credentials are needed.
+The test starts a loopback web host with an empty temporary home. It registers
+an in-process model with fixed replies through the installed Harness LLM API.
+The real controllers list and select that model, start a session through a
+symlink or Windows junction, handle a follow-up, and start another session in
+a secondary folder. The test checks request IDs, replies and directories in
+the compressed logs, workspace membership, host and session check-ins, and
+the original model default. No model credentials are needed.
 
 `pnpm run build:macos`, `pnpm run build:windows` and `pnpm run build:linux` build
 on the matching host. They select the same shared runtime and that host's native
