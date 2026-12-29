@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
         <item>
-            <title>0.7.23</title>
-            <pubDate>Mon, 28 Dec 2026 20:37:41 +0800</pubDate>
-            <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.23</link>
-            <sparkle:version>540</sparkle:version>
-            <sparkle:shortVersionString>0.7.23</sparkle:shortVersionString>
+            <title>0.7.24</title>
+            <pubDate>Wed, 30 Dec 2026 01:04:38 +0800</pubDate>
+            <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.24</link>
+            <sparkle:version>541</sparkle:version>
+            <sparkle:shortVersionString>0.7.24</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"># Agent HUD 0.7.23
+            <description sparkle:format="markdown"># Agent HUD 0.7.24
 
 ## Compatibility
 
@@ -64,13 +64,15 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-- Switch between Settings and Sessions in one desktop window without losing your draft. Use Open workbench in the tray to choose the desktop app or a browser connection.
-- Collapse the entire session sidebar and restore it at its previous width. Search and filter next to the sidebar title. Web Remote keeps its navigation rail and lets you switch between Sessions and Dashboard.
-- Expand command-line tasks and results in the timeline and revisit their history.
-- Save multiple license keys and choose which one to use on this computer. Adding a key alone does not take a seat.
-- See the account and plan together in Statistics and the HUD. Plans with no published monthly price are distinguished from free plans.
+- Open side chats, subagent conversations and links next to the main conversation. Comment on selected text or part of an image and jump back to the original from a sent comment.
+- Reorder project folders and filter the sidebar. Related tasks stay together, and temporary workspaces are grouped under No project. Older Cursor and ZCode conversations are indexed again.
+- Scheduled Antigravity CLI quota checks no longer open Google sign-in when you are signed out. If a check fails, the last reading keeps its original timestamp.
+- DeepSeek Harness 0.4 shows the model list again and can start named sessions, including in workspaces without recent conversations.
+- On Windows, Agent HUD finds the Codex bundled with the desktop app even when an older CLI is on PATH. Codex hooks also respect a custom Agent HUD data folder.
+- Set a monthly price and currency per subscription or account. On Windows, you can opt in separately to read personal Muse and Gemini Web quotas.
+- On Linux X11, drag the floating HUD anywhere on the screen. Each display remembers its own position when you follow the shared style.
 </description>
-            <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.23/Agent-HUD-0.7.23-arm64.dmg" length="66471974" type="application/octet-stream" sparkle:edSignature="YGQ9PI42fByAToPTX47If2VX85S5AZj/ANr8MBGFmx/jUAseEwYwX4Mupoe4TAQlAOT4MF97C+MIwUEG9ag+DA==" />
+            <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.24/Agent-HUD-0.7.24-arm64.dmg" length="66911808" type="application/octet-stream" sparkle:edSignature="dixunv1I+a6tCJpTtUUR8vI8Wse7U1rIyoTAveqr8l2rLsPUWFgAvuvOVlRMx8Qfs+Bib5RM69f3omDaoPJUBg==" />
             <agenthudMacOnly>false</agenthudMacOnly>
             <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
         </item>
