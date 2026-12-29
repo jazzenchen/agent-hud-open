@@ -110,7 +110,10 @@ impl ProcessRunner for FakeClaude {
         // A start names its permission level first, as Claude Code takes it.
         let mut arguments = plan.arguments.as_slice();
         while let [option, _, rest @ ..] = arguments {
-            if !matches!(option.as_str(), "--permission-mode" | "--append-system-prompt") {
+            if !matches!(
+                option.as_str(),
+                "--permission-mode" | "--append-system-prompt"
+            ) {
                 break;
             }
             arguments = rest;
