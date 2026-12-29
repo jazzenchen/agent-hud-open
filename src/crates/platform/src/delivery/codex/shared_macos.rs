@@ -103,11 +103,11 @@ pub(super) fn ready(data: &Path) -> std::result::Result<StdioServer, String> {
     open(data, TIMEOUT).map_err(|e| e.to_string())
 }
 
-pub(super) fn open(data: &Path, timeout: Duration) -> Result<StdioServer> {
+pub(super) fn frames(data: &Path, timeout: Duration) -> Result<Box<dyn process::Frames>> {
     let stream = LocalSocket::connect(&socket(data), timeout)?;
     let (ws, _) = tungstenite::client("ws://localhost/rpc", stream)
         .map_err(|_| Failure::Unavailable("Codex daemon handshake".into()))?;
-    StdioServer::connected(Frames(ws), timeout)
+    Ok(Box::new(Frames(ws)))
 }
 
 struct Frames(WebSocket<LocalSocket>);

@@ -41,9 +41,13 @@ fn active(data: &Path) -> Option<Arc<Share>> {
         .cloned()
 }
 
+fn open(data: &Path, timeout: Duration) -> Result<StdioServer> {
+    StdioServer::connected(host::frames(data, timeout)?, timeout)
+}
+
 pub(in crate::delivery) fn connect(data: &Path, timeout: Duration) -> Option<Result<StdioServer>> {
     let share = active(data)?;
-    Some(host::open(&share.data, timeout))
+    Some(open(&share.data, timeout))
 }
 
 pub(in crate::delivery) fn loaded(data: &Path, thread: &str) -> bool {
@@ -220,7 +224,7 @@ fn watch(share: Arc<Share>, mut server: StdioServer, mut ids: BTreeSet<String>) 
             if !current() {
                 return;
             }
-            if let Ok(mut new) = host::open(&share.data, Duration::from_secs(5)) {
+            if let Ok(mut new) = open(&share.data, Duration::from_secs(5)) {
                 if let Ok(next) = loaded_ids(&mut new) {
                     set_reachable(&share, true);
                     server = new;

@@ -10,6 +10,6 @@ pub(super) fn publish(_: &Path) -> std::result::Result<bool, String> {
 pub(super) fn withdraw(_: &Path) -> std::result::Result<(), String> {
     Ok(())
 }
-pub(super) fn open(_: &Path, _: Duration) -> Result<StdioServer> {
+pub(super) fn frames(_: &Path, _: Duration) -> Result<Box<dyn process::Frames>> {
     Err(Failure::Unsupported(UNAVAILABLE.into()))
 }

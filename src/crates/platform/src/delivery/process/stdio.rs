@@ -84,11 +84,8 @@ impl StdioServer {
             .stderr(Stdio::null());
         Self::piped(command, timeout)?.initialize()
     }
-    pub(in crate::delivery) fn connected(
-        io: impl Frames + 'static,
-        timeout: Duration,
-    ) -> Result<Self> {
-        Self::over(Box::new(io), timeout, true).initialize()
+    pub(in crate::delivery) fn connected(io: Box<dyn Frames>, timeout: Duration) -> Result<Self> {
+        Self::over(io, timeout, true).initialize()
     }
     fn initialize(mut self) -> Result<Self> {
         let server = &mut self;
