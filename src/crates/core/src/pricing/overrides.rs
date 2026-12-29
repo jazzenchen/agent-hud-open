@@ -104,24 +104,25 @@ fn with_subscription_routes<R>(read: impl FnOnce(&mut HashSet<(String, String)>)
     ROUTES.with(|routes| read(&mut routes.borrow_mut()))
 }
 
-/// Replaces the custom client routes known to spend the client's own
-/// subscription (such as a Codex `chatgpt.com` HTTP provider); true when changed.
-pub(crate) fn set_subscription_routes(routes: HashSet<(String, String)>) -> bool {
+/// The routes added or removed since the previous reading. Both changes
+/// affect costs, including sessions that were already fully priced.
+pub(crate) fn set_subscription_routes(
+    routes: HashSet<(String, String)>,
+) -> HashSet<(String, String)> {
+    let replace = |held: &mut HashSet<(String, String)>| {
+        let changed = held.symmetric_difference(&routes).cloned().collect();
+        *held = routes;
+        changed
+    };
     #[cfg(not(test))]
     {
         let mut held = subscription_routes_lock()
             .write()
             .unwrap_or_else(PoisonError::into_inner);
-        let changed = *held != routes;
-        *held = routes;
-        changed
+        replace(&mut held)
     }
     #[cfg(test)]
-    with_subscription_routes(|held| {
-        let changed = *held != routes;
-        *held = routes;
-        changed
-    })
+    with_subscription_routes(replace)
 }
 
 /// Whether `(source, route)` is an official subscription route for `source`.

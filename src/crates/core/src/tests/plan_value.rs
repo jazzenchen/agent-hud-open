@@ -383,4 +383,29 @@ fn official_codex_subscription_route_counts_toward_plan_value_and_catalog_pricin
     let usd = codex["value"]["amounts"]["USD"].as_f64().unwrap();
     assert!(usd > 0.0, "auto-priced from catalog: {codex}");
     assert!(codex["ratio"].as_f64().unwrap() > 0.0, "{codex}");
+
+    let routed = sessions.join("rollout-official.jsonl");
+    let relay = sessions.join("rollout-relay.jsonl");
+    assert!(core.logs[&routed].list_cost_priced());
+    assert!(core.logs[&relay].list_cost_priced());
+    let subscription = core.accounts.clone();
+    let mut changed = subscription.clone();
+    changed.services.clear();
+    core.set_account_projection(changed);
+    assert!(
+        !core.logs[&routed].list_cost_priced(),
+        "removing a route invalidates even a fully priced session"
+    );
+    assert!(
+        core.logs[&relay].list_cost_priced(),
+        "unrelated routes stay current"
+    );
+    core.request("refresh", json!({})).unwrap();
+    assert!(core.logs[&routed].costs.unwrap().unpriced_tokens > 0);
+    let value = core.request("plan_value", json!({})).unwrap();
+    assert!(value["accounts"][0]["ratio"].is_null(), "{value}");
+    core.set_account_projection(subscription);
+    assert!(!core.logs[&routed].list_cost_priced());
+    core.request("refresh", json!({})).unwrap();
+    assert_eq!(core.logs[&routed].costs.unwrap().unpriced_tokens, 0);
 }

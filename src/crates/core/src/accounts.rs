@@ -114,11 +114,19 @@ impl crate::AgentHudCore {
             let _ = self.ingest_account_sessions(&accounts.session_records);
         }
         let regions = pricing::PriceRegions::new(&accounts.services, &accounts.billing);
-        if regions != self.price_regions {
-            // Costs already shown were priced on the old platforms.
-            pricing::set_regions(&regions);
-            let before = std::mem::replace(&mut self.price_regions, regions);
-            self.reprice_moved(&before);
+        let routes = pricing::set_subscription_routes(subscription_routes(&accounts.services));
+        let moved = regions != self.price_regions;
+        if moved || !routes.is_empty() {
+            if moved {
+                pricing::set_regions(&regions);
+            }
+            let before = std::mem::take(&mut self.price_regions);
+            self.reprice_moved(|source, model| {
+                model.split_once('#').is_some_and(|(_, route)| {
+                    routes.contains(&(source.to_owned(), route.to_owned()))
+                }) || (moved && before.region(source, model) != regions.region(source, model))
+            });
+            self.price_regions = regions;
             self.meters.view = None;
             self.statistics.revision = self.statistics.revision.wrapping_add(1);
         }
@@ -132,16 +140,6 @@ impl crate::AgentHudCore {
             }
             self.meters.view = None;
             self.statistics.revision = self.statistics.revision.wrapping_add(1);
-        }
-        if pricing::set_subscription_routes(subscription_routes(&accounts.services)) {
-            for head in self.logs.values_mut() {
-                if head.costs.is_some_and(|costs| costs.unpriced_tokens > 0) {
-                    head.priced_on = None;
-                }
-            }
-            self.meters.view = None;
-            self.statistics.revision = self.statistics.revision.wrapping_add(1);
-            self.plan_value_cache = None;
         }
         if self.accounts != accounts {
             self.render.accounts = self.render.accounts.wrapping_add(1);
