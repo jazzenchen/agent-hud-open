@@ -384,6 +384,7 @@ fn a_new_workbuddy_install_wins_while_the_machine_copy_still_exists() {
     );
     let last = program(&machine.join("WorkBuddy"), "WorkBuddy");
     settle(&machine.join("WorkBuddy"));
+    settle(&on_path(&temp));
     let paths = || {
         inventory_programs(&home, &env, "workbuddy-app")
             .paths()

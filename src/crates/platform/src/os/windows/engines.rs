@@ -317,7 +317,11 @@ pub(crate) fn engine_places(
         home.join(".bun/bin"),
         home.join(".claude/local"),
     ];
-    dirs.extend(executable_dirs_with_store_agy(home, env, name == "agy"));
+    dirs.extend(executable_dirs_with_store_agy(
+        home,
+        env,
+        name == agent_hud_agents::antigravity::process::PROGRAM,
+    ));
     dedup_paths(&mut dirs);
 
     for dir in &dirs {

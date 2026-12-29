@@ -69,7 +69,10 @@ pub(crate) fn get_or_lookup(
     // Store packages, extension versions and in-app updates can change
     // without touching any of the directories on PATH. Their own discovery
     // mechanisms must see those changes on the next scan.
-    if matches!(name, "codex" | "claude" | "agy") {
+    if matches!(
+        name,
+        "codex" | "claude" | agent_hud_agents::antigravity::process::PROGRAM
+    ) {
         return lookup();
     }
     let key: CacheKey = (home.to_path_buf(), env_fingerprint(env), name.to_owned());
