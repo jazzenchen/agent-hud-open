@@ -38,7 +38,10 @@ pub(crate) mod program_cache {
     use super::{Environment, Path};
     use crate::installs::Programs;
     pub(crate) fn forget() {}
+    #[derive(Default)]
+    pub(crate) struct Checks {}
     pub(crate) fn get_or_lookup(
+        _: &mut Checks,
         _: &Path,
         _: &Environment,
         _: &str,

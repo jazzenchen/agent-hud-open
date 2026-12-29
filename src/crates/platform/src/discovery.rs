@@ -1,5 +1,6 @@
 //! Read-only client discovery from the original AgentClient/AdditionalSource layouts.
 //! Never run a client, key resolver, login helper, hook, or authenticated API request.
+use crate::installs::Inventory;
 use agent_hud_agents::ALL;
 use agent_hud_core::ProviderDiscovery;
 use serde_json::Value;
@@ -13,8 +14,9 @@ pub(super) fn discover(home: &Path) -> Vec<ProviderDiscovery> {
 /// Explicit inputs also allow isolated fixture verification without changing HOME.
 /// Each client's descriptor says where to look (`Agent::discovery`).
 pub fn discover_at(home: &Path, env: &HashMap<String, String>) -> Vec<ProviderDiscovery> {
+    let mut scan = Inventory::new(home, env);
     ALL.iter()
-        .map(|agent| look_for(agent.id, agent.discovery, home, env))
+        .map(|agent| look_for(agent.id, agent.discovery, &mut scan))
         .collect()
 }
 
@@ -27,9 +29,10 @@ pub(super) fn discover_clients(home: &Path) -> Vec<ProviderDiscovery> {
 }
 
 pub fn discover_clients_at(home: &Path, env: &HashMap<String, String>) -> Vec<ProviderDiscovery> {
+    let mut scan = Inventory::new(home, env);
     agent_hud_agents::split::all()
         .flat_map(|clients| clients.iter())
-        .map(|client| look_for(client.id, client.discovery, home, env))
+        .map(|client| look_for(client.id, client.discovery, &mut scan))
         .collect()
 }
 
@@ -39,9 +42,9 @@ pub fn discover_clients_at(home: &Path, env: &HashMap<String, String>) -> Vec<Pr
 fn look_for(
     id: &str,
     discovery: &agent_hud_agents::Discovery,
-    home: &Path,
-    env: &HashMap<String, String>,
+    scan: &mut Inventory<'_>,
 ) -> ProviderDiscovery {
+    let (home, env) = (scan.home, scan.env);
     let look = Looking { home, env };
     let found = &mut ProviderDiscovery {
         id: id.into(),
@@ -105,7 +108,7 @@ fn look_for(
     // name (the Antigravity IDE's `agy`) is not the client.
     use crate::installs::Source;
     if discovery.commands.iter().any(|name| {
-        let look = crate::installs::inventory_programs(home, env, name);
+        let look = scan.programs(name);
         !look.seen.is_empty()
             || look
                 .found
@@ -426,8 +429,7 @@ fn usage_consent_follows_the_active_hud_data_folder() {
             look_for(
                 id,
                 agent_hud_agents::by_id(id).unwrap().discovery,
-                home,
-                env,
+                &mut Inventory::new(home, env),
             )
             .configured
         };

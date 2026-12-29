@@ -1,5 +1,9 @@
 use super::*;
 
+fn inventory_programs(home: &Path, env: &Environment, name: &str) -> Programs {
+    Inventory::new(home, env).programs(name)
+}
+
 /// Put a fixture outside the coarse timestamp window without sleeping.
 fn settle(dir: &Path) {
     use std::{os::windows::fs::OpenOptionsExt, time::SystemTime};
@@ -354,12 +358,17 @@ fn an_in_flight_program_lookup_cannot_overwrite_a_refreshed_result() {
                     scanned.send(()).unwrap();
                     after_refresh.recv().unwrap();
                 });
-                program_cache::get_or_lookup(home, env, name, || found(old))
+                program_cache::get_or_lookup(&mut Default::default(), home, env, name, || {
+                    found(old)
+                })
             }
         });
         after_scan.recv().unwrap();
         refresh();
-        let current = program_cache::get_or_lookup(&home, &env, name, || found(&new));
+        let current =
+            program_cache::get_or_lookup(&mut Default::default(), &home, &env, name, || {
+                found(&new)
+            });
         resume.send(()).unwrap();
 
         assert_eq!(
@@ -367,9 +376,10 @@ fn an_in_flight_program_lookup_cannot_overwrite_a_refreshed_result() {
             std::slice::from_ref(&old)
         );
         assert_eq!(current.paths(), std::slice::from_ref(&new));
-        let reused = program_cache::get_or_lookup(&home, &env, name, || {
-            panic!("the pre-refresh lookup displaced the cached result")
-        });
+        let reused =
+            program_cache::get_or_lookup(&mut Default::default(), &home, &env, name, || {
+                panic!("the pre-refresh lookup displaced the cached result")
+            });
         assert_eq!(reused.paths(), [new]);
     });
 }
