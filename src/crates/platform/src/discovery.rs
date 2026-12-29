@@ -48,6 +48,15 @@ fn look_for(
         ..Default::default()
     };
     found.navigation_target = crate::navigation::app_target(discovery);
+    if let Some(page) = agent_hud_agents::account_provider(id).and_then(|p| p.usage_page) {
+        let data = crate::os::environment_value(env, agent_hud_agents::DATA_DIR_VARIABLE)
+            .filter(|path| !path.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| crate::NativePlatform { home: home.into() }.default_data_dir());
+        if crate::accounts::page::granted(&data, page) {
+            mark(found, "configured", "usage-page-consent");
+        }
+    }
     let paths = |locations: &[agent_hud_agents::Location]| {
         locations
             .iter()
@@ -395,5 +404,44 @@ mod tests {
             from_files(home, &[("CLAUDE_CONFIG_DIR", &config)])["glm"],
             ["claude-provider-route"]
         );
+    }
+}
+
+#[test]
+fn usage_consent_follows_the_active_hud_data_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let normal = home.join(".agenthud/data");
+    let custom = home.join("elsewhere");
+    fs::create_dir_all(&normal).unwrap();
+    fs::create_dir_all(&custom).unwrap();
+    let supported = crate::os::OS == agent_hud_agents::Os::Windows;
+    let redirected = HashMap::from([(
+        "AGENTHUD_DATA_DIR".into(),
+        custom.to_string_lossy().into_owned(),
+    )]);
+    for id in ["muse", "gemini-web"] {
+        let file = format!("{id}-usage.opt-in");
+        let found = |env: &HashMap<String, String>| {
+            look_for(
+                id,
+                agent_hud_agents::by_id(id).unwrap().discovery,
+                home,
+                env,
+            )
+            .configured
+        };
+        assert!(!found(&HashMap::new()));
+        fs::write(normal.join(&file), b"1").unwrap();
+        assert_eq!(
+            found(&HashMap::new()),
+            supported,
+            "{id} in default data folder"
+        );
+        assert!(!found(&redirected));
+        fs::write(custom.join(&file), b"0").unwrap();
+        assert!(!found(&redirected));
+        fs::write(custom.join(&file), b"1").unwrap();
+        assert_eq!(found(&redirected), supported);
     }
 }

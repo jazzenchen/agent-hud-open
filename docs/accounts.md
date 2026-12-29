@@ -106,6 +106,53 @@ After a Keychain refusal, restart Agent HUD to let macOS ask again. A valid
 cache retains its original observation time. A temporary server failure
 keeps the last reading and respects the server's retry delay.
 
+## Gemini Web usage on Windows
+
+The **Gemini Web** tray menu reads the personal
+[Usage page](https://gemini.google.com/usage). Choose **Sign in…**, complete
+sign-in and close the window. **Enable usage reading** grants access separately.
+**Stop reading usage** removes that consent and clears the restart snapshot.
+Use Google's own sign-out controls to end the login. An embedded sign-in that
+Google declines cannot be used. No browser profile is imported.
+
+This source has its own WebView2 profile, independent of Muse and Gemini
+Desktop. It does not need an open browser or Desktop usage pane. It uses the
+same serial worker and 14-second deadline as Muse, so two consecutive timeouts
+can delay other collection by up to 28 seconds. No extra timer is installed.
+
+The two rows report current and weekly percentages **used**. Both labels and
+their values must be visible in the English or Simplified Chinese page.
+Unknown resets stay blank. The timestamp is a local observation adjusted for
+any recognized age on the page. It cannot establish when Google's servers
+last updated. The site can change or require sign-in again. No account ID is
+available from these controls. If you also enable a Desktop reader, the two
+sources can describe the same allowance. Do not add them together.
+
+## Personal Muse usage on Windows
+
+The Windows desktop host offers **Meta Muse** in the tray. Choose **Sign in…**,
+sign in on the first-party site and close that window. Choose **Enable usage
+reading** separately to opt in. Closing a sign-in window alone never enables
+background reads. **Stop reading usage** removes the local opt-in, not the site
+login. To sign out, use the site's own controls in the sign-in window. The
+standard quota level and pace also apply.
+
+This source covers personal muse.ai, not Muse Code or task activity. It uses a
+dedicated WebView2 folder under the HUD data directory. It does not import
+browser credentials or require a browser extension. The account worker opens
+a fresh hidden page under the collection gate. It reads the Settings → General
+usage section and closes the page. Other collection waits during a read, with
+a 14-second deadline. No chat history or raw page text is included in the
+reading. Normal account snapshot and retention rules apply.
+
+The weekly and optional extra bars report percentages used. The extra
+remaining-token label is approximate and keeps the displayed unit. A weekly
+reset is shown only for a recognized unambiguous date. The current reader
+supports Chinese and English usage labels and Chinese reset dates. Site
+changes, a sign-in challenge or an unavailable WebView2 profile can prevent
+a read. The observation time records a successful local read, not a server
+sync. An externally forced WebView2 user-data folder disables the reader.
+
 ## Web sign-in
 
 Some quotas are shown only on the vendor's own site: Qoder's model credits,

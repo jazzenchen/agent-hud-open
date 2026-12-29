@@ -34,7 +34,7 @@
     "test:ts": "node --test \"src/packages/*/test/*.test.ts\" \"src/apps/desktop/test/*.test.mjs\"",
     "test:mcp": "node --test src/apps/mcp/test/*.test.mjs",
     "test:installer": "node --test src/apps/installer/test/*.test.mjs",
-    "test:plugins": "node --test src/crates/platform/src/claude_plugin/*.test.mjs src/crates/platform/src/deepseek_plugin/*.test.mjs src/crates/agents/src/opencode/*.test.mjs",
+    "test:plugins": "node --test src/crates/platform/src/claude_plugin/*.test.mjs src/crates/platform/src/deepseek_plugin/*.test.mjs src/crates/agents/src/opencode/*.test.mjs src/crates/agents/src/muse/*.test.mjs src/crates/agents/src/gemini_web/*.test.mjs",
     "parity:ledger": "node src/tooling/parity-ledger.mjs",
     "parity:oracle": "swift run -Xswiftc -enable-testing --package-path src/tooling/parity-oracle parity-oracle src/fixtures/parity/contracts",
     "mcp": "pnpm --filter @agent-hud/mcp run start",
