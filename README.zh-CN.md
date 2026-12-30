@@ -1,98 +1,318 @@
 <h1 align="center">Agent HUD</h1>
 
 <p align="center">
-  <strong>AI agents 的统一工作台。</strong><br>
-  在屏幕上，在手机上，在手腕上。
+  <strong>An open-source orchestrator for your agents.</strong><br>
+  在同一工作台编排多个 AI 编程智能体，跨设备管理会话、审批与用量。
+</p>
+
+<p align="center">
+  <a href="https://trendshift.io/repositories/321411?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-321411" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/321411" alt="GitHub Trending · #3 Repository Of The Day · Trendshift" width="250" height="55"/></a>
+</p>
+
+<p align="center">
+  <a href="#安装"><img src="docs/badges/macos.svg" alt="macOS 14+" height="22"></a>
+  <a href="#安装"><img src="docs/badges/windows-linux.svg" alt="Windows 与 Linux 预览版" height="22"></a>
+  <a href="#移动端"><img src="docs/badges/ios-watch.svg" alt="iPhone 与 Apple Watch" height="22"></a>
+  <a href="#移动端"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
+  <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
+  <a href="#浏览器插件"><img src="docs/badges/chrome.svg" alt="Chrome 扩展" height="22"></a>
+  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust 与 Tauri 2" height="22"></a>
+  <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0 许可证" height="22"></a>
 </p>
 
 <p align="center">
   <a href="https://agenthud.app/mac"><img src="docs/buttons/mac.zh-CN.svg" alt="下载 Mac 版 Agent HUD" width="180" height="36"></a>
+  <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.zh-CN.svg" alt="下载 Windows 版" width="162" height="36"></a>
   <a href="https://apps.apple.com/cn/app/agent-hud/id6812113619?uo=4"><img src="docs/buttons/app-store.svg" alt="从 App Store 获取 iPhone 与 Apple Watch App" width="138" height="36"></a>
+  <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="下载 Android Beta 签名 APK" width="149" height="36"></a>
   <a href="docs/build-from-source.zh-CN.md"><img src="docs/buttons/source.zh-CN.svg" alt="从源码构建 Agent HUD" width="181" height="36"></a>
 </p>
 
 <p align="center">
-  <a href="https://agenthud.app">官网</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#社区">微信群</a> · <a href="#支持的-agent">支持的 agent</a> · <a href="docs/README.md">文档</a>
+  <a href="#communication">Communication</a> ·
+  <a href="#connectivity">Connectivity</a> ·
+  <a href="#continuity">Continuity</a> ·
+  <a href="#observability">Observability</a> ·
+  <a href="#extensibility">Extensibility</a>
+</p>
+
+<p align="center">
+  <img src="docs/art/workbench.zh-CN.png" alt="工作台左侧按项目排列会话，中间是 Claude Code 申请运行结账测试的审批卡片，右侧时间线显示智能体之间的消息与回复。" width="838"><br>
+  <sub>桌面发行版的工作台 · 按项目选择会话，审批工具调用，沿时间线查看回复 · 示例数据</sub>
+</p>
+
+<p align="center">
+  <a href="#安装">安装</a> · <a href="#安装-prompt">安装 Prompt</a> · <a href="#支持的-agent">支持的 Agent</a> · <a href="https://agenthud.app">官网</a> · <a href="https://agenthud.app/docs/zh/">文档</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#社区">微信群</a>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a>
 </p>
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/321411?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-321411" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/321411" alt="jazzenchen/agent-hud-open | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
-  <img src="docs/art/workbench.zh-CN.png" alt="浏览器窗口里的 Agent HUD 页面，地址是这台电脑自己。左边是电脑上的会话，按项目分组，每条前面是各自 agent 的标志，由另一个会话发起的会话列在它下面，其中两条标着「1 个请求」。中间是一段 Claude Code 的对话，有一张请求运行结账测试的卡片，带「拒绝」与「允许」；回复框下方可以选模型、思考程度和权限。右边是「时间线」：会话的各轮在一条线上，与其他 agent 的往来消息从线上分出去，叠在一起的分支显示为 +2。左下角是各个 agent 的额度或余额。" width="838"><br>
-  <sub>所有 agent 的会话在同一页，由你自己的电脑提供 · 示例数据</sub>
-</p>
-
-Agent 在你的电脑上工作，Agent HUD 把它们放到同一处：看谁在忙、谁在等你，接上一段对话，给出下一个决定。在电脑前，也在离开电脑之后。
-
 ## 安装
 
+将桌面端安装在运行智能体的电脑上。移动端通过配对访问桌面端提供的会话和用量数据。
+
+| 平台 | 安装包 | 系统要求 |
+| --- | --- | --- |
+| [macOS](https://agenthud.app/mac) | Apple 芯片选 `arm64.dmg`，Intel 选 `x86_64.dmg` | macOS 14 及以上 |
+| [Windows](https://agenthud.app/windows) | `windows-x86_64-unsigned-setup.exe` | Windows 10 或 11，x64 |
+| [Linux 预览版](https://agenthud.app/linux) | `.deb` 或 `.AppImage` | x86_64，AppImage 可能需要 FUSE 2 |
+| [iPhone 与 Apple Watch](https://apps.apple.com/cn/app/agent-hud/id6812113619) | App Store | 手表需与 iPhone 配对 |
+| [Android Beta](https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1) | 签名 APK，手动更新 | Android 8.0 及以上 |
+
+桌面端下载链接指向 GitHub Releases。在对应版本的 **Assets** 中选择安装包，按同一版本的 `SHA256SUMS` 校验文件。Windows 和 Linux 安装包未签名。Android Beta 使用独立的预发布页。
+
+### 命令行安装
+
+macOS 可使用 Homebrew。
+
 ```sh
-brew install --cask jazzenchen/tap/agent-hud     # Mac，用 Homebrew
-npx @agenthud/install                            # Mac、Windows 或 Linux，用 Node.js
+brew install --cask jazzenchen/tap/agent-hud
 ```
 
-也可以直接下载[发行版](https://agenthud.app/mac)。如果 Agent HUD 对你有用，点个 Star，能让更多人找到它。
+已安装 Node.js 20 或更高版本的系统可使用官方安装器。安装器自动选择适用版本，可能包含测试版，并在安装前校验文件。
 
-[安装与首次接入](https://agenthud.app/docs/zh/getting-started/install/)
+```sh
+npx @agenthud/install
+```
 
-## 一个工作台，任何浏览器都能打开
+在同一台电脑上保留一个安装路径。Agent HUD 启动时会将客户端回调指向当前可执行文件。
 
-**所有会话，都在一处。** 上面这个页面由[发行版](https://agenthud.app/mac)在你自己的电脑上提供。在这台电脑上打开，或者在同一网络里的手机、平板和另一台电脑上打开。
+### 安装 Prompt
 
-- **看谁在等你**：每一个会话，按项目分组，带着各自 agent 的标志。
-- **当场批准**：允许或拒绝一次工具调用，回答提问，回一句话，或者开一个新会话。
-- **跟着进度**：计划做到第几步，以及 agent 在每个文件里改了什么。
+将以下英文指令交给具有本机操作权限的编程智能体。默认安装桌面端和三个 Chrome 扩展，可按需删减扩展列表。
 
-## 在屏幕上
+<details>
+<summary><strong>Install and configure Agent HUD</strong> · 展开复制完整指令</summary>
 
-**你的 agents，一目了然。** 屏幕边缘告诉你：谁还在忙，谁已经完成，谁正在等你。
+```text
+Install and configure Agent HUD on this computer. Verify the desktop app,
+the coding agents already installed, and the following Chrome extensions:
+ChatGPT, Gemini, Meta Muse.
+
+1. Check the OS, CPU architecture, installed versions, and running app path.
+   Reuse a working installation and preserve its settings. Avoid duplicate
+   copies because the app registers client hooks against its own path.
+
+2. If installation is needed, select the matching desktop asset from
+   https://github.com/jazzenchen/agent-hud-open/releases/latest
+   Verify its SHA-256 digest against SHA256SUMS from the same release.
+   Stop if verification fails. On macOS with Homebrew, you may instead run
+   brew install --cask jazzenchen/tap/agent-hud
+   Respect OS security controls. Do not bypass an installation warning.
+
+3. Launch Agent HUD. Under Settings > Agents, check client discovery,
+   hooks, and MCP integration. Verify that a recent session appears without
+   reading or sharing its contents. If Codex requires hook review, show me
+   the executable path and let me approve it.
+
+4. For each selected extension, reuse a verified copy or download it from
+   the matching repository under https://github.com/jazzenchen/
+   ChatGPT    agent-hud-chatgpt-chrome
+   Gemini     agent-hud-gemini-chrome
+   Meta Muse  agent-hud-muse-chrome
+   Keep each repository in a persistent user directory. Show me the
+   requested permissions and absolute path to each extension/ folder.
+   Guide me through Developer mode > Load unpacked at chrome://extensions.
+   Compare each extension ID with its repository documentation before
+   enabling it in Settings > Experimental > Custom agents > Agent plugins.
+   Reload each site and verify the connection and session. Leave sign-in
+   to me. Do not change browser policies or access cookies or credentials.
+
+5. Report the current local network setting. Leave remote access and
+   pairing unchanged unless requested. If I request a mobile connection,
+   identify the platform and guide me through pairing. Let me verify codes,
+   approve devices, and handle any purchases.
+
+6. Report the version, install path, changes, and verification results for
+   each integration. Mark blocked or unverified steps explicitly and give
+   the exact action needed to finish each one.
+```
+
+</details>
+
+[安装与首次接入](https://agenthud.app/docs/zh/getting-started/install/) · [安装器参数](src/apps/installer/README.md) · [从源码构建](docs/build-from-source.zh-CN.md)
+
+**开源范围**　[Apache-2.0](LICENSE) 许可覆盖本仓库中的本地引擎、桌面 HUD、MCP 服务和[局域网协议](docs/local-network.md)。下文的网页工作台、电脑间配对与 Agent HUD Remote 由桌面发行版提供。
+
+## Communication
+
+**智能体间通信与任务委派**
+
+Agent HUD 通过内置的 Model Context Protocol（MCP）服务连接不同客户端的会话。发起方可以向已有会话发送任务，也可以在目标客户端允许的目录中创建会话。接收方在自己的工作目录和权限范围内执行任务，并将回复关联到原消息。
+
+<p align="center">
+  <img src="docs/art/communication.zh-CN.png" alt="Agent HUD 工作台显示 Codex 与 Claude Code 的任务委派、回归测试结果与消息时间线。" width="838"><br>
+  <sub>工作台 · Codex 委派测试，Claude Code 返回结果 · 演示数据</sub>
+</p>
+
+示例中，Codex 修复支付重试逻辑，Claude Code 验证超时、重复点击和正常支付三种场景。右侧时间线记录了任务的发出与回复。
+
+跨电脑协作需先[配对两台电脑](#配对两台电脑)，且目标目录中必须已有待测版本。消息投递不会复制项目文件或整段会话历史。
+
+<details>
+<summary>MCP 调用流程与投递状态</summary>
+
+| 阶段 | 工具 | 行为 |
+| --- | --- | --- |
+| 选择设备 | `list_devices` | 跨设备调用时选择目标，后续请求沿用同一 `device`。本机调用可省略。 |
+| 定位项目 | `list_sessions` | 查询可用会话和允许新建会话的目录。 |
+| 委派任务 | `send_message` / `start_session` | 分别用于已有会话和新会话，保留返回的消息 ID。 |
+| 关联回复 | `reply_message` | 接收方使用原消息 ID 返回结果。 |
+| 查询结果 | `get_message` | 发起方查询执行状态并读取回复。 |
+
+投递、执行和回复是独立状态。已送达的任务可能仍在排队。查询超时后，应先核对原消息的状态，避免重复执行。
+
+**设置 → 智能体 → 智能体互发消息**可配置回复要求、运行中轮次的消息插入策略和新会话允许使用的目录。
+
+[消息投递与回执](docs/agent-messages.md) · [MCP 使用指南](https://agenthud.app/docs/zh/mcp/messaging/)
+
+</details>
+
+## Connectivity
+
+**设备配对与远程访问**
+
+会话与项目文件保留在运行智能体的电脑上。远程操作要求该电脑保持唤醒，且 Agent HUD 正在运行。连接方式决定网络要求和授权范围。
+
+<p align="center">
+  <img src="docs/art/connectivity.zh-CN.png" alt="远程设置中的设备拓扑，显示本地网络、Tailscale、Agent HUD 中继和 iCloud，以及通过 iPhone 接入的 Apple Watch。" width="838"><br>
+  <sub>连接路径示意 · 右侧虚线为示例路径，实际连接状态以设备列表为准</sub>
+</p>
+
+| 访问方式 | 连接条件 | 授权范围 |
+| --- | --- | --- |
+| 网页工作台 | 局域网或 Tailscale 直连 | 免费。浏览器需单独授权 |
+| 电脑间协作 | 局域网或 Tailscale 直连 | 免费。配对后双方可读取会话和委派任务 |
+| iPhone、Apple Watch | 与电脑处于同一网络 | 免费查看用量与会话概览 |
+| Android Beta | 与电脑处于同一可信局域网 | 扫码配对，同步用量和会话 |
+| Agent HUD 中继或 iCloud | 通过互联网连接 | 运行智能体的电脑需占用 Remote 名额 |
+
+局域网与 Tailscale 直连需要开启**设置 → 远程 → 允许局域网访问**。关闭此选项会停止直连与本机网页服务，保留已有配对。iCloud 和中继连接不受此开关影响。
+
+<details>
+<summary>网页工作台授权</summary>
+
+1. 在**设置 → 工作台 → 浏览器 → 连接其他浏览器**中选择连接方式，点击**显示链接**。
+2. 在目标浏览器中打开链接，或使用手机相机扫码。
+3. 核对浏览器与桌面端显示的六位数字。确认一致后，在桌面端点击**允许**。
+
+局域网网页使用 HTTP，仅限可信网络。使用网页工作台无需安装 Chrome 扩展。
+
+</details>
+
+### 配对两台电脑
+
+在一端的**设置 → 远程**复制**电脑配对链接**，五分钟内在另一端粘贴并连接。链接仅可使用一次，过期不会撤销已建立的配对。仅配对受信任的电脑，可在**设置 → 远程 → 设备**中移除设备。
+
+### 移动端
+
+<p align="center">
+  <img src="docs/art/ios-sessions.zh-CN.png" alt="iPhone 会话列表" width="32%">
+  <img src="docs/art/ios-conversation.zh-CN.png" alt="iPhone 会话详情" width="32%">
+  <img src="docs/art/ios-stats.zh-CN.png" alt="iPhone 用量统计" width="32%"><br>
+  <sub>iPhone · 会话列表、对话与用量统计 · 演示数据</sub>
+</p>
+
+**iPhone 与 Apple Watch**　使用同一 Apple 账户的 Mac 和 iPhone 可自动连接。手动配对时，在桌面端选择**设置 → 远程 → 连接手机 → 显示二维码**，使用 iPhone 端 Agent HUD 扫码并在电脑上确认。Apple Watch 通过配对的 iPhone 接入。[中国区 App Store](https://apps.apple.com/cn/app/agent-hud/id6812113619) · [国际区 App Store](https://apps.apple.com/us/app/agent-hud/id6812113619)
+
+**Android Beta**　首次启动显示演示数据。将手机和电脑接入同一可信局域网，在 Android 端打开**设置 → 连接 → 扫码添加电脑**，扫描桌面端的手机配对二维码。配对成功后自动切换到实时数据，支持会话、用量同步和桌面小组件。
+
+### Agent HUD Remote
+
+Remote 按运行智能体的电脑分配名额。iPhone 与 Apple Watch 可通过 Remote 阅读对话、发送消息、处理审批，并接收提醒和实时活动。具体操作取决于[客户端支持范围](#支持的-agent)。
+
+<details>
+<summary>分配名额与验证跨网络访问</summary>
+
+1. 在 iPhone 应用内订阅，或在桌面端**设置 → 订阅**输入已有许可证。
+2. 在**设置 → 远程**选择**为这台电脑使用名额**。Mac 可启用**优先使用 iCloud**。实时更新、文件传输或 iCloud 不可用时，设备也可通过 Agent HUD 中继连接。
+3. 将 iPhone 切换至蜂窝网络，核对目标电脑的最近会话与状态更新时间。
+
+</details>
+
+## Continuity
+
+**会话接管、交还与跨端审批**
+
+桌面端、网页工作台和已授权的移动端可访问同一会话。以测试任务为例，收到工具调用请求后，可在移动端核对命令和工作目录，批准或拒绝执行。返回桌面端后，工作台时间线保留该会话的消息、工具请求与文件改动记录。
+
+| 操作 | 条件与行为 |
+| --- | --- |
+| 自动接管 | 启用**设置 → 工作台 → 发消息时自动接管**后，用户发送消息时可接管空闲或休眠中的 Claude Code、Codex 会话。智能体互发消息不会触发接管。 |
+| 继续会话 | 接管后保留原会话上下文，支持为下一轮选择模型和思考强度。 |
+| 自动交还 | 达到配置的空闲时长后，Agent HUD 释放会话，并尝试在原桌面应用或终端重新打开。 |
+| 取消投递 | 取消发送会停止后续投递。客户端已经接收的任务仍可能执行。 |
+
+Claude 桌面端首次对话开始前，来自其他智能体的消息会排队至首轮结束。未送达的消息可在原会话中等待，也可转发到新会话。新会话不继承原对话历史。
+
+<p align="center">
+  <img src="docs/art/watch.zh-CN.png" alt="在 Apple Watch 上口述笔记，选择 Codex 发送任务，收到回复后切到 iPhone。" width="838"><br>
+  <sub>在 Apple Watch 上口述新任务，交给 Mac 上的 Codex，再从 iPhone 继续对话</sub>
+</p>
+
+## Observability
+
+**会话状态、额度与成本分析**
+
+HUD 在屏幕边缘显示执行中、等待审批和已回复的会话。悬停面板显示各账户的额度、重置时间、余额与最近 24 小时的 Token 用量。支持交互的客户端可直接在 HUD 中处理工具请求和提问。
 
 <p align="center">
   <img src="docs/videos/agent-hud-loop.zh-CN.webp" alt="灵动岛上的 Agent HUD 演示。光晕呼吸着红、黄、绿的额度色段；悬停后面板展开，显示 Claude 与 Codex 的额度、DeepSeek 的余额、过去 24 小时的 Token 与会话，点击后 Claude 的额度切换为消耗速率。随后 Claude 请求运行测试，用「批准一次」回应；它的回复以「有新回复」提醒出现，卡片上有「回到会话」" width="450"> <img src="docs/videos/simple-mode-tour.zh-CN.webp" alt="简约形态停靠在屏幕左侧的一段演示。五个 agent 图标外是额度圆环，随后显示百分比与余额。悬停在图标上，用一行写出该 agent 的额度；点击后展开 Claude 的卡片，显示额度、消耗速率与 24 小时的 Token 柱。接着用 Allow once 回应一个批准请求，展开一条 New reply 提醒及其 Return to session 按钮，最后把 HUD 拖到屏幕顶部再拖回" width="380"><br>
-  <sub>MacBook 刘海处的刘海形态 · 停在任意屏幕边缘的简约形态 · 示例数据</sub>
+  <sub>MacBook 刘海形态 · 停在任意屏幕边缘的简约形态 · 示例数据</sub>
 </p>
 
-- **光晕**：每个 agent 一种颜色，按它用量最高的那项额度。绿色，已用达到 70% 为黄色，达到 90% 为红色。
-- **悬停**：额度及其重置时间、余额、过去 24 小时的 Token，以及会话。
-- **请求**：直接在 HUD 上批准、拒绝或回答，再一键回到那个会话。
+每个智能体的光晕以已用比例最高的额度窗口为准。默认配色下，已用比例达到 70% 时显示黄色，达到 90% 时显示红色。
 
-## 在手机上
-
-**需要做决定时，不必停下脚步。** 在 iPhone 上查看进展、阅读回复、继续对话。agent 遇到只有你能决定的事，就在手机上回答。
+### 用量统计
 
 <p align="center">
-  <img src="docs/art/phone.zh-CN.png" alt="iPhone 上的 Agent HUD。首页：Claude 的每周额度和一条等待批准的请求。会话页：今天的 Token，会话按项目分组，由另一个会话发起的会话列在它下面。单个会话的页面，有「对话」「时间线」「任务」「改动」等标签，对话里是那条请求。" width="838">
+  <img src="docs/art/statistics.zh-CN.png" alt="统计窗口里的一年：Token、按 API 标价值多少、订阅回本的倍数、一年里每一天的热力图、按模型堆叠的每日 Token，以及每个 agent 的占比。" width="838">
 </p>
 
-## 在手腕上
+| 分析维度 | 指标 |
+| --- | --- |
+| 时间 | 当日、近 7 天、30 天、90 天或一年的用量趋势 |
+| 智能体与模型 | Token 总量、用量占比及估算费用 |
+| 会话与轮次 | 主会话及子智能体的 Token 用量、上下文占用、缓存命中情况 |
+| 订阅 | 将订阅内用量按 API 标价折算，便于与订阅费用比较 |
 
-**从手腕开始，在 iPhone 上继续。** 抬腕说出一个想法，它就成为家中 Mac 上的一个会话。回复会回到你的手表上。
+费用为基于可用定价和用量记录的估算值。实际结算金额以服务商账单为准。
 
-<p align="center">
-  <img src="docs/art/watch.zh-CN.png" alt="Apple Watch 的四个画面：正在录一条新笔记；笔记的文字与「发给 agent」按钮；发给 Claude 或 Codex；笔记标着 Codex 已回复。" width="838"><br>
-  <sub>对 Apple Watch 说出的一条笔记，成为 Mac 上的一个 Codex 会话 · 离开家后，手机与手表需要 <a href="#agent-hud-remote">Agent HUD Remote</a></sub>
-</p>
+## Extensibility
 
-## 让 agents 彼此对话
+**浏览器扩展、本地插件与事件订阅**
 
-**继续已有对话。** Agent HUD 接管支持的 Claude Code 或 Codex 会话后，你可以为下一轮选择模型和思考强度。归还时，Agent HUD 会尝试用原来的客户端重新打开会话。如果 Claude 桌面端还在等你发第一条消息，其他智能体发来的消息会排队，等你的第一轮对话结束后再投递。
+### 浏览器插件
 
-**处理没送到的消息。** 你可以在原会话排队等待、查看会话，或把消息发到不带原对话历史的新会话。选择「取消发送」会停止 Agent HUD 后续投递，客户端已经接收的消息仍可能执行。
+Chrome 扩展通过 Native Messaging 将网页会话接入桌面端，支持会话同步、发送消息、新建对话、中断生成和定位原标签页。桌面端已内置原生消息宿主，无需单独安装 Node.js 桥接程序。
 
-**你的 agents 也在用 Agent HUD。** 通过内置的 MCP 服务，Claude Code 可以请一个 Codex 会话审一遍改动并拿回答复，也可以新开一个会话，把任务交给它。
+| 插件与源码 | 打开的网站 | Chrome 扩展 ID |
+| --- | --- | --- |
+| [ChatGPT](https://github.com/jazzenchen/agent-hud-chatgpt-chrome) | [chatgpt.com](https://chatgpt.com/)（含 Dot） | `gmhcfccihngfkpdeacamkohmhlffgjpc` |
+| [Gemini](https://github.com/jazzenchen/agent-hud-gemini-chrome) | [gemini.google.com](https://gemini.google.com/) | `ghdejplmhbcoealepahhhciofmoohpna` |
+| [Meta Muse](https://github.com/jazzenchen/agent-hud-muse-chrome) | [muse.ai](https://muse.ai/) | `fhbefaecagbbaejnpobgiclkadmmmcfa` |
 
-- **只传消息，不交出会话**：过去的只有 agent 写下的那条消息。项目本身就是它们共同的上下文。
-- **打造你自己的界面**：告诉 agent 你想让 HUD 是什么样子，看预览，满意后按**保存**。
+<details>
+<summary>安装与连接验证</summary>
 
-[如何让 agents 互发消息](https://agenthud.app/docs/zh/mcp/messaging/)
+1. 在对应仓库选择 **Code → Download ZIP**，解压至固定目录。Chrome 加载后仍需保留该目录。
+2. 打开 `chrome://extensions`，启用**开发者模式**，点击**加载已解压的扩展程序**，选择包含 `manifest.json` 的 `extension/` 目录。逐一核对扩展 ID。
+3. 在 **Agent HUD → 设置 → 实验性 → 自定义智能体 → 智能体插件**中点击**刷新**，启用相应插件。
+4. 登录目标网站并刷新对话页。在工作台选择该会话，验证能否定位到原标签页。若未检测到扩展，检查 Chrome 当前用户资料是否已启用对应扩展。
 
-## 支持的 agent
+</details>
+
+### 开发接口
+
+| 接口 | 用途 | 参考 |
+| --- | --- | --- |
+| 智能体插件 | 上报会话与轮次状态，接收任务并返回结果。示例支持通过 `npm run mock` 离线验证双向通信。 | [Pi 示例](examples/pi-agent/README.md) |
+| 事件订阅 | 在**设置 → 实验性 → 自定义插件**中选择事件，通过本地命令或 Webhook 接收通知。 | [事件协议与日志示例](docs/standard-hooks.md) |
+| HUD 工具 | 通过 MCP 调整面板布局、组件和用量视图。变更经用户预览并保存后生效。 | [MCP 文档](https://agenthud.app/docs/zh/mcp/) |
+
+## 支持的 Agent
 
 <p align="center">
   <picture>
@@ -101,7 +321,7 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
   </picture>
 </p>
 
-安装并登录想要关注的 agent，Agent HUD 会自动发现它们。下面四款功能齐全：
+Agent HUD 自动发现已安装的客户端。下表列出主要集成，完整矩阵包含其他客户端以及各自的功能限制。
 
 | Agent | 额度 | 实时状态 | 批准 | 提问 | 回复 | 回到会话 | 互发消息 |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -110,17 +330,20 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 | **Antigravity** | ✓ | ✓ | 需开启 | 需开启 | 需开启 | 应用 | 需开启 |
 | **DeepSeek&nbsp;Harness** | 余额 | ✓ | ✓ | ✓ | ✓ | 窗口 | ✓ |
 
-**Antigravity**
+<details>
+<summary>Antigravity 的接入方式与权限说明</summary>
 
-Agent HUD 通过 `agy` 管理自己启动的 CLI 会话。进入**设置 → 智能体 → Antigravity**，分别查看其他智能体的发信权限和本地语言服务的开关。
+Agent HUD 提供两种接入方式，可在**设置 → 智能体 → Antigravity**中配置。
 
-- **Antigravity 的命令行工具 `agy`（推荐）。** [Google 的条款](https://antigravity.google/terms)允许这种方式。你可以新建会话、列出模型、刷新额度，也可以给 Agent HUD 托管的 CLI 会话继续发消息。与 Antigravity 桌面端或 IDE 交互必须开启语言服务（Language Server），即使会话空闲也一样。旧版 `agy` 可能[干扰正在运行的会话](https://github.com/google-antigravity/antigravity-cli/issues/1884)，产生额外的额度消耗。Agent HUD 把自己启动的会话放在单独的目录里。详见 [1.5.22 和 1.6.5 的隔离测试](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165)。
-- **Antigravity 的本地 language server。** 支持上表中所有「需开启」的功能，包括桌面 App 中的对话。Google 支持人员表示，第三方应用[绝不应调用这个内部接口](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)；Google 的条款只允许使用受支持的接口，并说明违反条款可能会被暂停 Antigravity 的使用权限，可以申诉。我们推荐改用 `agy`。
+- **官方 CLI（推荐）**　通过 `agy` 新建会话、列出模型、刷新额度，并向 Agent HUD 托管的 CLI 会话发送消息。旧版 `agy` 可能[干扰正在运行的会话](https://github.com/google-antigravity/antigravity-cli/issues/1884)并产生额外用量。Agent HUD 使用独立目录隔离其启动的会话。[隔离测试](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165)
+- **本地语言服务**　表中标为「需开启」的桌面端和 IDE 交互功能依赖此接口。[Google 支持人员](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)明确指出第三方应用不应调用该内部接口。使用前请查阅[服务条款](https://antigravity.google/terms)，违规操作可能导致账户访问受限。
 
-无论开启哪种方式或都不开启，「回到会话」都只能打开 Antigravity 或会话所在的文件夹，不能定位到具体对话；Agent HUD 也不会读取 Antigravity 保存的登录信息。两种方式都不开启时，会话、Token、实时状态以及来自 CLI 状态栏的额度仍可使用。详情见[我们向 Google 提的问题](https://github.com/google-antigravity/antigravity-cli/issues/2053)和 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
+两种方式均未开启时，仍可查看会话、Token、实时状态和 CLI 状态栏提供的额度。**回到会话**仅能打开应用或项目目录。Agent HUD 不读取 Antigravity 保存的登录信息。[相关讨论](https://github.com/jazzenchen/agent-hud-open/issues/214)
+
+</details>
 
 <details>
-<summary><strong>其余 25 款 agent，以及每一款支持什么</strong></summary>
+<summary>完整支持矩阵与各客户端的使用限制</summary>
 
 | Agent | Token 与会话 | 额度 | 实时状态 | 批准 | 提问 | 回复 | 回到会话 | 轮次与调用 | 互发消息 |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -154,85 +377,49 @@ Agent HUD 通过 `agy` 管理自己启动的 CLI 会话。进入**设置 → 智
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
 | **Alma** | ✓ |  |  |  |  |  |  |  |  |
 
-macOS 上的 **Gemini Desktop** 按本地 ID 列出缓存的会话，可一键回到原对话。有本地任务目录的会话会标为 Task。Gemini 加密了标题和正文。「额度读取与 Task 授权提醒」默认关闭。在 Agent HUD 的「设置 → 智能体 → Gemini Desktop」中开启后，按提示授予辅助功能权限。读取额度时，在英文版 Gemini 打开 **Settings → Usage limits**，再在 Agent HUD 刷新。内置代码模式与 Antigravity 共用会话，用量只在 Antigravity 下统计一次。开启辅助功能后，HUD 也会提醒当前 Gemini 窗口中显示的 Task 文件夹授权请求。请在 Gemini 内批准或取消。
+**消息投递限制**
 
-互发消息标着**受限**的，消息只在这一轮结束时送到：空闲的会话收不到，要等你在那里再发起一轮。
+「受限」表示客户端通常在当前轮次结束时接收消息，无法在空闲时收件或由其他智能体新建会话。交互式 Qoder CLI 支持空闲时收件。OpenCode 2、Qoder CN 和 QoderWork 仅支持接收消息。
 
-**Kimi**：只要 Kimi Code 应用或 `kimi web` 开着，空闲的 Kimi Code 会话会立即收到消息，其他 agent 也能新开 Kimi Code 会话。这项默认开启；不想要的话，在设置 → 智能体 → Kimi Code 中关闭 Kimi Code 的 KAP 服务。Agent HUD 用的是 [Kimi 为其他 agent 提供的 KAP 协议](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html)，不会自己启动 Kimi Code。关闭后或 Kimi Code 没打开时，消息仍在会话的一轮结束时送到。
+**客户端配置**
 
-另外还读取 **GLM Coding Plan**、**OpenCode Go**、**MiniMax** 与 **火山方舟** 的套餐额度。Qoder 包括 Qoder CN 与 QoderWork，TRAE 包括 TRAE CN，Devin 包括 CLI 与 Devin Desktop。Codex CLI 的批准需先在 Codex 中信任回调（Codex 桌面版不需要），DeepSeek Harness 的批准和提问需先安装 Agent HUD 插件（设置 → 智能体 → DeepSeek），Copilot 的批准与额度分别在设置中打开。Qoder、WorkBuddy 与 TRAE 的额度需先在 Agent HUD 自己的窗口里登录厂商网站。TRAE 不提供 Token，只显示会话；打开它的全局 Hooks 后才会运行 Agent HUD 的回调。Qoder 只在使用你自己密钥的模型、或设置了 `QODER_EXPOSE_TOKEN_USAGE` 时记录 Token，逐轮明细也随之才有。一键回到终端窗格需要 iTerm2；Cursor 能回到云端 agent 的对话，本地对话只能打开它的文件夹。DeepSeek Harness 的一键回到只把桌面版的窗口带到前面（macOS 与 Windows），还回不到具体会话；Windows 上的链接已带上会话，等 Harness 支持后就能直接打开。[互发消息](https://agenthud.app/docs/zh/mcp/messaging/)标为「受限」的 agent 只在自己的一轮结束时收消息，空闲时收不到，也不能被新开会话；只有交互式的 Qoder CLI 会话空闲时也收得到。OpenCode 2、Qoder CN 与 QoderWork 只收不发。Factory Droid 的额度需要 Factory API Key，Devin 的额度来自其 CLI 的本机缓存。Cursor 的 Token 需要 Cursor 3.27 或更新版本。Grok Bot 的 Bot 运行在 Cursor 的服务器上，由服务器给出每个 Bot 每天的 Token；已合并到 SuperGrok 的账户没有这项数据，只显示会话。Cursor 与 Grok Bot 登录同一账户时，Grok Bot 的周额度也从这些服务器读取；否则读取 Bot 自己的缓存，而 Bot 只在使用时刷新它。已合并到 SuperGrok 的账户由 Cursor 和 Grok Bot 共用一个周额度，Cursor 一栏按 Cursor 自己的显示读取它。
+| 客户端 | 配置与限制 |
+| --- | --- |
+| Codex | Codex CLI 需要信任相应的回调才能处理审批。若客户端提示审核 Hooks，请核对当前安装路径。 |
+| DeepSeek Harness | 在**设置 → 智能体 → DeepSeek**中安装插件后可处理审批与提问。macOS 和 Windows 上仅支持将现有窗口切到前台。 |
+| Gemini Desktop | macOS 版按本地 ID 列出缓存会话，标题和正文已加密。有本地任务目录的会话标记为 Task。内置代码模式与 Antigravity 共用会话，用量仅计入 Antigravity。 |
+| Kimi Code | 默认通过 [KAP](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html) 连接已运行的 Kimi Code 或 `kimi web`，支持空闲收件及新建会话。关闭 KAP 或客户端未运行时，消息在轮次结束时投递。Agent HUD 不会自行启动 Kimi Code。 |
+| GitHub Copilot CLI | 审批和额度查询需在设置中分别启用。 |
+| Cursor | Token 统计需要 3.27 或更高版本。云端会话可直接定位，本地会话仅支持打开项目文件夹。 |
+| Qoder、WorkBuddy、TRAE | 查询额度前，需在 Agent HUD 窗口中登录厂商网站。TRAE 需要启用全局 Hooks，仅提供会话数据。Qoder 使用自有密钥或设置 `QODER_EXPOSE_TOKEN_USAGE` 后才记录 Token 和逐轮明细。 |
+| Factory Droid、Devin | Factory Droid 需要 Factory API Key 才能查询额度。Devin 从 CLI 本地缓存读取额度。 |
+| Grok Bot | Cursor 服务端提供各 Bot 每日的 Token 数据。与 Cursor 使用同一账户时，从服务端读取周额度，否则读取 Bot 使用时更新的本地缓存。合并至 SuperGrok 的账户仅显示会话，共用的周额度在 Cursor 下显示。 |
+
+Gemini Desktop 默认关闭**额度读取与 Task 授权提醒**。在**设置 → 智能体 → Gemini Desktop**中启用并授予辅助功能权限后，在英文版 Gemini 中打开 **Settings → Usage limits**，再回到 Agent HUD 刷新。Task 文件夹授权仍需在 Gemini 中处理。
+
+终端窗格定位需要 iTerm2。表中 Qoder 包含 Qoder CN 与 QoderWork，TRAE 包含 TRAE CN，Devin 包含 CLI 与桌面端。另支持查询 GLM Coding Plan、OpenCode Go、MiniMax 和火山方舟的套餐额度。
 
 </details>
 
-## 看清 Token 用量
-
-**额度告诉你还剩多少，Token 用量让你看懂它是怎么花掉的**：哪些 agent、模型和会话，以及随时间怎样变化。
-
-<p align="center">
-  <img src="docs/art/statistics.zh-CN.png" alt="统计窗口里的一年：Token、按 API 标价值多少、订阅回本的倍数、一年里每一天的热力图、按模型堆叠的每日 Token，以及每个 agent 的占比。" width="838">
-</p>
-
-| 维度 | 可以追踪 |
-| --- | --- |
-| **时间** | 今天、近 7 天、30 天、90 天或一年。每个 Token 都留在你的电脑上。 |
-| **Agent&nbsp;与模型** | 每个 agent 的占比、Token 与费用，以及用到的模型。 |
-| **会话与轮次** | 会话的 Token（含子 agent 的部分）、上下文占用与缓存命中。 |
-| **费用与订阅** | 按标价估算的费用，以及每个订阅的用量按 API 标价值多少。 |
-
-## 占用小
-
-**HUD 需要长时间运行，轻量常驻本身就是产品体验。** 下面是在真实 Mac 上闲时测到的数字：
-
-<!-- 数字来自按 docs/performance.md 测量的发布构建。 -->
-<table>
-  <tr>
-    <td align="center" width="33%"><h3>约 7%</h3>单核 CPU</td>
-    <td align="center" width="33%"><h3>约 240 MB</h3>内存</td>
-    <td align="center" width="33%"><h3>约 0.1 Wh</h3>8 小时的能耗</td>
-  </tr>
-</table>
-
-基于 Tauri 2 构建：Rust 核心、React 界面，每个操作系统各有一层很薄的原生代码。macOS 与 Windows 已可用，Linux 处于预览。[测量方法](docs/performance.md#measured-footprint)
-
-## Agent HUD Remote
-
-**走到哪里，agents 都在身边。** 在同一个网络里，标 ✓ 的都免费。Remote 经由你自己的 iCloud 把它们带到任何网络，再加上标 ★ 的。
-
-| | iPhone | Apple Watch |
-| --- | :---: | :---: |
-| 额度、余额、Token 统计与会话 | ✓ | ✓ |
-| 对话，以及给 agents 发消息 | ★ | ★ |
-| 工具调用、提问与计划 | ★ | ★ |
-| 说出的一条笔记变成新会话 | ★ | ★ |
-| 提醒与实时活动 | ★ | ★ |
-
-<sub>✓ 免费使用 · ★ 需要订阅</sub>
-
-**在 App Store 订阅**，在 iPhone App 里完成：[中国区](https://apps.apple.com/cn/app/agent-hud/id6812113619) · [国际区](https://apps.apple.com/us/app/agent-hud/id6812113619)
-
-## 保护你的数据
-
-- **在你的电脑上读取**：agent 本来就在保存的记录。用量历史留在本地数据库里。
-- **从各家读取**：额度与余额，用 agent 已有的登录。任何一次读取都不会给模型发消息。
-- **上传**：从本仓库源码构建的版本不上传任何东西。
-
-发行版发给 iPhone 与 Apple Watch 的内容，以及怎样加密：[你的数据](docs/data.zh-CN.md)。
-
 ## 社区
 
-有问题、想法或 bug，欢迎到 [Discord](https://discord.gg/cpTPDgWwXR)、[X（@Jazzen_Chen）](https://x.com/Jazzen_Chen)、微信群或 [issues](https://github.com/jazzenchen/agent-hud-open/issues) 找我。
+[GitHub Issues](https://github.com/jazzenchen/agent-hud-open/issues) · [Discord](https://discord.gg/cpTPDgWwXR) · [X（@Jazzen_Chen）](https://x.com/Jazzen_Chen) · [贡献指南](CONTRIBUTING.md)
 
-用微信扫码加入「Agent Hud 交流 02」。
+提交问题时请附上操作系统、Agent HUD 版本、客户端版本与复现步骤。请移除截图和日志中的密钥、配对码与私人对话内容。
 
-<p><img src="docs/art/wechat-group.png" alt="Agent Hud 交流 02 微信群二维码" width="220"></p>
+### 微信群 · Agent Hud 交流 02
 
-群码有效至 2026 年 12 月 31 日（北京时间）。如果群码过期或群已满，可以到 Discord 找我。
+<p><img src="docs/art/wechat-group.zh-CN.jpg" alt="Agent Hud 交流 02 微信群二维码" width="300"></p>
 
-## 更多
+二维码在 2027 年 1 月 7 日前有效（北京时间）。如已过期或群已满，请使用 Discord。
 
-[即将推出](docs/roadmap.zh-CN.md) · [常见问题](docs/common-questions.zh-CN.md) · [从源码构建](docs/build-from-source.zh-CN.md) · [文档](docs/README.md) · [Discord](https://discord.gg/cpTPDgWwXR) · [微信群](#社区) · [Apache-2.0](LICENSE)
+[路线图](docs/roadmap.zh-CN.md) · [常见问题](docs/common-questions.zh-CN.md) · [开发文档](docs/README.md) · [版本标签](https://github.com/jazzenchen/agent-hud-open/tags)
 
-## Star 历史
+### GitHub Topics
+
+`ai-agents` `claude-code` `codex` `coding-agents` `cursor` `deepseek` `hud` `macos` `notch` `opencode` `rust` `tauri` `token-usage` `windows` `mcp` `vibe-coding` `antigravity` `apple-watch` `menubar` `remote-control`
+
+### Star 历史
 
 <a href="https://www.star-history.com/?repos=jazzenchen%2Fagent-hud-open&type=date&legend=top-left">
  <picture>
