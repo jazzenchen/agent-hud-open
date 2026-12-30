@@ -22,6 +22,7 @@ impl Messaging {
                 "project":{"type":["string","null"],"description":"Exact project ID, null for no project."},
                 "scope":{"type":"string","enum":["recent","active","all"]},
                 "deliverable":{"type":"boolean","description":"true selects available, false selects unavailable. Omit to include unknown."},
+                "agentPrioritized":{"type":"boolean","default":true,"description":"List desktop agent project folders first, newest within each group. Set false for newest overall."},
                 "rootsOnly":{"type":"boolean","description":"Main sessions only by default."},
                 "parentId":{"type":"string","minLength":1},
                 "offset":{"type":"integer","minimum":0},

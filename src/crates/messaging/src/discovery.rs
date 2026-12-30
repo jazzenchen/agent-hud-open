@@ -10,6 +10,7 @@ struct Filters {
     search: Option<String>,
     project: Option<String>,
     parent_id: Option<String>,
+    agent_prioritized: Option<bool>,
     roots_only: Option<bool>,
     deliverable: Option<bool>,
     limit: Option<usize>,
@@ -29,6 +30,7 @@ impl Messaging {
         if !(1..=200).contains(&limit) {
             return Err("limit must be between 1 and 200".into());
         }
+        let prioritize = filters.agent_prioritized.unwrap_or(true);
         let language = language(host.snapshot);
         let loaded = self.loaded();
         let row = |session: &Value| {
@@ -102,6 +104,7 @@ impl Messaging {
             let mut query = args.clone();
             let fields = query.as_object_mut().unwrap();
             fields.remove("deliverable");
+            fields.insert("agentPrioritized".into(), json!(prioritize));
             if let Some(client) = fields.remove("client") {
                 fields.insert("source".into(), client);
             }
@@ -138,7 +141,12 @@ impl Messaging {
                                 .any(|value| value.to_lowercase().contains(&search)))
                 })
                 .collect::<Vec<_>>();
-            recent.sort_by(|a, b| b["updatedAt"].as_str().cmp(&a["updatedAt"].as_str()));
+            recent.sort_by_key(|s| {
+                (
+                    prioritize && s["agentProject"] != true,
+                    std::cmp::Reverse(s["updatedAt"].as_str()),
+                )
+            });
             let mut rows = recent
                 .into_iter()
                 .filter_map(row)
