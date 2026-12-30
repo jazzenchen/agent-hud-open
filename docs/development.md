@@ -1,6 +1,6 @@
 # Development
 
-An independent monorepo for migrating Agent HUD to Tauri 2, React and a portable Rust runtime. **This is an implementation in progress, not full feature parity with the Swift app.** It uses its own settings and database. It reads legacy preferences once when its own settings are absent, and never writes the original usage database. Client hooks require explicit enablement and a delegated canonical executable.
+An independent monorepo for migrating Agent HUD to Tauri 2, React and a portable Rust runtime. **This is an implementation in progress, not full feature parity with the Swift app.** It uses its own settings and database. It reads legacy preferences once when its own settings are absent, and never writes the original usage database.
 
 All implementation code lives under `src/`:
 
@@ -95,7 +95,7 @@ provider acquisition are not yet qualified.
 
 For MCP clients, launch the `tsx` binary with the absolute path to `src/apps/mcp/src/index.ts`, or use the configuration in [the MCP app](../src/apps/mcp/README.md). `AGENTHUD_ENGINE` can point to an installed engine executable; the local default is `target/debug/agent-hud-engine`.
 
-Settings, Statistics and the floating HUD run as separate windows of the single running application. Preview builds keep client-hook installation disabled unless a delegated canonical executable path is provided, preserving existing client hook configurations.
+Settings, Statistics and the floating HUD run as separate windows of the single running application. On macOS and Windows, development builds use the running desktop executable for client hooks and HUD tools. Switching copies can change the commands that Codex asks you to approve. See [Build from source](build-from-source.md) for the review steps and Linux setup.
 
 ## Implemented
 
@@ -105,7 +105,7 @@ Settings, Statistics and the floating HUD run as separate windows of the single 
 - Claude Code and Codex local JSONL ingestion, streamed/cumulative token deduplication, incremental reads, bounded processing and SQLite checkpoints.
 - The original 22-entry provider catalog, with independent installed/configured/usage evidence. Incremental JSONL, zstd, native SQLite, protobuf and local-cache readers are tracked independently of catalog detection.
 - Real account readers follow the original client protocols: Claude Code `get_usage`, Codex `app-server` account/rate-limit reads, Cursor's existing account database and usage endpoint, DeepSeek's configured API balance, and the Antigravity CLI's status-line reports, with more on a route the person turns on (`agents::access::route`). Pi's existing ChatGPT OAuth account is included when usable. These background jobs publish actual quota windows, plans and balances; no prompt, login or client hook installation is performed. See [account ownership](accounts.md).
-- Client hook formats, Unix request delivery/withdrawal/timeouts, Codex Desktop approvals/questions and HUD question/plan forms are implemented. Notifications reproject committed facts immediately without a transcript scan. Preview hook installation is still disabled without a delegated fixed executable; no current client configuration was changed. See [client hooks](client-hooks.md).
+- Client hook formats, Unix request delivery/withdrawal/timeouts, Codex Desktop approvals/questions and HUD question/plan forms are implemented. Notifications reproject committed facts immediately without a transcript scan. See [client hooks](client-hooks.md).
 - Claude/Codex source turn/activity reducers expose actual session phases, tool calls/results, retry/error outcomes, explicit parent IDs and read-only question facts. Source timestamps, terminal guards and the original 120s/1800s freshness rules apply. Version 4 checkpoints add complete model-attributed meter events; old checkpoints require a verified history import or bounded replay.
 - SQLite stores quota samples, canonical call events and model buckets separately from the bounded UI turn list. Quota, Burn rate, Reply rate, Consumed and Cost use those facts. Legacy samples require exact account identity; unknown cycles, prices or incomplete indexing stay explicit. See [the data boundary](accounts.md).
 - Exact provider IDs, local session metadata, usage entries, activity buckets and persistent preferences.

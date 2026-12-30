@@ -50,6 +50,73 @@ mod tests {
     }
 
     #[test]
+    fn approval_is_independent_of_quota_and_an_explicit_recheck_only_reads_hooks() {
+        use super::super::account::{check_hooks, read};
+        use crate::account::fake::FakeHost;
+        let mut host = FakeHost::new("/u");
+        host.executables.insert("codex".into(), "/bin/codex".into());
+        host.engine_replies.insert(1, json!({"id":1,"result":{}}));
+        host.engine_replies
+            .insert(2, json!({"id":2,"error":{"message":"sign in required"}}));
+        host.engine_replies.insert(
+            3,
+            json!({"id":3,"result":{"account":null,"requiresOpenaiAuth":true}}),
+        );
+        host.engine_replies.insert(4, json!({"id":4,"result":{"data":[{"hooks":[
+        {"eventName":"stop","command":"'/custom/Agent HUD' --completion-hook codex","trustStatus":"modified","enabled":true}
+    ]}]}}));
+        assert!(read(&host).is_err());
+        assert_eq!(host.hook_reports.borrow()[0], ["stop"]);
+        host.engine_sent.borrow_mut().clear();
+        host.engine_replies
+            .insert(4, json!({"id":4,"result":{"data":[{"hooks":[]}]}}));
+        check_hooks(&host, &Default::default()).unwrap();
+        assert!(host.hook_reports.borrow()[1].is_empty());
+        assert_eq!(
+            host.engine_sent
+                .borrow()
+                .iter()
+                .map(|m| m["method"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ["initialize", "initialized", "hooks/list"]
+        );
+        host.engine_replies
+            .insert(4, json!({"id":4,"error":{"message":"unsupported"}}));
+        assert!(check_hooks(&host, &Default::default()).is_none());
+        assert_eq!(host.hook_reports.borrow().len(), 2);
+    }
+
+    #[test]
+    fn recheck_covers_each_codex_home_once_and_skips_fresh_replies() {
+        use super::super::account::check_hooks;
+        use crate::account::fake::FakeHost;
+        use std::collections::HashSet;
+        let mut host = FakeHost::new("/u");
+        host.executables.insert("codex".into(), "/bin/codex".into());
+        let work = std::env::temp_dir().join("codex-work");
+        host.account_homes
+            .insert("codex".into(), vec![work.clone(), work.clone()]);
+        host.engine_replies.insert(1, json!({"id":1,"result":{}}));
+        host.engine_replies
+            .insert(4, json!({"id":4,"result":{"data":[{"hooks":[]}]}}));
+        let mut replies = host.engine_replies.clone();
+        replies.insert(
+            4,
+            json!({"id":4,"result":{"data":[{"hooks":[
+                hook("stop", "'/custom/Agent HUD' --completion-hook codex", "modified", true)
+            ]}]}}),
+        );
+        host.engine_replies_by_home.insert(work.clone(), replies);
+        check_hooks(&host, &HashSet::new()).unwrap();
+        assert_eq!(host.hook_reports.borrow().len(), 2);
+        assert!(host.hook_reports.borrow()[0].is_empty());
+        assert_eq!(host.hook_reports.borrow()[1], ["stop"]);
+        check_hooks(&host, &HashSet::from([work])).unwrap();
+        assert_eq!(host.hook_reports.borrow().len(), 3);
+        assert!(host.hook_reports.borrow()[2].is_empty());
+    }
+
+    #[test]
     fn only_agent_huds_own_waiting_hooks_count() {
         let hud = "'/Applications/Agent HUD.app/Contents/MacOS/Agent HUD'";
         let result = json!({"data":[{"cwd":"/Users/a","hooks":[

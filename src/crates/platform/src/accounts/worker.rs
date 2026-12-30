@@ -7,7 +7,7 @@ use super::{
 use agent_hud_agents as agents;
 use agents::account::{Host, Occasion, Provider};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::{atomic::Ordering, Arc, PoisonError},
     time::{Duration, Instant},
@@ -27,6 +27,7 @@ enum Job {
         bool,
     ),
     Page(&'static agents::account::StatusPage),
+    HookReview(HashMap<String, Vec<PathBuf>>, HashSet<PathBuf>),
 }
 
 pub(super) fn run(
@@ -60,6 +61,18 @@ pub(super) fn run(
                         break;
                     }
                     pause = pause.min(wait);
+                }
+                // An ordinary account read may already have answered hooks/list.
+                // Only run a separate hook check if it did not.
+                if due.is_none() && state.enabled.contains(agents::codex::AGENT.id) {
+                    if let Some(answered) = context
+                        .hook_reviews
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .take_request()
+                    {
+                        break Job::HookReview(state.account_homes.clone(), answered);
+                    }
                 }
                 let now = Instant::now();
                 // A status page waits behind every account reading that is due.
@@ -117,6 +130,31 @@ pub(super) fn run(
         burst.get_or_insert_with(Instant::now);
         let selected = match selected {
             Job::Account(provider, facts, homes, asked) => (provider, facts, homes, asked),
+            Job::HookReview(homes, already_read) => {
+                let answered = {
+                    let _turn = gate.lock();
+                    if context.cancelled()
+                        || crate::hooks::paused(&context.data_dir, agents::codex::AGENT.id)
+                    {
+                        continue;
+                    }
+                    let mut reading_context = context.clone();
+                    reading_context.account_homes = homes;
+                    agents::codex::account::check_hooks(&reading_context, &already_read).is_some()
+                };
+                if answered {
+                    let wake = shared
+                        .state
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .waker
+                        .clone();
+                    if let Some(wake) = wake {
+                        wake();
+                    }
+                }
+                continue;
+            }
             Job::Page(page) => {
                 let attempted = Instant::now();
                 let summary = {

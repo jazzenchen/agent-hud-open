@@ -72,13 +72,14 @@ qualify desktop focus, display, client, or network behavior.
 
 - Install, launch, quit and relaunch from a path containing spaces and non-ASCII
   characters; check a second launch raises the existing app.
-- Read real Claude/Codex logs. In the public `agent-hud-open` app, verify that
-  hook installation remains unavailable and client settings stay unchanged:
-  its default host does not delegate a canonical hook-owner executable.
-- In the private `agent-hud` app installed at its approved Windows path, enable
-  supported client hooks from Settings, then check running/permission/completed
-  states and CLI session attribution. A copied executable or a build output
-  does not qualify as the hook owner.
+- For both the public and private desktop apps, check that supported hooks
+  and HUD tools use the running executable even in a custom folder. Quit,
+  switch copies and verify that the commands follow the new path. If Codex
+  requests approval, [review the Agent HUD hooks](build-from-source.md).
+  Relaunch the same copy and check that unchanged hooks stay untouched.
+- Read real Claude/Codex logs and check running, permission and completion
+  states and CLI session attribution. Verify that `--demo` leaves the clients'
+  settings unchanged.
 - Configure MCP with the copyable PowerShell command, including a client
   installed through an npm `.cmd` shim; verify requests reach the running app.
 - Try HUD hover, passthrough and dragging with normal and swapped mouse buttons,

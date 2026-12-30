@@ -86,6 +86,7 @@ pub struct FakeHost {
     pub started: RefCell<Vec<(PathBuf, Vec<String>, String, Vec<(String, String)>)>>,
     /// Every message sent to an engine.
     pub engine_sent: Rc<RefCell<Vec<Value>>>,
+    pub hook_reports: RefCell<Vec<Vec<String>>>,
 }
 impl FakeHost {
     pub fn new(home: &str) -> Self {
@@ -131,6 +132,7 @@ impl FakeHost {
             occasion: Occasion::Schedule,
             started: RefCell::new(vec![]),
             engine_sent: Rc::new(RefCell::new(vec![])),
+            hook_reports: Default::default(),
         }
     }
     /// Read-only quota checks use the saved access token and leave the refresh token on disk.
@@ -236,6 +238,9 @@ impl Host for FakeHost {
     }
     fn executable_version(&self, program: &Path) -> Option<String> {
         self.executable_versions.get(program).cloned()
+    }
+    fn report_hook_review(&self, _: &Path, events: &[String]) {
+        self.hook_reports.borrow_mut().push(events.to_vec());
     }
     fn start_engine(&self, start: &EngineStart) -> Result<Box<dyn Engine>, String> {
         fake_engine::start(self, start)

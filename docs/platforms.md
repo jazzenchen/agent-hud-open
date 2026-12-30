@@ -13,7 +13,7 @@ What Agent HUD documents for **[0.6.5][release]**, checked on 2026-11-16, with t
 
 The macOS column has been tried on the macOS release. The Windows and Linux columns are a source-based comparison, not a GUI acceptance report: **Not verified** means a documented capability, not a failed test or a confirmed working workflow. Some Windows rows were tried on 0.7.22, on the one machine above; the rest of the column was not. The 0.6.5 Linux packages had not been tried on a real Linux desktop; 0.7.2 was, on the one machine above.
 
-The table describes the release downloads. A build from this repository can differ: it does not install client hooks, so approvals, questions and most replies stay in each agent's own prompt; Agent HUD Remote is release-only. See [Build from source][source-build]. Each row links versioned release notes, documentation or implementation; the live guides above may describe a newer version.
+The table describes the release downloads. On macOS and Windows, [source builds][source-build] also configure client hooks and HUD tools using the running desktop executable. Linux source builds require additional setup. Agent HUD Remote is release-only. Each row links versioned release notes, documentation or implementation. The live guides above may describe a newer version.
 
 ## Features
 

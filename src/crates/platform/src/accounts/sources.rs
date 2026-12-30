@@ -154,6 +154,13 @@ impl AccountService {
                 .filter(|key| state.account_homes.get(*key) != account_homes.get(*key))
                 .cloned()
                 .collect::<HashSet<_>>();
+            if changed.contains(agents::codex::AGENT.id) {
+                self.context
+                    .hook_reviews
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .reset_homes();
+            }
             for provider in changed {
                 state.entries.remove(provider.as_str());
                 state.force.insert(provider);

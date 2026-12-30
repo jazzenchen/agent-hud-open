@@ -40,7 +40,10 @@ impl Hooks {
         if flags.is_empty() && !observed(id) {
             return Ok(vec![]);
         }
-        let context = self.clients.context().ok_or("No fixed hook owner")?;
+        let context = self
+            .clients
+            .context()
+            .ok_or_else(install::owner_unavailable)?;
         let mut items = Vec::new();
         if observed(id) {
             match observers::observer_plan(
@@ -87,6 +90,67 @@ impl Hooks {
 mod tests {
     use super::*;
     use crate::hooks::InstallContext;
+    #[test]
+    fn recheck_reads_codex_hooks_from_disk_and_only_repairs_active_integrations() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        let data = temp.path().join("data");
+        let codex = home.join(".codex");
+        crate::os::private_directory(&codex).unwrap();
+        fs::write(codex.join("config.toml"), "").unwrap();
+        let file = codex.join("hooks.json");
+        let user = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"my-own-hook"}]}]}}"#;
+        fs::write(&file, user).unwrap();
+        let make = |name: &str| {
+            let executable = temp.path().join(name);
+            fs::write(&executable, "fixture").unwrap();
+            let mut owner =
+                Hooks::start(data.clone(), Default::default(), std::sync::Arc::new(|| {})).unwrap();
+            owner
+                .delegate_owner(InstallContext {
+                    home: home.clone(),
+                    environment: Default::default(),
+                    executable: executable.clone(),
+                    canonical_executable: Some(executable),
+                })
+                .unwrap();
+            owner.clients.install(true).unwrap();
+            owner
+        };
+        let mut owner = make("Agent HUD");
+        let expected = fs::read(&file).unwrap();
+        let read = |status: Value| {
+            status["clients"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["source"] == "codex")
+                .map(|row| row["installed"].clone())
+        };
+        let check = |owner: &mut Hooks| read(owner.recheck_configuration(&["codex"]));
+        let modified = fs::metadata(&file).unwrap().modified().unwrap();
+        assert_eq!(check(&mut owner), Some(json!(true)));
+        assert_eq!(modified, fs::metadata(&file).unwrap().modified().unwrap());
+        drop(make("other copy"));
+        assert_ne!(fs::read(&file).unwrap(), expected);
+        assert_eq!(check(&mut owner), Some(json!(true)));
+        assert_eq!(fs::read(&file).unwrap(), expected);
+        assert!(fs::read_to_string(&file).unwrap().contains("my-own-hook"));
+
+        fs::remove_file(&file).unwrap();
+        assert_eq!(read(owner.recheck_configuration(&[])), Some(json!(false)));
+        assert!(!file.exists());
+        owner.pause_configuration("codex", true).unwrap();
+        assert_eq!(check(&mut owner), None);
+        assert!(!file.exists());
+        owner.pause_configuration("codex", false).unwrap();
+        assert_eq!(check(&mut owner), Some(json!(true)));
+        assert!(file.is_file());
+        fs::write(&file, "{bad json").unwrap();
+        assert_eq!(check(&mut owner), Some(json!(false)));
+        assert_eq!(fs::read_to_string(&file).unwrap(), "{bad json");
+    }
+
     #[test]
     fn inspect_restore_relaunch_and_resume_preserve_other_settings() {
         let temp = tempfile::tempdir().unwrap();

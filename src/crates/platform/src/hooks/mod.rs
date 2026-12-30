@@ -141,6 +141,14 @@ impl Hooks {
     pub fn update_client(&mut self, source: &str) -> Result<(), String> {
         self.clients.update(source)
     }
+    /// Re-read the files after external edits, without restarting the receiver.
+    /// Regular snapshot reads continue to use the last result.
+    pub fn recheck_configuration(&mut self, active: &[&str]) -> serde_json::Value {
+        if let Err(error) = self.clients.recheck(active) {
+            return serde_json::json!({"installable":false,"notice":error,"clients":[]});
+        }
+        self.status(true)
+    }
     pub fn status(&self, desired: bool) -> serde_json::Value {
         self.clients.status(self.is_listening(), desired)
     }

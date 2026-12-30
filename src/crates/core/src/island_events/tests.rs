@@ -117,7 +117,9 @@ fn hooks_waiting_for_the_user_are_told_after_launch_then_once_a_day() {
     assert_eq!(told[0]["hooks"], json!(["permissionRequest", "stop"]));
     assert!(told[0]["message"].as_str().unwrap().contains("Codex"));
     // Where to allow them, as Codex itself names it.
-    assert!(told[0]["step"].as_str().unwrap().contains("Allow all"));
+    let step = told[0]["step"].as_str().unwrap();
+    assert!(step.contains("Review hooks") && step.contains("/hooks"));
+    assert!(step.contains("Agent HUD") && !step.contains("Allow all"));
     assert_eq!(reviews(&mut tracker, waiting(), start + 60_000).len(), 1);
     assert_eq!(
         reviews(&mut tracker, waiting(), start + 30_000 + day).len(),

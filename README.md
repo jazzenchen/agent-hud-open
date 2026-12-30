@@ -83,7 +83,12 @@ Or download the [release](https://agenthud.app/mac). If Agent HUD is useful to y
 
 **Continue a conversation.** When Agent HUD manages a compatible Claude Code or Codex session, you can choose the model and reasoning effort for the next turn. **Hand back** tries to reopen the original client. If Claude Desktop is waiting for your first message, queued agent messages follow that first turn.
 
-**Share Codex Desktop on macOS (experimental).** In Settings → Agents → Codex, enable **Share the Codex Desktop app-server**, then fully quit and reopen Codex Desktop. Both apps can steer and stop turns on the same local daemon. The switch defaults to off. While Agent HUD is running it sets `CODEX_APP_SERVER_WS_URL` in the login environment for future launches. Disabling it or quitting Agent HUD removes the override it set and leaves the daemon and any connected Codex window running. Reopen Codex to return to its usual connection. [OpenAI documents app-server](https://developers.openai.com/codex/app-server/), but the desktop launch override is undocumented and can change.
+**Share the Codex Desktop app-server (experimental).** Sharing is on by default on macOS and Windows. If you turned it off under Settings → Agents → Codex, it stays off. You can steer and stop a turn while it runs on the shared server, even if you selected Desktop as the message source or originally created the thread in the CLI.
+
+- **Windows** — Fully quit Codex Desktop from the system tray. Choose **Open Codex in shared mode** in Agent HUD each time you launch Desktop for sharing. Only that launch receives the connection address. An ordinary launch keeps the default connection. Some desktop tools may be unavailable in shared mode.
+- **macOS** — Fully quit and reopen Codex Desktop. Agent HUD sets `CODEX_APP_SERVER_WS_URL` in the login environment for future launches and removes its override when you disable sharing or quit Agent HUD.
+
+Turning off sharing or quitting Agent HUD leaves the daemon and any connected Codex window running. Fully quit Desktop and reopen it normally to return to its usual connection. [OpenAI documents app-server](https://developers.openai.com/codex/app-server/), but the desktop launch override is undocumented and can change.
 
 **Messages waiting for you.** Queue a message for the original session, view the conversation, or send it to a new session without its history. **Cancel sending** stops further delivery attempts by Agent HUD. A message already accepted by the client may still run.
 

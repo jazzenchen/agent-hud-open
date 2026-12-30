@@ -45,6 +45,17 @@ pub(crate) const PORTABLE_VALIDATION: &str = "unverified";
 /// The operating system whose facts the agents' descriptors give here.
 pub(crate) const OS: agent_hud_agents::Os = agent_hud_agents::Os::Linux;
 pub(crate) const LEGACY_MAC_HISTORY: bool = false;
+// Linux packages supply their own launcher, which must be stable even through symlinks.
+pub(crate) const INTEGRATIONS_FOLLOW_EXECUTABLE: bool = false;
+pub(crate) fn hook_program_available(path: &Path) -> bool {
+    let transient = |path: &Path| {
+        let text = path.to_string_lossy();
+        text.starts_with("/Volumes/")
+            || text.contains("/AppTranslocation/")
+            || path.components().any(|part| part.as_os_str() == "target")
+    };
+    path.is_file() && !transient(path) && path.canonicalize().is_ok_and(|p| !transient(&p))
+}
 /// An AppImage runs from a new temporary mount (`$APPDIR`) at every launch;
 /// the image file (`$APPIMAGE`) is the program that stays put.
 pub(crate) fn launched_executable() -> std::io::Result<PathBuf> {
@@ -287,12 +298,6 @@ pub(crate) fn prepare_socket_address(_address: &mut libc::sockaddr_un) {}
 /// Linux suppresses SIGPIPE per send with MSG_NOSIGNAL instead.
 pub(crate) fn suppress_sigpipe(_fd: libc::c_int) {}
 pub(crate) const SOCKET_SEND_FLAGS: libc::c_int = libc::MSG_NOSIGNAL;
-
-/// Codex's tool servers keep running across an update here
-/// (`hud_tools::codex_tools_cut`).
-pub(crate) fn codex_tools_cut() -> bool {
-    false
-}
 
 /// What installs Claude Code's command line here, as its own page gives it.
 pub(crate) const CLAUDE_INSTALL: &str = "curl -fsSL https://claude.ai/install.sh | bash";

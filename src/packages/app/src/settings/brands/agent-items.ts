@@ -10,6 +10,7 @@ import type {
 } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import { quotaItems, type QuotaItem } from "../agents/quota-rows";
+import { pendingHookReview } from "../agents/steps";
 import { summary } from "../agents/QuotaList";
 import type { BrandListItem, Dot } from "./BrandSplit";
 
@@ -23,8 +24,7 @@ export function brandOn(snapshot: Snapshot, row: BrandRow) {
 }
 
 /** What is wrong with a brand's fittings, in the one row its page shows:
- * none where everything is in place. A thing the person turned off or
- * took out is their choice, not a problem, so the check leaves it out of
+ * none where everything is in place. The check leaves disabled items out of
  * `brands`; an older check without `brands` is read by its failures. */
 export function brandProblem(check: LaunchCheck | null, brand: string) {
   if (check?.brands)
@@ -63,7 +63,13 @@ export function agentItems(
     // Nothing to send to and nothing to read: nothing for this page.
     if (!engines && row.quota.length === 0) return [];
     const on = engines ? brandOn(snapshot, row) : true;
-    const fittings = engines && brandProblem(check, row.id) !== null;
+    const hookReview =
+      on && row.here && row.supportedOnOs !== false
+        ? pendingHookReview(snapshot, check, row.id)
+        : undefined;
+    const fittings =
+      engines &&
+      (hookReview !== undefined || brandProblem(check, row.id) !== null);
     const ended = quota?.source.accountStatus?.failure === "signedOut";
     const unreadable =
       ended || quota?.unread === "signedOut" || quota?.unread === "failed";
@@ -98,6 +104,7 @@ export function agentItems(
         on: !unsupported && engines && row.here ? on : undefined,
         dot,
         dotLabel,
+        hookReview,
         value: unsupported
           ? unsupportedLabel
           : !quota

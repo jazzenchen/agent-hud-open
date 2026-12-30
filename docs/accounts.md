@@ -321,10 +321,11 @@ receiving its account reports. The paths are saved as
 `settings.antigravityCliSettings`; they identify CLI settings, not credential
 stores or invented profile directories.
 
-Connecting requires a fixed executable, as described in
-[Build from source](build-from-source.md). On Windows the official CLI runs
+On macOS and Windows, **Connect** uses the running Agent HUD executable for
+the callback. For Linux setup, see [Build from source](build-from-source.md).
+On Windows the official CLI runs
 the callback through `cmd /c`. It keeps the built-in status line visible.
-The owner must be on a local drive. An active custom renderer or an unsafe
+The executable must be on a local drive. An active custom renderer or an unsafe
 path stops the connection without changing any files. A disabled renderer
 stays inactive. On macOS and Linux
 the callback can also chain an existing renderer. Clear the list and connect

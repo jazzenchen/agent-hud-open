@@ -1,6 +1,6 @@
 # Client hooks and requests
 
-The public Swift implementation (`Sources/AgentHUDCore/Hooks` in `agent-hud-native-open`) remains the behavioral reference. This port separates pure client formats, shared request ownership, OS transport, and UI. It does not install itself from a preview bundle.
+The public Swift implementation (`Sources/AgentHUDCore/Hooks` in `agent-hud-native-open`) remains the behavioral reference. This port separates pure client formats, shared request ownership, OS transport, and UI.
 
 ## Ownership
 
@@ -51,19 +51,25 @@ These are adapter implementations, not evidence that every client has been insta
 
 ## Activation and platform status
 
-### Distributed desktop app
+### Desktop app
 
-At launch, Agent HUD checks enabled agents it finds on this computer. It can add or update supported hooks, plugins, session observers and MCP entries in those clients' own configuration. These integrations provide live status, approval prompts and agent messaging. The launch check respects paused agents. Quitting Agent HUD leaves the integrations in place.
+At launch, Agent HUD checks enabled agents it finds on this computer. It can add or update supported hooks, plugins, session observers and MCP entries in those clients' own configuration. These integrations provide live status, approval prompts and agent messaging. The [launch check](../src/crates/host/src/launch_check.rs) respects paused agents. Quitting Agent HUD leaves the integrations in place.
 
 Before uninstalling, open **Settings → Hooks & Plugins** to review the entries. Choose **Remove all integrations** and confirm to remove Agent HUD's entries and pause automatic setup for those agents. Shared skills still needed by another client stay installed. Use **Resume** to allow setup again. [Browser integration](agent-messages.md#the-inspector) has a separate switch.
 
-### Building this repository alone
+### Executable paths and Codex approval
 
-The core starts with client hooks disabled. Hook installation requires a canonical executable supplied by the host. An Open build on its own lacks that delegation. See [Build from source](build-from-source.md) under “Client hooks and HUD tools”. The desktop host runs the [launch check](../src/crates/host/src/launch_check.rs) after delegating ownership. `connection.clientHooks` reports the transport, listener, requested setting, eligibility and installation separately. An active listener alone cannot tell you which executable a client will run.
+On macOS and Windows, both release and source builds use the running desktop executable for hooks and HUD tools. Demo mode leaves client settings unchanged. For Linux setup, see [Build from source](build-from-source.md).
+
+Choose **Check again** in Settings to reread the hook files for active clients. Agent HUD restores its missing hooks and updates commands that point to another copy. It leaves matching entries and other hooks alone.
+
+Codex skips new or changed hooks until you approve them. Agent HUD checks `hooks/list` for each configured Codex home and prompts you when Codex reports an enabled Agent HUD hook as modified or untrusted. If you switch copies, check the command paths in **Review hooks** in Codex Desktop or run `/hooks` in Codex CLI. Approve only the Agent HUD hooks for the copy you are using.
+
+`connection.clientHooks` reports the transport, listener, requested setting, eligibility and installation separately. An active listener alone cannot tell you which executable a client will run.
 
 The inbox keeps the latest record of each kind per session, a running-turn observation (`Begin` events) included, which keeps the title its session's first prompt gave. It initially reconciles its history, then reads changed JSON files from filesystem notifications; directory/overflow notifications retain a full reconciliation fallback. A fixture with 2,000 records read one record for a single-file update, with no full scan.
 
-Unix transport and isolated protocol fixtures are implemented. Windows requires a named-pipe callback/desktop adapter and remains unsupported; this is reported explicitly rather than emulated with macOS paths. Linux real-client qualification remains outstanding.
+Windows uses a named pipe for callbacks. macOS and Linux use Unix sockets. Linux real-client qualification remains outstanding.
 
 ## Tests
 

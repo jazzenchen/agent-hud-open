@@ -63,13 +63,23 @@ fn startup_mode(state: tauri::State<'_, AppState>) -> AppState {
 
 #[derive(Clone, Default)]
 pub struct HostOptions {
+    /// The program client integrations call back into for this launch.
     pub canonical_executable: Option<std::path::PathBuf>,
 }
+
+impl HostOptions {
+    fn desktop() -> Self {
+        Self {
+            canonical_executable: agent_hud_runtime::desktop_integration_executable(),
+        }
+    }
+}
+
 pub fn run_with_context(
     context: tauri::Context<tauri::Wry>,
     extension: Option<Arc<dyn extension::ProductExtension>>,
 ) {
-    run_with_options(context, extension, HostOptions::default())
+    run_with_options(context, extension, HostOptions::desktop())
 }
 pub fn run_with_options(
     mut context: tauri::Context<tauri::Wry>,
@@ -201,7 +211,6 @@ pub fn run_with_options(
             app.manage(deepseek_plugin::DeepSeekPlugin::new()?);
             claude_plugin::repair_on_launch(app.handle());
             deepseek_plugin::repair_on_launch(app.handle());
-            mcp_clients::repair_on_launch(app.handle());
             app.manage(picture::Pictures::default());
             let directory = agent_hud_runtime::local_tools_directory()?;
             let demo_data = directory.join("demo-run");
@@ -243,7 +252,6 @@ pub fn run_with_options(
                 )?;
                 usage::install(app.handle(), &runtime);
                 runtime.install_standard_plugins();
-                agent_hud_runtime::restore_codex_sharing();
                 // Client hooks add to the app; it starts without them, and Settings says what is missing (Open #16).
                 if let Some(path) = &options.canonical_executable {
                     if let Err(error) = runtime.delegate_hook_owner(path.clone()) {
@@ -270,7 +278,7 @@ pub fn run_with_options(
             }
             // Once the hooks are in and the service answers: what is in each
             // agent, adding what is missing.
-            launch_check::run(app.handle());
+            launch_check::at_startup(app.handle());
             inspect::install(app.handle(), app.state::<AppState>().demo)?;
             app.manage(hud::HudWindows::default());
             app.manage(auxiliary::AuxiliaryWindows::default());

@@ -31,7 +31,7 @@ pub(super) fn status(context: Option<&InstallContext>) -> Value {
     let notice = if let Some(context) = context {
         install::canonical(context).err()
     } else {
-        Some(tr!("No fixed hook-owner executable has been delegated; Antigravity CLI settings were not changed."))
+        Some(install::owner_unavailable())
     };
     json!({"installable":notice.is_none(),"defaultSettings":default_settings,"notice":notice})
 }
@@ -194,7 +194,7 @@ pub(super) fn set_accounts(
     previous: &[PathBuf],
     next: &[PathBuf],
 ) -> Result<AntigravityCliChange, String> {
-    let context = context.ok_or_else(|| tr!("No fixed hook-owner executable has been delegated; Antigravity CLI settings were not changed."))?;
+    let context = context.ok_or_else(install::owner_unavailable)?;
     apply(plan(context, data, previous, next)?)
 }
 

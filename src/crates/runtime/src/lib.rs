@@ -34,6 +34,7 @@ pub use agent_hud_platform::client_executable;
 pub use agent_hud_platform::client_program;
 pub use agent_hud_platform::deepseek_plugin;
 pub use agent_hud_platform::delivery;
+pub use agent_hud_platform::desktop_integration_executable;
 pub use agent_hud_platform::gemini_accessibility;
 pub use agent_hud_platform::hooks;
 pub use agent_hud_platform::hud_tools;
@@ -268,7 +269,7 @@ impl Runtime {
     pub fn hooks_handle(&self) -> Arc<Mutex<hooks::Hooks>> {
         Arc::clone(&self.hooks)
     }
-    /// The native product host, never an RPC payload, supplies its approved fixed executable.
+    /// Only the native desktop host supplies the executable for client hooks.
     pub fn delegate_hook_owner(&mut self, canonical_executable: PathBuf) -> Result<(), String> {
         let context = hooks::InstallContext {
             home: self.platform.home_dir().to_owned(),
@@ -285,6 +286,12 @@ impl Runtime {
             hooks.set_enabled(true)?;
         }
         Ok(())
+    }
+    /// Ask the client about hook approval without forcing a quota refresh.
+    pub fn check_hook_review(&self, recheck: bool) {
+        if let Some(accounts) = &self.accounts {
+            accounts.check_hook_review(recheck);
+        }
     }
     /// Whether the agent `id` is on: any of its clients' switches.
     pub fn agent_on(&self, id: &str) -> bool {
