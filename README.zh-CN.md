@@ -395,7 +395,7 @@ Gemini Desktop 默认关闭**额度读取与 Task 授权提醒**。在**设置 �
 
 ### 微信群 · Agent Hud 交流 02
 
-<p><img src="docs/art/wechat-group.zh-CN.jpg" alt="Agent Hud 交流 02 微信群二维码" width="300"></p>
+<p><img src="docs/art/wechat-group.zh-CN.jpg" alt="Agent Hud 交流 02 微信群二维码" width="232"></p>
 
 二维码在 2027 年 1 月 7 日前有效（北京时间）。如已过期或群已满，请使用 Discord。
 
