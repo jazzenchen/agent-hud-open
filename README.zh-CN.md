@@ -142,15 +142,6 @@ ChatGPT, Gemini, Meta Muse.
 
 Agent HUD 通过内置的 Model Context Protocol（MCP）服务连接不同客户端的会话。发起方可以向已有会话发送任务，也可以在目标客户端允许的目录中创建会话。接收方在自己的工作目录和权限范围内执行任务，并将回复关联到原消息。
 
-<p align="center">
-  <img src="docs/art/communication.zh-CN.png" alt="Agent HUD 工作台显示 Codex 与 Claude Code 的任务委派、回归测试结果与消息时间线。" width="838"><br>
-  <sub>工作台 · Codex 委派测试，Claude Code 返回结果 · 演示数据</sub>
-</p>
-
-示例中，Codex 修复支付重试逻辑，Claude Code 验证超时、重复点击和正常支付三种场景。右侧时间线记录了任务的发出与回复。
-
-跨电脑协作需先[配对两台电脑](#配对两台电脑)，且目标目录中必须已有待测版本。消息投递不会复制项目文件或整段会话历史。
-
 <details>
 <summary>MCP 调用流程与投递状态</summary>
 
