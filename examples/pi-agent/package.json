@@ -1,0 +1,28 @@
+{
+  "name": "agent-hud-pi-example",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Bidirectional custom agent example powered by Pi (--mode rpc) integrating with Agent HUD's standard plugin system (custom-bridge.sock + hook fallback).",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "agent-hud-pi-example": "./src/index.mjs"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "mock": "node src/index.mjs --mock",
+    "register": "node src/index.mjs --register",
+    "check": "node --check src/hud-bridge.mjs && node --check src/pi-runner.mjs && node --check src/index.mjs",
+    "test": "npm run check && node src/index.mjs --smoke-test"
+  },
+  "keywords": [
+    "agent-hud",
+    "pi",
+    "pi-coding-agent",
+    "custom-agent",
+    "hooks",
+    "ndjson"
+  ]
+}
