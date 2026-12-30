@@ -2,7 +2,6 @@
 use super::*;
 use deliver::{Pending, Work};
 use exchanges::reason;
-use send_checks::conflicting;
 
 impl Messaging {
     pub(crate) fn send(
@@ -32,10 +31,11 @@ impl Messaging {
             .cloned();
         if let Some(parent) = reply_to {
             if replied.as_ref().is_none_or(|message| {
-                !same_identity(
-                    (&message.to.client, &message.to.session_id),
-                    (&caller.client, &caller.session_id),
-                )
+                message.never_went()
+                    || !same_identity(
+                        (&message.to.client, &message.to.session_id),
+                        (&caller.client, &caller.session_id),
+                    )
             }) {
                 return Ok(
                     refused_as(reason::UNKNOWN, &words::unknown_reply(language, parent)).into(),
@@ -43,9 +43,6 @@ impl Messaging {
             }
         }
         let named = arguments["to"].as_str().filter(|to| !to.is_empty());
-        if named.is_none() && replied.is_none() {
-            return Err("to is required, unless reply_to names a message you received".into());
-        }
         let mut added = replied
             .as_ref()
             .and_then(|parent| self.reply_extra(host, extras, &parent.from))
@@ -66,9 +63,6 @@ impl Messaging {
             self.sync_targets(host, &owned_extras);
             owned_extras.as_slice()
         };
-        if let Some(refused) = conflicting(named, replied.as_ref(), (host, extras), language) {
-            return Ok(refused);
-        }
         if let Some(why) = check_text(text, language) {
             return Ok(refused_as(reason::INVALID, &why).into());
         }
@@ -171,19 +165,19 @@ impl Messaging {
             )
             .into());
         }
-        let (reachable, why) = if origin.is_some()
+        let (reachable, code, why) = if origin.is_some()
             && self
                 .closed(client, Use::Messages, By::Agent, language)
                 .is_none()
         {
-            (json!(true), String::new())
+            (json!(true), "", String::new())
         } else {
-            self.reachable((client, to), By::Agent, &self.loaded(), rows, language)
+            self.route((client, to), By::Agent, &self.loaded(), rows, language)
         };
         // An older session found only in the index that cannot take it now
         // is told so: nothing is held for the person (Open #232).
         if from_index && reachable == false {
-            return Ok(refused_as(reason::UNREACHABLE, &why).into());
+            return Ok(refused_as(code, &why).into());
         }
         // An archived session is restored before its message: no agent does
         // that for one, and some drop the message.
@@ -195,7 +189,7 @@ impl Messaging {
                 parent_id: None,
             }));
         }
-        let mut barrier = (reachable == false).then(|| (reason::UNREACHABLE, why.clone()));
+        let mut barrier = (reachable == false).then(|| (code, why.clone()));
         let stuck = reachable.is_null().then_some(why);
         let (chain, count) = self.next_pass(caller, host, replied.as_ref());
         let left = chain

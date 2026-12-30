@@ -9,7 +9,11 @@ fn turn(began: i64, outcome: &str) -> Value {
     json!({"turnId":"t1","turnStartedAt":at(began),"outcome":outcome,"endedAt":at(began + 1_000)})
 }
 fn outbox(world: &mut World) -> Value {
-    let sent = world.call(Some(("claude", CLAUDE)), "list_sent_messages", json!({}));
+    let sent = world.call(
+        Some(("claude", CLAUDE)),
+        "list_messages",
+        json!({"direction":"sent"}),
+    );
     sent["messages"][0].clone()
 }
 
@@ -23,7 +27,7 @@ fn a_message_into_a_stopped_session_says_its_queue_may_be_held() {
     world.live(CODEX, turn(SENT - 60_000, "interrupted"));
     let answer = world.send(("claude", CLAUDE), CODEX, "Review the parser again");
     assert_eq!(answer["state"], "queued", "{answer}");
-    assert_eq!(answer["delivered"], true, "{answer}");
+    assert_queued(&answer);
     let reason = answer["reason"].as_str().unwrap();
     assert!(reason.contains("last turn was stopped"), "{reason}");
     assert!(reason.contains("do not send it again"), "{reason}");
@@ -66,8 +70,8 @@ fn a_steer_and_the_list_say_that_a_stopped_session_may_hold_its_queue() {
     lock.lock().unwrap();
     world.live(CODEX, turn(SENT - 60_000, "interrupted"));
     let row = listed(&mut world, CODEX);
-    assert_eq!(row["reachable"], true, "{row}");
-    let reason = row["reason"].as_str().unwrap();
+    assert_eq!(row["delivery"]["status"], "available", "{row}");
+    let reason = row["delivery"]["message"].as_str().unwrap();
     assert!(reason.contains("last turn was stopped"), "{reason}");
 
     let answer = world.call(
@@ -93,13 +97,13 @@ fn a_sender_that_picks_up_its_replies_is_told_why_none_comes() {
         json!({"to":CODEX,"text":"Review this"}),
     );
     let ask = json!({"id":sent["id"]});
-    let waiting = world.raw(sender, "get_replies", ask.clone());
-    assert!(waiting["messages"][0]["reason"].is_null(), "{waiting}");
+    let waiting = world.raw(sender, "get_message", ask.clone());
+    assert!(waiting["reply"]["reason"].is_null(), "{waiting}");
 
     let sent_at = world.newest().unwrap().sent_at_ms;
     world.live(CODEX, turn(sent_at - 60_000, "interrupted"));
-    let waiting = world.raw(sender, "get_replies", ask);
-    assert_eq!(waiting["messages"][0]["state"], "waiting", "{waiting}");
-    let reason = waiting["messages"][0]["reason"].as_str().unwrap();
+    let waiting = world.raw(sender, "get_message", ask);
+    assert_eq!(waiting["reply"]["state"], "waiting", "{waiting}");
+    let reason = waiting["reply"]["reason"].as_str().unwrap();
     assert!(reason.contains("last turn was stopped"), "{reason}");
 }

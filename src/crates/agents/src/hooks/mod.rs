@@ -185,13 +185,24 @@ pub struct Compaction {
     pub legacy_flag: Option<&'static str>,
 }
 
-/// Matcher for the call-note hook: Agent HUD's own two messaging tools, the
-/// ones that refuse a call without a known sender. Another MCP server's tool
-/// of the same name sends no Agent HUD message and is left alone. Written as
-/// a regex (not bare `a|b`) so clients that treat `[A-Za-z0-9_|]+` as exact
-/// names (ZCode) still match prefixed MCP tool names
-/// (`mcp__agent-hud__send_message`).
-pub const CALL_NOTE_MATCHER: &str = "^(mcp__agent[-_]hud__)(send_message|start_session)$";
+// The installed hook, its payload reader and relay recovery use the same names.
+// Keep the matcher anchored so another server's tools cannot identify a caller.
+macro_rules! session_tools {
+    (sends: [$first:literal $(, $send:literal)*], other: [$($other:literal),*]) => {
+        pub const CALL_NOTE_MATCHER: &str = concat!(
+            "^(mcp__agent[-_]hud__)(", $first, $("|", $send,)* $("|", $other,)* ")$"
+        );
+        pub const CALL_NOTE_TOOLS: &[&str] = &[$first, $($send,)* $($other,)*];
+        pub fn sends_message(name: &str) -> bool {
+            matches!(name, $first $(| $send)*)
+        }
+    };
+}
+
+session_tools! {
+    sends: ["send_message", "reply_message", "start_session"],
+    other: ["get_message", "list_messages", "list_sessions", "archive_sessions"]
+}
 
 /// The call-note hook: the client's `PreToolUse` and its end of a call, whose
 /// payloads carry the session, the call id and the arguments the relay is

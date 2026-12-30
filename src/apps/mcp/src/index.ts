@@ -99,74 +99,55 @@ function registerHud(server: McpServer) {
     "hud_snapshot",
     {
       description:
-        "Read Agent HUD’s current local snapshot: recent/active display sessions, complete token totals, provider status and capabilities. Historical sessions are paged with hud_sessions. Unavailable data stays unavailable.",
-      inputSchema: z.object({}),
+        "Read the published snapshot of sessions, usage and provider status. Set wait to wait for any collection in progress. Neither mode starts a collection.",
+      inputSchema: z.object({ wait: z.boolean().optional() }).strict(),
       annotations: readOnly,
     },
-    () => guarded("snapshot"),
+    ({ wait }) => guarded(wait ? "refresh" : "snapshot"),
   );
   server.registerTool(
-    "hud_refresh",
+    "read_session",
     {
       description:
-        "Read the latest snapshot already published by the running app. The app owns background refresh; this tool does not start provider reads or another collector.",
-      inputSchema: z.object({}),
-      annotations: readOnly,
-    },
-    () => guarded("refresh"),
-  );
-  server.registerTool(
-    "hud_session",
-    {
-      description:
-        "Read a known session’s recorded messages, usage, parent and children by exact ID from hud_sessions. By default messages start at the beginning. Pass nextMessageCursor as messageCursor to page forward. This query does not start ingestion.",
+        "Read a session by exact ID from list_sessions. Defaults to the latest 10 messages. Use cursor 0 for the beginning or pass nextMessageCursor as cursor to continue. Set details for usage, model calls and related sessions. The end of a log does not imply completion.",
       inputSchema: z
         .object({
           id: z.string().min(1),
-          messageCursor: z.number().int().nonnegative().optional(),
-          messageLimit: z.number().int().min(1).max(200).optional(),
-          messageTail: z
-            .boolean()
-            .optional()
-            .describe(
-              "Set true without messageCursor to read the most recent page of messages. Reaching the end of the log does not mean the task is complete.",
-            ),
+          limit: z.number().int().min(1).max(200).optional(),
+          cursor: z.number().int().nonnegative().optional(),
+          details: z.boolean().optional(),
         })
-        .refine(
-          ({ messageTail, messageCursor }) =>
-            !messageTail || messageCursor === undefined,
-          {
-            message: "Omit messageCursor when messageTail is true.",
-          },
-        ),
+        .strict(),
       annotations: readOnly,
     },
-    (params) => guarded("session_detail", params),
-  );
-  server.registerTool(
-    "hud_sessions",
-    {
-      description:
-        "Page the running app’s already indexed sessions without refreshing providers or scanning transcripts. Recent is the display scope; active selects current work, all includes retained history. Filters use exact source/project IDs; search matches the recorded session presentation. Return the nextOffset to continue the same filters.",
-      inputSchema: z.object({
-        offset: z.number().int().min(0).default(0),
-        limit: z.number().int().min(1).max(200).default(100),
-        scope: z.enum(["recent", "active", "all"]).default("recent"),
-        source: z.string().min(1).optional(),
-        project: z
-          .string()
-          .nullable()
-          .optional()
-          .describe(
-            "Exact project ID; null selects sessions without a project.",
-          ),
-        search: z.string().optional(),
-        rootsOnly: z.boolean().default(true),
-        parentId: z.string().min(1).optional(),
-      }),
-      annotations: readOnly,
-    },
-    (query) => guarded("sessions", query),
+    ({ id, limit = 10, cursor, details }) =>
+      guarded<Record<string, unknown>>(
+        "session_detail",
+        {
+          id,
+          messageLimit: limit,
+          ...(cursor === undefined
+            ? { messageTail: true }
+            : { messageCursor: cursor }),
+          ...(details ? {} : { callLimit: 1 }),
+        },
+        (data) => {
+          if (details) return data;
+          const session = data.session as Record<string, unknown> | undefined;
+          const page = Object.fromEntries(
+            Object.entries(data).filter(([key]) =>
+              /^(messages|messageNotice|messageCursor|nextMessageCursor|endMessageCursor|messagesTruncatedBefore|messagesPending|messagesComplete)$/.test(
+                key,
+              ),
+            ),
+          );
+          if (session) {
+            const { id, source, title, state, cwd } = session;
+            page.session = { id, client: source, title, state, cwd };
+          }
+          return page;
+        },
+      ),
   );
   server.registerTool(
     "hud_statistics",
@@ -252,7 +233,7 @@ serveStdio(() => {
     {
       instructions: gemini
         ? undefined
-        : "Agent HUD shows local coding sessions. For user-authorized collaboration with Antigravity (agy), Codex, Claude Code or other agents, check list_sessions first. When available, prefer start_session for a new task or send_message for an existing session so the user can track it in Agent HUD. Use get_replies for replies. Only call list_models when the user asks for a model. Respect the user's chosen route and permissions.",
+        : "Agent HUD shows local coding sessions. For user-authorized collaboration with Antigravity (agy), Codex, Claude Code or other agents, check list_sessions first. When available, prefer start_session for a new task or send_message for an existing session so the user can track it in Agent HUD. Use reply_message to answer a message by ID. Check get_message for delivery, execution and replies. A queued or kept message has not yet been confirmed delivered. Only call list_models when the user asks for a model. Respect the user's chosen route and permissions.",
     },
   );
   if (!gemini) registerHud(server);

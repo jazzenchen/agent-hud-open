@@ -34,7 +34,7 @@ fn the_first_line_ends_with_the_commit_and_says_when_files_had_changed() {
         json!({"to":CODEX,"text":"The review of the parser"}),
         json!({"senderCommit":{"head":"882cfc85","dirty":true}}),
     );
-    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_queued(&sent);
     let line = first_line(&world);
     assert!(
         line.ends_with(" · at commit 882cfc85, with uncommitted changes]"),

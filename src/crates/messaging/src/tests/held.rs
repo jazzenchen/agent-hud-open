@@ -533,7 +533,7 @@ fn the_same_words_sent_again_are_not_kept_twice() {
     assert!(!world.channel.join(format!("prompts/{QUIET}")).exists());
     // Other words are another message.
     let other = world.send(("codex", CODEX), QUIET, "Run the tests");
-    assert_eq!(other["delivered"], true, "{other}");
+    assert_queued(&other);
 }
 
 /// What a message says only its sender can put right.
@@ -563,7 +563,7 @@ fn a_held_reply_settles_the_message_it_answers() {
     world.transcripts.prompt(CODEX, "x1", &words);
     let reply = world.call(
         Some(("codex", CODEX)),
-        "send_message",
+        "reply_message",
         json!({"reply_to":asked,"text":"v2"}),
     );
     waits(&reply, "/reload-plugins");
@@ -679,7 +679,11 @@ fn a_sender_is_told_once_what_the_person_decided() {
     }
     assert!(!words.contains("reply_to"), "{words}");
     // It is in no one's list, and never waits for the person itself.
-    let list = world.call(Some(("claude", CLAUDE)), "list_sent_messages", json!({}));
+    let list = world.call(
+        Some(("claude", CLAUDE)),
+        "list_messages",
+        json!({"direction":"sent"}),
+    );
     assert_eq!(list["count"], 2, "{list}");
     assert_eq!(list["messages"][0]["state"], "cancelled");
     // A cancelled one says why.
@@ -732,7 +736,11 @@ fn a_held_message_is_found_by_its_call_and_listed() {
     assert_eq!(found["result"], first);
     assert_eq!(world.messaging.call(&call, &host, SENT).unwrap(), first);
     drop(query);
-    let list = world.call(Some(("codex", CODEX)), "list_sent_messages", json!({}));
+    let list = world.call(
+        Some(("codex", CODEX)),
+        "list_messages",
+        json!({"direction":"sent"}),
+    );
     assert_eq!(list["messages"][0]["state"], "held");
     assert_eq!(list["messages"][0]["waitsForUser"], true);
 }

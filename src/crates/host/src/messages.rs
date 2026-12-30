@@ -157,6 +157,8 @@ impl AgentMessages {
             .filter(|tools| !tools.is_empty())
         {
             listed.push(crate::session_actions::tool());
+        } else if snapshot["settings"]["hudTools"] == true {
+            tools["tools"] = serde_json::json!([Messaging::session_tool()]);
         }
         tools
     }
@@ -191,7 +193,7 @@ impl AgentMessages {
             query: &query,
             conversations: self.conversations.as_deref(),
         };
-        // A `get_replies` that asks to wait reads again each time a call
+        // A `get_message` that asks to wait reads again each time a call
         // ends (a reply kept is one) until something other than waiting
         // comes, or its time is up.
         if let Some(wait) = agent_hud_messaging::replies_wait(params) {
@@ -370,6 +372,46 @@ pub(crate) fn lock_within<T>(mutex: &Mutex<T>, wait: Duration) -> Option<MutexGu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn collaboration_tools_share_one_discovery_entry_and_distinct_destinations() {
+        let catalog = AgentMessages::tools(
+            &serde_json::json!({"settings":{"hudTools":true,"agentMessages":true}}),
+        );
+        let tools = catalog["tools"].as_array().unwrap();
+        let names = tools
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        // read_session is registered by the MCP relay next to these eight.
+        assert_eq!(
+            names,
+            [
+                "list_sessions",
+                "list_models",
+                "send_message",
+                "start_session",
+                "reply_message",
+                "get_message",
+                "list_messages",
+                "archive_sessions"
+            ]
+        );
+        let schema = |name: &str| &tools.iter().find(|t| t["name"] == name).unwrap()["inputSchema"];
+        assert_eq!(
+            schema("send_message")["required"],
+            serde_json::json!(["to", "text"])
+        );
+        assert!(schema("send_message")["properties"]
+            .get("reply_to")
+            .is_none());
+        assert_eq!(
+            schema("reply_message")["required"],
+            serde_json::json!(["reply_to", "text"])
+        );
+        assert!(schema("reply_message")["properties"].get("to").is_none());
+        assert_eq!(schema("get_message")["required"], serde_json::json!(["id"]));
+    }
 
     #[test]
     fn a_bounded_wait_takes_a_free_lock_and_gives_up_on_a_held_one() {

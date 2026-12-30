@@ -93,7 +93,7 @@ export function geminiCall(
       .join("");
   const params =
     name === "list_sessions"
-      ? {}
+      ? { client: args.client, deliverable: true }
       : name === "start_session"
         ? { ...outgoing, folder: "" }
         : outgoing;
@@ -109,7 +109,10 @@ export function geminiCall(
       if (name === "list_sessions" && Array.isArray(result.sessions)) {
         return {
           sessions: result.sessions
-            .filter((s) => s.client === args.client && s.reachable === true)
+            .filter(
+              (s) =>
+                s.client === args.client && s.delivery?.status === "available",
+            )
             .map(({ id, title, state }) => ({ id, title, state })),
         };
       }

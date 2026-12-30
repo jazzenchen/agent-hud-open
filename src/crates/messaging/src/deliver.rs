@@ -211,7 +211,7 @@ impl Messaging {
                 return Step::Wait;
             }
         }
-        let sending = matches!(name, "send_message" | "start_session");
+        let sending = sends_message(name);
         match self.answer(params, host, now) {
             Ok(Prepared::Answer(answer)) => {
                 Step::Answer(Ok(if sending { handed(answer) } else { answer }))
@@ -317,6 +317,12 @@ impl Messaging {
         if state != "refused" {
             if let Some(parent) = settles.as_deref() {
                 self.journal.settle(parent, &message.id);
+                if !message.never_went() {
+                    self.drop_old_replies(message.sent_at_ms);
+                    if let Some(original) = self.journal.find(parent) {
+                        self.kept.remember(original, &message, &text);
+                    }
+                }
             }
         }
         let recipient = message.to.clone();

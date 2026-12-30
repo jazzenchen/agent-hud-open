@@ -25,6 +25,8 @@ pub(crate) fn plain(reason: &str) -> String {
 /// `waits` when the message waits for the user.
 pub(crate) fn receipt(message: &Message, waits: bool, language: Language) -> Value {
     let mut answer = json!({
+        "id": message.id,
+        "code": message.code,
         "state": message.state,
         "reason": message.reason,
         "waitsForUser": waits,
@@ -39,45 +41,30 @@ pub(crate) fn receipt(message: &Message, waits: bool, language: Language) -> Val
     answer
 }
 
-/// What a sending call tells its agent: `delivered` true once Agent HUD
-/// handed the words over (queued, steered, or a session started with them),
-/// with a reason when they still wait for the client to open the session,
-/// false with the reason when nothing was sent, null with the reason when the
-/// client may have taken them without saying so. `waitsForUser` when the user
-/// has the message to send or cancel (`held`), so its sender does not send it
-/// again. A started session's id when known. When the other side answers is its own affair: nothing here waits
-/// for it or reads it.
-pub(crate) fn handed(result: Value) -> Value {
-    let delivered = match result["state"].as_str() {
-        Some("refused" | "held" | "cancelled") => Value::Bool(false),
-        Some("uncertain") => Value::Null,
-        _ => Value::Bool(true),
-    };
-    let mut answer = json!({ "delivered": delivered });
-    // A queued message that waits for its client to open the session says
-    // so, as a refused or uncertain one says why (Open #154).
-    if !result["reason"].is_null() {
-        answer["reason"] = result["reason"].clone();
+/// Queuing and keeping do not confirm receipt. A client whose outcome
+/// is uncertain must never lead the agent to retry blindly.
+pub(super) fn delivery_confirmed(state: &str) -> Value {
+    match state {
+        "taken" | "started" | "steered" => json!(true),
+        "uncertain" => Value::Null,
+        _ => json!(false),
     }
-    if result["waitsForUser"] == true {
-        answer["waitsForUser"] = true.into();
+}
+
+pub(crate) fn handed(mut result: Value) -> Value {
+    let delivered = delivery_confirmed(result["state"].as_str().unwrap_or_default());
+    if let Some(fields) = result.as_object_mut() {
+        fields.retain(|key, value| !value.is_null() && (key != "waitsForUser" || value == true));
+        fields.insert("delivered".into(), delivered);
     }
-    if !result["sessionId"].is_null() {
-        answer["sessionId"] = result["sessionId"].clone();
-    }
-    for kept in ["id", "replies", "note", "replaced"] {
-        if !result[kept].is_null() {
-            answer[kept] = result[kept].clone();
-        }
-    }
-    answer
+    result
 }
 
 pub(crate) fn refused(reason: &str) -> Value {
     json!({"state":"refused","reason":reason})
 }
 /// A refusal of an agent's sending call, with its code for a product's store
-/// (`exchanges`); the agent is never told the code (`handed`).
+/// and the caller.
 pub(crate) fn refused_as(code: &str, reason: &str) -> Value {
     json!({"state":"refused","reason":reason,"code":code})
 }
@@ -108,13 +95,6 @@ pub(crate) fn delivered(state: DeliveryState) -> &'static str {
         Uncertain => "uncertain",
     }
 }
-pub(crate) fn delivered_or_refused(state: DeliveryState) -> &'static str {
-    match delivered(state) {
-        "taken" | "started" => "queued",
-        other => other,
-    }
-}
-
 /// The code of why a delivery did not go in, or may not have, where the
 /// journal says `state` of it.
 pub(crate) fn delivery_code(
@@ -173,7 +153,12 @@ pub(crate) fn send_outcome(
         {
             Some(holder) => ("queued", Some(words::held_elsewhere(language, holder))),
             None => (
-                delivered_or_refused(receipt.state),
+                // A channel can take a prompt into its own queue and still
+                // drop it before it enters the turn. Keep tracking the draft.
+                match receipt.state {
+                    DeliveryState::Taken if receipt.provider.queues_in_channel() => "queued",
+                    other => delivered(other),
+                },
                 receipt.reason.as_deref().map(plain),
             ),
         },

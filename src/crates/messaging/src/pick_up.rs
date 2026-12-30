@@ -2,16 +2,13 @@
 //! (Antigravity on its `agy` route, say): no reply can be delivered into its
 //! session, so one to a message it sent asking for a reply (`pick_up`) is
 //! kept here, words and all, for an hour after it came, and the sender reads
-//! it with `get_replies` in a turn of its own (Open #221). Kept in memory
+//! it with `get_message` in a turn of its own (Open #221). Kept in memory
 //! only: quitting Agent HUD drops them, and the sender asks again.
 use super::*;
 
 /// How long a kept reply stays after it came.
 pub(crate) const KEPT_MS: i64 = 60 * 60_000;
-/// How long a message with no reply yet is listed by a `get_replies` that
-/// names none: a recipient may work for hours before it answers.
-const LISTED_MS: i64 = 24 * 60 * 60_000;
-/// The longest a `get_replies` call waits for a reply, in seconds: well
+/// The longest a `get_message` call waits for a reply, in seconds: well
 /// under the relay's and the MCP clients' own waits for a call.
 pub const MOST_WAIT_S: u64 = 20;
 
@@ -22,7 +19,7 @@ pub(crate) struct Reply {
     from: Party,
     text: String,
     sent_at_ms: i64,
-    /// A `get_replies` gave it to its sender already: it is not given again
+    /// A `get_message` gave it to its sender already: it is not given again
     /// unless the sender asks for it (`again`), so no reply is acted on twice.
     read: bool,
 }
@@ -30,6 +27,28 @@ pub(crate) struct Reply {
 /// The replies kept, oldest first.
 #[derive(Default)]
 pub(crate) struct Kept(Vec<Reply>);
+
+impl Kept {
+    /// Only explicit replies are readable. Like pickup replies, pushed replies
+    /// can be checked by the original sender for one hour, in memory only.
+    pub(super) fn remember(&mut self, parent: &Message, reply: &Message, text: &str) {
+        self.0.push(Reply {
+            parent: parent.follows.clone().unwrap_or_else(|| parent.id.clone()),
+            id: reply.id.clone(),
+            from: reply.from.clone(),
+            text: text.to_owned(),
+            sent_at_ms: reply.sent_at_ms,
+            read: false,
+        });
+    }
+
+    pub(super) fn text(&self, id: &str) -> Option<&str> {
+        self.0
+            .iter()
+            .find(|reply| reply.id == id)
+            .map(|reply| reply.text.as_str())
+    }
+}
 
 impl Messaging {
     /// Keeps `text`, a reply from `caller` to `parent`, for the parent's
@@ -81,14 +100,7 @@ impl Messaging {
             follows: None,
             pick_up: false,
         };
-        self.kept.0.push(Reply {
-            parent: parent.follows.clone().unwrap_or_else(|| parent.id.clone()),
-            id: id.clone(),
-            from: sender.clone(),
-            text: text.to_owned(),
-            sent_at_ms: now,
-            read: false,
-        });
+        self.kept.remember(parent, &message, text);
         self.journal.settle(&parent.id, &id);
         let answer = receipt(&message, false, language(host.snapshot));
         self.journal.add(message, text);
@@ -97,67 +109,28 @@ impl Messaging {
         answer
     }
 
-    /// `get_replies`: for each message `caller` sent that asked for a reply
-    /// to be kept (the one named by `id`, else every one with a reply still
-    /// kept, or with none yet and sent in the last day), how it stands:
-    /// waiting, replied (with the words of the replies not given before),
-    /// read (every reply was given before), expired, or refused. `again`
-    /// gives the replies given before too.
-    pub(crate) fn get_replies(
-        &mut self,
-        caller: Option<&Caller>,
-        arguments: &Value,
-        host: &Host<'_>,
-        now: i64,
-    ) -> Value {
-        let Some(caller) = caller else {
-            return refused(&words::no_caller(language(host.snapshot)));
-        };
-        self.drop_old_replies(now);
-        let own = |message: &Message| {
-            message.from.client == caller.client
-                && same_session(&message.from.session_id, &caller.session_id)
-        };
-        let ids = match arguments["id"].as_str().filter(|id| !id.is_empty()) {
-            Some(id) => match self.journal.find(id).filter(|message| own(message)) {
-                Some(message) => vec![message.id.clone()],
-                None => {
-                    let reason = words::no_such_sent(language(host.snapshot), id);
-                    return json!({"messages": [], "reason": reason});
-                }
-            },
-            None => self
-                .journal
-                .messages()
-                .filter(|message| own(message) && message.pick_up && message.follows.is_none())
-                .filter(|message| {
-                    self.kept.0.iter().any(|reply| reply.parent == message.id)
-                        || message.replied_by.is_none() && message.sent_at_ms >= now - LISTED_MS
-                })
-                .map(|message| message.id.clone())
-                .collect(),
-        };
-        let again = arguments["again"] == true;
-        let mut read = Vec::new();
-        let rows = ids
+    /// Only the original sender can collect a kept reply. Follow-ups
+    /// point at the same mailbox as the message they followed.
+    pub(super) fn pick_up(&mut self, message: &Message, again: bool, snapshot: &Value) -> Value {
+        let parent = message.follows.as_ref().unwrap_or(&message.id);
+        let mut before = 0;
+        let given = self
+            .kept
+            .0
             .iter()
-            .filter_map(|id| self.journal.find(id))
-            .map(|message| {
-                let replies = self
-                    .kept
-                    .0
-                    .iter()
-                    .filter(|reply| reply.parent == message.id)
-                    .collect::<Vec<_>>();
-                let given = replies
-                    .iter()
-                    .copied()
-                    .filter(|reply| again || !reply.read)
-                    .collect::<Vec<_>>();
-                read.extend(given.iter().map(|reply| reply.id.clone()));
-                let before = replies.len() - given.len();
-                self.reply_row(message, &given, before, host.snapshot)
+            .filter(|reply| reply.parent == *parent)
+            .filter(|reply| {
+                if !again && reply.read {
+                    before += 1;
+                    return false;
+                }
+                true
             })
+            .collect::<Vec<_>>();
+        let row = self.reply_row(message, &given, before, snapshot);
+        let read = given
+            .iter()
+            .map(|reply| reply.id.clone())
             .collect::<Vec<_>>();
         // Given once, a reply is read: the next call leaves it out, and its
         // record says its sender took it. It stays for `again` until its hour
@@ -179,7 +152,7 @@ impl Messaging {
                 self.journal.mark(&id, "taken", None, None);
             }
         }
-        json!({"messages": rows, "count": rows.len()})
+        row
     }
 
     /// `replies` are those given now; `before` were given to an earlier call.
@@ -191,22 +164,11 @@ impl Messaging {
         snapshot: &Value,
     ) -> Value {
         let language = language(snapshot);
-        let mut row = json!({
-            "id": message.id.as_str(),
-            "to": {
-                "client": message.to.client.as_str(),
-                "sessionId": message.to.session_id.as_str(),
-                "title": message.to.title.as_deref(),
-            },
-            "sentAtMs": message.sent_at_ms,
-        });
-        let state = if !message.pick_up {
-            row["note"] = words::reply_not_kept(language).into();
-            "notKept"
-        } else if message.state == "held" {
+        let mut row = json!({});
+        let state = if message.state == "held" {
             row["waitsForUser"] = true.into();
             "waiting"
-        } else if message.never_went() {
+        } else if message.never_went() || message.state == "expired" {
             row["reason"] = message.reason.as_deref().into();
             "refused"
         } else if !replies.is_empty() {
@@ -236,6 +198,8 @@ impl Messaging {
         } else if message.replied_by.is_some() {
             row["note"] = words::reply_expired(language).into();
             "expired"
+        } else if message.ended_at_ms.is_some() {
+            "endedWithoutReply"
         } else {
             row["note"] = words::no_reply_yet(language).into();
             if let Some(why) = sent::held_by_codex(message, snapshot, language) {
@@ -269,27 +233,23 @@ impl Messaging {
 /// What a sending call's receipt adds for a message whose reply is kept.
 pub(crate) fn pick_up_receipt(message: &Message, answer: &mut Value, language: Language) {
     if message.pick_up {
-        answer["id"] = message.id.as_str().into();
         answer["replies"] = "pickUp".into();
         answer["note"] = words::pick_up(language).into();
     }
 }
 
-/// How long a `get_replies` call waits for a reply to come, when it asks to
+/// How long a `get_message` call waits for a reply to come, when it asks to
 /// wait: `wait` seconds, `MOST_WAIT_S` at most.
 pub fn replies_wait(params: &Value) -> Option<std::time::Duration> {
-    (params["name"] == "get_replies")
+    (params["name"] == "get_message")
         .then(|| params["arguments"]["wait"].as_u64())
         .flatten()
         .filter(|wait| *wait > 0)
         .map(|wait| std::time::Duration::from_secs(wait.min(MOST_WAIT_S)))
 }
 
-/// Whether a `get_replies` answer has news, so a call that waits ends:
+/// Whether a `get_message` answer has news, so a call that waits ends:
 /// anything but waiting, or replies read before with nothing new.
 pub fn replies_settled(answer: &Value) -> bool {
-    answer["messages"].as_array().is_none_or(|rows| {
-        rows.iter()
-            .any(|row| !matches!(row["state"].as_str(), Some("waiting" | "read")))
-    })
+    !matches!(answer["reply"]["state"].as_str(), Some("waiting" | "read"))
 }

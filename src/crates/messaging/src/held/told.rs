@@ -3,7 +3,7 @@
 //! else, so ten clicks make one turn. It is no pass of its own, but stays in
 //! the chain and at the pass of what it tells of: a sender that answers it
 //! with another message counts on from there. A notice that cannot go in is
-//! let go; `list_sent_messages` says the same.
+//! let go; `list_messages` says the same.
 use super::super::*;
 use serde::Serialize;
 

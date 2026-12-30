@@ -1,6 +1,5 @@
 //! What a product may keep of the messages: each one as it stands, told each
-//! time the journal's record of it changes, and each one refused before it
-//! had a record. A message's words come with the first telling only; the
+//! time the journal's record of it changes. A message's words come with the first telling only; the
 //! journal keeps none, and without a product's store nobody does.
 use super::journal::{Kind, Message};
 use super::*;
@@ -129,13 +128,6 @@ impl Teller {
         self.told
             .retain(|id, _| messages.iter().any(|message| &message.id == id));
     }
-
-    /// One that was refused before it had a record.
-    fn refused(&self, exchange: &Exchange, words: &str) {
-        if let Some(store) = &self.store {
-            store.changed(exchange, Some(words));
-        }
-    }
 }
 
 impl Messaging {
@@ -147,17 +139,18 @@ impl Messaging {
         self
     }
 
-    /// Tells the store of a sending call refused before its message had a
-    /// record. The same call refused again is the same message. An answer
-    /// with no code is no refusal made here: it is one given before.
-    pub(crate) fn tell_refused(
-        &self,
+    /// Refusals have the same identity and visibility rules as other receipts.
+    pub(crate) fn record_refusal(
+        &mut self,
         caller: &Caller,
         params: &Value,
-        answer: &Value,
+        answer: &mut Value,
         (host, extras): (&Host<'_>, &[Value]),
         now: i64,
     ) {
+        if answer["state"] != "refused" || answer.get("id").is_some() {
+            return;
+        }
         let (Some(code), Some(text)) = (
             answer["code"].as_str(),
             params["arguments"]["text"].as_str(),
@@ -188,18 +181,28 @@ impl Messaging {
         } else {
             reply_to
                 .and_then(|parent| self.journal.find(parent))
+                .filter(|parent| {
+                    same_identity(
+                        (&parent.to.client, &parent.to.session_id),
+                        (&caller.client, &caller.session_id),
+                    )
+                })
                 .map_or_else(|| nobody("", ""), |parent| parent.from.clone())
         };
-        let id = match params["call"].as_str().filter(|call| !call.is_empty()) {
-            Some(call) => format!("r-{}", &transcript::fingerprint(call)[..12]),
-            None => message_id(),
-        };
-        let exchange = Exchange {
-            id,
-            start,
+        let call = params["call"].as_str().filter(|call| !call.is_empty());
+        if let Some(prior) = call.and_then(|call| self.journal.by_call(call)) {
+            answer["id"] = json!(prior.id);
+            return;
+        }
+        let id = message_id();
+        let message = Message {
+            id: id.clone(),
+            chain: id.clone(),
+            count: 0,
+            kind: if start { Kind::Start } else { Kind::Send },
             from: party_any(host.snapshot, extras, &caller.client, &caller.session_id),
             to,
-            as_user: false,
+            form: PromptForm::Labelled,
             reply_to: reply_to.map(str::to_owned),
             follows: None,
             replied_by: None,
@@ -209,9 +212,20 @@ impl Messaging {
             turn: None,
             fingerprint: transcript::fingerprint(text),
             state: "refused".into(),
-            reason: Some(code.into()),
+            reason: answer["reason"].as_str().map(str::to_owned),
+            code: Some(code.into()),
+            cursor: None,
+            request_id: id.clone(),
+            answered: true,
+            steered_into: None,
+            call: call.map(str::to_owned),
+            reply_timeout_handled: false,
+            checked: false,
+            followed: false,
+            pick_up: false,
         };
-        self.journal.teller().refused(&exchange, text);
+        self.journal.add(message, text);
+        answer["id"] = json!(id);
     }
 
     /// Puts what a delivery hook could not read on the oldest message that

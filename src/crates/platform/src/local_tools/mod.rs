@@ -1,5 +1,6 @@
 //! Local application tools channel, following the original public MCPAppChannel.
 //! This is a per-user IPC adapter; handlers read the application's existing facts.
+pub use agent_hud_agents::hooks::sends_message;
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},

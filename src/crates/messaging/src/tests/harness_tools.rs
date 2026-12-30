@@ -37,13 +37,13 @@ fn a_harness_session_without_agent_huds_tools_takes_messages_and_says_it_cannot_
     session_says(&world, HARNESS_OWN, false);
     let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
     let harness = row(&list, HARNESS);
-    assert_eq!(harness["reachable"], true, "{harness}");
-    let reason = harness["reason"].as_str().unwrap();
+    assert_eq!(harness["delivery"]["status"], "available", "{harness}");
+    let reason = harness["delivery"]["message"].as_str().unwrap();
     assert!(reason.contains("joins the session's queue"), "{reason}");
     assert!(reason.contains("no Agent HUD tools"), "{reason}");
     assert!(reason.contains("can't reply"), "{reason}");
     let sent = world.send(("claude", CLAUDE), HARNESS, "Port the parser");
-    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_queued(&sent);
     assert_eq!(sent["state"], "queued", "{sent}");
     let note = sent["note"].as_str().unwrap();
     assert!(note.contains("no Agent HUD tools"), "{note}");
@@ -56,7 +56,10 @@ fn nothing_is_said_while_the_tools_are_there_or_nothing_tells() {
     world.harness();
     let says_nothing = |world: &mut World| {
         let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
-        let reason = row(&list, HARNESS)["reason"].as_str().unwrap().to_owned();
+        let reason = row(&list, HARNESS)["delivery"]["message"]
+            .as_str()
+            .unwrap()
+            .to_owned();
         assert!(!reason.contains("Agent HUD tools"), "{reason}");
         let sent = world.send(("claude", CLAUDE), HARNESS, "Port the parser");
         assert_eq!(sent["state"], "queued", "{sent}");

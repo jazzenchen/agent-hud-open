@@ -15,43 +15,10 @@ impl Messaging {
             .map(|row| row.target.session_id)
             .collect()
     }
-    pub(crate) fn list(&self, caller: Option<&Caller>, host: &Host<'_>, extras: &[Value]) -> Value {
-        let language = language(host.snapshot);
-        let loaded = self.loaded();
-        let mut rows = sessions(host.snapshot)
-            .chain(extras.iter())
-            .map(|session| {
-                let id = session["id"].as_str().unwrap_or_default();
-                let client = session["source"].as_str().unwrap_or_default();
-                let (reachable, reason) = self.reachable(
-                    (client, id),
-                    By::Agent,
-                    &loaded,
-                    (session, host.snapshot),
-                    language,
-                );
-                let (steerable, steer_reason) =
-                    self.steerable(client, id, session, &loaded, language);
-                json!({
-                    "id": id,
-                    "client": client,
-                    "title": session["title"],
-                    "project": session["cwd"].as_str().or(session["project"].as_str()),
-                    "state": state(session),
-                    "model": session["model"].as_str().filter(|model| !model.is_empty()),
-                    "reachable": reachable,
-                    "reason": reason,
-                    "steerable": steerable,
-                    "steerReason": steer_reason,
-                    "self": caller.is_some_and(|caller| same_identity((&caller.client, &caller.session_id), (client, id))),
-                    "updatedAt": session["updatedAt"],
-                })
-            })
-            .collect::<Vec<_>>();
-        rows.sort_by(|a, b| b["updatedAt"].as_str().cmp(&a["updatedAt"].as_str()));
+    pub(super) fn start_folders(&self, host: &Host<'_>) -> serde_json::Map<String, Value> {
         // The clients `start_session` starts; the phone and the person's own
         // window also start Pi and OpenCode (`Starts::Person`).
-        let starts = self
+        self
             .starts
             .offers_kept(
                 &all_sessions(host.snapshot),
@@ -70,8 +37,7 @@ impl Messaging {
                 }
                 (offer.provider.as_str().to_owned(), start)
             })
-            .collect::<serde_json::Map<_, _>>();
-        json!({"sessions":rows,"startFolders":starts,"passLimit":self.preferences.limit,"sendsAs":if self.preferences.as_user {"user"} else {"labelled"}})
+            .collect()
     }
 
     /// Whether a message sent with `delivery: steer` would go into a turn of
@@ -164,16 +130,56 @@ impl Messaging {
         rows: (&Value, &Value),
         language: Language,
     ) -> (Value, String) {
+        let (available, _, why) = self.route((client, id), by, loaded, rows, language);
+        (available, why)
+    }
+
+    /// Discovery and sending share the same refusal and routing checks.
+    pub(super) fn route(
+        &self,
+        (client, id): (&str, &str),
+        by: By,
+        loaded: &std::collections::BTreeSet<String>,
+        rows: (&Value, &Value),
+        language: Language,
+    ) -> (Value, &'static str, String) {
         if let Some(reason) = self.closed(client, Use::Messages, by, language) {
-            return (json!(false), reason);
+            return (json!(false), reason::CLOSED, reason);
+        }
+        if client == "antigravity"
+            && self.clients.antigravity_refusal(id)
+                == Some(delivery::undelivered::LANGUAGE_SERVER_OFF)
+        {
+            return (json!(false), delivery::undelivered::LANGUAGE_SERVER_OFF, agent_hud_core::l10n::tr_in(language, "Interacting with Antigravity Desktop or IDE requires Language Server. Enable it in Settings → Agents → Antigravity."));
         }
         // One engine alone chosen, which cannot take it: as a send says.
         let engine = rows.0["clientId"].as_str();
         let chosen =
             Provider::parse(client).and_then(|p| self.clients.refused_by_choice(p, id, engine));
         if let Some(why) = chosen {
-            return (json!(false), agent_hud_core::l10n::tr_in(language, why));
+            return (
+                json!(false),
+                reason::UNREACHABLE,
+                agent_hud_core::l10n::tr_in(language, why),
+            );
         }
+        let (available, why) = self.client_route((client, id), by, loaded, rows, language);
+        let code = if available.is_null() {
+            "unconfirmed"
+        } else {
+            reason::UNREACHABLE
+        };
+        (available, code, why)
+    }
+
+    fn client_route(
+        &self,
+        (client, id): (&str, &str),
+        by: By,
+        loaded: &std::collections::BTreeSet<String>,
+        rows: (&Value, &Value),
+        language: Language,
+    ) -> (Value, String) {
         match client {
             "gemini" => (json!(self.clients.takes_words(Provider::Gemini,id)), "Gemini Desktop Chat · macOS Accessibility".into()),
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),

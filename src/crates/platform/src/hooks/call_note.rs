@@ -22,9 +22,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-/// The messaging tools a caller is needed for; the descriptors' matcher runs
-/// the hook for these alone.
-const TOOLS: &[&str] = &["send_message", "start_session"];
+use agent_hud_agents::hooks::CALL_NOTE_TOOLS as TOOLS;
 /// Notes older than this are pruned when the next one is written: no reader
 /// looks past the call that just began, and the folder stays small.
 const PRUNE_AFTER: i64 = 600_000;
@@ -435,6 +433,20 @@ mod tests {
         }
         assert!(wrote(&data, std::process::id()).is_empty());
         assert!(wrote(&data, 5759).is_empty());
+    }
+
+    #[test]
+    fn session_tools_accept_only_agent_hud_call_notes() {
+        for name in [
+            "reply_message",
+            "get_message",
+            "list_messages",
+            "list_sessions",
+            "archive_sessions",
+        ] {
+            assert_eq!(tool(&format!("mcp__agent_hud__{name}")), Some(name));
+            assert_eq!(tool(&format!("mcp__other__{name}")), None);
+        }
     }
 
     #[test]

@@ -208,7 +208,7 @@ fn side_chat_adds_a_trusted_instruction_and_keeps_its_parent_on_retry() {
     assert_eq!(calls.len(), 1);
     let args = &calls[0];
     assert_eq!(args[0], "--append-system-prompt");
-    assert!(args[1].contains(REQUEST) && args[1].contains("hud_session"));
+    assert!(args[1].contains(REQUEST) && args[1].contains("read_session"));
     assert!(!args[1].contains(&request.text));
     assert_eq!(args.last(), Some(&request.text));
 }

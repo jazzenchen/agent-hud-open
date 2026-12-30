@@ -1,25 +1,22 @@
-//! Checks of a sending call's arguments that need no client.
+//! Validate routing before any session is resolved or message is sent.
 use super::*;
-use deliver::Prepared;
-use exchanges::reason;
 
-/// A reply and a target that name different sessions: the caller has two
-/// answers to where this goes. Sending it to `to` and filing it as a reply
-/// to the other party's message was the wrong one, silently.
-pub(crate) fn conflicting(
-    named: Option<&str>,
-    replied: Option<&Message>,
-    (host, extras): (&Host<'_>, &[Value]),
-    language: Language,
-) -> Option<Prepared> {
-    let (target, parent) = (named?, replied?);
-    let found = find_any(host.snapshot, extras, target)?;
-    let found_id = found["id"].as_str().unwrap_or(target);
-    let found_client = found["source"].as_str().unwrap_or_default();
-    let from = (parent.from.client.as_str(), parent.from.session_id.as_str());
-    if same_identity((found_client, found_id), from) {
-        return None;
+pub(super) fn destination(name: &str, args: &Value) -> Result<()> {
+    match name {
+        "send_message" if args.get("reply_to").is_some() => {
+            Err("Use reply_message with reply_to to answer a message".into())
+        }
+        "send_message" if args["to"].as_str().is_none_or(|id| id.trim().is_empty()) => {
+            Err("send_message requires to. To reply, use reply_message with reply_to".into())
+        }
+        "reply_message"
+            if args.get("to").is_some()
+                || args["reply_to"]
+                    .as_str()
+                    .is_none_or(|id| id.trim().is_empty()) =>
+        {
+            Err("reply_message requires reply_to and no to".into())
+        }
+        _ => Ok(()),
     }
-    let why = words::conflicting_targets(language, found_id, &parent.from.session_id);
-    Some(refused_as(reason::INVALID, &why).into())
 }

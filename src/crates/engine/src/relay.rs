@@ -3,7 +3,7 @@
 //! of a client that keeps one relay for all of them (Antigravity, DeepSeek
 //! Harness).
 //!
-//! A call that sends (`send_message`, `start_session`) comes with the
+//! A call that sends (`send_message`, `reply_message`, `start_session`) comes with the
 //! relay's own name for it (`call`). The app may still be carrying it out
 //! when the wait for its answer ends, so the relay then asks what became of
 //! that call, and tells the agent what the app says: the message's own
@@ -83,10 +83,9 @@ fn or_saved(request: &Value, response: Value, saved: impl FnOnce() -> Option<Val
 fn sending_call(request: &Value) -> Option<&str> {
     let params = &request["params"];
     (request["method"] == "host_tool"
-        && matches!(
-            params["name"].as_str(),
-            Some("send_message" | "start_session")
-        ))
+        && params["name"]
+            .as_str()
+            .is_some_and(local_tools::sends_message))
     .then(|| params["call"].as_str())
     .flatten()
     .filter(|call| !call.is_empty())
@@ -154,6 +153,26 @@ mod tests {
         (response, requests.into_inner())
     }
     const LONG: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn only_calls_that_send_words_use_receipt_recovery() {
+        for name in [
+            "reply_message",
+            "send_message",
+            "start_session",
+            "get_message",
+            "list_messages",
+            "list_sessions",
+            "archive_sessions",
+        ] {
+            let mut request = send();
+            request["params"]["name"] = name.into();
+            assert_eq!(
+                sending_call(&request).is_some(),
+                matches!(name, "reply_message" | "send_message" | "start_session")
+            );
+        }
+    }
 
     #[test]
     fn an_answer_that_comes_is_passed_on_as_it_is() {

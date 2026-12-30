@@ -259,8 +259,8 @@ impl Messaging {
     }
 
     /// Lets a message go as the person decided, and notes it for its sender.
-    /// A cancelled one says why wherever its sender looks (`get_replies`,
-    /// `list_sent_messages`).
+    /// A cancelled one says why wherever its sender looks (`get_message`,
+    /// `list_messages`).
     fn decided(&mut self, row: &Held, outcome: Outcome, language: Language, now: i64) {
         if outcome == Outcome::Cancelled {
             let code = Some(undelivered::CANCELLED);
