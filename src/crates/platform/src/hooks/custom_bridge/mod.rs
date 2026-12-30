@@ -802,21 +802,41 @@ impl BridgeHub {
         message: Option<String>,
         files: Vec<DownloadedFile>,
     ) {
+        fn is_ephemeral_session(sid: Option<&str>) -> bool {
+            match sid {
+                None | Some("") | Some("default") | Some("new") => true,
+                Some(s) => {
+                    s.starts_with("tab-")
+                        || s.starts_with("pending-")
+                        || s.starts_with("muse-home")
+                        || s.starts_with("chatgpt-home")
+                }
+            }
+        }
         let now = now_ms();
         let matched = {
             let mut records = self.records.lock().unwrap_or_else(PoisonError::into_inner);
             prune_records(&mut records, now);
-            let rec = records.iter_mut().rev().find(|r| {
+            let awaiting = |r: &CommandRecord| {
                 r.agent_id == agent_id
                     && matches!(r.state.as_str(), "delivered" | "started" | "pending")
-                    && r.session_id.as_deref().is_none_or(|sid| {
-                        sid.is_empty()
-                            || sid == native_session_id
-                            || sid == "default"
-                            || sid == "new"
-                    })
+            };
+            // Pass 1: exact native session_id match.
+            let exact_idx = (!native_session_id.is_empty()).then(|| {
+                records
+                    .iter()
+                    .rposition(|r| awaiting(r) && r.session_id.as_deref() == Some(native_session_id))
+            }).flatten();
+            // Pass 2: fallback for start_session or ephemeral session IDs (e.g. "tab-123" -> real conv ID).
+            let target_idx = exact_idx.or_else(|| {
+                records.iter().rposition(|r| {
+                    awaiting(r)
+                        && (r.action == "start_session"
+                            || is_ephemeral_session(r.session_id.as_deref()))
+                })
             });
-            rec.map(|r| {
+            target_idx.map(|idx| {
+                let r = &mut records[idx];
                 if !native_session_id.is_empty() {
                     r.session_id = Some(native_session_id.to_owned());
                 }

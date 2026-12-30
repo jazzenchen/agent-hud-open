@@ -1273,6 +1273,68 @@ mod tests {
                 && m["reply"] == "4 — and here is your cat!"
         }));
 
+        // Ephemeral start_session ID ("tab-123") gets matched and updated to real
+        // conversation ID ("real-conv-abc") when session.turn.completed arrives.
+        let hub_start = Arc::clone(&hub);
+        let start_handle = std::thread::spawn(move || {
+            dispatch_custom_bridge(
+                &hub_start,
+                &json!({
+                    "name": "start_session",
+                    "caller": { "client": "pi", "sessionId": "pi-1" },
+                    "arguments": {
+                        "client": "custom-muse",
+                        "text": "Draw a dog",
+                        "require_reply": true
+                    }
+                }),
+                Duration::from_secs(5),
+            )
+            .expect("should route start_session")
+            .unwrap()
+        });
+        let start_cmd = recv(&mut reader);
+        assert_eq!(start_cmd["action"], "start_session");
+        send(
+            &mut client,
+            &json!({
+                "type": "command_result",
+                "id": start_cmd["id"],
+                "ok": true,
+                "session_id": "tab-123"
+            }),
+        );
+        let started_res = start_handle.join().unwrap();
+        assert_eq!(started_res["state"], "started");
+        assert_eq!(started_res["session_id"], "tab-123");
+        let start_id = started_res["id"].as_str().unwrap().to_owned();
+
+        send(
+            &mut client,
+            &json!({
+                "type": "event",
+                "event": {
+                    "type": "session.turn.completed",
+                    "session_id": "real-conv-abc",
+                    "message": "Here is your dog!"
+                }
+            }),
+        );
+        let completed_start = dispatch_custom_bridge(
+            &hub,
+            &json!({
+                "name": "get_message",
+                "arguments": { "id": start_id, "wait": 5 }
+            }),
+            Duration::from_secs(5),
+        )
+        .expect("get_message should find start_session record")
+        .unwrap();
+        assert_eq!(completed_start["state"], "replied");
+        assert_eq!(completed_start["session_id"], "real-conv-abc");
+        assert_eq!(completed_start["to"]["sessionId"], "custom-muse:real-conv-abc");
+        assert_eq!(completed_start["reply"], "Here is your dog!");
+
         hooks.stop();
     }
 }
