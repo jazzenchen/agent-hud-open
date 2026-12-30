@@ -289,7 +289,7 @@ fn start_with_account(server: &mut LanServer<Item>) -> (u16, String) {
 }
 
 fn connect(
-    server: &LanServer<Item>,
+    server: &LanServer<impl Record + Send + 'static>,
     port: u16,
 ) -> rustls::StreamOwned<rustls::ClientConnection, TcpStream> {
     let mut roots = rustls::RootCertStore::empty();
@@ -421,6 +421,116 @@ fn a_host_route_may_answer_with_json() {
     );
     server.stop(false).unwrap();
     let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn one_phone_follows_two_direct_hosts_independently() {
+    use tungstenite::Message;
+    #[derive(Clone, PartialEq, Serialize)]
+    struct Sample(&'static str, i64);
+    impl Record for Sample {
+        fn id(&self) -> String {
+            self.0.into()
+        }
+        fn device_id(&self) -> &str {
+            self.0
+        }
+        fn modified_at_ms(&self) -> i64 {
+            self.1
+        }
+        fn is_visible(&self, _: i64) -> bool {
+            true
+        }
+        fn same_content(&self, other: &Self) -> bool {
+            self == other
+        }
+    }
+    let phone = uuid::Uuid::new_v4().to_string();
+    let read = |ws: &mut tungstenite::WebSocket<_>| -> Value {
+        let message = ws.read().unwrap();
+        serde_json::from_str(message.to_text().unwrap()).unwrap()
+    };
+    let subscribe = |device: &'static str| {
+        let dir = std::env::temp_dir().join(format!("hud-paired-{}", uuid::Uuid::new_v4()));
+        let mut grants =
+            Credentials::new(device, dir.clone(), Arc::new(Secrets::default())).unwrap();
+        let (invitation, _) = grants.invite(1_000);
+        let token = grants.pair(&invitation, &phone, 1_001).unwrap().unwrap();
+        let cache = Arc::new(Mutex::new(
+            SnapshotCache::new(device.into(), device.into(), dir.join("cursor.json")).unwrap(),
+        ));
+        cache
+            .lock()
+            .unwrap()
+            .update(&[Sample(device, 1_000)], 1_000)
+            .unwrap();
+        let mut host = LanServer::new(
+            device.into(),
+            device.into(),
+            grants,
+            cache,
+            crate::identity::test_identity(),
+            echo(202),
+        );
+        let port = host.start_at(([127, 0, 0, 1], 0).into()).unwrap();
+        let req = tungstenite::http::Request::builder()
+            .uri("wss://localhost/v1/link")
+            .header("Host", "fixture")
+            .header("Authorization", format!("Bearer {token}"))
+            .header("X-AgentHUD-Client-ID", &phone)
+            .header("Connection", "Upgrade")
+            .header("Upgrade", "websocket")
+            .header("Sec-WebSocket-Version", "13")
+            .header(
+                "Sec-WebSocket-Key",
+                tungstenite::handshake::client::generate_key(),
+            )
+            .body(())
+            .unwrap();
+        let (mut ws, _) = tungstenite::client::client(req, connect(&host, port)).unwrap();
+        let mut ask = |request: Value| {
+            ws.send(Message::Text(request.to_string().into())).unwrap();
+            read(&mut ws)
+        };
+        assert_eq!(ask(json!({"ping":1})), json!({"pong":1}));
+        let snapshot = ask(json!({"id":"1","method":"GET","path":"/v1/snapshot","scope":"light"}));
+        assert_eq!(snapshot["body"]["deviceID"], device);
+        let reply = ask(
+            json!({"id":"2","method":"GET","path":"/v1/events","scope":"light","cursor":snapshot["body"]["cursor"]}),
+        );
+        assert_eq!(reply["status"], 200);
+        assert_eq!(read(&mut ws)["event"], "revision");
+        (host, ws, dir)
+    };
+    let (mut mac, mut a, mac_dir) = subscribe("mac");
+    let (mut pc, mut b, pc_dir) = subscribe("windows");
+    assert_eq!(
+        mac.status()["peers"][0]["id"],
+        pc.status()["peers"][0]["id"]
+    );
+    for (host, socket, name) in [(&mac, &mut a, "mac"), (&pc, &mut b, "windows")] {
+        assert_eq!(host.status()["peers"][0]["online"], true);
+        host.shared
+            .cache
+            .lock()
+            .unwrap()
+            .update(&[Sample(name, 2_000)], 2_000)
+            .unwrap();
+        let msg = read(socket);
+        assert_eq!(msg["event"], "changes");
+        assert_eq!(msg["data"]["records"], json!([[name, 2_000]]));
+    }
+    drop(a);
+    mac.stop(false).unwrap();
+    b.send(Message::Text(json!({"ping":3}).to_string().into()))
+        .unwrap();
+    assert_eq!(read(&mut b), json!({"pong":3}));
+    assert_eq!(pc.status()["peers"][0]["online"], true);
+    drop(b);
+    pc.stop(false).unwrap();
+    for dir in [mac_dir, pc_dir] {
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
 
 #[test]
