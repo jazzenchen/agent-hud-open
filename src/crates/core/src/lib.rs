@@ -120,6 +120,7 @@ pub struct AgentHudCore {
     archives: compressed::Archives,
     conversations: compressed::Archives,
     conversation_context: conversation::Contexts,
+    agent_projects: projects::AgentProjects,
     sessions_revision: u64,
     sessions_fingerprint: Option<u64>,
     /// What the session fingerprint was last worked out from, and when.
@@ -311,6 +312,7 @@ impl AgentHudCore {
             archives: compressed::Archives::default(),
             conversations: compressed::Archives::default(),
             conversation_context: conversation::Contexts::default(),
+            agent_projects: Default::default(),
             sessions_revision: 0,
             sessions_fingerprint: None,
             sessions_checked: None,

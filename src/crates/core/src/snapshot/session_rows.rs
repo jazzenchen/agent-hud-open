@@ -90,6 +90,9 @@ impl crate::AgentHudCore {
                     .is_some_and(|timestamp| timestamp >= presented_at - 86_400_000)
             }));
         }
+        for session in &mut sessions {
+            self.agent_projects.mark(session);
+        }
         self.mark_replies_seen(&mut sessions);
         presentation::sort_sessions(&mut sessions);
         sessions

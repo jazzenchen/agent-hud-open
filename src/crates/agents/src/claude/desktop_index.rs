@@ -18,6 +18,7 @@ pub struct ClaudeDesktopIndex {
     /// `spawnedFrom`) or opened beside (the same with `btw`). One it started
     /// is a session its owner talks to like any other, not a sub-agent.
     pub list: OwnList,
+    pub project_roots: HashSet<String>,
     pub targets: HashMap<String, Value>,
     /// Active Code Project child workers keyed by the CLI session UUID. An
     /// Unknown value deliberately blocks falling back to the Local tab.
@@ -54,6 +55,7 @@ struct DesktopTab {
     kind: &'static str,
     stem: String,
     cli_id: String,
+    root: Option<String>,
     archived: bool,
     archived_at: Option<i64>,
     project_worker: Option<ClaudeDesktopProjectWorker>,
@@ -130,6 +132,7 @@ impl ClaudeDesktopIndex {
             }
         }
         self.files = files;
+        let mut project_roots = HashSet::new();
         let mut open: HashSet<&str> = HashSet::new();
         let mut targets: HashMap<String, Value> = HashMap::new();
         let mut ambiguous: HashSet<String> = HashSet::new();
@@ -152,6 +155,9 @@ impl ClaudeDesktopIndex {
                 }
                 targets.insert(tab.cli_id.clone(), target);
                 if tab.kind == "claude-desktop" {
+                    if let Some(root) = &tab.root {
+                        project_roots.insert(root.clone());
+                    }
                     if let Some(worker) = &tab.project_worker {
                         match project_workers.get(&tab.cli_id) {
                             Some(existing) if existing != worker => {
@@ -246,10 +252,12 @@ impl ClaudeDesktopIndex {
         for id in ambiguous_project_workers {
             project_workers.insert(id, ClaudeDesktopProjectWorker::Unknown);
         }
-        let changed = named != self.list.named
+        let changed = project_roots != self.project_roots
+            || named != self.list.named
             || targets != self.targets
             || project_workers != self.project_workers
             || answer_boxes != self.answer_boxes;
+        self.project_roots = project_roots;
         self.list.named = named;
         self.targets = targets;
         self.project_workers = project_workers;
@@ -320,6 +328,16 @@ fn desktop_tab(path: &Path, kind: &'static str, bytes: &[u8]) -> Option<DesktopT
         kind,
         stem,
         cli_id,
+        root: value["originCwd"]
+            .as_str()
+            .or_else(|| value["cwd"].as_str())
+            .filter(|root| {
+                // The app creates scratch-workspaces alongside claude-code-sessions.
+                !path.ancestors().nth(4).is_some_and(|base| {
+                    Path::new(root).starts_with(base.join("scratch-workspaces"))
+                })
+            })
+            .map(str::to_owned),
         archived: value["isArchived"] == true,
         archived_at: value["archiveSetAtMs"].as_i64(),
         project_worker,

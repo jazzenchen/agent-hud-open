@@ -14,6 +14,7 @@ impl AgentHudCore {
         currency: Option<&str>,
     ) -> Value {
         let mut value = self.presentation(now).session(log, child);
+        self.agent_projects.mark(&mut value);
         Self::session_totals(&mut value, log, family, currency);
         if let Some(proj) = self.usage_projection.as_ref() {
             if let Some(title) = proj.titles.get(&log.id) {
@@ -68,7 +69,8 @@ impl AgentHudCore {
                             .unwrap_or(true)
                 })
                 .ok_or("Session was not found; refresh first")?;
-            let session = self.protect_claude_project_extra(session);
+            let mut session = self.protect_claude_project_extra(session);
+            self.agent_projects.mark(&mut session);
             return Ok(
                 json!({"session":session,"usage":Usage::default().json(),"turns":[],"calls":[],"parent":null,"children":[]}),
             );
@@ -234,6 +236,7 @@ impl AgentHudCore {
             &mut self.conversations,
             &mut self.conversation_context,
         );
+        self.agent_projects.mark(&mut session);
         let usage = session["usage"].clone();
         let mut result = json!({"session":session,"usage":usage,"own":own,"subagents":subagent_usage.map(tokens),"reviews":reviews,"turns":log.turns,"calls":[],"parent":parent,"children":children,"credits":credits});
         // The ledger's breakdown replaces the parser's recent usage entries.

@@ -175,11 +175,19 @@ impl AgentHudCore {
                 rows.push((at, extra));
             }
         }
+        for (_, row) in &mut rows {
+            self.agent_projects.mark(row);
+        }
         if membership {
             rows.sort_by(|(_, a), (_, b)| identity(a).cmp(&identity(b)));
         } else {
             rows.sort_by(|(at, a), (other, b)| {
-                other.cmp(at).then_with(|| identity(a).cmp(&identity(b)))
+                // A search returns a capped result. Rank before the cutoff.
+                let rank = |row: &Value| !search.is_empty() && row["agentProject"] != true;
+                rank(a)
+                    .cmp(&rank(b))
+                    .then_with(|| other.cmp(at))
+                    .then_with(|| identity(a).cmp(&identity(b)))
             });
         }
         let revision = membership.then(|| membership_revision(&rows));

@@ -440,6 +440,13 @@ impl AgentHudCore {
                 .borrow_mut()
                 .retain(|path, _| listed.contains(path.as_path()));
         }
+        // Keep day totals chronological. Discovery orders the entire result before slicing.
+        if params["agentPrioritized"] == true {
+            rows.sort_by_cached_key(|(row, _, _)| !match row {
+                Row::Log(log) => self.agent_projects.contains(log.listed_folder().as_deref()),
+                Row::Extra(value) => self.agent_projects.matches(value),
+            });
+        }
         let items = rows
             .into_iter()
             .skip(offset)
@@ -477,6 +484,10 @@ impl AgentHudCore {
                     }
                     value
                 }
+            })
+            .map(|mut row| {
+                self.agent_projects.mark(&mut row);
+                row
             })
             .collect::<Vec<_>>();
         let next = offset.saturating_add(items.len());

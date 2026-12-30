@@ -9,6 +9,9 @@ use std::{
     sync::{Mutex, OnceLock, PoisonError},
 };
 
+mod desktop;
+pub(crate) use desktop::AgentProjects;
+
 pub use agent_hud_agents::claude::started::started_in;
 
 /// The id of the sessions of no folder.
