@@ -162,6 +162,15 @@ fn external_quota_keeps_the_reading_without_claiming_local_usage() {
             window["models"].as_array().unwrap().len(),
             usize::from(local)
         );
+        let prices = core.request("price_list", json!({})).unwrap();
+        assert_eq!(
+            prices["plans"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["id"] == account),
+            local
+        );
         let plans = core.request("plan_value", json!({})).unwrap();
         assert_eq!(
             plans["accounts"].as_array().unwrap().len(),

@@ -191,6 +191,7 @@ impl AgentHudCore {
             .accounts
             .iter()
             .filter(|account| self.shown(account, "provider"))
+            .filter(|account| !crate::accounts::external_quota(account))
         {
             let provider = account["provider"].as_str().unwrap_or_default();
             if provider.is_empty() {
