@@ -346,7 +346,7 @@ fn the_app_is_kept_as_what_it_changes() {
         .starts_with("The app's own settings are as they are saved"));
     draft(
         &owner,
-        json!({"app": {"botLogos": true, "hover": {"delayMs": 400, "collapseDelayMs": 300}}}),
+        json!({"app": {"botLogos": true, "hover": {"delayMs": 150, "collapseDelayMs": 300}}}),
     );
     assert_eq!(
         owner.view()["appDraft"],

@@ -56,7 +56,7 @@ pub(super) fn saved(s: &State, snapshot: &Value) -> Value {
         "botLogos": flag("botLogos", true),
         "showMenuBarIcon": settings["showMenuBarIcon"].as_bool().unwrap_or(true),
         "hover": {
-            "delayMs": delay("hoverDelayMs", 400),
+            "delayMs": delay("hoverDelayMs", 150),
             "collapseDelayMs": delay("collapseDelayMs", 200),
             "pressOptionToOpen": flag("requiresOptionToOpen", false),
             "openAtTopEdge": flag("openImmediatelyAtTop", false),
