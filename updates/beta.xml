@@ -44,15 +44,15 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
-        <item>
-            <title>0.7.24</title>
-            <pubDate>Wed, 30 Dec 2026 01:04:38 +0800</pubDate>
-            <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.24</link>
-            <sparkle:version>541</sparkle:version>
-            <sparkle:shortVersionString>0.7.24</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"># Agent HUD 0.7.24
+    <item>
+      <title>0.7.25</title>
+      <pubDate>Wed, 30 Dec 2026 23:32:45 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.25</link>
+      <sparkle:version>542</sparkle:version>
+      <sparkle:shortVersionString>0.7.25</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description sparkle:format="markdown"># Agent HUD 0.7.25
 
 ## Compatibility
 
@@ -64,17 +64,15 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-- Open side chats, subagent conversations and links next to the main conversation. Comment on selected text or part of an image and jump back to the original from a sent comment.
-- Reorder project folders and filter the sidebar. Related tasks stay together, and temporary workspaces are grouped under No project. Older Cursor and ZCode conversations are indexed again.
-- Scheduled Antigravity CLI quota checks no longer open Google sign-in when you are signed out. If a check fails, the last reading keeps its original timestamp.
-- DeepSeek Harness 0.4 shows the model list again and can start named sessions, including in workspaces without recent conversations.
-- On Windows, Agent HUD finds the Codex bundled with the desktop app even when an older CLI is on PATH. Codex hooks also respect a custom Agent HUD data folder.
-- Set a monthly price and currency per subscription or account. On Windows, you can opt in separately to read personal Muse and Gemini Web quotas.
-- On Linux X11, drag the floating HUD anywhere on the screen. Each display remembers its own position when you follow the shared style.
+- Pair computers in Agent HUD to find sessions, start a conversation and follow replies on another computer. The HUD shows messages moving between agents and devices.
+- The Remote folder picker puts agent projects first, even when more recent sessions are in temporary folders. On Windows, it also includes saved Codex projects with no recent sessions.
+- Connect a custom agent through a local bridge. Plugins can show their own icon, handle multiple sessions and return text or files when a turn finishes. The open repository includes a Pi example.
+- MCP now separates sending a message, replying to the sender and checking delivery. Use list_sessions to find a session and get_message to follow a request.
+- Agent HUD checks hook and MCP registrations against the running app. On Windows, you can launch a shared Codex Desktop and see which controls are available.
 </description>
-            <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.24/Agent-HUD-0.7.24-arm64.dmg" length="66911808" type="application/octet-stream" sparkle:edSignature="dixunv1I+a6tCJpTtUUR8vI8Wse7U1rIyoTAveqr8l2rLsPUWFgAvuvOVlRMx8Qfs+Bib5RM69f3omDaoPJUBg==" />
-            <agenthudMacOnly>false</agenthudMacOnly>
-            <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
-        </item>
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.25/Agent-HUD-0.7.25-arm64.dmg" length="67429100" type="application/octet-stream" sparkle:edSignature="hPWtUctXlg5OMjIhDZ/Il2uTigWrPyEaSizpkKQ8eSg1N/7RW4lFbSenJOVhuLfjkWzmJuBKtS0n0e6IkY5tDw==" />
+      <agenthudMacOnly>false</agenthudMacOnly>
+      <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
+    </item>
   </channel>
 </rss>
