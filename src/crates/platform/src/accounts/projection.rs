@@ -123,6 +123,7 @@ impl AccountService {
                 accounts.push(account);
             }
             self.together(facts, &mut accounts, &mut quotas);
+            let has_visible_quota = !quotas.is_empty();
             result.quotas.append(&mut quotas);
             result.accounts.append(&mut accounts);
             result
@@ -131,7 +132,18 @@ impl AccountService {
             result
                 .services
                 .extend(entry.reading.services.iter().cloned());
-            let ready = !entry.reading.quotas.is_empty() || !entry.reading.billing.is_empty();
+            let ready = if agents::account::ways::local_only(
+                facts,
+                entry
+                    .reading
+                    .account
+                    .as_ref()
+                    .and_then(|account| account["readFrom"]["id"].as_str()),
+            ) {
+                has_visible_quota
+            } else {
+                !entry.reading.quotas.is_empty() || !entry.reading.billing.is_empty()
+            };
             // Old numbers shown as if nothing were wrong say where new ones
             // come from (Open #233).
             let notice = entry.notice.clone().or_else(|| {
@@ -277,6 +289,11 @@ fn stale_report(
     now: i64,
     paces: &std::collections::HashMap<String, agents::account::Pace>,
 ) -> bool {
+    if agents::account::ways::local_only(facts, row["readFrom"]["id"].as_str()) {
+        return row[time_key].as_str().and_then(date_ms).is_none_or(|at| {
+            now.saturating_sub(at) >= agents::account::ways::LOCAL_RECORD_FRESH_MS
+        });
+    }
     let Some(reported) = facts.reported else {
         return false;
     };
@@ -295,5 +312,10 @@ fn stale_report(
 }
 
 fn expired_report(facts: &Provider, row: &Value, time_key: &str, now: i64) -> bool {
+    if agents::account::ways::local_only(facts, row["readFrom"]["id"].as_str()) {
+        return row[time_key].as_str().and_then(date_ms).is_none_or(|at| {
+            at > now || now.saturating_sub(at) >= agents::account::ways::LOCAL_RECORD_RETENTION_MS
+        });
+    }
     report_age(facts, row, time_key, now).is_some_and(|age| age >= WINDOW_RETENTION_MS)
 }

@@ -7,6 +7,17 @@ sources and agents are unaffected. When switching from an existing source,
 allow a network request that was already in flight to settle before trusting
 the new source. The external producer must enforce its own network policy.
 
+Selecting this source saves the existing `quotaReading.claude = "off"`
+setting together with `quotaSource.claude = "external-file"` in a single
+settings write. The new reader makes an exception only for the explicitly
+selected local file. Version 0.7.23 does not know the new source, but it
+recognizes Off and does not execute an authenticated quota reader. On
+downgrade the quota may therefore be unavailable. Switching back to an
+ordinary source leaves quota reading Off; explicitly enable the desired
+quota reading level in Settings to resume that source. Other providers'
+settings are not changed. If the settings cannot be saved, switching
+sources fails rather than reporting success.
+
 Write the record atomically to `external-claude-quota.json` in the data
 directory used by the target Agent HUD instance. If `AGENTHUD_DATA_DIR` is
 set, use that directory (each instance can have its own). Otherwise use
@@ -52,7 +63,9 @@ Example (fictional values):
   Unknown fields and versions are rejected.
 * Reports older than 15 minutes, or past a reported reset, are stale. Reports
   from the future, 30 days old, or larger than 16 KiB are refused.
-  Never invent a quota or a reset time from token totals.
+  Never invent a quota or a reset time from token totals. The observation
+  ages even between refreshes; a new record replaces the previous record's
+  account and listed windows, including if it is marked stale.
 
 Public service status is distinct from authenticated quota access.
 This source will not install hooks, change credentials, issue prompts or

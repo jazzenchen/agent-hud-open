@@ -3,6 +3,7 @@
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "O arquivo externo de cota do Claude está ausente, inválido ou antigo demais. Não há consulta alternativa pela rede.",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "A cota externa do Claude está desatualizada. Aguardando a fonte local; não há consulta alternativa pela rede.",
   "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.": "Lê apenas external-claude-quota.json no diretório de dados do Agent HUD. Sem login do Claude ou consulta alternativa pela rede.",
+  "Changing sources leaves quota reading off until you enable it.": "Ao mudar a fonte, a leitura de cota continua desativada até você ativá-la.",
   " · worth {{worth}}": " · vale {{worth}}",
   "(untitled session)": "(sessão sem título)",
   "+{{count}} resets_one": "+{{count, number}} redefinição",

@@ -3,6 +3,7 @@
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "External Claude quota file is missing, invalid or too old. No network fallback is used.",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "External Claude quota is stale. Waiting for the local producer; no network fallback is used.",
   "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.": "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.",
+  "Changing sources leaves quota reading off until you enable it.": "Changing sources leaves quota reading off until you enable it.",
   "+{{count}} resets_one": "+{{count, number}} reset",
   "+{{count}} resets_other": "+{{count, number}} resets",
   "A message to a {{client}} session cannot choose its model; the session goes on in its own. Leave model out, or start a new session in that model with start_session.": "A message to a {{client}} session cannot choose its model; the session goes on in its own. Leave model out, or start a new session in that model with start_session.",

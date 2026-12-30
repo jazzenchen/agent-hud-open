@@ -58,6 +58,13 @@ pub fn chosen_of(saved: Option<&str>, provider: &Provider) -> Chosen {
     }
 }
 
+/// A strictly local, explicitly selected record may be read when the
+/// legacy quota level is Off. Never grant this to automatic discovery.
+pub fn local_only(provider: &Provider, saved: Option<&str>) -> bool {
+    matches!(chosen_of(saved, provider), Chosen::Way(way)
+        if way.level == QuotaReading::Off && way.kind == super::Kind::ClientRecord)
+}
+
 /// What is kept of the choice for `provider` in `setting`: an engine's or a
 /// way's id; none for its own order.
 pub fn kept(setting: &Value, provider: &Provider) -> Option<String> {

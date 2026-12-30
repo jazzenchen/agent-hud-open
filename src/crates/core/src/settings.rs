@@ -2,6 +2,29 @@
 //! settings file, which another copy of the app may have written since.
 use super::*;
 
+/// Persist the least permissive level recognized by earlier versions,
+/// in the same settings write as the explicit local source. Leaving it
+/// must not restore authenticated reading: the user may enable that
+/// separately. Other providers' levels are unchanged.
+pub(crate) fn preserve_local_quota_choice(settings: &mut Value) -> bool {
+    use agent_hud_agents::account::{quota_reading, ways};
+    let mut changed = false;
+    for facts in agent_hud_agents::ACCOUNTS {
+        if !ways::local_only(facts, settings[ways::SETTING][facts.id].as_str()) {
+            continue;
+        }
+        if settings[quota_reading::SETTING][facts.id] == "off" {
+            continue;
+        }
+        if !settings[quota_reading::SETTING].is_object() {
+            settings[quota_reading::SETTING] = json!({});
+        }
+        settings[quota_reading::SETTING][facts.id] = json!("off");
+        changed = true;
+    }
+    changed
+}
+
 impl crate::AgentHudCore {
     /// The loaded preference, available before the first collection pass.
     pub fn launch_at_login_enabled(&self) -> bool {
@@ -80,6 +103,7 @@ impl crate::AgentHudCore {
             return Ok(false);
         }
         crate::client_switches::always_on(&mut next);
+        preserve_local_quota_choice(&mut next);
         let previous = std::mem::replace(&mut self.settings, next);
         if let Err(error) = self.save() {
             self.settings = previous;
@@ -94,6 +118,7 @@ impl crate::AgentHudCore {
         let previous = self.settings.clone();
         self.settings[key] = value.clone();
         crate::client_switches::always_on(&mut self.settings);
+        preserve_local_quota_choice(&mut self.settings);
         if let Err(error) = self.save() {
             self.settings = previous;
             return Err(error);
@@ -301,6 +326,7 @@ impl crate::AgentHudCore {
             }
         }
         crate::client_switches::always_on(&mut self.settings);
+        let repaired = preserve_local_quota_choice(&mut self.settings);
         self.requests.apply_settings(&self.settings);
         self.apply_user_prices();
         let enabled = serde_json::from_value(stored["providers"].clone())
@@ -309,6 +335,9 @@ impl crate::AgentHudCore {
             self.enabled = enabled;
             self.usage_projection = None;
             self.meters.view = None;
+        }
+        if repaired {
+            self.save()?;
         }
         Ok(())
     }
@@ -436,6 +465,108 @@ mod tests {
             assert!(core.apply_setting("quotaReading", &invalid).is_err());
             assert_eq!(core.settings["quotaReading"], levels);
         }
+    }
+
+    /// The UI's existing set_setting entry point must commit the source
+    /// and the old reader's disabling preference in the same file.
+    #[test]
+    fn external_quota_selection_preserves_the_legacy_off_guard() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        let set = |core: &mut AgentHudCore, key: &str, value: Value| {
+            core.request("set_setting", json!({"key":key,"value":value}))
+        };
+        set(
+            &mut core,
+            "quotaReading",
+            json!({"claude":"full","codex":"official"}),
+        )
+        .unwrap();
+        set(
+            &mut core,
+            "quotaSource",
+            json!({"claude":"external-file","codex":"cli"}),
+        )
+        .unwrap();
+        let saved: Value =
+            serde_json::from_slice(&std::fs::read(home.path().join("settings.json")).unwrap())
+                .unwrap();
+        assert_eq!(saved["settings"]["quotaSource"]["claude"], "external-file");
+        assert_eq!(
+            saved["settings"]["quotaReading"],
+            json!({"claude":"off","codex":"official"})
+        );
+        assert_eq!(saved["settings"]["quotaSource"]["codex"], "cli");
+        let mut reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(reopened.settings["quotaReading"]["claude"], "off");
+        // A stale Settings window or imported preference cannot reopen the
+        // authenticated reader while the local source remains selected.
+        set(
+            &mut reopened,
+            "quotaReading",
+            json!({"claude":"full","codex":"off"}),
+        )
+        .unwrap();
+        assert_eq!(
+            reopened.settings["quotaReading"],
+            json!({"claude":"off","codex":"off"})
+        );
+        set(
+            &mut reopened,
+            "quotaSource",
+            json!({"claude":"auto","codex":"cli"}),
+        )
+        .unwrap();
+        assert_eq!(reopened.settings["quotaReading"]["claude"], "off");
+        // Authenticated access may resume only by an explicit level change.
+        set(
+            &mut reopened,
+            "quotaReading",
+            json!({"claude":"official","codex":"off"}),
+        )
+        .unwrap();
+        assert_eq!(reopened.settings["quotaReading"]["claude"], "official");
+    }
+
+    #[test]
+    fn external_quota_legacy_preview_and_initial_preferences_are_repaired() {
+        let home = tempfile::tempdir().unwrap();
+        let saved = json!({"settings":{"quotaSource":{"claude":"external-file"},"quotaReading":{"claude":"full","codex":"official"}},"providers":{}});
+        std::fs::write(home.path().join("settings.json"), saved.to_string()).unwrap();
+        let core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(
+            core.settings["quotaReading"],
+            json!({"claude":"off","codex":"official"})
+        );
+        let repaired: Value =
+            serde_json::from_slice(&std::fs::read(home.path().join("settings.json")).unwrap())
+                .unwrap();
+        assert_eq!(repaired["settings"]["quotaReading"]["claude"], "off");
+
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert!(core.seed_initial_preferences(&saved).unwrap());
+        assert_eq!(core.settings["quotaReading"]["claude"], "off");
+        assert_eq!(core.settings["quotaReading"]["codex"], "official");
+    }
+
+    #[test]
+    fn external_quota_failed_save_keeps_both_prior_preferences() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        core.apply_setting("quotaReading", &json!({"claude":"official"}))
+            .unwrap();
+        let before = std::fs::read(home.path().join("settings.json")).unwrap();
+        std::fs::create_dir(home.path().join("settings.json.tmp")).unwrap();
+        assert!(core
+            .apply_setting("quotaSource", &json!({"claude":"external-file"}))
+            .is_err());
+        assert_eq!(core.settings["quotaReading"]["claude"], "official");
+        assert!(core.settings["quotaSource"]["claude"].is_null());
+        assert_eq!(
+            std::fs::read(home.path().join("settings.json")).unwrap(),
+            before
+        );
     }
 
     /// The way a provider's quota is read through and whether its accounts

@@ -1,7 +1,7 @@
 //! Explicitly selected, local-only subscription quota records. Never query
 //! Claude when this source is unavailable.
 use super::quota_windows::{plan_reading, windows};
-use crate::account::ways::{Kind, Way};
+use crate::account::ways::{Kind, Way, LOCAL_RECORD_FRESH_MS, LOCAL_RECORD_RETENTION_MS};
 use crate::account::{Host, QuotaReading, Reading, Unread};
 use crate::l10n::tr;
 use serde::Deserialize;
@@ -12,7 +12,8 @@ pub(super) static FILE: Way = Way {
     id: "external-file",
     kind: Kind::ClientRecord,
     client: None,
-    level: QuotaReading::Full,
+    // Explicit local selection is compatible with legacy readers being off.
+    level: QuotaReading::Off,
     name: || tr!("External local quota file"),
     read,
     pool: None,
@@ -20,8 +21,6 @@ pub(super) static FILE: Way = Way {
 };
 const FILE_NAME: &str = "external-claude-quota.json";
 const MAX_BYTES: u64 = 16 * 1024;
-const FRESH_MS: i64 = 15 * 60_000;
-const KEPT_MS: i64 = 30 * 86_400_000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -81,7 +80,7 @@ fn read(host: &dyn Host) -> Result<Reading, Unread> {
         .timestamp_millis();
     let age = now
         .checked_sub(fetched)
-        .filter(|age| (0..KEPT_MS).contains(age))
+        .filter(|age| (0..LOCAL_RECORD_RETENTION_MS).contains(age))
         .ok_or_else(unavailable)?;
     if snapshot.version != 1
         || snapshot.account_key.len() != 64
@@ -128,7 +127,7 @@ fn read(host: &dyn Host) -> Result<Reading, Unread> {
     });
     let mut reading = plan_reading(host, rows, &profile, plan, Path::new(FILE_NAME));
     let observed = json!(crate::iso(fetched));
-    let stale = snapshot.status == State::Stale || age >= FRESH_MS || ended;
+    let stale = snapshot.status == State::Stale || age >= LOCAL_RECORD_FRESH_MS || ended;
     for row in &mut reading.quotas {
         row["observedAt"] = observed.clone();
         if stale {
@@ -171,6 +170,7 @@ mod tests {
         }
         host.quota_sources
             .insert("claude".into(), "external-file".into());
+        host.quota_levels.insert("claude".into(), QuotaReading::Off);
         host
     }
     fn exclusively_local(host: &FakeHost) {
@@ -181,6 +181,17 @@ mod tests {
     }
     fn load(host: &FakeHost) -> Reading {
         ways::read(&super::super::account::PROVIDER, host).unwrap()
+    }
+    #[test]
+    fn off_without_an_explicit_local_choice_never_reads_any_source() {
+        for source in ["auto", "cli", "desktop", "unknown"] {
+            let mut host = selected(Some(fixture()));
+            host.quota_sources.insert("claude".into(), source.into());
+            let reading = load(&host);
+            assert!(reading.quotas.is_empty());
+            assert!(reading.notice.is_some());
+            exclusively_local(&host);
+        }
     }
     #[test]
     fn reads_selected_record_without_network_or_client() {

@@ -1,8 +1,9 @@
 //! How far Agent HUD may go to read an agent's quota, chosen per agent in
 //! Settings (`quotaReading`). Each level allows what the one below it does:
 //!
-//! - `off`: no quota reading at all. Sessions and tokens are still counted
-//!   from the agent's own logs, which never needed its account.
+//! - `off`: no authenticated quota reader. Sessions and tokens are still
+//!   counted from the agent's own logs. A separately and explicitly selected
+//!   local quota record can be read without credentials, even at this level.
 //! - `official`: only the agent's own client, through its own files and
 //!   interface (`claude -p`, `codex app-server`), which reads the account the
 //!   way the client itself does.

@@ -170,7 +170,9 @@ pub(super) fn run(
             reading_context.account_homes = selected.2.clone();
             source = reading_context.quota_source(selected.0);
             let level = reading_context.quota_reading(selected.0);
-            if level == agents::account::QuotaReading::Off {
+            if level == agents::account::QuotaReading::Off
+                && !agents::account::ways::local_only(selected.1, source.as_deref())
+            {
                 // The reader is not run; a lower level than full is the
                 // reader's own to keep to.
                 let mut off = agents::account::Reading::empty(selected.1.id);

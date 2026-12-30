@@ -132,7 +132,7 @@ fn external_claude_source_replaces_previous_account_and_is_not_an_engine() {
     let service = service(&directory);
     shown(&service);
     service.update_sources(&snapshot(
-        json!({"quotaSource": {"claude": "external-file"}}),
+        json!({"quotaSource": {"claude": "external-file"}, "quotaReading":{"claude":"off"}}),
     ));
     use agents::account::Host;
     assert_eq!(
@@ -147,7 +147,7 @@ fn external_claude_source_replaces_previous_account_and_is_not_an_engine() {
     let facts = agents::account_provider("claude").unwrap();
     let status = agents::account::ways::status(
         facts,
-        agents::account::QuotaReading::Full,
+        agents::account::QuotaReading::Off,
         Some("external-file"),
         &[],
     )
@@ -162,6 +162,204 @@ fn external_claude_source_replaces_previous_account_and_is_not_an_engine() {
         .unwrap();
     assert!(way["engines"].as_array().unwrap().is_empty());
     assert_eq!(way["allowed"], true);
+}
+
+/// Exercise the actual worker with preferences written by the same Core
+/// request the UI uses; the legacy guard must not disable the new local source.
+#[test]
+fn external_quota_worker_reads_only_local_record_with_legacy_off_setting() {
+    use agents::account::{ways, Host, Provider, Unread};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static AUTH_READS: AtomicUsize = AtomicUsize::new(0);
+    fn unexpected(_: &dyn Host) -> Result<AccountReading, Unread> {
+        AUTH_READS.fetch_add(1, Ordering::SeqCst);
+        Err(Unread::Failed("authenticated reader must not run".into()))
+    }
+    static CLI: ways::Way = ways::Way {
+        id: "cli",
+        kind: ways::Kind::ClientAsks,
+        level: agents::account::QuotaReading::Official,
+        client: Some("claude"),
+        name: || "CLI sentinel".into(),
+        read: unexpected,
+        pool: None,
+        engines: &[agents::brand::Kind::Cli],
+    };
+    static DESKTOP: ways::Way = ways::Way {
+        id: "desktop",
+        kind: ways::Kind::DesktopSignIn,
+        level: agents::account::QuotaReading::Full,
+        client: None,
+        name: || "Desktop sentinel".into(),
+        read: unexpected,
+        pool: None,
+        engines: &[agents::brand::Kind::Desktop],
+    };
+    let external = agents::account_provider("claude")
+        .unwrap()
+        .way("external-file")
+        .unwrap();
+    let facts = Box::leak(Box::new(Provider {
+        ways: Box::leak(Box::new([&CLI, &DESKTOP, external])),
+        // No public status page or actual authenticated ways in this test.
+        ..Provider::new("claude", unexpected)
+    }));
+    let readers: &'static [&'static Provider] = Box::leak(Box::new([&*facts]));
+    for has_record in [true, false] {
+        let directory = tempfile::tempdir().unwrap();
+        let data = directory.path().join("data");
+        let mut core = agent_hud_core::AgentHudCore::new(vec![], data.clone());
+        core.request(
+            "set_setting",
+            json!({
+                "key":"quotaSource", "value":{"claude":"external-file"}
+            }),
+        )
+        .unwrap();
+        let stored: Value =
+            serde_json::from_slice(&std::fs::read(data.join("settings.json")).unwrap()).unwrap();
+        assert_eq!(stored["settings"]["quotaReading"]["claude"], "off");
+        if has_record {
+            let now = chrono::Utc::now();
+            let record = json!({
+                "version":1,"account_key":"a".repeat(64),"status":"ok",
+                "observed_at":(now-chrono::Duration::seconds(5)).to_rfc3339(),
+                "limits":{"five_hour":{"utilization":15.0,
+                    "resets_at":(now+chrono::Duration::hours(2)).to_rfc3339()}}
+            });
+            std::fs::write(data.join("external-claude-quota.json"), record.to_string()).unwrap();
+        }
+        let service = AccountService::with_readers(
+            directory.path().join("home"),
+            data,
+            HashSet::new(),
+            CollectionGate::default(),
+            readers,
+        )
+        .unwrap();
+        service.update_sources(&snapshot(stored["settings"].clone()));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let (quotas, tried, failed) = loop {
+            let state = service.shared.state.lock().unwrap();
+            if let Some(entry) = state.entries.get("claude") {
+                break (
+                    entry.reading.quotas.clone(),
+                    entry.reading.tried.clone(),
+                    entry.failed,
+                );
+            }
+            drop(state);
+            assert!(Instant::now() < deadline, "local reading arrives");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        service.stop();
+        assert_eq!(quotas.len(), usize::from(has_record));
+        assert_eq!(failed, !has_record);
+        if has_record {
+            assert_eq!(quotas[0]["usedPercent"], 15.0);
+        }
+        for id in ["cli", "desktop"] {
+            assert!(tried
+                .iter()
+                .any(|row| row["id"] == id && row["state"] == "notAsked"));
+        }
+        assert_eq!(AUTH_READS.load(Ordering::SeqCst), 0);
+    }
+}
+
+fn local_reading(account: &str, observed: &str, weekly: bool) -> AccountReading {
+    let mut reading = AccountReading::empty("claude");
+    let origin = json!({"id":"external-file"});
+    reading.account = Some(json!({
+        "id":account, "provider":"claude", "checkedAt":observed, "readFrom":origin
+    }));
+    let row = |key| {
+        json!({
+            "id":format!("{account}:{key}"), "accountId":account, "vendor":"claude",
+            "windowKey":key, "usedPercent":25.0, "observedAt":observed,
+            "resetAt":(chrono::Utc::now()+chrono::Duration::days(3)).to_rfc3339(),
+            "readFrom":origin
+        })
+    };
+    reading.quotas.push(row("claude-session"));
+    if weekly {
+        reading.quotas.push(row("claude-weekly"));
+    }
+    reading
+}
+
+#[test]
+fn external_quota_record_replaces_omitted_windows_and_previous_account_even_when_stale() {
+    let facts = agents::account_provider("claude").unwrap();
+    let mut entries = BTreeMap::new();
+    let now = chrono::Utc::now();
+    let observed = now.to_rfc3339();
+    let mut put = |reading| {
+        super::settle(
+            &mut entries,
+            facts,
+            Some("external-file"),
+            Ok(reading),
+            (Instant::now(), now.timestamp_millis()),
+            0,
+        );
+    };
+    put(local_reading("a", &observed, true));
+    put(local_reading("a", &observed, false));
+    assert_eq!(entries["claude"].reading.quotas.len(), 1);
+    let mut stale = local_reading(
+        "b",
+        &(now - chrono::Duration::minutes(16)).to_rfc3339(),
+        false,
+    );
+    stale.failure = Some(agents::account::Unread::Failed("stale".into()));
+    super::settle(
+        &mut entries,
+        facts,
+        Some("external-file"),
+        Ok(stale),
+        (Instant::now(), now.timestamp_millis()),
+        0,
+    );
+    let entry = &entries["claude"];
+    assert!(entry.failed);
+    assert_eq!(entry.reading.account.as_ref().unwrap()["id"], "b");
+    assert!(entry.reading.additional_accounts.is_empty());
+    assert_eq!(entry.reading.quotas.len(), 1);
+    assert_eq!(entry.reading.quotas[0]["accountId"], "b");
+}
+
+#[test]
+fn external_quota_projection_ages_out_even_if_not_refreshed() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = service(&directory);
+    service.update_sources(&snapshot(json!({
+        "quotaSource":{"claude":"external-file"}, "quotaReading":{"claude":"off"}
+    })));
+    for (minutes, visible, stale) in [
+        (5, true, false),
+        (16, true, true),
+        (31 * 24 * 60, false, true),
+    ] {
+        let observed = (chrono::Utc::now() - chrono::Duration::minutes(minutes)).to_rfc3339();
+        let reading = local_reading("a", &observed, false);
+        service
+            .shared
+            .state
+            .lock()
+            .unwrap()
+            .entries
+            .insert("claude", entry(reading, Some(&observed), false));
+        let projection = service.projection();
+        assert_eq!(!projection.quotas.is_empty(), visible);
+        assert_eq!(!projection.accounts.is_empty(), visible);
+        if visible {
+            assert_eq!(projection.quotas[0]["status"] == "stale", stale);
+            assert_eq!(projection.accounts[0]["stale"], stale);
+        } else {
+            assert_eq!(projection.providers["claude"]["status"], "unavailable");
+        }
+    }
 }
 
 /// The external record belongs to the collector's data directory, not the

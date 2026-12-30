@@ -137,7 +137,8 @@ export function QuotaSource({
         <Footnote>
           {t(
             "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.",
-          )}
+          )}{" "}
+          {t("Changing sources leaves quota reading off until you enable it.")}
         </Footnote>
       )}
       {chosen?.state === "notAllowed" && (
