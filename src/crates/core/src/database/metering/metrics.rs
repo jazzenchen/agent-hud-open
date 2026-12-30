@@ -159,7 +159,7 @@ impl View {
         let mut unavailable = serde_json::Map::new();
         let reason = if !complete {
             tr!("The local usage ledger is still indexing.")
-        } else if link.is_none() {
+        } else if link.is_none() && !crate::accounts::external_quota(row) {
             tr!("This provider's token usage isn't logged on this computer.")
         } else if !consumer {
             tr!("No logged models are linked to this account window.")

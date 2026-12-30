@@ -76,6 +76,7 @@ export function QuotaSource({
     void perform(() =>
       action("set_setting", {
         key: "quotaSource",
+        provider: item.id,
         value: { ...(snapshot.settings.quotaSource ?? {}), [item.id]: id },
       }),
     );

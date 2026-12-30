@@ -31,6 +31,7 @@ type Action = (
  * query and revision publish; no answer updates the Snapshot. */
 export function useOverview({
   action,
+  quotaScope,
   revision,
   active,
   span,
@@ -45,6 +46,7 @@ export function useOverview({
   rangeKey,
 }: {
   action: Action;
+  quotaScope: string;
   revision: number;
   active: boolean;
   span: Span;
@@ -126,14 +128,14 @@ export function useOverview({
   );
   const plans = useCoreQuery<PlanValueResponse>(
     action,
-    "plan_value",
+    { method: "plan_value", scope: quotaScope },
     { hiddenModels: [] },
     active,
     `${revision}|${accounts}`,
   );
   const quota = useCoreQuery<QuotaHistoryResponse>(
     action,
-    "quota_history",
+    { method: "quota_history", scope: quotaScope },
     {
       from: new Date(quotaSpan.from).toISOString(),
       to: new Date(quotaSpan.to).toISOString(),

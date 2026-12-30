@@ -119,6 +119,18 @@ impl crate::AgentHudCore {
                             row["dataStatus"] = json!("account-only");
                         }
                     }
+                } else if detected && row["enabled"] == true && row["quotaPace"][0]["every"] == "manual" {
+                    // The first snapshot enables the worker. A manual reader
+                    // may never wake us again, so offer its sources now.
+                    use agent_hud_agents::account::ways;
+                    if let Some(facts) = agent_hud_agents::account_provider(id) {
+                        let level = quota_reading::level(&self.settings[quota_reading::SETTING], id);
+                        let choice = self.settings[ways::SETTING][id].as_str();
+                        if let Some(sources) = ways::status(facts, level, choice, &[]) {
+                            row["accountStatus"] = json!({"status":"unavailable","checkedAt":null,
+                                "notice":tr!("No quota or balance read yet"),"quotaSources":sources});
+                        }
+                    }
                 }
                 row
             })

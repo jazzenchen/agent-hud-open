@@ -23,11 +23,13 @@ impl AccountService {
                 continue;
             }
             let Some(entry) = state.entries.get(provider) else {
-                let status = if super::schedule::waits_for_refresh(facts, &state) {
+                let mut status = if super::schedule::waits_for_refresh(facts, &state) {
                     json!({"status":"unavailable","checkedAt":null,"notice":tr!("No quota or balance read yet")})
                 } else {
                     json!({"status":"loading","checkedAt":null,"notice":tr!("Reading account usage")})
                 };
+                // A manual source can be selected before the first read.
+                status["quotaSources"] = json!(self.quota_sources(facts, &[]));
                 result.providers.insert(provider.into(), status);
                 continue;
             };
@@ -53,13 +55,29 @@ impl AccountService {
                         || row["resetAt"]
                             .as_str()
                             .and_then(date_ms)
-                            .is_some_and(|at| at <= chrono::Utc::now().timestamp_millis())
+                            .is_some_and(|at| at <= now)
                     {
                         row["status"] = json!("stale");
                     }
                     row
                 })
                 .collect();
+            // The first reset ages the entire external observation, just
+            // as it does when the file is first read.
+            let local = agents::account::ways::local_only(
+                facts,
+                entry
+                    .reading
+                    .account
+                    .as_ref()
+                    .and_then(|account| account["readFrom"]["id"].as_str()),
+            );
+            let local_stale = local && quotas.iter().any(|row| row["status"] == "stale");
+            if local_stale {
+                for row in &mut quotas {
+                    row["status"] = json!("stale");
+                }
+            }
             let mut accounts: Vec<Value> = Vec::new();
             result
                 .billing
@@ -102,6 +120,7 @@ impl AccountService {
                 }
                 account["stale"] = json!(
                     entry.failed
+                        || local_stale
                         || account["stale"] == true
                         || stale_report(facts, &account, "checkedAt", now, &state.paces)
                 );
@@ -132,21 +151,19 @@ impl AccountService {
             result
                 .services
                 .extend(entry.reading.services.iter().cloned());
-            let ready = if agents::account::ways::local_only(
-                facts,
-                entry
-                    .reading
-                    .account
-                    .as_ref()
-                    .and_then(|account| account["readFrom"]["id"].as_str()),
-            ) {
-                has_visible_quota
+            let ready = if local {
+                has_visible_quota && !local_stale
             } else {
                 !entry.reading.quotas.is_empty() || !entry.reading.billing.is_empty()
             };
             // Old numbers shown as if nothing were wrong say where new ones
             // come from (Open #233).
             let notice = entry.notice.clone().or_else(|| {
+                if local_stale {
+                    return Some(tr!(
+                        "External Claude quota is stale. Waiting for the local producer; no network fallback is used."
+                    ));
+                }
                 facts
                     .reported
                     .filter(|_| all_stale_reports == Some(true))
@@ -179,7 +196,14 @@ impl AccountService {
             }
             // `unreviewedHooks`: Agent HUD's hooks the agent skips until the
             // user allows them in the agent itself, as its last good reading said.
-            let quota_sources = self.quota_sources(facts, &entry.reading.tried);
+            // Do not advertise the last successful attempt as still reading
+            // after its observation has aged out. Keep actual failure reasons.
+            let tried = if local && !ready && !entry.failed {
+                &[][..]
+            } else {
+                &entry.reading.tried
+            };
+            let quota_sources = self.quota_sources(facts, tried);
             let mut status = json!({"quotaSources":quota_sources,"quotaAccounts":self.accounts_mode(facts),"status":if entry.failed {"error"}else if ready {"ready"}else{"unavailable"},"checkedAt":entry.checked_at,"notice":notice,"failure":failure,"failingSince":failing_since,"service":service,"webSignIn":web_sign_in,"unreviewedHooks":entry.reading.unreviewed_hooks});
             if let Some(error) = last.filter(|_| !entry.failed) {
                 status["transientNotice"] = json!(error.reason());

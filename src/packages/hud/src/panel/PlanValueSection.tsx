@@ -11,6 +11,7 @@ import { useGround } from "../ground";
 import { palette, tabular, type Logo } from "./theme";
 import { AddedSectionHeading, SectionNote } from "./AddedSectionParts";
 import { agentShown } from "./added-sections";
+import { quotaAccountScope } from "./quota-groups";
 
 const ellipsis = {
   overflow: "hidden",
@@ -56,9 +57,13 @@ export function PlanValueSection({
     { hiddenModels: [...(layout.hiddenModels ?? [])].sort() },
     snapshot.statisticsRevision,
     active,
+    quotaAccountScope(snapshot),
   );
-  const accounts = (query.data?.accounts ?? []).filter((account) =>
-    agentShown(account.provider, layout, focusVendor),
+  const accounts = (query.data?.accounts ?? []).filter(
+    (account) =>
+      // A previous answer can outlive the account while the panel is open.
+      snapshot.settings.quotaSource?.[account.provider] !== "external-file" &&
+      agentShown(account.provider, layout, focusVendor),
   );
   const usd = (amount: number) => listPrice(amount, "USD", language);
   return (

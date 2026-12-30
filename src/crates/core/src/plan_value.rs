@@ -99,6 +99,7 @@ impl AgentHudCore {
             .accounts
             .iter()
             .filter(|account| self.shown(account, "provider"))
+            .filter(|account| !crate::accounts::external_quota(account))
             .filter(|account| {
                 account["provider"]
                     .as_str()

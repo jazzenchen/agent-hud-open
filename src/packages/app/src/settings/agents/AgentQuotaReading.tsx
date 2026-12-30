@@ -74,6 +74,7 @@ export function AgentQuotaReading({
             void perform(() =>
               action("set_setting", {
                 key: "quotaReading",
+                provider: source.id,
                 value: { ...levels, [source.id]: level },
               }),
             )

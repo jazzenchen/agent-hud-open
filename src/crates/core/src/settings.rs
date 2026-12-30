@@ -551,6 +551,58 @@ mod tests {
     }
 
     #[test]
+    fn external_quota_is_selectable_before_the_first_manual_read() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        core.set_provider_discovery(vec![ProviderDiscovery {
+            id: "claude".into(),
+            installed: true,
+            ..Default::default()
+        }]);
+        core.apply_setting("quotaPace", &json!({"claude":{"every":"manual"}}))
+            .unwrap();
+        let snapshot = core.request("snapshot", json!({})).unwrap();
+        let row = snapshot["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == "claude")
+            .unwrap();
+        let sources = &row["accountStatus"]["quotaSources"];
+        assert_eq!(sources["choice"], "auto");
+        assert!(sources["choices"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("external-file")));
+    }
+
+    #[test]
+    fn quota_edits_from_the_same_snapshot_preserve_the_other_agents_choice() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        for (key, earlier, chosen, other) in [
+            ("quotaReading", "full", "off", "official"),
+            ("quotaSource", "cli", "external-file", "cli"),
+        ] {
+            // Both edits began with the same UI snapshot.
+            for (provider, value) in [
+                ("claude", json!({"claude":chosen})),
+                ("codex", json!({"claude":earlier, "codex":other})),
+            ] {
+                core.request(
+                    "set_setting",
+                    json!({"key":key,"provider":provider,"value":value}),
+                )
+                .unwrap();
+            }
+            assert_eq!(core.settings[key], json!({"claude":chosen,"codex":other}));
+        }
+        let reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(reopened.settings["quotaReading"]["claude"], "off");
+        assert_eq!(reopened.settings["quotaSource"]["claude"], "external-file");
+    }
+
+    #[test]
     fn external_quota_failed_save_keeps_both_prior_preferences() {
         let home = tempfile::tempdir().unwrap();
         let mut core = AgentHudCore::new(vec![], home.path().to_owned());

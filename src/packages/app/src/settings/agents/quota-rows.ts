@@ -53,9 +53,17 @@ export function quotaItems(snapshot: Snapshot, layout: PanelLayout) {
       same(one.provider),
     );
     const status = source.accountStatus;
-    const read = quotas.length + billing.length > 0;
+    // Keep the sample and its timestamp in details. An expired file is
+    // never a green "Ready" or an unqualified percentage in the list.
+    const expired = quotas.some(
+      (quota) =>
+        quota.readFrom?.id === "external-file" &&
+        (quota.status === "stale" ||
+          (quota.resetAt && Date.parse(quota.resetAt) <= Date.now())),
+    );
+    const read = (!expired && quotas.length > 0) || billing.length > 0;
     const takesKey = (status?.configurableFields ?? []).length > 0;
-    const failed = status?.status === "error" && source.enabled;
+    const failed = (expired || status?.status === "error") && source.enabled;
     const unread: Unread | null = read
       ? null
       : failed
@@ -82,7 +90,7 @@ export function quotaItems(snapshot: Snapshot, layout: PanelLayout) {
       accounts,
       block,
       shown: block ? !layout.blocks?.[block]?.hidden : false,
-      windows: quotaLine(quotas),
+      windows: expired ? null : quotaLine(quotas),
       unread,
       // A reading that went through may carry a notice too: said under the
       // row, never on it.

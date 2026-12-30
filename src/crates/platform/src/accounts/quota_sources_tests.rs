@@ -289,6 +289,50 @@ fn local_reading(account: &str, observed: &str, weekly: bool) -> AccountReading 
 }
 
 #[test]
+fn external_quota_never_survives_a_source_switch_in_the_restart_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    let observed = chrono::Utc::now().to_rfc3339();
+    let local = local_reading("old", &observed, true);
+    let other = AccountReading::empty("codex");
+    let entries = BTreeMap::from([
+        ("claude", entry(local, Some(&observed), false)),
+        ("codex", entry(other, Some(&observed), false)),
+    ]);
+    let homes = HashMap::from([("codex".into(), vec![dir.path().join("work")])]);
+    let mut copy = restart_copy::copy(&entries, &homes);
+    assert_eq!(copy["providers"].as_array().unwrap().len(), 1);
+    assert_eq!(copy["providers"][0]["provider"], "codex");
+
+    // A crash may leave the old format on disk for more than one launch.
+    // Exercise the real readers' inventory, without starting a worker.
+    let saved = json!({"provider":"claude", "checkedAt":observed,
+        "account":{"id":"old","readFrom":{"id":"external-file"}},
+        "quotas":[{"accountId":"old","readFrom":{"id":"external-file"}}]});
+    copy["providers"].as_array_mut().unwrap().push(saved);
+    for field in ["account", "quotas"] {
+        let mut older = copy.clone();
+        older["providers"][1][field] = Value::Null;
+        restart_copy::save(&data, &older);
+        let restored = restart_copy::load(&data, agents::ACCOUNTS);
+        assert_eq!(restored.account_homes, homes);
+        assert_eq!(restored.readings.len(), 1);
+        assert_eq!(restored.readings[0].reading.provider, "codex");
+    }
+    // An ordinary automatic reading can mention the local way in diagnostics.
+    copy["providers"][1] = json!({"provider":"claude","checkedAt":observed,
+        "account":{"id":"current","readFrom":{"id":"cli"}},
+        "tried":[{"id":"external-file","state":"notAsked"}]});
+    restart_copy::save(&data, &copy);
+    let restored = restart_copy::load(&data, agents::ACCOUNTS);
+    assert_eq!(restored.readings.len(), 2);
+    assert_eq!(
+        restored.readings[1].reading.account.as_ref().unwrap()["id"],
+        "current"
+    );
+}
+
+#[test]
 fn external_quota_record_replaces_omitted_windows_and_previous_account_even_when_stale() {
     let facts = agents::account_provider("claude").unwrap();
     let mut entries = BTreeMap::new();
@@ -360,6 +404,62 @@ fn external_quota_projection_ages_out_even_if_not_refreshed() {
             assert_eq!(projection.providers["claude"]["status"], "unavailable");
         }
     }
+}
+
+#[test]
+fn external_quota_deadlines_age_the_whole_record_without_another_read() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = service(&directory);
+    service.update_sources(&snapshot(json!({
+        "quotaSource":{"claude":"external-file"},"quotaReading":{"claude":"off"},
+        "quotaPace":{"claude":{"every":"manual"}}
+    })));
+    let initial = service.projection();
+    assert_eq!(
+        initial.providers["claude"]["quotaSources"]["choice"],
+        "external-file"
+    );
+    let mut core = agent_hud_core::AgentHudCore::new(vec![], directory.path().join("data"));
+    let now = chrono::Utc::now();
+    let project = |age: i64, reset_in: i64| {
+        let observed = (now - chrono::Duration::seconds(age)).to_rfc3339();
+        let mut reading = local_reading("a", &observed, true);
+        reading.quotas[0]["resetAt"] =
+            json!((now + chrono::Duration::seconds(reset_in)).to_rfc3339());
+        service
+            .shared
+            .state
+            .lock()
+            .unwrap()
+            .entries
+            .insert("claude", entry(reading, Some(&observed), false));
+        service.projection()
+    };
+    let mut due = |projection| {
+        core.set_account_projection(projection);
+        core.next_pass_due()
+            .map(|at| at.saturating_duration_since(Instant::now()))
+    };
+    // The earlier of the reset and the freshness deadline wins.
+    let age = due(project(14 * 60, 300)).unwrap();
+    assert!((45..=61).contains(&age.as_secs()), "{age:?}");
+    let mut fresh = project(5 * 60, 120);
+    let reset = due(fresh.clone()).unwrap();
+    assert!((105..=121).contains(&reset.as_secs()), "{reset:?}");
+    fresh.quotas[0]["resetAt"] = json!(now.to_rfc3339());
+    assert_eq!(due(fresh), Some(Duration::ZERO));
+
+    // Only the first window has reset. Both windows and the account age.
+    let stale = project(5 * 60, -1);
+    assert_eq!(stale.quotas.len(), 2);
+    assert!(stale.quotas.iter().all(|row| row["status"] == "stale"));
+    assert_eq!(stale.accounts[0]["stale"], true);
+    assert!(stale.providers["claude"]["notice"].is_string());
+    assert!(due(stale).unwrap() > Duration::from_secs(29 * 86_400));
+    assert!(due(project(15 * 60, 300)).unwrap() > Duration::from_secs(29 * 86_400));
+    let expired = project(30 * 86_400, -1);
+    assert!(expired.quotas.is_empty() && expired.accounts.is_empty());
+    assert_eq!(due(expired), None);
 }
 
 /// The external record belongs to the collector's data directory, not the

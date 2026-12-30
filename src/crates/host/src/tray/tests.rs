@@ -90,6 +90,21 @@ fn remaining_display_changes_menu_figures_but_keeps_the_tightest_window_and_risk
 }
 
 #[test]
+fn external_quota_menu_only_shows_current_percentages() {
+    let snapshot = json!({
+        "language":"en", "billing":[], "providers":[], "approvals":[], "sessions":[],
+        "quotas":[
+            {"vendor":"claude","name":"5h","usedPercent":83,"status":"stale","readFrom":{"id":"external-file"}},
+            {"vendor":"claude","name":"Week","usedPercent":76,"status":"normal","readFrom":{"id":"external-file"},"resetAt":"1970-01-01T00:00:00Z"}
+        ]
+    });
+    let agents = crate::vendors::vendors(&snapshot, "simple", 0);
+    let state = project(&snapshot, &agents, true, false, None, 0);
+    assert_eq!(titles(&state), ["Claude", "5h —", "Week —"]);
+    assert_eq!(state.used_percent, None);
+}
+
+#[test]
 fn a_reset_within_a_day_counts_down() {
     let now = chrono::DateTime::parse_from_rfc3339("2026-10-21T12:00:00Z")
         .unwrap()

@@ -204,8 +204,13 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
   }, [demo, ownsPolling, active]);
   const act = useCallback(
     async (method: NativeMethod, params: Record<string, unknown> = {}) => {
+      // The previous quota permissions stand until the ongoing read has
+      // ended and the new settings have been saved together.
       const settingKey =
-        method === "set_setting" && typeof params.key === "string"
+        method === "set_setting" &&
+        typeof params.key === "string" &&
+        params.key !== "quotaSource" &&
+        params.key !== "quotaReading"
           ? params.key
           : null;
       const seq = settingKey ? ++optimisticSeq.current : 0;

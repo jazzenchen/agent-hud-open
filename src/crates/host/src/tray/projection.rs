@@ -138,7 +138,10 @@ pub(crate) fn project(
             entries.push(item(account, "", false));
         }
         for quota in &vendor.quotas {
-            let value = match quota["usedPercent"].as_f64() {
+            // The native menu cannot show the stale notice next to a number.
+            let current =
+                quota["readFrom"]["id"] != "external-file" || crate::vendors::live(quota, now_ms);
+            let value = match quota["usedPercent"].as_f64().filter(|_| current) {
                 Some(used) => {
                     let percent = format!(
                         "{}%",

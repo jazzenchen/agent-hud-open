@@ -73,6 +73,19 @@ fn read(host: &dyn Host) -> Result<Reading, Unread> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(unavailable());
     }
+    // Serde also accepts positional arrays for structs and tagged objects
+    // for unit variants. Require the documented JSON shapes at every level.
+    // Decode the original bytes below so duplicate fields still fail.
+    let shape: Value = serde_json::from_slice(&bytes).map_err(|_| unavailable())?;
+    if !shape["status"].is_string()
+        || !shape["limits"].as_object().is_some_and(|limits| {
+            limits
+                .values()
+                .all(|window| window.is_null() || window.is_object())
+        })
+    {
+        return Err(unavailable());
+    }
     let snapshot: Snapshot = serde_json::from_slice(&bytes).map_err(|_| unavailable())?;
     let now = chrono::Utc::now().timestamp_millis();
     let fetched = chrono::DateTime::parse_from_rfc3339(&snapshot.observed_at)
@@ -119,16 +132,18 @@ fn read(host: &dyn Host) -> Result<Reading, Unread> {
     // Only the producer's opaque key distinguishes accounts, never a real
     // account ID, email, or credential file.
     let profile = json!({"accountUuid":snapshot.account_key});
-    let plan = snapshot.plan.filter(|p| {
-        matches!(
-            p.as_str(),
-            "pro" | "max" | "max_5x" | "max_20x" | "team" | "enterprise"
-        )
-    });
+    let plan = match snapshot.plan.as_deref() {
+        None | Some("pro" | "max" | "max_5x" | "max_20x" | "team" | "enterprise") => snapshot.plan,
+        _ => return Err(unavailable()),
+    };
     let mut reading = plan_reading(host, rows, &profile, plan, Path::new(FILE_NAME));
     let observed = json!(crate::iso(fetched));
     let stale = snapshot.status == State::Stale || age >= LOCAL_RECORD_FRESH_MS || ended;
     for row in &mut reading.quotas {
+        // An opaque producer key does not identify a local Claude login.
+        if let Some(fields) = row.as_object_mut() {
+            fields.remove("consumerSource");
+        }
         row["observedAt"] = observed.clone();
         if stale {
             row["status"] = json!("stale");
@@ -202,6 +217,10 @@ mod tests {
         assert_eq!(reading.quotas[0]["usedPercent"], 12.5);
         assert_eq!(reading.quotas[1]["usedPercent"], 22.0);
         assert_eq!(reading.quotas[0]["readFrom"]["id"], "external-file");
+        assert!(reading
+            .quotas
+            .iter()
+            .all(|row| row.get("consumerSource").is_none()));
         for other in ["cli", "desktop"] {
             assert!(reading
                 .tried
@@ -236,6 +255,42 @@ mod tests {
             exclusively_local(&host);
         }
     }
+    #[test]
+    fn external_quota_requires_named_fields_and_known_values() {
+        let good = fixture();
+        let limit = &good["limits"]["five_hour"];
+        let mut variants = vec![json!([
+            1,
+            good["account_key"],
+            "pro",
+            good["observed_at"],
+            "ok",
+            good["limits"]
+        ])];
+        for (key, value) in [
+            ("status", json!({"ok":null})),
+            ("plan", json!("other")),
+            ("limits", json!([limit, null, null, null, null, null, null])),
+            ("limits", json!({"five_hour":[12.5,limit["resets_at"]]})),
+        ] {
+            let mut invalid = good.clone();
+            invalid[key] = value;
+            variants.push(invalid);
+        }
+        for value in variants {
+            let host = selected(Some(value));
+            assert!(load(&host).failure.is_some());
+            exclusively_local(&host);
+        }
+        let host = selected(None);
+        let duplicate = good.to_string().replacen('{', r#"{"version":1,"#, 1);
+        host.own
+            .borrow_mut()
+            .insert(FILE_NAME.into(), duplicate.into_bytes());
+        assert!(load(&host).failure.is_some());
+        exclusively_local(&host);
+    }
+
     #[test]
     fn valid_but_overlarge_record_is_refused() {
         let host = selected(None);
