@@ -23,53 +23,71 @@ const flight = (patch: Partial<HUDFlight> = {}): HUDFlight => ({
   ...patch,
 });
 
-test("one plane in the air; more of the same ride along as its count, others wait", () => {
-  const queue = new FlightQueue();
-  assert.equal(queue.add(flight()), true, "the first takes off");
-  assert.equal(
-    queue.add(flight()),
-    true,
-    "the same one again is a count on it",
-  );
-  assert.equal(queue.current?.count, 2);
-  const back = flight({ from: "codex", to: "claude", fromLeft: false });
-  assert.equal(queue.add(back), false, "the way back waits");
-  assert.equal(queue.add(back), false);
-  assert.equal(
-    queue.add(flight({ lane: "claude:a|claude:c", to: "claude" })),
-    false,
-  );
-  assert.equal(queue.waiting.length, 2);
-  const first = queue.current!.id;
-  assert.equal(
-    queue.finish(first + 99),
-    false,
-    "only the plane in the air lands",
-  );
-  assert.equal(queue.finish(first), true);
-  assert.deepEqual(
-    [queue.current?.flight.from, queue.current?.count],
-    ["codex", 2],
-    "the next one takes off carrying the two that waited",
-  );
-  queue.finish(queue.current!.id);
-  queue.finish(queue.current!.id);
-  assert.equal(queue.current, null);
+const command = (sequence: number, patch: Partial<HUDFlight> = {}) => ({
+  sequence,
+  at: 0,
+  flight: flight(patch),
 });
 
-test("a plane keeps every message it brings to the bubble", () => {
-  const queue = new FlightQueue();
-  queue.add(flight());
-  assert.equal(queue.add(flight({ held: "a" })), false, "lands elsewhere");
-  queue.add(flight({ held: "b" }));
-  queue.add(flight());
-  assert.equal(queue.current?.count, 2, "the one delivered has its own");
-  assert.deepEqual(queue.current?.held, []);
-  queue.finish(queue.current!.id);
-  assert.deepEqual(queue.current?.held, ["a", "b"]);
-  queue.add(flight({ held: "c" }));
-  assert.deepEqual(queue.current?.held, ["a", "b", "c"]);
-  assert.equal(queue.current?.count, 3);
+test("opposite directions leave together, identical flights depart 300 ms apart", () => {
+  const queue = new FlightQueue()
+    .add([
+      command(1),
+      command(2),
+      command(3, { from: "codex", to: "claude", fromLeft: false }),
+      command(4, { held: "a" }),
+    ])
+    .launch(100);
+  assert.deepEqual(
+    queue.active.map((r) => r.id),
+    [1, 3],
+  );
+  assert.equal(queue.nextTime(), 400);
+  assert.equal(queue.launch(399), queue);
+  const next = queue.launch(400);
+  assert.deepEqual(
+    next.active.map((r) => r.id),
+    [1, 3, 2],
+  );
+  assert.equal(next.nextTime(), 700);
+  assert.equal(next.launch(700).active[3].flight.held, "a");
+  assert.equal(queue.active[0].left, queue.active[1].left);
+  assert.notEqual(queue.active[0].track, queue.active[1].track);
+});
+
+test("six flights at a time, each landing releases only its own place", () => {
+  const all = Array.from({ length: 8 }, (_, i) =>
+    command(i + 1, { from: "agent" + i, held: "m" + i }),
+  );
+  let q = new FlightQueue().add(all).launch(0);
+  assert.equal(q.active.length, 6);
+  assert.equal(q.nextTime(), Infinity);
+  assert.equal(new Set(q.active.map((r) => r.left)).size, 6);
+  q = q.finish(4).launch(99);
+  assert.equal(q.active.length, 6);
+  assert.equal(q.active.at(-1)?.id, 7);
+  assert.equal(new Set(q.active.map((r) => r.track)).size, 6);
+  assert.equal(q.active.at(-1)?.flight.held, "m6");
+  for (const id of [1, 2, 3, 5, 6, 7]) q = q.finish(id);
+  assert.ok(q.busy);
+  assert.equal(q.launch(900).finish(8).busy, false);
+});
+
+test("concurrent trips separate even across a long dock or notch", () => {
+  const a = { x: 50, y: 60 },
+    b = { x: 450, y: 60 };
+  const y = (start: Point, end: Point, track: number) =>
+    Math.max(
+      ...dockRoute(start, end, "top", undefined, 16, track)
+        .flat()
+        .map((p) => p.y),
+    );
+  assert.ok(y(a, b, 0) > y(b, a, 1));
+  const strip = { x: 120, y: 0, width: 240, height: 36 };
+  const one = notchStage(strip),
+    two = notchStage(strip, { left: 1, right: 0, track: 1 });
+  assert.equal(one.right.x, two.right.x);
+  assert.ok(two.left.x < one.left.x - one.bot && two.dip > one.dip);
 });
 
 const unit = (point: Point) => {

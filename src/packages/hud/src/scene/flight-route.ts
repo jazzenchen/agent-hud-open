@@ -90,21 +90,31 @@ export function dockRoute(
   edge: HUDEdge,
   bounds?: { width: number; height: number },
   margin = 16,
+  track = 0,
 ): Cubic[] {
   const n = inward[edge];
   for (let loop = LOOP; ; loop *= 0.85) {
     const route = arc(start, end, n, loop);
-    if (!bounds || loop < 48 || fits(route, bounds, margin)) return route;
+    if (!bounds || loop < 48 || fits(route, bounds, margin)) {
+      // Shrink from the same fitted loop so opposite trips keep their separation.
+      return track ? arc(start, end, n, loop, 1 - track * 0.12) : route;
+    }
   }
 }
-function arc(start: Point, end: Point, n: Point, reach: number): Cubic[] {
+function arc(
+  start: Point,
+  end: Point,
+  n: Point,
+  reach: number,
+  scale = 1,
+): Cubic[] {
   const d = distance(start, end);
   // Along the dock, from the sender towards the receiver.
   const u = d > 1e-6 ? mul(sub(end, start), 1 / d) : { x: -n.y, y: n.x };
   const half = d / 2;
   const middle = mul(add(start, end), 0.5);
   if (d >= 2 * reach) {
-    const a = Math.min(120, 0.3 * d);
+    const a = Math.min(120, 0.3 * d) * scale;
     return pin(
       ellipse(middle, n, u, a, half, -Math.PI / 2, Math.PI / 2),
       start,
@@ -114,7 +124,8 @@ function arc(start: Point, end: Point, n: Point, reach: number): Cubic[] {
   // The ellipse is 30 points wider than the marks on each side (and never
   // much narrower than it is deep, so a loop to the same mark stays round); its centre
   // sits inward so that both ends lie on it and its far side is `reach` in.
-  const b = Math.max(half + 30, reach * 0.4);
+  reach *= scale;
+  const b = Math.max(half + 30 * scale, reach * 0.4);
   const k = Math.sqrt(1 - (half / b) ** 2);
   const a = reach / (1 + k);
   const centre = add(middle, mul(n, a * k));
@@ -264,31 +275,45 @@ export interface NotchStage {
   /** The lowest point of the path. */
   dip: number;
 }
-export function notchStage(notch: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}): NotchStage {
+export function notchStage(
+  notch: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  },
+  slots = { left: 0, right: 0, track: 0 },
+): NotchStage {
   const height = Math.max(24, notch.height);
   const bot = Math.round(Math.min(22, height - 6));
   const wing = bot + 18;
+  const left = slots.left * (bot + 8);
+  const right = slots.right * (bot + 8);
   // The resting notch's shape (HUDMarkStrip's silhouette).
   const flare = 8;
   const radius = 12;
   const under = flare + radius * 2 + 4;
   return {
-    left: { x: notch.x - wing / 2, y: notch.y + height / 2 },
-    right: { x: notch.x + notch.width + wing / 2, y: notch.y + height / 2 },
+    left: { x: notch.x - left - wing / 2, y: notch.y + height / 2 },
+    right: {
+      x: notch.x + notch.width + right + wing / 2,
+      y: notch.y + height / 2,
+    },
     wings: {
-      left: { x: notch.x - wing - flare, width: flare + wing + under },
-      right: { x: notch.x + notch.width - under, width: under + wing + flare },
+      left: {
+        x: notch.x - left - wing - flare,
+        width: left + flare + wing + under,
+      },
+      right: {
+        x: notch.x + notch.width - under,
+        width: right + under + wing + flare,
+      },
     },
     flare,
     radius,
     top: notch.y,
     height,
     bot,
-    dip: notch.y + height + Math.max(30, height * 1.2),
+    dip: notch.y + height + Math.max(30, height * 1.2) + slots.track * 18,
   };
 }

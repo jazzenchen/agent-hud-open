@@ -1,5 +1,5 @@
 // A host's flight between two agents' marks, or from the person's bubble to
-// an agent's: which one is in the air and how many ride along with it.
+// an agent's: independent flights with bounded concurrency.
 
 /** The person as a flight's sender (the host's `PERSON`): their words from
  * the clipboard window leave from its end of the dock, the bubble, or around
@@ -38,60 +38,103 @@ export interface HUDFlightCommand {
 }
 /** How old a flight may be when its scene first sees it. */
 export const FLIGHT_FRESHNESS_MS = 2000;
-/** The flight in the air and how many it carries (one, or more that came meanwhile). */
+export const MAX_FLIGHTS = 6;
+export const TAKEOFF_GAP_MS = 300;
+
 export interface Ride {
   flight: HUDFlight;
-  count: number;
   id: number;
-  /** The messages it brings to the bubble. */
-  held: readonly string[];
+  started: number;
+  track: number;
+  left: number;
+  right: number;
 }
 
-const sameRide = (a: HUDFlight, b: HUDFlight) =>
-  a.lane === b.lane &&
-  a.from === b.from &&
-  a.to === b.to &&
-  a.falls === b.falls &&
-  a.arrives === b.arrives &&
-  Boolean(a.held) === Boolean(b.held);
+const sideOf = (f: HUDFlight, side: "left" | "right") =>
+  (side === "left") === f.fromLeft ? f.from : f.to;
 
-const heldBy = (flight: HUDFlight) => (flight.held ? [flight.held] : []);
+function freeSlot(used: number[]) {
+  let slot = 0;
+  while (used.includes(slot)) slot++;
+  return slot;
+}
 
-/** One flight in the air at a time. A flight like the one in the air (same
- * lane, same way, same ending) rides along as its count; another waits its
- * turn, and more like it ride along with the one waiting. */
-export class FlightQueue {
-  private next = 1;
-  current: Ride | null = null;
-  readonly waiting: Ride[] = [];
-  /** Takes a flight; true when what is drawn changed (a start or a count). */
-  add(flight: HUDFlight): boolean {
-    if (this.current && sameRide(this.current.flight, flight)) {
-      this.current = {
-        ...this.current,
-        count: this.current.count + 1,
-        held: [...this.current.held, ...heldBy(flight)],
-      };
-      return true;
-    }
-    const waiting = this.waiting.find((ride) => sameRide(ride.flight, flight));
-    if (waiting) {
-      waiting.count += 1;
-      waiting.held = [...waiting.held, ...heldBy(flight)];
-      return false;
-    }
-    const ride = { flight, count: 1, id: this.next++, held: heldBy(flight) };
-    if (this.current) {
-      this.waiting.push(ride);
-      return false;
-    }
-    this.current = ride;
-    return true;
+// Share the same mark, but leave different agents their own notch wings.
+function wing(
+  active: readonly Ride[],
+  next: HUDFlight,
+  side: "left" | "right",
+) {
+  const same = active.find(
+    (r) => sideOf(r.flight, side) === sideOf(next, side),
+  );
+  return same?.[side] ?? freeSlot(active.map((r) => r[side]));
+}
+
+function readyAt(active: readonly Ride[], flight: HUDFlight) {
+  let at = 0;
+  for (const ride of active) {
+    const f = ride.flight;
+    if (
+      f.from === flight.from &&
+      f.to === flight.to &&
+      (f.from !== f.to || f.fromLeft === flight.fromLeft)
+    )
+      at = Math.max(at, ride.started + TAKEOFF_GAP_MS);
   }
-  /** The flight in the air landed: the next waiting one takes off. */
-  finish(id: number): boolean {
-    if (this.current?.id !== id) return false;
-    this.current = this.waiting.shift() ?? null;
-    return true;
+  return at;
+}
+
+/** Times start after unfolding. A busy route never blocks an unrelated one. */
+export class FlightQueue {
+  readonly active: readonly Ride[];
+  readonly waiting: readonly HUDFlightCommand[];
+  constructor(
+    active: readonly Ride[] = [],
+    waiting: readonly HUDFlightCommand[] = [],
+  ) {
+    this.active = active;
+    this.waiting = waiting;
+  }
+  get busy() {
+    return this.active.length > 0 || this.waiting.length > 0;
+  }
+  add(commands: readonly HUDFlightCommand[]) {
+    return new FlightQueue(this.active, [...this.waiting, ...commands]);
+  }
+  nextTime() {
+    if (this.active.length >= MAX_FLIGHTS) return Infinity;
+    return this.waiting.reduce(
+      (time, c) => Math.min(time, readyAt(this.active, c.flight)),
+      Infinity,
+    );
+  }
+  launch(now: number) {
+    const active = [...this.active];
+    const waiting: HUDFlightCommand[] = [];
+    for (const command of this.waiting) {
+      const flight = command.flight;
+      if (active.length >= MAX_FLIGHTS || readyAt(active, flight) > now) {
+        waiting.push(command);
+        continue;
+      }
+      active.push({
+        id: command.sequence,
+        flight,
+        started: now,
+        track: freeSlot(active.map((r) => r.track)),
+        left: wing(active, flight, "left"),
+        right: wing(active, flight, "right"),
+      });
+    }
+    return active.length === this.active.length
+      ? this
+      : new FlightQueue(active, waiting);
+  }
+  finish(id: number) {
+    return new FlightQueue(
+      this.active.filter((r) => r.id !== id),
+      this.waiting,
+    );
   }
 }

@@ -1,12 +1,20 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useReducedMotion } from "motion/react";
 import type { Snapshot } from "@agent-hud/protocol";
 export { HUDArtwork as HUDLogo } from "./HUDArtwork";
+import { setCustomAgentIcons } from "./agent-artwork";
 import { DockMemory, type Direction } from "./bots/mark-director";
 import { HUDExpandedSurface } from "./scene/HUDExpandedSurface";
 import { HUDInstructions } from "./scene/HUDInstructions";
 import { HUDMarkStrip } from "./scene/HUDMarkStrip";
-import { FlightLayer } from "./scene/FlightLayer";
+import { FlightLayer, useFlightQueue } from "./scene/FlightLayer";
 import type { HUDFlightCommand } from "./scene/flight-queue";
 import { SceneGlow } from "./scene/DockGlow";
 import {
@@ -144,6 +152,9 @@ export function HUDScene({
     dragPreview,
     onDragStart,
   );
+  useLayoutEffect(() => {
+    setCustomAgentIcons(snapshot.customAgentIcons);
+  }, [snapshot.customAgentIcons]);
   const reduceMotion = Boolean(
     useReducedMotion() || !config.animations || !snapshot.settings.animations,
   );
@@ -299,6 +310,7 @@ export function HUDScene({
     ends: { view: endView, counts },
   });
 
+  const flight = useFlightQueue(panels.flight);
   const rest = useRest({
     config,
     strip,
@@ -315,6 +327,7 @@ export function HUDScene({
       alert:
         Boolean(request || event || requests.length) ||
         vendors.some((vendor) => vendor.waiting > 0),
+      flying: flight.queue.busy,
       ends:
         Boolean(endView) ||
         ends.flights.length > 0 ||
@@ -570,7 +583,8 @@ export function HUDScene({
             />
           </HUDGroundProvider>
           <FlightLayer
-            {...panels.flight}
+            {...flight}
+            folded={rest?.folded ?? false}
             mode={config.mode}
             edge={edge}
             strip={strip}

@@ -1,5 +1,7 @@
 import type { RefObject } from "react";
 import { ClipboardCopy, Send } from "lucide-react";
+import { isDevice } from "./flight-device";
+import { FlightDevice } from "./FlightDevice";
 import { BotMark } from "../BotMark";
 import { botState, type BotCue } from "../bots/bot-state";
 import { islandPath } from "../geometry";
@@ -65,10 +67,13 @@ export function NotchWing({
           top: stage.top + (stage.height - stage.bot) / 2,
           width: stage.bot,
           height: stage.bot,
+          zIndex: 1,
           opacity: 0,
         }}
       >
-        {End ? (
+        {isDevice(source) ? (
+          <FlightDevice source={source} size={stage.bot} />
+        ) : End ? (
           <End
             size={Math.round(stage.bot * 0.62)}
             strokeWidth={2}

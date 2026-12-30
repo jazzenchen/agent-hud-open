@@ -1,9 +1,8 @@
 // The paper a flight is drawn with: the envelope (its paper, pocket and
-// flap), the plane's line drawing, the letter and the count it carries.
+// flap), the plane's line drawing, the letter.
 import type { RefObject } from "react";
 import { ENVELOPE, PLANE_CREASES, PLANE_POINTS } from "./flight-shapes";
 import type { Point } from "./flight-route";
-import { HUD_FONT } from "./hud-ground";
 
 /** A still element centred on a point (reduced motion's envelopes). */
 export function Placed({
@@ -35,22 +34,13 @@ export function Placed({
 }
 
 /** An envelope, its flap closed or open. */
-export function Envelope({
-  open,
-  tone,
-  count,
-}: {
-  open: boolean;
-  tone: Tone;
-  count: number;
-}) {
+export function Envelope({ open, tone }: { open: boolean; tone: Tone }) {
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       <Paper tone={tone}>
         <Pocket ink={tone.ink} />
       </Paper>
       <Flap ink={tone.ink} open={open} />
-      {count > 1 && <Count value={count} size={20} />}
     </div>
   );
 }
@@ -242,30 +232,5 @@ export function Letter({ tone }: { tone: Tone }) {
         backgroundRepeat: "no-repeat",
       }}
     />
-  );
-}
-
-/** How many flights this plane carries. */
-export function Count({ value, size }: { value: number; size: number }) {
-  return (
-    <span
-      style={{
-        position: "absolute",
-        left: size * 0.2,
-        top: -size * 0.5 - 12,
-        minWidth: 16,
-        height: 16,
-        padding: "0 4px",
-        boxSizing: "border-box",
-        borderRadius: 8,
-        background: "#ff453a",
-        color: "#fff",
-        font: `600 10.5px/16px ${HUD_FONT}`,
-        textAlign: "center",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.35)",
-      }}
-    >
-      {value}
-    </span>
   );
 }

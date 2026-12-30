@@ -26,19 +26,21 @@ import {
   notchEnds,
   type FlightPlaces,
 } from "./flight-ends";
+import { isDevice } from "./flight-device";
+import { FlightDevice } from "./FlightDevice";
+import { HUDArtwork } from "../HUDArtwork";
 import { story, type Story } from "./flight-plan";
 import { playFlight, type FlightPlan } from "./flight-play";
 import {
   FLIGHT_FRESHNESS_MS,
   FlightQueue,
-  HELD,
   type HUDFlightCommand,
   type Ride,
 } from "./flight-queue";
 import { notchStage } from "./flight-route";
+import { REST_MS } from "./rest";
 import { STORY } from "./flight-steps";
 import {
-  Count,
   Envelope,
   Flap,
   Folds,
@@ -50,51 +52,98 @@ import {
 } from "./FlightPaper";
 import { NotchWing } from "./NotchWing";
 
-interface LayerProps {
+interface FlightInput {
   /** The host's recent flights, oldest first; each is taken once, by its sequence. */
   flights?: readonly HUDFlightCommand[];
+  /** These messages reached the bubble: it counts them now. */
+  onHeld: (ids: readonly string[]) => void;
+}
+
+interface LayerProps {
   mode: HUDMode;
   edge: HUDEdge;
   /** The notch around the notch; the dock's strip otherwise. */
   strip: HUDRect;
   /** Where the dock's ends that flights use sit, shown or not. */
   places: FlightPlaces;
-  /** These messages reached the bubble: it counts them now. */
-  onHeld: (ids: readonly string[]) => void;
   scene: RefObject<HTMLElement | null>;
   botLogos: boolean;
   reduceMotion: boolean;
   light: boolean;
 }
 
-export function FlightLayer({ flights, onHeld, ...stage }: LayerProps) {
-  const queue = useRef(new FlightQueue());
+/** Keep the strip awake from the first queued message through the last landing. */
+export function useFlightQueue({ flights, onHeld }: FlightInput) {
+  const [queue, setQueue] = useState(() => new FlightQueue());
   const seen = useRef(0);
-  const [ride, setRide] = useState<Ride | null>(null);
   useEffect(() => {
-    let changed = false;
-    for (const command of flights ?? []) {
-      if (command.sequence <= seen.current) continue;
-      seen.current = command.sequence;
-      if (performance.now() - command.at < FLIGHT_FRESHNESS_MS)
-        changed = queue.current.add(command.flight) || changed;
-    }
-    if (changed) setRide(queue.current.current);
+    const now = performance.now();
+    const fresh = (flights ?? []).filter(
+      (c) => c.sequence > seen.current && now - c.at < FLIGHT_FRESHNESS_MS,
+    );
+    seen.current = Math.max(seen.current, flights?.at(-1)?.sequence ?? 0);
+    if (fresh.length) setQueue((q) => q.add(fresh));
   }, [flights]);
-  if (!ride) return null;
+  return { queue, setQueue, onHeld };
+}
+
+export function FlightLayer({
+  queue,
+  setQueue,
+  onHeld,
+  folded,
+  ...stage
+}: LayerProps & ReturnType<typeof useFlightQueue> & { folded: boolean }) {
+  // FlightRun measures marks once. Wait for the strip to finish unfolding
+  // so both ends use the expanded geometry, even in logos-only mode.
+  const [ready, setReady] = useState(!folded);
+  useLayoutEffect(() => {
+    if (folded) {
+      setReady(false);
+    } else if (stage.reduceMotion || stage.mode !== "simple") {
+      setReady(true);
+    } else if (!ready) {
+      const timer = setTimeout(() => setReady(true), REST_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [folded, ready, stage.mode, stage.reduceMotion]);
+  useLayoutEffect(() => {
+    if (folded || !ready) return;
+    const time = queue.nextTime();
+    if (!Number.isFinite(time)) return;
+    const launch = () => {
+      const now = Math.max(time, performance.now());
+      setQueue((q) => q.launch(now));
+    };
+    const wait = time - performance.now();
+    if (wait <= 0) launch();
+    else {
+      const timer = setTimeout(launch, Math.ceil(wait));
+      return () => clearTimeout(timer);
+    }
+  }, [queue, setQueue, folded, ready]);
+  if (folded || !ready || !queue.active.length) return null;
   return (
-    <FlightRun
-      key={ride.id}
-      ride={ride}
-      {...stage}
-      onDone={() => {
-        // What rode along since is on the queue's own.
-        const held = queue.current.current?.held ?? ride.held;
-        if (!queue.current.finish(ride.id)) return;
-        setRide(queue.current.current);
-        if (held.length) onHeld(held);
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        zIndex: 6,
       }}
-    />
+    >
+      {queue.active.map((ride) => (
+        <FlightRun
+          key={ride.id}
+          ride={ride}
+          {...stage}
+          onDone={() => {
+            setQueue((q) => q.finish(ride.id));
+            if (ride.flight.held) onHeld([ride.flight.held]);
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -109,25 +158,25 @@ function FlightRun({
   reduceMotion,
   light,
   onDone,
-}: Omit<LayerProps, "flights" | "onHeld"> & {
+}: LayerProps & {
   ride: Ride;
   onDone: () => void;
 }) {
-  const { flight, count } = ride;
+  const { flight } = ride;
   const notch = mode === "notch";
-  // The robots stand outside the ends that show, so the bubble a plane flies
-  // to or from stays in sight: in the notch's wings, or beside it.
-  const bubble = Boolean(flight.held) || flight.from === HELD;
+  const bubbles = {
+    from: useRef<HTMLDivElement>(null),
+    to: useRef<HTMLDivElement>(null),
+  };
   const { reach: grown } = places;
   const stage = notch
     ? notchStage(
-        bubble
-          ? {
-              ...strip,
-              x: strip.x - grown.head,
-              width: strip.width + grown.head + grown.tail,
-            }
-          : strip,
+        {
+          ...strip,
+          x: strip.x - grown.head,
+          width: strip.width + grown.head + grown.tail,
+        },
+        ride,
       )
     : null;
   // Around the notch the sender stands left or right for its whole chain.
@@ -166,9 +215,12 @@ function FlightRun({
   useLayoutEffect(() => {
     const measured = stage
       ? notchEnds(stage, flight, places)
-      : dockEnds(scene.current!, flight, strip, edge, places);
+      : dockEnds(scene.current!, flight, strip, edge, places, ride);
     setSize(measured.size);
-    const delay = notch ? STORY.enter : 0;
+    const hasBubble = Boolean(
+      measured.ends.fromBubble || measured.ends.toBubble,
+    );
+    const delay = notch || hasBubble ? STORY.enter : 0;
     const planned = reduceMotion
       ? null
       : story({
@@ -188,6 +240,7 @@ function FlightRun({
     if (!plan) return;
     return playFlight(
       {
+        bubbles,
         craft,
         turn,
         mirror,
@@ -226,7 +279,7 @@ function FlightRun({
       style={{
         position: "absolute",
         inset: 0,
-        zIndex: 6,
+        zIndex: stage ? "auto" : 6,
         pointerEvents: "none",
       }}
     >
@@ -245,6 +298,51 @@ function FlightRun({
             botRef={bots[side]}
           />
         ))}
+      {(
+        [
+          ["from", ends?.fromBubble],
+          ["to", ends?.toBubble],
+        ] as const
+      ).map(
+        ([role, bubble]) =>
+          bubble && (
+            <div
+              key={role}
+              ref={bubbles[role]}
+              data-flight-device={bubble.source}
+              style={{
+                position: "absolute",
+                left: bubble.center.x - bubble.side / 2,
+                top: bubble.center.y - bubble.side / 2,
+                width: bubble.side,
+                height: bubble.side,
+                borderRadius: "50%",
+                background: light
+                  ? "rgba(251,253,255,.96)"
+                  : "rgba(9,9,11,.97)",
+                boxShadow:
+                  "inset 0 0 0 1px rgba(128,154,185,.38), 0 2px 5px rgba(0,0,0,.18)",
+                display: "grid",
+                placeItems: "center",
+                overflow: "hidden",
+              }}
+            >
+              {isDevice(bubble.source) ? (
+                <FlightDevice
+                  source={bubble.source}
+                  light={light}
+                  size={Math.round(bubble.side * 0.63)}
+                />
+              ) : (
+                <HUDArtwork
+                  source={bubble.source}
+                  light={light}
+                  size={Math.round(bubble.side * 0.72)}
+                />
+              )}
+            </div>
+          ),
+      )}
       <div ref={trail}>
         {dashes.map((dash, index) => (
           <span
@@ -281,10 +379,10 @@ function FlightRun({
       {reduceMotion && ends ? (
         <>
           <Placed at={ends.start} refTo={craft} size={size}>
-            <Envelope open={false} tone={tone} count={count} />
+            <Envelope open={false} tone={tone} />
           </Placed>
           <Placed at={ends.end} refTo={second} size={size}>
-            <Envelope open tone={tone} count={1} />
+            <Envelope open tone={tone} />
           </Placed>
         </>
       ) : (
@@ -317,7 +415,6 @@ function FlightRun({
                 </div>
               </div>
             </div>
-            {count > 1 && <Count value={count} size={size.width} />}
           </div>
         </div>
       )}
