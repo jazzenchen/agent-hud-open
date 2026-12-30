@@ -6,6 +6,9 @@ pub fn entry(arguments: &[String]) -> Option<i32> {
         return Some(host::desktop_bridge());
     }
     // Chrome starts the app as a browser extension's native host.
+    if let Some(status) = crate::custom_bridge_host::relay(arguments) {
+        return Some(status);
+    }
     if let Some(status) = crate::inspect::relay(arguments) {
         return Some(status);
     }

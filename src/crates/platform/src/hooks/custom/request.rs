@@ -35,6 +35,7 @@ pub(crate) fn ask(data: &Path, source: &str, input: &Value, requests: &Requests)
             return super::claude::ask(source, &agent.name, input, requests)
         }
         super::Agent::Manual(name) => name,
+        super::Agent::ManualDetailed(agent) => agent.name,
     };
     if input["type"] != "session.request.opened" {
         return None;

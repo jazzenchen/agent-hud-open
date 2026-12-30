@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
+import { setCustomAgentIcons } from "@agent-hud/hud/HUDArtwork";
 
 export async function nativeRequest(
   method: NativeMethod,
@@ -57,6 +58,7 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
   }, []);
   const acceptSnapshot = useCallback(
     (value: Snapshot) => {
+      setCustomAgentIcons(value.customAgentIcons);
       confirmedSnapshot.current = value;
       confirmedRevision.current += 1;
       for (const [key, entry] of optimisticSettings.current) {

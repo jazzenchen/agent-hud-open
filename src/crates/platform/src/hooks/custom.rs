@@ -3,7 +3,7 @@
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, fs, path::Path};
 
-fn valid_id(id: &str) -> bool {
+pub(super) fn valid_id(id: &str) -> bool {
     id.strip_prefix("custom-").is_some_and(|s| {
         !s.is_empty()
             && s.len() <= 56
@@ -15,8 +15,59 @@ fn valid_id(id: &str) -> bool {
             })
     })
 }
-fn valid_name(name: &str) -> bool {
+pub(super) fn valid_name(name: &str) -> bool {
     !name.trim().is_empty() && name.chars().count() <= 80 && !name.chars().any(char::is_control)
+}
+pub(super) fn valid_icon(icon: &str) -> bool {
+    const MAX_ICON_BYTES: usize = 64 * 1024;
+    if icon.len() > MAX_ICON_BYTES || icon.chars().any(char::is_control) {
+        return false;
+    }
+    let Some(payload) = icon
+        .strip_prefix("data:image/png;base64,")
+        .or_else(|| icon.strip_prefix("data:image/webp;base64,"))
+    else {
+        return false;
+    };
+    !payload.is_empty()
+        && payload
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+}
+
+/// Reads a local PNG or WebP file (up to 48 KiB raw) and encodes it as a
+/// validated `data:image/(png|webp);base64,...` URL.
+pub fn load_icon_file(path: &Path) -> Result<String, String> {
+    use base64::Engine;
+    const MAX_RAW_ICON_BYTES: usize = 48 * 1024;
+    let meta = fs::metadata(path).map_err(|e| format!("Icon file is not readable: {e}"))?;
+    if !meta.is_file() {
+        return Err("Icon path must be a regular file".into());
+    }
+    if meta.len() == 0 || meta.len() as usize > MAX_RAW_ICON_BYTES {
+        return Err("Icon file must be between 1 byte and 48 KiB".into());
+    }
+    let mime = match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("webp") => "image/webp",
+        _ => return Err("Icon must be a .png or .webp file".into()),
+    };
+    let bytes = fs::read(path).map_err(|e| format!("Failed to read icon: {e}"))?;
+    if bytes.is_empty() || bytes.len() > MAX_RAW_ICON_BYTES {
+        return Err("Icon file must be between 1 byte and 48 KiB".into());
+    }
+    let data_url = format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&bytes)
+    );
+    valid_icon(&data_url)
+        .then_some(data_url)
+        .ok_or_else(|| "Invalid agent icon".into())
 }
 
 mod claude;
@@ -31,16 +82,32 @@ use windows as command;
 mod setup;
 
 #[derive(serde::Serialize, serde::Deserialize)]
+struct ManualWithIcon {
+    name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    icon: Option<String>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 enum Agent {
     Manual(String),
     Claude(claude::Claude),
+    ManualDetailed(ManualWithIcon),
 }
 impl Agent {
     fn name(&self) -> &str {
         match self {
             Self::Manual(n) => n,
             Self::Claude(c) => &c.name,
+            Self::ManualDetailed(m) => &m.name,
+        }
+    }
+    fn icon(&self) -> Option<&str> {
+        match self {
+            Self::ManualDetailed(m) => m.icon.as_deref().filter(|s| valid_icon(s)),
+            Self::Claude(c) => c.icon.as_deref().filter(|s| valid_icon(s)),
+            Self::Manual(_) => None,
         }
     }
 }
@@ -64,6 +131,79 @@ fn registration(data: &Path, id: &str) -> Option<Agent> {
 
 pub(super) fn registered(data: &Path, id: &str) -> Option<String> {
     registration(data, id).map(|a| a.name().to_owned())
+}
+
+pub(super) fn registered_icon(data: &Path, id: &str) -> Option<String> {
+    registration(data, id).and_then(|a| a.icon().map(str::to_owned))
+}
+
+/// Registers (or updates) a manual custom agent entry in `custom-agents.json`.
+pub(super) fn register_manual(
+    data: &Path,
+    id: &str,
+    name: &str,
+    icon: Option<&str>,
+) -> Result<(), String> {
+    if !valid_id(id) {
+        return Err("Expected custom-<slug>".into());
+    }
+    let name = name.trim();
+    if !valid_name(name) {
+        return Err("Invalid agent name".into());
+    }
+    let icon = match icon.map(str::trim).filter(|s| !s.is_empty()) {
+        None => None,
+        Some(s) if valid_icon(s) => Some(s.to_owned()),
+        Some(_) => {
+            return Err("Invalid agent icon (expected PNG or WebP data URL up to 64 KiB)".into())
+        }
+    };
+    let mut agents = registry(data)?;
+    let entry = match icon {
+        Some(icon) => Agent::ManualDetailed(ManualWithIcon {
+            name: name.into(),
+            icon: Some(icon),
+        }),
+        None => Agent::Manual(name.into()),
+    };
+    agents.insert(id.to_owned(), entry);
+    crate::delivery::atomic_json(&data.join("custom-agents.json"), &agents)
+        .map_err(|e| e.to_string())
+}
+
+/// Removes a manual custom agent entry from `custom-agents.json` if present.
+pub(super) fn unregister_manual(data: &Path, id: &str) -> Result<(), String> {
+    if !valid_id(id) {
+        return Ok(());
+    }
+    let mut agents = registry(data)?;
+    if matches!(
+        agents.get(id),
+        Some(Agent::Manual(_) | Agent::ManualDetailed(_))
+    ) {
+        agents.remove(id);
+        crate::delivery::atomic_json(&data.join("custom-agents.json"), &agents)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Map of registered `custom-*` agent IDs to their validated PNG/WebP data
+/// URL icons, for HUD snapshot projection and flight bubbles.
+pub fn registered_icons(data: &Path) -> BTreeMap<String, String> {
+    let Ok(agents) = registry(data) else {
+        return BTreeMap::new();
+    };
+    agents
+        .into_iter()
+        .filter_map(|(id, agent)| {
+            if !valid_id(&id) || !valid_name(agent.name()) {
+                return None;
+            }
+            let icon = agent.icon()?.to_owned();
+            Some((id, icon))
+        })
+        .collect()
 }
 
 impl super::Hooks {
@@ -115,14 +255,36 @@ fn registered_agents(
             }
             let agent = if auto {
                 Agent::Claude(setup::prepare(
-                    context.ok_or("No fixed hook owner")?,
+                    context.ok_or_else(super::install::owner_unavailable)?,
                     change,
                     &id,
                     name,
                     &agents,
                 )?)
             } else {
-                Agent::Manual(name.into())
+                let icon = match change.get("icon") {
+                    None | Some(Value::Null) => None,
+                    Some(v) => {
+                        let s = v.as_str().map(str::trim).unwrap_or("");
+                        if s.is_empty() {
+                            None
+                        } else if valid_icon(s) {
+                            Some(s.to_owned())
+                        } else {
+                            return Err(
+                                "Invalid agent icon (expected PNG or WebP data URL up to 64 KiB)"
+                                    .into(),
+                            );
+                        }
+                    }
+                };
+                match icon {
+                    Some(icon) => Agent::ManualDetailed(ManualWithIcon {
+                        name: name.into(),
+                        icon: Some(icon),
+                    }),
+                    None => Agent::Manual(name.into()),
+                }
             };
             agents.insert(id.clone(), agent);
             None
@@ -142,7 +304,17 @@ fn registered_agents(
         .unwrap_or("agent-hud");
     Ok(json!(agents.into_iter().filter(|(id,a)|valid_id(id)&&valid_name(a.name())).map(|(id,agent)|match agent{
         Agent::Manual(name)=>json!({"id":id,"name":name,"example":example(hud,&id)}),
-        Agent::Claude(c)=>json!({"id":id,"name":c.name,"format":"claude","executable":c.executable,"directory":c.directory})
+        Agent::ManualDetailed(m)=>{
+            let icon = m.icon.as_deref().filter(|s| valid_icon(s));
+            json!({"id":id,"name":m.name,"icon":icon,"example":example(hud,&id)})
+        }
+        Agent::Claude(c)=>{
+            let mut row = json!({"id":id,"name":c.name,"format":"claude","executable":c.executable,"directory":c.directory});
+            if let Some(icon) = c.icon.as_deref().filter(|s| valid_icon(s)) {
+                row["icon"] = json!(icon);
+            }
+            row
+        }
     }).collect::<Vec<_>>()))
 }
 
@@ -163,7 +335,7 @@ pub(super) fn send(
             }
             return;
         }
-        Some(Agent::Manual(_)) => {}
+        Some(Agent::Manual(_) | Agent::ManualDetailed(_)) => {}
         None => return,
     }
     if payload["type"] == "session.request.opened" {
@@ -239,6 +411,53 @@ mod tests {
         fs::write(data.join("custom-agents.json"), "broken").unwrap();
         assert!(settings(data, &json!({"change":{"id":id,"name":"Demo"}})).is_err());
         assert!(registered(data, id).is_none());
+    }
+
+    #[test]
+    fn custom_agent_icon_is_validated_and_stored_backward_compatibly() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = &dir.path().join("data");
+        let valid_png = "data:image/png;base64,iVBORw0KGgo=";
+        // Reject SVG / script / non-base64 URLs
+        for bad in [
+            "data:image/svg+xml;base64,PHN2Zz4=",
+            "javascript:alert(1)",
+            "https://example.com/icon.png",
+            "data:image/png;base64,not valid!",
+        ] {
+            assert!(
+                settings(
+                    data,
+                    &json!({"change":{"id":"custom-bad","name":"Bad","icon":bad}})
+                )
+                .is_err(),
+                "should reject icon: {bad}"
+            );
+        }
+        // Register one agent with icon and one legacy plain-string agent
+        let list = settings(
+            data,
+            &json!({"change":{"id":"custom-muse","name":"Muse","icon":valid_png}}),
+        )
+        .unwrap();
+        assert_eq!(list[0]["id"], "custom-muse");
+        assert_eq!(list[0]["name"], "Muse");
+        assert_eq!(list[0]["icon"], valid_png);
+        assert_eq!(registered(data, "custom-muse").as_deref(), Some("Muse"));
+        assert_eq!(registered_icon(data, "custom-muse").as_deref(), Some(valid_png));
+        let icons = registered_icons(data);
+        assert_eq!(icons.len(), 1);
+        assert_eq!(icons.get("custom-muse").map(String::as_str), Some(valid_png));
+
+        let list = settings(data, &json!({"change":{"id":"custom-plain","name":"Plain"}})).unwrap();
+        let plain = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["id"] == "custom-plain")
+            .unwrap();
+        assert_eq!(plain["name"], "Plain");
+        assert!(plain.get("icon").is_none());
     }
 }
 

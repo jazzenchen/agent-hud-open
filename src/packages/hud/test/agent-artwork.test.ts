@@ -4,6 +4,7 @@ import {
   agentArtwork,
   agentArtworkKey,
   agentVendorName,
+  setCustomAgentIcons,
 } from "../src/agent-artwork.ts";
 import { botSpecs } from "../src/bots/bot-spec.ts";
 
@@ -53,4 +54,30 @@ test("separate domestic providers keep distinct keys while sharing brand artwork
   assert.equal(agentArtwork("qoder-work", true)?.file, "qoder");
   assert.equal(agentArtwork("codebuddy-cn")?.file, "codebuddy");
   assert.equal(agentArtwork("minimax-code")?.file, "minimax");
+});
+
+test("custom agent icons resolve validated PNG/WebP data URLs and reject unsafe ones", () => {
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+  const webp = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ";
+  setCustomAgentIcons({
+    "custom-muse": png,
+    "custom-gemini": webp,
+    "custom-svg": "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+    "custom-http": "https://example.com/icon.png",
+  });
+  try {
+    const muse = agentArtwork("custom-muse");
+    assert.equal(muse?.key, "custom-muse");
+    assert.equal(muse?.url, png);
+    assert.equal(muse?.tint, null);
+    assert.equal(muse?.template, false);
+    assert.equal(agentArtwork("custom-gemini")?.url, webp);
+    assert.equal(agentArtwork("custom-svg"), null);
+    assert.equal(agentArtwork("custom-http"), null);
+    assert.equal(agentArtwork("custom-missing"), null);
+  } finally {
+    setCustomAgentIcons(null);
+  }
+  assert.equal(agentArtwork("custom-muse"), null);
 });

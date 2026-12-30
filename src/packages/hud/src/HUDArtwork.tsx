@@ -1,5 +1,13 @@
+import { useSyncExternalStore } from "react";
 import { Terminal } from "lucide-react";
-import { agentArtwork } from "./agent-artwork";
+import {
+  agentArtwork,
+  getCustomAgentIconsVersion,
+  setCustomAgentIcons,
+  subscribeCustomAgentIcons,
+} from "./agent-artwork";
+
+export { setCustomAgentIcons };
 
 export interface HUDArtworkProps {
   source: string;
@@ -12,6 +20,7 @@ export function HUDArtwork({
   size = 20,
   light = false,
 }: HUDArtworkProps) {
+  useSyncExternalStore(subscribeCustomAgentIcons, getCustomAgentIconsVersion);
   const artwork = agentArtwork(source, light);
   if (!artwork)
     return (

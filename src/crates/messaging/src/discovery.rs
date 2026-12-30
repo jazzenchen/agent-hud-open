@@ -51,6 +51,12 @@ impl Messaging {
                 (json!(false), reason::SUB_AGENT, words::child(language))
             } else if session["archived"] == true && session["restores"] != true {
                 (json!(false), "archived", words::still_archived(language))
+            } else if self.custom_bridge_sendable(client) {
+                (
+                    json!(true),
+                    "",
+                    "Connected via Agent HUD custom bridge".into(),
+                )
             } else if let Some(why) = self.never_reached(client, id, language) {
                 (json!(false), reason::UNSUPPORTED, why)
             } else {
@@ -168,5 +174,166 @@ impl Messaging {
             });
         }
         Ok(result)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod custom_bridge_discovery_tests {
+    use super::*;
+    use agent_hud_platform::delivery::{fixtures::StartFixture, LocalClientPaths};
+    use agent_hud_platform::hooks::{custom_bridge, Hooks};
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    #[test]
+    fn list_sessions_marks_connected_sendable_custom_bridge_as_available() {
+        let fixture = StartFixture::new();
+        let data = fixture.root.join("data");
+        let mut hooks = Hooks::start(
+            data.clone(),
+            agent_hud_core::requests::Requests::default(),
+            Arc::new(|| {}),
+        )
+        .unwrap();
+        hooks
+            .custom_agents(&json!({"change": {"id": "custom-muse", "name": "Muse"}}))
+            .unwrap();
+        hooks
+            .custom_agents(&json!({"change": {"id": "custom-readonly", "name": "ReadOnly"}}))
+            .unwrap();
+        hooks.start_custom_bridge().unwrap();
+        let hub = hooks.custom_bridge();
+
+        let connect = |agent_id: &str, send_cap: bool| {
+            let mut stream = UnixStream::connect(custom_bridge::socket_path(&data)).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut bytes = serde_json::to_vec(&json!({
+                "type": "hello",
+                "agent_id": agent_id,
+                "name": agent_id,
+                "version": 1,
+                "capabilities": { "send": send_cap }
+            }))
+            .unwrap();
+            bytes.push(b'\n');
+            stream.write_all(&bytes).unwrap();
+            stream.flush().unwrap();
+            let mut line = String::new();
+            assert!(reader.read_line(&mut line).unwrap() > 0);
+            stream
+        };
+
+        let _muse_conn = connect("custom-muse", true);
+        let _readonly_conn = connect("custom-readonly", false);
+
+        let clients = Arc::new(
+            LocalClients::new(
+                LocalClientPaths {
+                    claude_channel: fixture.root.join("claude-channel"),
+                    codex_data: fixture.home().join(".codex"),
+                    receipts: fixture.root.join("client-receipts"),
+                },
+                Vec::new(),
+            )
+            .unwrap(),
+        );
+        let mut messaging = Messaging::new(
+            &data,
+            Places {
+                codex_data: fixture.home().join(".codex"),
+                applications: Vec::new(),
+                codex_command: false,
+            },
+            clients,
+            fixture.starts(),
+            Arc::new(|_| {}),
+            Arc::new(|_| {}),
+        )
+        .with_custom_bridge(Arc::clone(&hub));
+
+        let snapshot = json!({
+            "settings": {},
+            "sessions": [
+                {
+                    "id": "custom-muse:conv-1",
+                    "source": "custom-muse",
+                    "title": "Muse Chat",
+                    "state": "idle",
+                    "parentId": null,
+                    "updatedAt": "2026-12-30T10:00:00Z"
+                },
+                {
+                    "id": "custom-readonly:conv-2",
+                    "source": "custom-readonly",
+                    "title": "ReadOnly Chat",
+                    "state": "idle",
+                    "parentId": null,
+                    "updatedAt": "2026-12-30T09:00:00Z"
+                },
+                {
+                    "id": "custom-offline:conv-3",
+                    "source": "custom-offline",
+                    "title": "Offline Chat",
+                    "state": "idle",
+                    "parentId": null,
+                    "updatedAt": "2026-12-30T08:00:00Z"
+                }
+            ]
+        });
+        let query = |_: &str, _: Value| -> Result<Value> { Ok(json!({})) };
+        let host = Host {
+            snapshot: &snapshot,
+            query: &query,
+            conversations: None,
+        };
+
+        // 1. deliverable: true -> returns ONLY custom-muse:conv-1 with status "available"
+        let deliverable = messaging
+            .call(
+                &json!({
+                    "name": "list_sessions",
+                    "arguments": { "deliverable": true }
+                }),
+                &host,
+                0,
+            )
+            .unwrap();
+        let sessions = deliverable["sessions"].as_array().unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0]["id"], "custom-muse:conv-1");
+        assert_eq!(sessions[0]["delivery"]["status"], "available");
+        assert!(sessions[0]["delivery"]["reason"].is_null());
+
+        // 2. unfiltered -> readonly & offline custom sessions are "unavailable"
+        let all = messaging
+            .call(
+                &json!({
+                    "name": "list_sessions",
+                    "arguments": {}
+                }),
+                &host,
+                0,
+            )
+            .unwrap();
+        let all_sessions = all["sessions"].as_array().unwrap();
+        assert_eq!(all_sessions.len(), 3);
+        let status_of = |id: &str| {
+            all_sessions
+                .iter()
+                .find(|s| s["id"] == id)
+                .unwrap()["delivery"]["status"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        assert_eq!(status_of("custom-muse:conv-1"), "available");
+        assert_eq!(status_of("custom-readonly:conv-2"), "unavailable");
+        assert_eq!(status_of("custom-offline:conv-3"), "unavailable");
+
+        hooks.stop();
     }
 }

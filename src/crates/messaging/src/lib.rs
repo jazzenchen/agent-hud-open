@@ -182,6 +182,8 @@ pub struct Messaging {
     told: ToldStore,
     /// Replies kept for senders that take no messages (`pick_up`).
     kept: pick_up::Kept,
+    /// Optional bidirectional custom agent bridge registry for `custom-*` discovery.
+    custom_bridge: Option<Arc<agent_hud_platform::hooks::custom_bridge::BridgeHub>>,
 }
 
 impl Messaging {
@@ -215,7 +217,25 @@ impl Messaging {
             held: HeldStore::load(directory.join("messaging/held")),
             told: ToldStore::load(directory.join("messaging/told.json")),
             kept: Default::default(),
+            custom_bridge: None,
         }
+    }
+
+    pub fn with_custom_bridge(
+        mut self,
+        bridge: Arc<agent_hud_platform::hooks::custom_bridge::BridgeHub>,
+    ) -> Self {
+        self.custom_bridge = Some(bridge);
+        self
+    }
+
+    pub(crate) fn custom_bridge_sendable(&self, client: &str) -> bool {
+        client.starts_with("custom-")
+            && self
+                .custom_bridge
+                .as_ref()
+                .and_then(|hub| hub.agent_info(client))
+                .is_some_and(|info| info.capabilities.send)
     }
 
     /// What acts on a session in its own agent, for the host's one entry to

@@ -30,6 +30,7 @@ fn registered_executable_reports_and_receives_native_permission_reply() {
         executable: executable.clone(),
         directory: tmp.path().into(),
         command: String::new(),
+        icon: None,
     };
     crate::delivery::atomic_json(&data.join("custom-agents.json"), &json!({source:agent})).unwrap();
     let invoke = move |data: &Path, input: Value| {

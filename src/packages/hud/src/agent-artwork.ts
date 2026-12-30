@@ -128,9 +128,59 @@ export function agentVendorName(source: string): string {
 }
 const asset = (file: string) =>
   new URL(`./assets/${file}.png`, import.meta.url).href;
+
+const SAFE_CUSTOM_ICON_DATA_URL =
+  /^data:image\/(?:png|webp);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_CUSTOM_ICON_URL_BYTES = 90_000;
+
+let customIcons: Readonly<Record<string, string>> = {};
+let customIconsVersion = 0;
+const customIconListeners = new Set<() => void>();
+
+export function isValidCustomAgentIcon(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= MAX_CUSTOM_ICON_URL_BYTES &&
+    SAFE_CUSTOM_ICON_DATA_URL.test(value)
+  );
+}
+
+export function setCustomAgentIcons(
+  icons?: Readonly<Record<string, string>> | null,
+): void {
+  const next: Record<string, string> = {};
+  if (icons) {
+    for (const [rawKey, value] of Object.entries(icons)) {
+      if (isValidCustomAgentIcon(value)) {
+        next[agentArtworkKey(rawKey)] = value;
+      }
+    }
+  }
+  const prevKeys = Object.keys(customIcons);
+  const nextKeys = Object.keys(next);
+  if (
+    prevKeys.length === nextKeys.length &&
+    nextKeys.every((key) => customIcons[key] === next[key])
+  ) {
+    return;
+  }
+  customIcons = next;
+  customIconsVersion += 1;
+  for (const listener of customIconListeners) listener();
+}
+
+export function getCustomAgentIconsVersion(): number {
+  return customIconsVersion;
+}
+
+export function subscribeCustomAgentIcons(listener: () => void): () => void {
+  customIconListeners.add(listener);
+  return () => customIconListeners.delete(listener);
+}
+
 export interface AgentArtwork {
   key: string;
-  vendor: OriginalVendor;
+  vendor: OriginalVendor | string;
   file: string;
   url: string;
   template: boolean;
@@ -143,7 +193,18 @@ export function agentArtwork(
 ): AgentArtwork | null {
   const key = agentArtworkKey(source);
   let vendor = vendors[key];
-  if (!vendor) return null;
+  if (!vendor) {
+    const customUrl = customIcons[key];
+    if (!customUrl) return null;
+    return {
+      key,
+      vendor: source,
+      file: key,
+      url: customUrl,
+      template: false,
+      tint: null,
+    };
+  }
   let file: string = ORIGINAL_ARTWORK_FILES[vendor];
   if (!light && (file === "opencode" || file === "qoder")) {
     file = `${file}-dark`;

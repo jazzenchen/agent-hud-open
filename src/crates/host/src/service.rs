@@ -21,6 +21,8 @@ pub(crate) struct Service {
     pub(crate) stopped: Arc<AtomicBool>,
     pub(crate) wake: Arc<(Mutex<u8>, Condvar)>,
     pub(crate) hooks: Arc<Mutex<agent_hud_runtime::hooks::Hooks>>,
+    pub(crate) custom_bridge: Arc<agent_hud_runtime::hooks::custom_bridge::BridgeHub>,
+    pub(crate) local_agents: Arc<agent_hud_runtime::hooks::custom_bridge::LocalAgentManager>,
     pub(crate) hook_actions: Arc<Mutex<()>>,
     pub(crate) extension: Option<Arc<dyn extension::ProductExtension>>,
     pub(crate) share: Option<Arc<agent_hud_share::PhoneShare>>,
@@ -87,10 +89,23 @@ impl Service {
         backend.lock().unwrap_or_else(PoisonError::into_inner).share = share.clone();
         // Whoever sends puts the permission requests of what it drives over
         // ACP to the person.
-        let requests = hooks
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .requests();
+        let (requests, custom_bridge, local_agents) = {
+            let mut hooks = hooks.lock().unwrap_or_else(PoisonError::into_inner);
+            let bridge = hooks.custom_bridge();
+            let local_agents = hooks.local_agents();
+            let app_for_bridge = app.clone();
+            bridge.set_on_change(Arc::new(move || {
+                crate::activity::publish(&app_for_bridge, "custom-bridge:changed", &serde_json::json!({}));
+            }));
+            if !app.state::<crate::AppState>().demo {
+                if let Err(error) = hooks.start_custom_bridge() {
+                    eprintln!("Agent HUD custom bridge: {error}");
+                }
+                crate::custom_bridge_host::reconcile_all(&tools_directory);
+                local_agents.reconcile();
+            }
+            (hooks.requests(), bridge, local_agents)
+        };
         if let Some(product) = &extension {
             let snapshots = Arc::downgrade(&backend);
             let queries = snapshots.clone();
@@ -149,6 +164,7 @@ impl Service {
             extension.as_ref().and_then(|product| product.delivery()),
             &tools,
             requests.clone(),
+            Arc::clone(&custom_bridge),
         )?;
         let actions = SessionActions::start(
             app.clone(),
@@ -157,6 +173,38 @@ impl Service {
             requests,
             app.state::<crate::AppState>().demo,
         )?;
+        // Reverse RPC: enabled custom-* bridges can call Agent HUD messaging
+        // tools (`list_sessions`, `send_message`, `start_session`, `get_message`,
+        // `list_models`) through the same AgentMessages policy & delivery path.
+        {
+            let local_messages = Arc::downgrade(&messages);
+            let restore_actions = Arc::downgrade(&actions);
+            custom_bridge.set_hud_call_handler(Arc::new(move |agent_id, method, arguments| {
+                let messages = local_messages
+                    .upgrade()
+                    .ok_or("Application is stopping")?;
+                let params = serde_json::json!({
+                    "name": method,
+                    "arguments": arguments,
+                    "caller": {
+                        "client": agent_id,
+                        "sessionId": format!("{agent_id}:bridge"),
+                        "turnId": null,
+                    },
+                });
+                messages.call(&params, &|session| {
+                    restore_actions.upgrade().is_some_and(|actions| {
+                        actions
+                            .ready(
+                                session.provider.as_str(),
+                                &session.session_id,
+                                agent_hud_runtime::delivery::By::Agent,
+                            )
+                            .is_ok()
+                    })
+                })
+            }));
+        }
         if let Some(product) = &extension {
             let local = Arc::downgrade(&messages);
             let restore = Arc::downgrade(&actions);
@@ -269,6 +317,8 @@ impl Service {
             stopped,
             wake,
             hooks,
+            custom_bridge,
+            local_agents,
             hook_actions: Arc::new(Mutex::new(())),
             extension,
             share,

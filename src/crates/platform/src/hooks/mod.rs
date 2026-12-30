@@ -14,6 +14,7 @@ pub(crate) use clients::unsupported_notice_on;
 pub use clients::{launches_here, launches_on, os_name, system_name};
 mod completion;
 pub mod custom;
+pub mod custom_bridge;
 mod endpoint;
 mod entry;
 pub(crate) mod failures;
@@ -80,6 +81,9 @@ pub struct Hooks {
     deepseek: Option<crate::clients::deepseek::questions::Observer>,
     deepseek_plugin: Option<crate::deepseek_plugin::asks::Observer>,
     server: Option<transport::Server>,
+    custom_bridge: Arc<custom_bridge::BridgeHub>,
+    custom_bridge_server: Option<custom_bridge::Server>,
+    local_agents: Arc<custom_bridge::LocalAgentManager>,
 }
 impl Hooks {
     /// Creates a disabled owner. Runtime owns this alongside its existing core.
@@ -91,12 +95,17 @@ impl Hooks {
             wake();
         });
         let inbox = inbox::Inbox::new(&data, wake.clone())?;
+        let agents_dir = crate::os::home_dir()
+            .map(|home| custom_bridge::LocalAgentManager::default_agents_dir(&home))
+            .unwrap_or_else(|_| data.join("agents"));
+        let local_agents = custom_bridge::LocalAgentManager::new(agents_dir, data.clone());
         Ok(Self {
             observers: None,
             antigravity: None,
             deepseek: None,
             deepseek_plugin: None,
             clients: clients::Clients::with_channel(data.join("hook-channel")),
+            custom_bridge: custom_bridge::BridgeHub::with_data(data.clone()),
             data,
             requests,
             reminders: reminders::Reminders::default(),
@@ -104,6 +113,8 @@ impl Hooks {
             wake,
             waker,
             server: None,
+            custom_bridge_server: None,
+            local_agents,
         })
     }
     /// Explicit live-host discovery; isolated with_sources runtimes never call this.
@@ -254,6 +265,9 @@ impl Hooks {
             )?);
         }
         self.server = Some(server);
+        if let Err(error) = self.start_custom_bridge() {
+            eprintln!("Agent HUD custom bridge: {error}");
+        }
         // Listening: a restart that announced this app is done.
         restarting::clear(&self.data);
         Ok(())
@@ -310,7 +324,34 @@ impl Hooks {
     pub fn data_dir(&self) -> &Path {
         &self.data
     }
+    pub fn custom_bridge(&self) -> Arc<custom_bridge::BridgeHub> {
+        Arc::clone(&self.custom_bridge)
+    }
+    pub fn local_agents(&self) -> Arc<custom_bridge::LocalAgentManager> {
+        Arc::clone(&self.local_agents)
+    }
+    pub fn start_custom_bridge(&mut self) -> Result<(), String> {
+        if self
+            .custom_bridge_server
+            .as_ref()
+            .is_some_and(custom_bridge::Server::is_listening)
+        {
+            return Ok(());
+        }
+        self.custom_bridge_server = Some(custom_bridge::Server::start(
+            &self.data,
+            Arc::clone(&self.custom_bridge),
+            self.reminders.clone(),
+            self.wake.clone(),
+        )?);
+        Ok(())
+    }
+    pub fn stop_custom_bridge(&mut self) {
+        self.local_agents.stop_all();
+        self.custom_bridge_server.take();
+    }
     pub fn stop(&mut self) {
+        self.stop_custom_bridge();
         let _ = self.configure(false);
     }
 }

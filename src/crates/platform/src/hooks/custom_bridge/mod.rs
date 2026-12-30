@@ -1,0 +1,1009 @@
+//! Bidirectional, port-free Custom Agent Bridge (NDJSON over Unix domain socket
+//! on macOS/Linux; stub on Windows). External bridge processes (e.g. Chrome
+//! extension Native Messaging hosts) connect to `<data_dir>/custom-bridge.sock`,
+//! identify themselves with a valid `custom-<slug>` ID, stream upstream standard
+//! events and quota updates (once enabled in `custom-agents.json`), and execute
+//! downstream commands (`send_message`, `start_session`, `interrupt`, `focus`,
+//! `sync_quota`).
+use crate::hooks::{custom, now_ms};
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc::{self, RecvTimeoutError},
+        Arc, Mutex, PoisonError,
+    },
+    time::Duration,
+};
+
+pub mod plugins;
+pub use plugins::{LocalAgentManager, LocalAgentStatus};
+
+#[cfg(unix)]
+mod unix;
+#[cfg(unix)]
+pub use unix::Server;
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::{pipe_name, relay_stdio, Server};
+
+pub const PROTOCOL_VERSION: u32 = 1;
+pub const LINE_LIMIT: usize = 1024 * 1024;
+pub const DEFAULT_COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
+pub const REPLY_TIMEOUT_MS: u64 = 120_000;
+pub const REPLY_COMMAND_TIMEOUT: Duration = Duration::from_secs(125);
+pub(super) const MAX_CONNECTIONS: usize = 32;
+pub(super) const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Socket path for the Custom Agent Bridge: `<agent-hud-data-dir>/custom-bridge.sock`.
+pub fn socket_path(data: &Path) -> PathBuf {
+    data.join("custom-bridge.sock")
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Capabilities {
+    #[serde(default)]
+    pub send: bool,
+    #[serde(default)]
+    pub start: bool,
+    #[serde(default)]
+    pub interrupt: bool,
+    #[serde(default)]
+    pub focus: bool,
+    #[serde(default)]
+    pub quota: bool,
+    #[serde(default)]
+    pub hud_call: bool,
+    #[serde(default)]
+    pub files: bool,
+    #[serde(default)]
+    pub downloads: bool,
+}
+
+impl Capabilities {
+    pub fn supports(&self, action: &str) -> bool {
+        match action {
+            "send_message" => self.send,
+            "start_session" => self.start,
+            "interrupt" => self.interrupt,
+            "focus" => self.focus,
+            "sync_quota" => self.quota,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AgentInfo {
+    pub agent_id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extension_id: Option<String>,
+    pub version: u32,
+    pub capabilities: Capabilities,
+    pub connected_at_ms: i64,
+    pub last_seen_at_ms: i64,
+}
+
+/// UI-facing bridge status row returned by `native_request("custom_bridge", {"action":"status"})`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BridgeStatus {
+    pub agent_id: String,
+    pub name: String,
+    pub icon: Option<String>,
+    pub browser: Option<String>,
+    pub extension_id: Option<String>,
+    pub version: u32,
+    pub capabilities: Capabilities,
+    pub connected: bool,
+    pub enabled: bool,
+    pub last_seen_at: i64,
+}
+
+pub const MAX_ATTACHMENTS: usize = 4;
+pub const MAX_ATTACHMENT_BYTES: usize = 600 * 1024;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BridgeAttachment {
+    pub name: String,
+    pub mime: String,
+    pub base64: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DownloadedFile {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mime: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+}
+
+/// Reads up to 4 local files (max 600 KiB total raw bytes) and base64-encodes
+/// them for NDJSON transport over `custom-bridge`.
+pub fn load_attachments(paths: &[String]) -> Result<Vec<BridgeAttachment>, String> {
+    if paths.len() > MAX_ATTACHMENTS {
+        return Err(format!(
+            "Too many attachments ({}; maximum is {MAX_ATTACHMENTS})",
+            paths.len()
+        ));
+    }
+    let mut attachments = Vec::with_capacity(paths.len());
+    let mut total_bytes: usize = 0;
+    for raw in paths {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err("Attachment path cannot be empty".into());
+        }
+        let path = Path::new(trimmed);
+        let meta = std::fs::metadata(path)
+            .map_err(|e| format!("Attachment '{trimmed}' is not readable: {e}"))?;
+        if !meta.is_file() {
+            return Err(format!("Attachment '{trimmed}' is not a regular file"));
+        }
+        let file_len = usize::try_from(meta.len()).unwrap_or(usize::MAX);
+        if total_bytes.saturating_add(file_len) > MAX_ATTACHMENT_BYTES {
+            return Err(format!(
+                "Attachments exceed the {} KiB total size limit",
+                MAX_ATTACHMENT_BYTES / 1024
+            ));
+        }
+        let bytes = std::fs::read(path)
+            .map_err(|e| format!("Failed to read attachment '{trimmed}': {e}"))?;
+        total_bytes = total_bytes.saturating_add(bytes.len());
+        if total_bytes > MAX_ATTACHMENT_BYTES {
+            return Err(format!(
+                "Attachments exceed the {} KiB total size limit",
+                MAX_ATTACHMENT_BYTES / 1024
+            ));
+        }
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("attachment")
+            .to_owned();
+        let mime = infer_mime(path).to_owned();
+        let base64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        attachments.push(BridgeAttachment { name, mime, base64 });
+    }
+    Ok(attachments)
+}
+
+fn infer_mime(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("pdf") => "application/pdf",
+        Some("txt") => "text/plain",
+        Some("md") => "text/markdown",
+        Some("json") => "application/json",
+        Some("csv") => "text/csv",
+        Some("html") => "text/html",
+        Some("mp4") => "video/mp4",
+        Some("webm") => "video/webm",
+        _ => "application/octet-stream",
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct BridgeCommand {
+    pub action: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_reply: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<BridgeAttachment>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CommandResult {
+    pub id: String,
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<DownloadedFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotaReport {
+    pub agent_id: String,
+    pub provider: String,
+    pub quota: Value,
+    pub received_at: i64,
+}
+
+type LineWriter = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
+type Closer = Arc<dyn Fn() + Send + Sync>;
+type ChangeCallback = Arc<dyn Fn() + Send + Sync>;
+pub type HudCallHandler = Arc<dyn Fn(&str, &str, Value) -> Result<Value, String> + Send + Sync>;
+
+pub const HUD_CALL_METHODS: &[&str] = &[
+    "list_sessions",
+    "send_message",
+    "start_session",
+    "get_message",
+    "list_models",
+];
+
+struct Connection {
+    conn_id: u64,
+    info: AgentInfo,
+    write_line: LineWriter,
+    close: Closer,
+}
+
+struct PendingCommand {
+    conn_id: u64,
+    tx: mpsc::Sender<CommandResult>,
+}
+
+/// Shared registry of discovered/active custom bridge connections, pending
+/// outbound commands, and latest quota reports.
+#[derive(Default)]
+pub struct BridgeHub {
+    data: Mutex<Option<PathBuf>>,
+    next_conn_id: AtomicU64,
+    connections: Mutex<BTreeMap<String, Arc<Connection>>>,
+    discovered: Mutex<BTreeMap<String, AgentInfo>>,
+    pending: Mutex<HashMap<String, PendingCommand>>,
+    quotas: Mutex<BTreeMap<String, QuotaReport>>,
+    on_change: Mutex<Option<ChangeCallback>>,
+    hud_call_handler: Mutex<Option<HudCallHandler>>,
+}
+
+impl BridgeHub {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
+    pub fn with_data(data: PathBuf) -> Arc<Self> {
+        Arc::new(Self {
+            data: Mutex::new(Some(data)),
+            ..Self::default()
+        })
+    }
+
+    pub fn set_on_change(&self, cb: ChangeCallback) {
+        *self.on_change.lock().unwrap_or_else(PoisonError::into_inner) = Some(cb);
+    }
+
+    pub fn set_hud_call_handler(&self, handler: HudCallHandler) {
+        *self
+            .hud_call_handler
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(handler);
+    }
+
+    pub(super) fn hud_call_handler(&self) -> Option<HudCallHandler> {
+        self.hud_call_handler
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub(super) fn write_to_connection(&self, agent_id: &str, conn_id: u64, value: &Value) {
+        let writer = self
+            .connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(agent_id)
+            .filter(|conn| conn.conn_id == conn_id)
+            .map(|conn| Arc::clone(&conn.write_line));
+        let Some(write_line) = writer else {
+            return;
+        };
+        if let Ok(mut bytes) = serde_json::to_vec(value) {
+            bytes.push(b'\n');
+            if bytes.len() <= LINE_LIMIT {
+                let _ = write_line(&bytes);
+            }
+        }
+    }
+
+    fn emit_change(&self) {
+        let cb = self
+            .on_change
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(cb) = cb {
+            cb();
+        }
+    }
+
+    pub fn is_enabled(&self, agent_id: &str) -> bool {
+        let data = self.data.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        match data {
+            Some(dir) => custom::registered(&dir, agent_id).is_some(),
+            None => true,
+        }
+    }
+
+    /// True if the bridge is currently connected AND registered/enabled in `custom-agents.json`.
+    pub fn is_connected(&self, agent_id: &str) -> bool {
+        let connected = self
+            .connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains_key(agent_id);
+        connected && self.is_enabled(agent_id)
+    }
+
+    /// True if the bridge has an active socket connection (even if pending approval).
+    pub fn is_socket_connected(&self, agent_id: &str) -> bool {
+        self.connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains_key(agent_id)
+    }
+
+    pub fn agent_info(&self, agent_id: &str) -> Option<AgentInfo> {
+        if !self.is_enabled(agent_id) {
+            return None;
+        }
+        self.connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(agent_id)
+            .map(|conn| conn.info.clone())
+    }
+
+    pub fn connected_agents(&self) -> Vec<AgentInfo> {
+        self.connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .filter(|conn| self.is_enabled(&conn.info.agent_id))
+            .map(|conn| conn.info.clone())
+            .collect()
+    }
+
+    /// All discovered bridges (connected or recently seen), with live `enabled`
+    /// status computed against `custom-agents.json`.
+    pub fn bridges(&self) -> Vec<BridgeStatus> {
+        let data = self.data.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let live: BTreeMap<String, AgentInfo> = self
+            .connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .map(|(k, v)| (k.clone(), v.info.clone()))
+            .collect();
+        let discovered = self
+            .discovered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        discovered
+            .into_iter()
+            .map(|(agent_id, info)| {
+                let connected = live.contains_key(&agent_id);
+                let registered_name = data
+                    .as_deref()
+                    .and_then(|dir| custom::registered(dir, &agent_id));
+                let registered_icon = data
+                    .as_deref()
+                    .and_then(|dir| custom::registered_icon(dir, &agent_id));
+                let enabled = match data.as_deref() {
+                    Some(_) => registered_name.is_some(),
+                    None => true,
+                };
+                BridgeStatus {
+                    agent_id,
+                    name: registered_name.unwrap_or(info.name),
+                    icon: info.icon.or(registered_icon),
+                    browser: info.browser,
+                    extension_id: info.extension_id,
+                    version: info.version,
+                    capabilities: info.capabilities,
+                    connected,
+                    enabled,
+                    last_seen_at: info.last_seen_at_ms,
+                }
+            })
+            .collect()
+    }
+
+    /// Called after `custom-agents.json` changes in Settings so connected
+    /// bridges receive an immediate `{"type":"status","enabled":bool}` notice
+    /// and UI listeners refresh without requiring a reconnect.
+    pub fn notify_registration_changed(&self, agent_id: Option<&str>) {
+        let targets: Vec<(String, Arc<Connection>)> = {
+            let connections = self
+                .connections
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            match agent_id {
+                Some(id) => connections
+                    .get(id)
+                    .map(|c| vec![(id.to_owned(), Arc::clone(c))])
+                    .unwrap_or_default(),
+                None => connections
+                    .iter()
+                    .map(|(k, v)| (k.clone(), Arc::clone(v)))
+                    .collect(),
+            }
+        };
+        for (id, conn) in targets {
+            let enabled = self.is_enabled(&id);
+            let msg = json!({
+                "type": "status",
+                "agent_id": id,
+                "enabled": enabled,
+            });
+            if let Ok(mut bytes) = serde_json::to_vec(&msg) {
+                bytes.push(b'\n');
+                let _ = (conn.write_line)(&bytes);
+            }
+        }
+        self.emit_change();
+    }
+
+    pub fn quota_for(&self, agent_id: &str) -> Option<QuotaReport> {
+        self.quotas
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(agent_id)
+            .cloned()
+    }
+
+    pub fn quotas(&self) -> Vec<QuotaReport> {
+        self.quotas
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .cloned()
+            .collect()
+    }
+
+    /// Dispatch a downstream command to a connected, enabled custom agent
+    /// bridge and wait up to `timeout` for its `command_result`.
+    pub fn send_command(
+        &self,
+        agent_id: &str,
+        command: BridgeCommand,
+        timeout: Duration,
+    ) -> Result<CommandResult, String> {
+        if !self.is_enabled(agent_id) {
+            return Err(format!("Custom agent '{agent_id}' is not enabled"));
+        }
+        let conn = self
+            .connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(agent_id)
+            .cloned()
+            .ok_or_else(|| format!("Custom agent bridge '{agent_id}' is not connected"))?;
+
+        if !conn.info.capabilities.supports(&command.action) {
+            return Err(format!(
+                "Custom agent '{agent_id}' does not support '{}'",
+                command.action
+            ));
+        }
+
+        let id = format!("cmd_{}", uuid::Uuid::new_v4().simple());
+        let mut envelope = json!({
+            "type": "command",
+            "id": id,
+            "action": command.action,
+        });
+        if let Some(session_id) = command.session_id.filter(|s| !s.is_empty()) {
+            envelope["session_id"] = json!(session_id);
+        }
+        if let Some(text) = command.text {
+            envelope["text"] = json!(text);
+        }
+        if let Some(title) = command.title.filter(|s| !s.is_empty()) {
+            envelope["title"] = json!(title);
+        }
+        if command.require_reply {
+            envelope["require_reply"] = json!(true);
+        }
+        if let Some(timeout_ms) = command.timeout_ms {
+            envelope["timeout_ms"] = json!(timeout_ms);
+        }
+        if !command.attachments.is_empty() {
+            envelope["attachments"] = json!(command.attachments);
+        }
+
+        let mut payload = serde_json::to_vec(&envelope).map_err(|e| e.to_string())?;
+        payload.push(b'\n');
+        if payload.len() > LINE_LIMIT {
+            return Err("Custom bridge command exceeds maximum frame size".into());
+        }
+
+        let (tx, rx) = mpsc::channel();
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(
+                id.clone(),
+                PendingCommand {
+                    conn_id: conn.conn_id,
+                    tx,
+                },
+            );
+
+        if let Err(error) = (conn.write_line)(&payload) {
+            self.pending
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&id);
+            return Err(format!("Failed to send command to '{agent_id}': {error}"));
+        }
+
+        match rx.recv_timeout(timeout) {
+            Ok(result) => Ok(result),
+            Err(RecvTimeoutError::Timeout) => {
+                self.pending
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .remove(&id);
+                Err(format!(
+                    "Custom agent '{agent_id}' timed out waiting for command_result"
+                ))
+            }
+            Err(RecvTimeoutError::Disconnected) => Err(format!(
+                "Custom agent '{agent_id}' disconnected before replying"
+            )),
+        }
+    }
+
+    pub(crate) fn ensure_data_dir(&self, data: &Path) {
+        let mut slot = self.data.lock().unwrap_or_else(PoisonError::into_inner);
+        if slot.is_none() {
+            *slot = Some(data.to_path_buf());
+        }
+    }
+
+    pub(crate) fn register_connection(
+        &self,
+        info: AgentInfo,
+        write_line: LineWriter,
+        close: Closer,
+    ) -> u64 {
+        let conn_id = self.next_conn_id.fetch_add(1, Ordering::AcqRel) + 1;
+        let agent_id = info.agent_id.clone();
+        let ext_id = info.extension_id.clone();
+        {
+            let connections = self
+                .connections
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let mut discovered = self
+                .discovered
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            // If an extension was renamed under the same extension_id (e.g.
+            // custom-dots -> custom-chatgpt), prune stale disconnected,
+            // disabled entries sharing that extension_id.
+            if let Some(ext) = ext_id.as_deref() {
+                discovered.retain(|other_id, other_info| {
+                    other_id == &agent_id
+                        || other_info.extension_id.as_deref() != Some(ext)
+                        || connections.contains_key(other_id)
+                        || self.is_enabled(other_id)
+                });
+            }
+            discovered.insert(agent_id.clone(), info.clone());
+        }
+        let connection = Arc::new(Connection {
+            conn_id,
+            info,
+            write_line,
+            close,
+        });
+        let previous = self
+            .connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(agent_id, connection);
+        if let Some(old) = previous {
+            self.fail_pending_for(old.conn_id);
+            (old.close)();
+        }
+        self.emit_change();
+        conn_id
+    }
+
+    pub(crate) fn touch_seen(&self, agent_id: &str) {
+        let now = now_ms();
+        if let Some(info) = self
+            .discovered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_mut(agent_id)
+        {
+            info.last_seen_at_ms = now;
+        }
+    }
+
+    pub(crate) fn unregister_connection(&self, agent_id: &str, conn_id: u64) {
+        let mut removed = false;
+        {
+            let mut connections = self
+                .connections
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if connections
+                .get(agent_id)
+                .is_some_and(|conn| conn.conn_id == conn_id)
+            {
+                connections.remove(agent_id);
+                removed = true;
+            }
+        }
+        self.touch_seen(agent_id);
+        self.fail_pending_for(conn_id);
+        if removed {
+            self.emit_change();
+        }
+    }
+
+    pub(crate) fn resolve_command(&self, conn_id: u64, result: CommandResult) {
+        let mut pending = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
+        if pending
+            .get(&result.id)
+            .is_some_and(|entry| entry.conn_id == conn_id)
+        {
+            if let Some(entry) = pending.remove(&result.id) {
+                let _ = entry.tx.send(result);
+            }
+        }
+    }
+
+    pub(crate) fn record_quota(&self, report: QuotaReport) {
+        self.quotas
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(report.agent_id.clone(), report);
+    }
+
+    pub(crate) fn disconnect_all(&self) {
+        let active: Vec<Arc<Connection>> = self
+            .connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .cloned()
+            .collect();
+        self.connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+        for conn in active {
+            (conn.close)();
+        }
+    }
+
+    fn fail_pending_for(&self, conn_id: u64) {
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|_, entry| entry.conn_id != conn_id);
+    }
+}
+
+pub(super) enum HelloOutcome {
+    Accepted { info: AgentInfo, ack: Value },
+    Rejected { ack: Value },
+}
+
+/// Shared v1 handshake parser used by both Unix domain socket and Windows
+/// Named Pipe transports.
+pub(super) fn parse_hello(data: &Path, line: &[u8]) -> HelloOutcome {
+    let Ok(hello) = serde_json::from_slice::<Value>(line) else {
+        return HelloOutcome::Rejected {
+            ack: json!({"type":"hello_ack","ok":false,"error":"Invalid JSON in hello"}),
+        };
+    };
+    if hello["type"] != "hello" {
+        return HelloOutcome::Rejected {
+            ack: json!({"type":"hello_ack","ok":false,"error":"First message must be hello"}),
+        };
+    }
+    let version = hello["version"].as_u64().unwrap_or(0) as u32;
+    if version != PROTOCOL_VERSION {
+        return HelloOutcome::Rejected {
+            ack: json!({
+                "type": "hello_ack",
+                "ok": false,
+                "error": format!("Unsupported bridge protocol version {version}"),
+            }),
+        };
+    }
+    let Some(agent_id) = hello["agent_id"].as_str().filter(|s| custom::valid_id(s)) else {
+        return HelloOutcome::Rejected {
+            ack: json!({
+                "type": "hello_ack",
+                "ok": false,
+                "error": "Invalid custom agent_id (expected custom-<slug>)",
+            }),
+        };
+    };
+    let registered_name = custom::registered(data, agent_id);
+    let enabled = registered_name.is_some();
+    let capabilities: Capabilities = hello
+        .get("capabilities")
+        .cloned()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    let display_name = registered_name
+        .or_else(|| {
+            hello["name"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| custom::valid_name(s))
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| agent_id.to_owned());
+    let icon = hello["icon"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| custom::valid_icon(s))
+        .map(str::to_owned);
+    let browser = hello["browser"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.chars().count() <= 80 && !s.chars().any(char::is_control))
+        .map(str::to_owned);
+    let extension_id = hello["extension_id"]
+        .as_str()
+        .or_else(|| hello["extensionId"].as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 64 && !s.chars().any(char::is_control))
+        .map(str::to_owned);
+
+    let now = now_ms();
+    let info = AgentInfo {
+        agent_id: agent_id.to_owned(),
+        name: display_name.clone(),
+        icon,
+        browser,
+        extension_id,
+        version,
+        capabilities,
+        connected_at_ms: now,
+        last_seen_at_ms: now,
+    };
+    let ack = json!({
+        "type": "hello_ack",
+        "ok": true,
+        "agent_id": info.agent_id,
+        "name": display_name,
+        "version": PROTOCOL_VERSION,
+        "enabled": enabled,
+    });
+    HelloOutcome::Accepted { info, ack }
+}
+
+/// Shared upstream NDJSON line handler used by both Unix and Windows transports.
+pub(super) fn handle_upstream_message(
+    data: &Path,
+    hub: &Arc<BridgeHub>,
+    conn_id: u64,
+    agent_id: &str,
+    line: &[u8],
+    reminders: &crate::hooks::reminders::Reminders,
+    wake: &crate::hooks::Wake,
+) {
+    if line.iter().all(|b| b.is_ascii_whitespace()) {
+        return;
+    }
+    let Ok(msg) = serde_json::from_slice::<Value>(line) else {
+        return;
+    };
+    hub.touch_seen(agent_id);
+    match msg["type"].as_str() {
+        Some("event") => {
+            if let Some(event) = msg.get("event") {
+                if custom::receive(data, agent_id, event, reminders) {
+                    wake();
+                }
+            }
+        }
+        Some("command_result") => {
+            if let Some(id) = msg["id"].as_str().filter(|s| !s.is_empty()) {
+                let files: Vec<DownloadedFile> = msg
+                    .get("files")
+                    .cloned()
+                    .and_then(|v| serde_json::from_value(v).ok())
+                    .unwrap_or_default();
+                let result = CommandResult {
+                    id: id.to_owned(),
+                    ok: msg["ok"].as_bool().unwrap_or(false),
+                    session_id: msg["session_id"].as_str().map(str::to_owned),
+                    reply: msg["reply"].as_str().map(str::to_owned),
+                    files,
+                    error: msg["error"].as_str().map(str::to_owned),
+                };
+                hub.resolve_command(conn_id, result);
+            }
+        }
+        Some("quota") => {
+            if custom::registered(data, agent_id).is_some() {
+                if let Some(quota) = msg.get("quota").filter(|v| !v.is_null()) {
+                    let provider = msg["provider"]
+                        .as_str()
+                        .filter(|s| !s.trim().is_empty())
+                        .unwrap_or(agent_id)
+                        .to_owned();
+                    hub.record_quota(QuotaReport {
+                        agent_id: agent_id.to_owned(),
+                        provider,
+                        quota: quota.clone(),
+                        received_at: now_ms(),
+                    });
+                }
+            }
+        }
+        Some("hud_call") => {
+            let Some(id) = msg["id"].as_str().filter(|s| !s.is_empty()) else {
+                return;
+            };
+            if custom::registered(data, agent_id).is_none() {
+                hub.write_to_connection(
+                    agent_id,
+                    conn_id,
+                    &json!({
+                        "type": "hud_result",
+                        "id": id,
+                        "ok": false,
+                        "error": "Agent bridge is not enabled",
+                    }),
+                );
+                return;
+            }
+            let Some(method) = msg["method"].as_str().filter(|s| !s.is_empty()) else {
+                hub.write_to_connection(
+                    agent_id,
+                    conn_id,
+                    &json!({
+                        "type": "hud_result",
+                        "id": id,
+                        "ok": false,
+                        "error": "hud_call method is required",
+                    }),
+                );
+                return;
+            };
+            if !HUD_CALL_METHODS.contains(&method) {
+                hub.write_to_connection(
+                    agent_id,
+                    conn_id,
+                    &json!({
+                        "type": "hud_result",
+                        "id": id,
+                        "ok": false,
+                        "error": format!("Unsupported hud_call method '{method}'"),
+                    }),
+                );
+                return;
+            }
+            let Some(handler) = hub.hud_call_handler() else {
+                hub.write_to_connection(
+                    agent_id,
+                    conn_id,
+                    &json!({
+                        "type": "hud_result",
+                        "id": id,
+                        "ok": false,
+                        "error": "Agent HUD messaging is not ready",
+                    }),
+                );
+                return;
+            };
+            let arguments = msg.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let hub = Arc::clone(hub);
+            let agent_id = agent_id.to_owned();
+            let id = id.to_owned();
+            let method = method.to_owned();
+            let _ = std::thread::Builder::new()
+                .name("agenthud-bridge-hud-call".into())
+                .spawn(move || {
+                    let reply = match handler(&agent_id, &method, arguments) {
+                        Ok(result) => json!({
+                            "type": "hud_result",
+                            "id": id,
+                            "ok": true,
+                            "result": result,
+                        }),
+                        Err(error) => json!({
+                            "type": "hud_result",
+                            "id": id,
+                            "ok": false,
+                            "error": error,
+                        }),
+                    };
+                    hub.write_to_connection(&agent_id, conn_id, &reply);
+                });
+        }
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod attachment_tests {
+    use super::*;
+
+    #[test]
+    fn load_attachments_validates_mime_size_count_and_missing_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let png_path = dir.path().join("shot.png");
+        let md_path = dir.path().join("notes.MD");
+        let bin_path = dir.path().join("blob.unknownext");
+        std::fs::write(&png_path, b"\x89PNG\r\n\x1a\nhello").unwrap();
+        std::fs::write(&md_path, b"# Title").unwrap();
+        std::fs::write(&bin_path, b"raw").unwrap();
+
+        let loaded = load_attachments(&[
+            png_path.to_string_lossy().into_owned(),
+            md_path.to_string_lossy().into_owned(),
+            bin_path.to_string_lossy().into_owned(),
+        ])
+        .unwrap();
+        assert_eq!(loaded.len(), 3);
+        assert_eq!(loaded[0].name, "shot.png");
+        assert_eq!(loaded[0].mime, "image/png");
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD
+                .decode(&loaded[0].base64)
+                .unwrap(),
+            b"\x89PNG\r\n\x1a\nhello"
+        );
+        assert_eq!(loaded[1].mime, "text/markdown");
+        assert_eq!(loaded[2].mime, "application/octet-stream");
+
+        // Reject missing file & directory
+        assert!(load_attachments(&[dir.path().join("missing.png").to_string_lossy().into_owned()]).is_err());
+        assert!(load_attachments(&[dir.path().to_string_lossy().into_owned()]).is_err());
+
+        // Reject >4 files
+        let p = png_path.to_string_lossy().into_owned();
+        assert!(load_attachments(&[p.clone(), p.clone(), p.clone(), p.clone(), p]).is_err());
+
+        // Reject oversized file (>600 KiB)
+        let big = dir.path().join("big.bin");
+        std::fs::write(&big, vec![0u8; MAX_ATTACHMENT_BYTES + 1]).unwrap();
+        assert!(load_attachments(&[big.to_string_lossy().into_owned()]).is_err());
+    }
+}

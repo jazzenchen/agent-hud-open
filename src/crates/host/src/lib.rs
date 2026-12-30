@@ -13,6 +13,7 @@ mod claude_plugin;
 mod cli;
 mod client_cli;
 mod coordinator;
+mod custom_bridge_host;
 mod deepseek_plugin;
 mod demo;
 pub mod extension;

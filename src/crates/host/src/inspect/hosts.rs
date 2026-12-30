@@ -61,6 +61,12 @@ fn manifest(executable: &Path) -> Value {
     })
 }
 
+/// Installed Chromium browsers' `NativeMessagingHosts` directories.
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn host_folders(home: &Path) -> Vec<PathBuf> {
+    host::folders(home)
+}
+
 pub(super) fn apply(allow: bool) {
     let Ok(executable) = allow
         .then(agent_hud_runtime::launched_executable)
