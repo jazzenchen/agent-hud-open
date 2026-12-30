@@ -208,8 +208,7 @@ export function dockEnds(
       }
     : undefined;
   const from =
-    fromBubble ??
-    box(endOf(flight.from) ? null : sender, placeOf(flight.from));
+    fromBubble ?? box(endOf(flight.from) ? null : sender, placeOf(flight.from));
   const to =
     toBubble ?? box(endOf(flight.to) ? null : receiver, placeOf(flight.to));
   const size = craftSize(from.side);

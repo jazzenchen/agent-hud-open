@@ -233,7 +233,9 @@ impl AgentMessages {
             &self.custom_bridge,
             params,
             DEFAULT_COMMAND_TIMEOUT,
-            Arc::new(move |flight| crate::activity::publish(&app_for_flight, "hud:flight", &flight)),
+            Arc::new(move |flight| {
+                crate::activity::publish(&app_for_flight, "hud:flight", &flight)
+            }),
         ) {
             return result;
         }
@@ -273,11 +275,7 @@ impl AgentMessages {
                 Step::Answer(mut answer) => {
                     if params["name"] == "list_messages" {
                         if let Ok(ref mut value) = answer {
-                            merge_custom_messages(
-                                &self.custom_bridge,
-                                &params["arguments"],
-                                value,
-                            );
+                            merge_custom_messages(&self.custom_bridge, &params["arguments"], value);
                         }
                     }
                     // A reply kept for its sender ends a wait for it.
@@ -412,315 +410,8 @@ fn deliver(pending: &Pending, now: i64) -> Delivered {
         .unwrap_or_else(|_| Delivered::Sent(Err("The delivery stopped unexpectedly".into())))
 }
 
-/// Splits `"custom-<slug>:<native_session_id>"` into `(agent_id, native_session_id)`.
-pub(crate) fn split_custom_session(id: &str) -> Option<(&str, &str)> {
-    let (agent_id, native) = id.split_once(':')?;
-    if agent_id.starts_with("custom-") && agent_id.len() > "custom-".len() && !native.is_empty() {
-        Some((agent_id, native))
-    } else {
-        None
-    }
-}
-
-/// Routes `send_message`, `start_session`, and `get_message` through `BridgeHub`
-/// when agent messaging is enabled in `settings` (following `Preferences::read`,
-/// which defaults enabled even when the legacy `agentMessages` key is absent).
-pub(crate) fn dispatch_custom_bridge_if_enabled(
-    settings: &Value,
-    bridge: &Arc<BridgeHub>,
-    params: &Value,
-    default_wait: Duration,
-    fly: Arc<dyn Fn(Flight) + Send + Sync>,
-) -> Option<Result<Value, String>> {
-    if !Preferences::read(settings).enabled {
-        return None;
-    }
-    dispatch_custom_bridge_with_flight(bridge, params, default_wait, fly)
-}
-
-fn command_record_to_tool_json(rec: &CommandRecord) -> Value {
-    let session_id = rec.session_id.as_deref().filter(|s| !s.is_empty());
-    let to = match session_id {
-        Some(sid) => json!({
-            "client": rec.agent_id,
-            "sessionId": format!("{}:{sid}", rec.agent_id),
-        }),
-        None => json!({
-            "client": rec.agent_id,
-        }),
-    };
-    if rec.state == "pending" {
-        let mut out = json!({
-            "ok": true,
-            "id": rec.id,
-            "state": "pending",
-            "delivered": true,
-            "to": to,
-            "from": rec.from,
-            "createdAt": rec.created_at_ms,
-            "updatedAt": rec.updated_at_ms,
-            "note": "Call get_message(id, wait: 20) to check for the reply.",
-        });
-        if let Some(sid) = session_id {
-            out["session_id"] = json!(sid);
-        }
-        return out;
-    }
-    let ok = rec.state != "failed";
-    let mut out = json!({
-        "ok": ok,
-        "id": rec.id,
-        "state": rec.state,
-        "delivered": ok,
-        "to": to,
-        "from": rec.from,
-        "createdAt": rec.created_at_ms,
-        "updatedAt": rec.updated_at_ms,
-    });
-    if let Some(sid) = session_id {
-        out["session_id"] = json!(sid);
-    }
-    if let Some(reply) = rec.reply.as_deref().filter(|s| !s.is_empty()) {
-        out["reply"] = json!(reply);
-    }
-    if !rec.files.is_empty() {
-        out["files"] = json!(rec.files);
-    }
-    if let Some(error) = rec.error.as_deref().filter(|s| !s.is_empty()) {
-        out["error"] = json!(error);
-    }
-    if rec.require_reply && matches!(rec.state.as_str(), "delivered" | "started") {
-        out["note"] = json!("Call get_message(id, wait: 20) to check for the reply.");
-    }
-    out
-}
-
-/// Merges recent custom-bridge command records into a `list_messages` tool
-/// response, sorted newest-first and respecting `limit`.
-pub(crate) fn merge_custom_messages(bridge: &BridgeHub, args: &Value, answer: &mut Value) {
-    let limit = args["limit"]
-        .as_u64()
-        .map(|n| n.clamp(1, 100) as usize)
-        .unwrap_or(20);
-    let since = args["since"].as_i64();
-    let custom = bridge.recent_commands(limit);
-    if custom.is_empty() {
-        return;
-    }
-    let Some(list) = answer["messages"].as_array_mut() else {
-        return;
-    };
-    for rec in custom {
-        if since.is_some_and(|min_ms| rec.created_at_ms < min_ms) {
-            continue;
-        }
-        if list.iter().any(|item| item["id"] == rec.id) {
-            continue;
-        }
-        let mut row = command_record_to_tool_json(&rec);
-        row["sentAt"] = json!(rec.created_at_ms);
-        if let Some(text) = &rec.text {
-            row["text"] = json!(text);
-        }
-        list.push(row);
-    }
-    let ts = |item: &Value| {
-        item["sentAt"]
-            .as_i64()
-            .or_else(|| item["createdAt"].as_i64())
-            .or_else(|| item["sentAtMs"].as_i64())
-            .unwrap_or(0)
-    };
-    list.sort_by(|a, b| ts(b).cmp(&ts(a)));
-    list.truncate(limit);
-}
-
-fn custom_flight(
-    caller: &Value,
-    to_client: &str,
-    to_session: &str,
-    arrives: bool,
-) -> (Flight, Flight) {
-    let from_client = caller["client"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .unwrap_or(PERSON);
-    let from_session = caller["sessionId"].as_str().unwrap_or_default();
-    let mut ends = [
-        format!("{from_client}:{from_session}"),
-        format!("{to_client}:{to_session}"),
-    ];
-    ends.sort();
-    let lane = ends.join("|");
-    let outbound = Flight {
-        lane: lane.clone(),
-        from: from_client.to_owned(),
-        to: to_client.to_owned(),
-        from_left: from_client != PERSON,
-        arrives,
-        falls: false,
-        held: None,
-    };
-    let inbound = Flight {
-        lane,
-        from: to_client.to_owned(),
-        to: from_client.to_owned(),
-        from_left: false,
-        arrives: false,
-        falls: false,
-        held: None,
-    };
-    (outbound, inbound)
-}
-
-pub(crate) fn parse_attachment_paths(args: &Value) -> Result<Vec<String>, String> {
-    match args.get("files") {
-        None | Some(Value::Null) => Ok(Vec::new()),
-        Some(Value::Array(items)) => items
-            .iter()
-            .map(|item| {
-                item.as_str()
-                    .map(str::to_owned)
-                    .ok_or_else(|| "files entries must be file path strings".to_owned())
-            })
-            .collect(),
-        Some(_) => Err("files must be an array of local file paths".into()),
-    }
-}
-
-/// Routes `send_message`, `start_session`, and `get_message` tool calls
-/// targeting a `custom-<slug>` agent with an active bridge connection (or a
-/// tracked custom-bridge command ID) through `BridgeHub`. Returns `None` if
-/// the call does not target a custom bridge.
-#[cfg(test)]
-pub(crate) fn dispatch_custom_bridge(
-    bridge: &Arc<BridgeHub>,
-    params: &Value,
-    timeout: Duration,
-) -> Option<Result<Value, String>> {
-    dispatch_custom_bridge_with_flight(bridge, params, timeout, Arc::new(|_| {}))
-}
-
-pub(crate) fn dispatch_custom_bridge_with_flight(
-    bridge: &Arc<BridgeHub>,
-    params: &Value,
-    default_wait: Duration,
-    fly: Arc<dyn Fn(Flight) + Send + Sync>,
-) -> Option<Result<Value, String>> {
-    let name = params["name"].as_str()?;
-    let args = &params["arguments"];
-    let caller = &params["caller"];
-    match name {
-        "get_message" => {
-            let id = args["id"].as_str().filter(|s| !s.is_empty())?;
-            let wait_secs = args["wait"].as_u64().unwrap_or(0).min(20);
-            let rec = bridge.wait_for_reply(id, Duration::from_secs(wait_secs))?;
-            Some(Ok(command_record_to_tool_json(&rec)))
-        }
-        "send_message" => {
-            let to = args["to"].as_str()?;
-            let (agent_id, native_session_id) = split_custom_session(to)?;
-            if !bridge.is_connected(agent_id) {
-                return None;
-            }
-            let text = match args["text"].as_str().filter(|s| !s.is_empty()) {
-                Some(t) => t.to_owned(),
-                None => return Some(Err("text is required".into())),
-            };
-            let attachments = match parse_attachment_paths(args).and_then(|p| load_attachments(&p)) {
-                Ok(list) => list,
-                Err(error) => return Some(Err(error)),
-            };
-            let want_reply = args["require_reply"].as_bool().unwrap_or(false);
-            let (outbound, inbound) = custom_flight(caller, agent_id, native_session_id, false);
-            let from_label = outbound.from.clone();
-            fly(outbound);
-            let fly_done = Arc::clone(&fly);
-            let on_reply: Arc<dyn Fn(&CommandRecord) + Send + Sync> = Arc::new(move |rec| {
-                if rec.state == "replied" {
-                    fly_done(inbound.clone());
-                }
-            });
-            let started = match bridge.start_command_async(
-                agent_id,
-                BridgeCommand {
-                    action: "send_message".into(),
-                    session_id: Some(native_session_id.to_owned()),
-                    text: Some(text),
-                    title: None,
-                    require_reply: false,
-                    timeout_ms: None,
-                    attachments,
-                },
-                &from_label,
-                want_reply,
-                default_wait,
-                Some(on_reply),
-            ) {
-                Ok(rec) => rec,
-                Err(error) => return Some(Err(error)),
-            };
-            let current = bridge
-                .wait_command(&started.id, default_wait)
-                .unwrap_or(started);
-            Some(Ok(command_record_to_tool_json(&current)))
-        }
-        "start_session" => {
-            let client = args["client"].as_str()?;
-            if !client.starts_with("custom-") || !bridge.is_connected(client) {
-                return None;
-            }
-            let text = match args["text"].as_str().filter(|s| !s.is_empty()) {
-                Some(t) => t.to_owned(),
-                None => return Some(Err("text is required".into())),
-            };
-            let title = args["title"]
-                .as_str()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned);
-            let attachments = match parse_attachment_paths(args).and_then(|p| load_attachments(&p)) {
-                Ok(list) => list,
-                Err(error) => return Some(Err(error)),
-            };
-            let want_reply = args["require_reply"].as_bool().unwrap_or(false);
-            let (outbound, inbound) = custom_flight(caller, client, "", true);
-            let from_label = outbound.from.clone();
-            fly(outbound);
-            let fly_done = Arc::clone(&fly);
-            let on_reply: Arc<dyn Fn(&CommandRecord) + Send + Sync> = Arc::new(move |rec| {
-                if rec.state == "replied" {
-                    fly_done(inbound.clone());
-                }
-            });
-            let started = match bridge.start_command_async(
-                client,
-                BridgeCommand {
-                    action: "start_session".into(),
-                    session_id: None,
-                    text: Some(text),
-                    title,
-                    require_reply: false,
-                    timeout_ms: None,
-                    attachments,
-                },
-                &from_label,
-                want_reply,
-                default_wait,
-                Some(on_reply),
-            ) {
-                Ok(rec) => rec,
-                Err(error) => return Some(Err(error)),
-            };
-            let current = bridge
-                .wait_command(&started.id, default_wait)
-                .unwrap_or(started);
-            Some(Ok(command_record_to_tool_json(&current)))
-        }
-        _ => None,
-    }
-}
-
+mod bridge;
+pub(crate) use bridge::*;
 /// `mutex` once it is free within `wait`, trying again every `RETRY`; none
 /// when another holder kept it all that time.
 pub(crate) fn lock_within<T>(mutex: &Mutex<T>, wait: Duration) -> Option<MutexGuard<'_, T>> {
@@ -790,10 +481,12 @@ mod tests {
             schema("start_session")["properties"]["client"]["type"],
             "string"
         );
-        assert!(schema("start_session")["properties"]["client"]["description"]
-            .as_str()
-            .unwrap()
-            .contains("custom-"));
+        assert!(
+            schema("start_session")["properties"]["client"]["description"]
+                .as_str()
+                .unwrap()
+                .contains("custom-")
+        );
         assert_eq!(
             schema("send_message")["properties"]["files"]["type"],
             "array"
@@ -836,505 +529,510 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
-    fn custom_bridge_end_to_end_event_and_outbound_commands() {
-        use agent_hud_runtime::hooks::{custom_bridge, Hooks};
-        use std::io::{BufRead, BufReader, Write};
-        use std::os::unix::net::UnixStream;
+    mod unix {
+        use super::*;
+        #[test]
+        fn custom_bridge_end_to_end_event_and_outbound_commands() {
+            use agent_hud_runtime::hooks::{custom_bridge, Hooks};
+            use std::io::{BufRead, BufReader, Write};
+            use std::os::unix::net::UnixStream;
 
-        let dir = tempfile::tempdir().unwrap();
-        let data = dir.path().join("data");
-        let mut hooks = Hooks::start(
-            data.clone(),
-            agent_hud_runtime::Requests::default(),
-            Arc::new(|| {}),
-        )
-        .unwrap();
-        hooks
-            .custom_agents(&json!({"change": {"id": "custom-muse", "name": "Muse"}}))
+            let dir = tempfile::tempdir().unwrap();
+            let data = dir.path().join("data");
+            let mut hooks = Hooks::start(
+                data.clone(),
+                agent_hud_runtime::Requests::default(),
+                Arc::new(|| {}),
+            )
             .unwrap();
-        hooks.start_custom_bridge().unwrap();
-        let hub = hooks.custom_bridge();
+            hooks
+                .custom_agents(&json!({"change": {"id": "custom-muse", "name": "Muse"}}))
+                .unwrap();
+            hooks.start_custom_bridge().unwrap();
+            let hub = hooks.custom_bridge();
 
-        let mut client = UnixStream::connect(custom_bridge::socket_path(&data)).unwrap();
-        client
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
-        let mut reader = BufReader::new(client.try_clone().unwrap());
+            let mut client = UnixStream::connect(custom_bridge::socket_path(&data)).unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut reader = BufReader::new(client.try_clone().unwrap());
 
-        let send = |stream: &mut UnixStream, v: &Value| {
-            let mut b = serde_json::to_vec(v).unwrap();
-            b.push(b'\n');
-            stream.write_all(&b).unwrap();
-            stream.flush().unwrap();
-        };
-        let recv = |r: &mut BufReader<UnixStream>| -> Value {
-            let mut line = String::new();
-            assert!(r.read_line(&mut line).unwrap() > 0);
-            serde_json::from_str(&line).unwrap()
-        };
+            let send = |stream: &mut UnixStream, v: &Value| {
+                let mut b = serde_json::to_vec(v).unwrap();
+                b.push(b'\n');
+                stream.write_all(&b).unwrap();
+                stream.flush().unwrap();
+            };
+            let recv = |r: &mut BufReader<UnixStream>| -> Value {
+                let mut line = String::new();
+                assert!(r.read_line(&mut line).unwrap() > 0);
+                serde_json::from_str(&line).unwrap()
+            };
 
-        // 1. Handshake
-        send(
-            &mut client,
-            &json!({
-                "type": "hello",
-                "agent_id": "custom-muse",
-                "name": "Muse",
-                "version": 1,
-                "capabilities": {
-                    "send": true,
-                    "start": true,
-                    "interrupt": true,
-                    "focus": true,
-                    "quota": true
-                }
-            }),
-        );
-        let ack = recv(&mut reader);
-        assert_eq!(ack["type"], "hello_ack");
-        assert_eq!(ack["ok"], true);
-
-        // 2. Upstream session.created event reaches Hooks::drain_events
-        send(
-            &mut client,
-            &json!({
-                "type": "event",
-                "event": {
-                    "type": "session.created",
-                    "session_id": "conv-1",
-                    "title": "Design review"
-                }
-            }),
-        );
-        let event = (0..100)
-            .find_map(|_| {
-                let mut drained = hooks.drain_events();
-                if drained.is_empty() {
-                    std::thread::sleep(Duration::from_millis(10));
-                    None
-                } else {
-                    Some(drained.remove(0))
-                }
-            })
-            .expect("expected custom-muse session.created event");
-        assert_eq!(event.source, "custom-muse");
-        assert_eq!(event.session_id, "custom-muse:conv-1");
-        assert_eq!(event.data["outcome"], "created");
-
-        // 3. Outbound send_message through host dispatch_custom_bridge
-        let hub_send = Arc::clone(&hub);
-        let send_handle = std::thread::spawn(move || {
-            dispatch_custom_bridge(
-                &hub_send,
+            // 1. Handshake
+            send(
+                &mut client,
                 &json!({
-                    "name": "send_message",
-                    "arguments": {
-                        "to": "custom-muse:conv-1",
-                        "text": "Summarize the findings"
+                    "type": "hello",
+                    "agent_id": "custom-muse",
+                    "name": "Muse",
+                    "version": 1,
+                    "capabilities": {
+                        "send": true,
+                        "start": true,
+                        "interrupt": true,
+                        "focus": true,
+                        "quota": true
                     }
                 }),
-                Duration::from_secs(5),
-            )
-            .expect("should route to custom-muse")
-            .unwrap()
-        });
-        let cmd = recv(&mut reader);
-        assert_eq!(cmd["type"], "command");
-        assert_eq!(cmd["action"], "send_message");
-        assert_eq!(cmd["session_id"], "conv-1");
-        assert_eq!(cmd["text"], "Summarize the findings");
-        let cmd_id = cmd["id"].as_str().unwrap().to_owned();
-        send(
-            &mut client,
-            &json!({
-                "type": "command_result",
-                "id": cmd_id,
-                "ok": true,
-                "session_id": "conv-1"
-            }),
-        );
-        let send_res = send_handle.join().unwrap();
-        assert_eq!(send_res["ok"], true);
-        assert_eq!(send_res["state"], "delivered");
-        assert_eq!(send_res["to"]["sessionId"], "custom-muse:conv-1");
+            );
+            let ack = recv(&mut reader);
+            assert_eq!(ack["type"], "hello_ack");
+            assert_eq!(ack["ok"], true);
 
-        // 4. Outbound start_session through host dispatch_custom_bridge
-        let hub_start = Arc::clone(&hub);
-        let start_handle = std::thread::spawn(move || {
-            dispatch_custom_bridge(
-                &hub_start,
+            // 2. Upstream session.created event reaches Hooks::drain_events
+            send(
+                &mut client,
                 &json!({
-                    "name": "start_session",
-                    "arguments": {
-                        "client": "custom-muse",
-                        "text": "Start a new research thread",
-                        "title": "Research"
+                    "type": "event",
+                    "event": {
+                        "type": "session.created",
+                        "session_id": "conv-1",
+                        "title": "Design review"
                     }
                 }),
-                Duration::from_secs(5),
-            )
-            .expect("should route start_session to custom-muse")
-            .unwrap()
-        });
-        let cmd2 = recv(&mut reader);
-        assert_eq!(cmd2["type"], "command");
-        assert_eq!(cmd2["action"], "start_session");
-        assert_eq!(cmd2["text"], "Start a new research thread");
-        assert_eq!(cmd2["title"], "Research");
-        let cmd2_id = cmd2["id"].as_str().unwrap().to_owned();
-        send(
-            &mut client,
-            &json!({
-                "type": "command_result",
-                "id": cmd2_id,
-                "ok": true,
-                "session_id": "conv-2"
-            }),
-        );
-        let start_res = start_handle.join().unwrap();
-        assert_eq!(start_res["ok"], true);
-        assert_eq!(start_res["state"], "started");
-        assert_eq!(start_res["to"]["sessionId"], "custom-muse:conv-2");
+            );
+            let event = (0..100)
+                .find_map(|_| {
+                    let mut drained = hooks.drain_events();
+                    if drained.is_empty() {
+                        std::thread::sleep(Duration::from_millis(10));
+                        None
+                    } else {
+                        Some(drained.remove(0))
+                    }
+                })
+                .expect("expected custom-muse session.created event");
+            assert_eq!(event.source, "custom-muse");
+            assert_eq!(event.session_id, "custom-muse:conv-1");
+            assert_eq!(event.data["outcome"], "created");
 
-        // 5. Non-custom or unconnected target returns None (falls through)
-        assert!(dispatch_custom_bridge(
-            &hub,
-            &json!({"name": "send_message", "arguments": {"to": "codex:abc", "text": "hi"}}),
-            Duration::from_secs(1),
-        )
-        .is_none());
-        assert!(dispatch_custom_bridge(
+            // 3. Outbound send_message through host dispatch_custom_bridge
+            let hub_send = Arc::clone(&hub);
+            let send_handle = std::thread::spawn(move || {
+                dispatch_custom_bridge(
+                    &hub_send,
+                    &json!({
+                        "name": "send_message",
+                        "arguments": {
+                            "to": "custom-muse:conv-1",
+                            "text": "Summarize the findings"
+                        }
+                    }),
+                    Duration::from_secs(5),
+                )
+                .expect("should route to custom-muse")
+                .unwrap()
+            });
+            let cmd = recv(&mut reader);
+            assert_eq!(cmd["type"], "command");
+            assert_eq!(cmd["action"], "send_message");
+            assert_eq!(cmd["session_id"], "conv-1");
+            assert_eq!(cmd["text"], "Summarize the findings");
+            let cmd_id = cmd["id"].as_str().unwrap().to_owned();
+            send(
+                &mut client,
+                &json!({
+                    "type": "command_result",
+                    "id": cmd_id,
+                    "ok": true,
+                    "session_id": "conv-1"
+                }),
+            );
+            let send_res = send_handle.join().unwrap();
+            assert_eq!(send_res["ok"], true);
+            assert_eq!(send_res["state"], "delivered");
+            assert_eq!(send_res["to"]["sessionId"], "custom-muse:conv-1");
+
+            // 4. Outbound start_session through host dispatch_custom_bridge
+            let hub_start = Arc::clone(&hub);
+            let start_handle = std::thread::spawn(move || {
+                dispatch_custom_bridge(
+                    &hub_start,
+                    &json!({
+                        "name": "start_session",
+                        "arguments": {
+                            "client": "custom-muse",
+                            "text": "Start a new research thread",
+                            "title": "Research"
+                        }
+                    }),
+                    Duration::from_secs(5),
+                )
+                .expect("should route start_session to custom-muse")
+                .unwrap()
+            });
+            let cmd2 = recv(&mut reader);
+            assert_eq!(cmd2["type"], "command");
+            assert_eq!(cmd2["action"], "start_session");
+            assert_eq!(cmd2["text"], "Start a new research thread");
+            assert_eq!(cmd2["title"], "Research");
+            let cmd2_id = cmd2["id"].as_str().unwrap().to_owned();
+            send(
+                &mut client,
+                &json!({
+                    "type": "command_result",
+                    "id": cmd2_id,
+                    "ok": true,
+                    "session_id": "conv-2"
+                }),
+            );
+            let start_res = start_handle.join().unwrap();
+            assert_eq!(start_res["ok"], true);
+            assert_eq!(start_res["state"], "started");
+            assert_eq!(start_res["to"]["sessionId"], "custom-muse:conv-2");
+
+            // 5. Non-custom or unconnected target returns None (falls through)
+            assert!(dispatch_custom_bridge(
+                &hub,
+                &json!({"name": "send_message", "arguments": {"to": "codex:abc", "text": "hi"}}),
+                Duration::from_secs(1),
+            )
+            .is_none());
+            assert!(dispatch_custom_bridge(
             &hub,
             &json!({"name": "send_message", "arguments": {"to": "custom-other:abc", "text": "hi"}}),
             Duration::from_secs(1),
         )
         .is_none());
 
-        hooks.stop();
-    }
+            hooks.stop();
+        }
 
-    #[cfg(unix)]
-    #[test]
-    fn custom_bridge_routes_under_default_preferences_with_icon_registration() {
-        use agent_hud_runtime::hooks::{custom_bridge, Hooks};
-        use std::io::{BufRead, BufReader, Write};
-        use std::os::unix::net::UnixStream;
+        #[test]
+        fn custom_bridge_routes_under_default_preferences_with_icon_registration() {
+            use agent_hud_runtime::hooks::{custom_bridge, Hooks};
+            use std::io::{BufRead, BufReader, Write};
+            use std::os::unix::net::UnixStream;
 
-        let dir = tempfile::tempdir().unwrap();
-        let data = dir.path().join("data");
-        let mut hooks = Hooks::start(
-            data.clone(),
-            agent_hud_runtime::Requests::default(),
-            Arc::new(|| {}),
-        )
-        .unwrap();
-        hooks.start_custom_bridge().unwrap();
-        let hub = hooks.custom_bridge();
-
-        let mut client = UnixStream::connect(custom_bridge::socket_path(&data)).unwrap();
-        client
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
-        let mut reader = BufReader::new(client.try_clone().unwrap());
-        let send = |stream: &mut UnixStream, v: &Value| {
-            let mut b = serde_json::to_vec(v).unwrap();
-            b.push(b'\n');
-            stream.write_all(&b).unwrap();
-            stream.flush().unwrap();
-        };
-        let recv = |r: &mut BufReader<UnixStream>| -> Value {
-            let mut line = String::new();
-            assert!(r.read_line(&mut line).unwrap() > 0);
-            serde_json::from_str(&line).unwrap()
-        };
-
-        // Connect before enabling (auto-discovery), then enable via Settings with icon.
-        send(
-            &mut client,
-            &json!({
-                "type": "hello",
-                "agent_id": "custom-muse",
-                "name": "Muse",
-                "icon": "data:image/png;base64,iVBORw0KGgo=",
-                "version": 1,
-                "capabilities": { "send": true, "start": true }
-            }),
-        );
-        let ack = recv(&mut reader);
-        assert_eq!(ack["ok"], true);
-        assert_eq!(ack["enabled"], false);
-        assert!(!hub.is_connected("custom-muse"));
-
-        hooks
-            .custom_agents(&json!({
-                "change": {
-                    "id": "custom-muse",
-                    "name": "Muse",
-                    "icon": "data:image/png;base64,iVBORw0KGgo="
-                }
-            }))
-            .unwrap();
-        hub.notify_registration_changed(Some("custom-muse"));
-        let status = recv(&mut reader);
-        assert_eq!(status["type"], "status");
-        assert_eq!(status["enabled"], true);
-        assert!(hub.is_connected("custom-muse"));
-
-        // Omitted `agentMessages` key uses default Preferences (enabled: true).
-        let default_settings = json!({});
-        assert!(Preferences::read(&default_settings).enabled);
-
-        let hub_send = Arc::clone(&hub);
-        let handle = std::thread::spawn(move || {
-            dispatch_custom_bridge_if_enabled(
-                &default_settings,
-                &hub_send,
-                &json!({
-                    "name": "send_message",
-                    "arguments": { "to": "custom-muse:default", "text": "Ping Muse" }
-                }),
-                Duration::from_secs(5),
-                Arc::new(|_| {}),
+            let dir = tempfile::tempdir().unwrap();
+            let data = dir.path().join("data");
+            let mut hooks = Hooks::start(
+                data.clone(),
+                agent_hud_runtime::Requests::default(),
+                Arc::new(|| {}),
             )
-            .expect("should route custom-muse under default Preferences")
-            .unwrap()
-        });
+            .unwrap();
+            hooks.start_custom_bridge().unwrap();
+            let hub = hooks.custom_bridge();
 
-        let cmd = recv(&mut reader);
-        assert_eq!(cmd["type"], "command");
-        assert_eq!(cmd["action"], "send_message");
-        assert_eq!(cmd["session_id"], "default");
-        assert_eq!(cmd["text"], "Ping Muse");
-        send(
-            &mut client,
-            &json!({
-                "type": "command_result",
-                "id": cmd["id"],
-                "ok": true,
-                "session_id": "default"
-            }),
-        );
-        let res = handle.join().unwrap();
-        assert_eq!(res["ok"], true);
-        assert_eq!(res["state"], "delivered");
-        assert_eq!(res["to"]["sessionId"], "custom-muse:default");
+            let mut client = UnixStream::connect(custom_bridge::socket_path(&data)).unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut reader = BufReader::new(client.try_clone().unwrap());
+            let send = |stream: &mut UnixStream, v: &Value| {
+                let mut b = serde_json::to_vec(v).unwrap();
+                b.push(b'\n');
+                stream.write_all(&b).unwrap();
+                stream.flush().unwrap();
+            };
+            let recv = |r: &mut BufReader<UnixStream>| -> Value {
+                let mut line = String::new();
+                assert!(r.read_line(&mut line).unwrap() > 0);
+                serde_json::from_str(&line).unwrap()
+            };
 
-        // Async event-driven require_reply: send_message returns "delivered" immediately
-        // upon fast delivery ack, then a later `session.turn.completed` event with
-        // `message` + `files` transitions it to "replied", wakes `get_message(id, wait: 5)`,
-        // emits the return `hud:flight`, and appears in `list_messages`.
-        let hub_reply = Arc::clone(&hub);
-        let flights = Arc::new(Mutex::new(Vec::<Flight>::new()));
-        let flights_cb = Arc::clone(&flights);
-        let reply_handle = std::thread::spawn(move || {
-            dispatch_custom_bridge_with_flight(
-                &hub_reply,
+            // Connect before enabling (auto-discovery), then enable via Settings with icon.
+            send(
+                &mut client,
                 &json!({
-                    "name": "send_message",
-                    "caller": { "client": "codex", "sessionId": "abc" },
-                    "arguments": {
-                        "to": "custom-muse:default",
-                        "text": "Draw a cat and tell me 2+2",
-                        "require_reply": true
+                    "type": "hello",
+                    "agent_id": "custom-muse",
+                    "name": "Muse",
+                    "icon": "data:image/png;base64,iVBORw0KGgo=",
+                    "version": 1,
+                    "capabilities": { "send": true, "start": true }
+                }),
+            );
+            let ack = recv(&mut reader);
+            assert_eq!(ack["ok"], true);
+            assert_eq!(ack["enabled"], false);
+            assert!(!hub.is_connected("custom-muse"));
+
+            hooks
+                .custom_agents(&json!({
+                    "change": {
+                        "id": "custom-muse",
+                        "name": "Muse",
+                        "icon": "data:image/png;base64,iVBORw0KGgo="
+                    }
+                }))
+                .unwrap();
+            hub.notify_registration_changed(Some("custom-muse"));
+            let status = recv(&mut reader);
+            assert_eq!(status["type"], "status");
+            assert_eq!(status["enabled"], true);
+            assert!(hub.is_connected("custom-muse"));
+
+            // Omitted `agentMessages` key uses default Preferences (enabled: true).
+            let default_settings = json!({});
+            assert!(Preferences::read(&default_settings).enabled);
+
+            let hub_send = Arc::clone(&hub);
+            let handle = std::thread::spawn(move || {
+                dispatch_custom_bridge_if_enabled(
+                    &default_settings,
+                    &hub_send,
+                    &json!({
+                        "name": "send_message",
+                        "arguments": { "to": "custom-muse:default", "text": "Ping Muse" }
+                    }),
+                    Duration::from_secs(5),
+                    Arc::new(|_| {}),
+                )
+                .expect("should route custom-muse under default Preferences")
+                .unwrap()
+            });
+
+            let cmd = recv(&mut reader);
+            assert_eq!(cmd["type"], "command");
+            assert_eq!(cmd["action"], "send_message");
+            assert_eq!(cmd["session_id"], "default");
+            assert_eq!(cmd["text"], "Ping Muse");
+            send(
+                &mut client,
+                &json!({
+                    "type": "command_result",
+                    "id": cmd["id"],
+                    "ok": true,
+                    "session_id": "default"
+                }),
+            );
+            let res = handle.join().unwrap();
+            assert_eq!(res["ok"], true);
+            assert_eq!(res["state"], "delivered");
+            assert_eq!(res["to"]["sessionId"], "custom-muse:default");
+
+            // Async event-driven require_reply: send_message returns "delivered" immediately
+            // upon fast delivery ack, then a later `session.turn.completed` event with
+            // `message` + `files` transitions it to "replied", wakes `get_message(id, wait: 5)`,
+            // emits the return `hud:flight`, and appears in `list_messages`.
+            let hub_reply = Arc::clone(&hub);
+            let flights = Arc::new(Mutex::new(Vec::<Flight>::new()));
+            let flights_cb = Arc::clone(&flights);
+            let reply_handle = std::thread::spawn(move || {
+                dispatch_custom_bridge_with_flight(
+                    &hub_reply,
+                    &json!({
+                        "name": "send_message",
+                        "caller": { "client": "codex", "sessionId": "abc" },
+                        "arguments": {
+                            "to": "custom-muse:default",
+                            "text": "Draw a cat and tell me 2+2",
+                            "require_reply": true
+                        }
+                    }),
+                    Duration::from_secs(5),
+                    Arc::new(move |flight| flights_cb.lock().unwrap().push(flight)),
+                )
+                .expect("should route require_reply send_message")
+                .unwrap()
+            });
+            let reply_cmd = recv(&mut reader);
+            assert_eq!(reply_cmd["type"], "command");
+            assert_eq!(reply_cmd["action"], "send_message");
+            assert!(reply_cmd.get("require_reply").is_none());
+            send(
+                &mut client,
+                &json!({
+                    "type": "command_result",
+                    "id": reply_cmd["id"],
+                    "ok": true,
+                    "session_id": "default"
+                }),
+            );
+            let delivered_res = reply_handle.join().unwrap();
+            assert_eq!(delivered_res["ok"], true);
+            assert_eq!(delivered_res["state"], "delivered");
+            assert!(delivered_res["note"]
+                .as_str()
+                .unwrap()
+                .contains("get_message"));
+            let cmd_id = delivered_res["id"].as_str().unwrap().to_owned();
+
+            // get_message(id, wait: 5) waits until session.turn.completed arrives.
+            let hub_get = Arc::clone(&hub);
+            let get_id = cmd_id.clone();
+            let get_handle = std::thread::spawn(move || {
+                dispatch_custom_bridge(
+                    &hub_get,
+                    &json!({
+                        "name": "get_message",
+                        "arguments": { "id": get_id, "wait": 5 }
+                    }),
+                    Duration::from_secs(5),
+                )
+                .expect("get_message should match custom-bridge id")
+                .unwrap()
+            });
+            std::thread::sleep(Duration::from_millis(60));
+            send(
+                &mut client,
+                &json!({
+                    "type": "event",
+                    "event": {
+                        "type": "session.turn.completed",
+                        "session_id": "default",
+                        "message": "4 — and here is your cat!",
+                        "files": [{
+                            "path": "/Users/test/Downloads/agent-hud/custom-muse/default/cat.png",
+                            "name": "cat.png",
+                            "mime": "image/png",
+                            "kind": "image"
+                        }]
                     }
                 }),
-                Duration::from_secs(5),
-                Arc::new(move |flight| flights_cb.lock().unwrap().push(flight)),
-            )
-            .expect("should route require_reply send_message")
-            .unwrap()
-        });
-        let reply_cmd = recv(&mut reader);
-        assert_eq!(reply_cmd["type"], "command");
-        assert_eq!(reply_cmd["action"], "send_message");
-        assert!(reply_cmd.get("require_reply").is_none());
-        send(
-            &mut client,
-            &json!({
-                "type": "command_result",
-                "id": reply_cmd["id"],
-                "ok": true,
-                "session_id": "default"
-            }),
-        );
-        let delivered_res = reply_handle.join().unwrap();
-        assert_eq!(delivered_res["ok"], true);
-        assert_eq!(delivered_res["state"], "delivered");
-        assert!(delivered_res["note"]
-            .as_str()
-            .unwrap()
-            .contains("get_message"));
-        let cmd_id = delivered_res["id"].as_str().unwrap().to_owned();
+            );
+            let collected = get_handle.join().unwrap();
+            assert_eq!(collected["ok"], true);
+            assert_eq!(collected["state"], "replied");
+            assert_eq!(collected["reply"], "4 — and here is your cat!");
+            assert_eq!(
+                collected["files"][0]["path"],
+                "/Users/test/Downloads/agent-hud/custom-muse/default/cat.png"
+            );
+            assert!((0..100).any(|_| {
+                if flights.lock().unwrap().len() == 2 {
+                    true
+                } else {
+                    std::thread::sleep(Duration::from_millis(5));
+                    false
+                }
+            }));
+            let flown = flights.lock().unwrap();
+            assert_eq!(flown.len(), 2);
+            assert_eq!(flown[0].from, "codex");
+            assert_eq!(flown[0].to, "custom-muse");
+            assert!(flown[0].from_left);
+            assert_eq!(flown[1].from, "custom-muse");
+            assert_eq!(flown[1].to, "codex");
+            assert!(!flown[1].from_left);
+            assert_eq!(flown[0].lane, flown[1].lane);
 
-        // get_message(id, wait: 5) waits until session.turn.completed arrives.
-        let hub_get = Arc::clone(&hub);
-        let get_id = cmd_id.clone();
-        let get_handle = std::thread::spawn(move || {
-            dispatch_custom_bridge(
-                &hub_get,
+            // Multimodal attachment send_message + list_messages merge.
+            let sample_png = dir.path().join("diagram.png");
+            std::fs::write(&sample_png, b"\x89PNG\r\n\x1a\nmock").unwrap();
+            let sample_path = sample_png.to_string_lossy().into_owned();
+            let hub_files = Arc::clone(&hub);
+            let files_handle = std::thread::spawn(move || {
+                dispatch_custom_bridge(
+                    &hub_files,
+                    &json!({
+                        "name": "send_message",
+                        "arguments": {
+                            "to": "custom-muse:default",
+                            "text": "Edit this diagram",
+                            "files": [sample_path]
+                        }
+                    }),
+                    Duration::from_secs(5),
+                )
+                .expect("should route multimodal send_message")
+                .unwrap()
+            });
+            let files_cmd = recv(&mut reader);
+            assert_eq!(files_cmd["type"], "command");
+            assert_eq!(files_cmd["attachments"][0]["name"], "diagram.png");
+            assert_eq!(files_cmd["attachments"][0]["mime"], "image/png");
+            send(
+                &mut client,
+                &json!({
+                    "type": "command_result",
+                    "id": files_cmd["id"],
+                    "ok": true,
+                    "session_id": "default"
+                }),
+            );
+            let files_res = files_handle.join().unwrap();
+            assert_eq!(files_res["ok"], true);
+            assert_eq!(files_res["state"], "delivered");
+
+            let mut list_answer = json!({ "messages": [] });
+            merge_custom_messages(&hub, &json!({ "limit": 10 }), &mut list_answer);
+            let msgs = list_answer["messages"].as_array().unwrap();
+            assert!(msgs.iter().any(|m| {
+                m["id"] == cmd_id
+                    && m["state"] == "replied"
+                    && m["reply"] == "4 — and here is your cat!"
+            }));
+
+            // Ephemeral start_session ID ("tab-123") gets matched and updated to real
+            // conversation ID ("real-conv-abc") when session.turn.completed arrives.
+            let hub_start = Arc::clone(&hub);
+            let start_handle = std::thread::spawn(move || {
+                dispatch_custom_bridge(
+                    &hub_start,
+                    &json!({
+                        "name": "start_session",
+                        "caller": { "client": "pi", "sessionId": "pi-1" },
+                        "arguments": {
+                            "client": "custom-muse",
+                            "text": "Draw a dog",
+                            "require_reply": true
+                        }
+                    }),
+                    Duration::from_secs(5),
+                )
+                .expect("should route start_session")
+                .unwrap()
+            });
+            let start_cmd = recv(&mut reader);
+            assert_eq!(start_cmd["action"], "start_session");
+            send(
+                &mut client,
+                &json!({
+                    "type": "command_result",
+                    "id": start_cmd["id"],
+                    "ok": true,
+                    "session_id": "tab-123"
+                }),
+            );
+            let started_res = start_handle.join().unwrap();
+            assert_eq!(started_res["state"], "started");
+            assert_eq!(started_res["session_id"], "tab-123");
+            let start_id = started_res["id"].as_str().unwrap().to_owned();
+
+            send(
+                &mut client,
+                &json!({
+                    "type": "event",
+                    "event": {
+                        "type": "session.turn.completed",
+                        "session_id": "real-conv-abc",
+                        "message": "Here is your dog!"
+                    }
+                }),
+            );
+            let completed_start = dispatch_custom_bridge(
+                &hub,
                 &json!({
                     "name": "get_message",
-                    "arguments": { "id": get_id, "wait": 5 }
+                    "arguments": { "id": start_id, "wait": 5 }
                 }),
                 Duration::from_secs(5),
             )
-            .expect("get_message should match custom-bridge id")
-            .unwrap()
-        });
-        std::thread::sleep(Duration::from_millis(60));
-        send(
-            &mut client,
-            &json!({
-                "type": "event",
-                "event": {
-                    "type": "session.turn.completed",
-                    "session_id": "default",
-                    "message": "4 — and here is your cat!",
-                    "files": [{
-                        "path": "/Users/test/Downloads/agent-hud/custom-muse/default/cat.png",
-                        "name": "cat.png",
-                        "mime": "image/png",
-                        "kind": "image"
-                    }]
-                }
-            }),
-        );
-        let collected = get_handle.join().unwrap();
-        assert_eq!(collected["ok"], true);
-        assert_eq!(collected["state"], "replied");
-        assert_eq!(collected["reply"], "4 — and here is your cat!");
-        assert_eq!(
-            collected["files"][0]["path"],
-            "/Users/test/Downloads/agent-hud/custom-muse/default/cat.png"
-        );
-        assert!((0..100).any(|_| {
-            if flights.lock().unwrap().len() == 2 {
-                true
-            } else {
-                std::thread::sleep(Duration::from_millis(5));
-                false
-            }
-        }));
-        let flown = flights.lock().unwrap();
-        assert_eq!(flown.len(), 2);
-        assert_eq!(flown[0].from, "codex");
-        assert_eq!(flown[0].to, "custom-muse");
-        assert!(flown[0].from_left);
-        assert_eq!(flown[1].from, "custom-muse");
-        assert_eq!(flown[1].to, "codex");
-        assert!(!flown[1].from_left);
-        assert_eq!(flown[0].lane, flown[1].lane);
+            .expect("get_message should find start_session record")
+            .unwrap();
+            assert_eq!(completed_start["state"], "replied");
+            assert_eq!(completed_start["session_id"], "real-conv-abc");
+            assert_eq!(
+                completed_start["to"]["sessionId"],
+                "custom-muse:real-conv-abc"
+            );
+            assert_eq!(completed_start["reply"], "Here is your dog!");
 
-        // Multimodal attachment send_message + list_messages merge.
-        let sample_png = dir.path().join("diagram.png");
-        std::fs::write(&sample_png, b"\x89PNG\r\n\x1a\nmock").unwrap();
-        let sample_path = sample_png.to_string_lossy().into_owned();
-        let hub_files = Arc::clone(&hub);
-        let files_handle = std::thread::spawn(move || {
-            dispatch_custom_bridge(
-                &hub_files,
-                &json!({
-                    "name": "send_message",
-                    "arguments": {
-                        "to": "custom-muse:default",
-                        "text": "Edit this diagram",
-                        "files": [sample_path]
-                    }
-                }),
-                Duration::from_secs(5),
-            )
-            .expect("should route multimodal send_message")
-            .unwrap()
-        });
-        let files_cmd = recv(&mut reader);
-        assert_eq!(files_cmd["type"], "command");
-        assert_eq!(files_cmd["attachments"][0]["name"], "diagram.png");
-        assert_eq!(files_cmd["attachments"][0]["mime"], "image/png");
-        send(
-            &mut client,
-            &json!({
-                "type": "command_result",
-                "id": files_cmd["id"],
-                "ok": true,
-                "session_id": "default"
-            }),
-        );
-        let files_res = files_handle.join().unwrap();
-        assert_eq!(files_res["ok"], true);
-        assert_eq!(files_res["state"], "delivered");
-
-        let mut list_answer = json!({ "messages": [] });
-        merge_custom_messages(&hub, &json!({ "limit": 10 }), &mut list_answer);
-        let msgs = list_answer["messages"].as_array().unwrap();
-        assert!(msgs.iter().any(|m| {
-            m["id"] == cmd_id
-                && m["state"] == "replied"
-                && m["reply"] == "4 — and here is your cat!"
-        }));
-
-        // Ephemeral start_session ID ("tab-123") gets matched and updated to real
-        // conversation ID ("real-conv-abc") when session.turn.completed arrives.
-        let hub_start = Arc::clone(&hub);
-        let start_handle = std::thread::spawn(move || {
-            dispatch_custom_bridge(
-                &hub_start,
-                &json!({
-                    "name": "start_session",
-                    "caller": { "client": "pi", "sessionId": "pi-1" },
-                    "arguments": {
-                        "client": "custom-muse",
-                        "text": "Draw a dog",
-                        "require_reply": true
-                    }
-                }),
-                Duration::from_secs(5),
-            )
-            .expect("should route start_session")
-            .unwrap()
-        });
-        let start_cmd = recv(&mut reader);
-        assert_eq!(start_cmd["action"], "start_session");
-        send(
-            &mut client,
-            &json!({
-                "type": "command_result",
-                "id": start_cmd["id"],
-                "ok": true,
-                "session_id": "tab-123"
-            }),
-        );
-        let started_res = start_handle.join().unwrap();
-        assert_eq!(started_res["state"], "started");
-        assert_eq!(started_res["session_id"], "tab-123");
-        let start_id = started_res["id"].as_str().unwrap().to_owned();
-
-        send(
-            &mut client,
-            &json!({
-                "type": "event",
-                "event": {
-                    "type": "session.turn.completed",
-                    "session_id": "real-conv-abc",
-                    "message": "Here is your dog!"
-                }
-            }),
-        );
-        let completed_start = dispatch_custom_bridge(
-            &hub,
-            &json!({
-                "name": "get_message",
-                "arguments": { "id": start_id, "wait": 5 }
-            }),
-            Duration::from_secs(5),
-        )
-        .expect("get_message should find start_session record")
-        .unwrap();
-        assert_eq!(completed_start["state"], "replied");
-        assert_eq!(completed_start["session_id"], "real-conv-abc");
-        assert_eq!(completed_start["to"]["sessionId"], "custom-muse:real-conv-abc");
-        assert_eq!(completed_start["reply"], "Here is your dog!");
-
-        hooks.stop();
+            hooks.stop();
+        }
     }
 }

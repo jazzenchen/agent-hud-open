@@ -64,18 +64,21 @@ impl Sharing {
         self.revision += 1;
         Some(self.revision)
     }
-
-    #[cfg(any(windows, test))]
-    fn begin_launch(&mut self, enabled: bool) -> Option<u64> {
-        if self.stopped || !enabled {
-            return None;
+}
+#[cfg(any(windows, test))]
+mod launch {
+    use super::*;
+    impl Sharing {
+        pub(super) fn begin_launch(&mut self, enabled: bool) -> Option<u64> {
+            if self.stopped || !enabled {
+                return None;
+            }
+            self.begin(false)
         }
-        self.begin(false)
-    }
 
-    #[cfg(any(windows, test))]
-    fn can_launch(&self, revision: u64, data: &Path) -> bool {
-        self.revision == revision && self.active.as_ref().is_some_and(|s| s.data == data)
+        pub(super) fn can_launch(&self, revision: u64, data: &Path) -> bool {
+            self.revision == revision && self.active.as_ref().is_some_and(|s| s.data == data)
+        }
     }
 }
 

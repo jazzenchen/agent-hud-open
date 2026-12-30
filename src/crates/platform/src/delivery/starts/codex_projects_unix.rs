@@ -5,6 +5,9 @@ use super::*;
 pub(super) struct ProjectCatalog;
 
 impl ProjectCatalog {
+    pub(super) fn roots(&self, _starts: &SessionStarts) -> Vec<String> {
+        Vec::new()
+    }
     pub(super) fn offer_folders(
         &self,
         starts: &SessionStarts,

@@ -333,7 +333,15 @@ fn serve_connection(
             ReadLine::Timeout => continue,
             ReadLine::Eof | ReadLine::TooLarge | ReadLine::Error => break,
         };
-        handle_upstream_message(data, &hub, conn_id, &info.agent_id, &line, &reminders, &wake);
+        handle_upstream_message(
+            data,
+            &hub,
+            conn_id,
+            &info.agent_id,
+            &line,
+            &reminders,
+            &wake,
+        );
     }
 
     hub.unregister_connection(&info.agent_id, conn_id);
@@ -476,7 +484,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let data = dir.path().join("data");
         register_custom_agent(&data, "custom-muse", "Muse");
-        assert_eq!(custom::registered(&data, "custom-muse").as_deref(), Some("Muse"));
+        assert_eq!(
+            custom::registered(&data, "custom-muse").as_deref(),
+            Some("Muse")
+        );
 
         let hub = BridgeHub::new();
         let reminders = Reminders::default();

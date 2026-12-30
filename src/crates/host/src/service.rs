@@ -95,7 +95,11 @@ impl Service {
             let local_agents = hooks.local_agents();
             let app_for_bridge = app.clone();
             bridge.set_on_change(Arc::new(move || {
-                crate::activity::publish(&app_for_bridge, "custom-bridge:changed", &serde_json::json!({}));
+                crate::activity::publish(
+                    &app_for_bridge,
+                    "custom-bridge:changed",
+                    &serde_json::json!({}),
+                );
             }));
             if !app.state::<crate::AppState>().demo {
                 if let Err(error) = hooks.start_custom_bridge() {
@@ -180,9 +184,7 @@ impl Service {
             let local_messages = Arc::downgrade(&messages);
             let restore_actions = Arc::downgrade(&actions);
             custom_bridge.set_hud_call_handler(Arc::new(move |agent_id, method, arguments| {
-                let messages = local_messages
-                    .upgrade()
-                    .ok_or("Application is stopping")?;
+                let messages = local_messages.upgrade().ok_or("Application is stopping")?;
                 let params = serde_json::json!({
                     "name": method,
                     "arguments": arguments,

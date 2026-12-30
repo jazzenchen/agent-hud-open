@@ -216,7 +216,6 @@ impl SessionStarts {
             self.offers_from_rows(&rows, By::Remote, &[])
         };
         // Windows also offers saved Codex roots with no recent session.
-        #[cfg(windows)]
         if offers.iter().any(|offer| offer.provider == Provider::Codex) {
             projects.extend(self.codex_projects.roots(self));
         }

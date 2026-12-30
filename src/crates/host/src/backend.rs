@@ -32,8 +32,7 @@ impl Backend {
         {
             let hooks = self.runtime.hooks_handle();
             let hooks = hooks.lock().unwrap_or_else(PoisonError::into_inner);
-            let custom_icons =
-                agent_hud_runtime::hooks::custom::registered_icons(hooks.data_dir());
+            let custom_icons = agent_hud_runtime::hooks::custom::registered_icons(hooks.data_dir());
             if !custom_icons.is_empty() {
                 value["customAgentIcons"] = serde_json::json!(custom_icons);
             }

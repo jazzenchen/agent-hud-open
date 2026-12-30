@@ -155,17 +155,21 @@ impl LocalAgentManager {
         if !manifest_path.is_file() {
             return Err("Selected folder does not contain an agent.json manifest".into());
         }
-        let bytes = fs::read(&manifest_path)
-            .map_err(|e| format!("Failed to read agent.json: {e}"))?;
-        let manifest: AgentManifest = serde_json::from_slice(&bytes)
-            .map_err(|e| format!("Invalid agent.json: {e}"))?;
+        let bytes =
+            fs::read(&manifest_path).map_err(|e| format!("Failed to read agent.json: {e}"))?;
+        let manifest: AgentManifest =
+            serde_json::from_slice(&bytes).map_err(|e| format!("Invalid agent.json: {e}"))?;
         let (_, _) = resolve_command(&canonical, manifest.command.trim())
             .ok_or("Invalid or unsafe command in agent.json")?;
-        let manifest_icon = match manifest.icon.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let manifest_icon = match manifest
+            .icon
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             None => None,
             Some(raw) => Some(
-                resolve_icon(&canonical, raw)
-                    .ok_or("Invalid or unsafe icon path in agent.json")?,
+                resolve_icon(&canonical, raw).ok_or("Invalid or unsafe icon path in agent.json")?,
             ),
         };
         let resolved_icon = match icon.map(str::trim).filter(|s| !s.is_empty()) {
@@ -203,7 +207,11 @@ impl LocalAgentManager {
         let used_ids: BTreeSet<String> = entries
             .iter()
             .map(|e| e.agent_id.clone())
-            .chain(discover_in(&self.agents_dir).into_iter().map(|a| a.agent_id))
+            .chain(
+                discover_in(&self.agents_dir)
+                    .into_iter()
+                    .map(|a| a.agent_id),
+            )
             .collect();
         let manifest_id = manifest
             .id
@@ -282,85 +290,8 @@ impl LocalAgentManager {
     pub fn stop_all(&self) {}
 }
 
-/// Inspects a user-selected directory for an optional `agent.json` manifest
-/// to prefill the Settings "Add local Agent" confirmation card.
-pub fn inspect_directory(dir: &Path) -> Result<InspectedDirectory, String> {
-    if !dir.is_dir() {
-        return Err("Choose an existing folder".into());
-    }
-    let canonical = dir
-        .canonicalize()
-        .map_err(|e| format!("Folder is unavailable: {e}"))?;
-    let basename = canonical
-        .file_name()
-        .and_then(|s| s.to_str())
-        .filter(|s| !s.is_empty())
-        .unwrap_or("Local Agent")
-        .to_owned();
-    let directory = canonical.to_string_lossy().into_owned();
-    let manifest_path = canonical.join("agent.json");
-    if !manifest_path.is_file() {
-        return Ok(InspectedDirectory {
-            directory,
-            name: basename,
-            icon: None,
-            command: None,
-            manifest_id: None,
-        });
-    }
-    let Ok(bytes) = fs::read(&manifest_path) else {
-        return Ok(InspectedDirectory {
-            directory,
-            name: basename,
-            icon: None,
-            command: None,
-            manifest_id: None,
-        });
-    };
-    let Ok(manifest) = serde_json::from_slice::<AgentManifest>(&bytes) else {
-        return Ok(InspectedDirectory {
-            directory,
-            name: basename,
-            icon: None,
-            command: None,
-            manifest_id: None,
-        });
-    };
-    let name = manifest
-        .name
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| custom::valid_name(s))
-        .map(str::to_owned)
-        .unwrap_or(basename);
-    let icon = manifest
-        .icon
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .and_then(|raw| resolve_icon(&canonical, raw));
-    let command = resolve_command(&canonical, manifest.command.trim()).map(|_| {
-        if manifest.args.is_empty() {
-            manifest.command.trim().to_owned()
-        } else {
-            format!("{} {}", manifest.command.trim(), manifest.args.join(" "))
-        }
-    });
-    let manifest_id = manifest
-        .id
-        .as_deref()
-        .map(str::trim)
-        .filter(|id| custom::valid_id(id))
-        .map(str::to_owned);
-    Ok(InspectedDirectory {
-        directory,
-        name,
-        icon,
-        command,
-        manifest_id,
-    })
-}
-
+mod inspect;
+pub use inspect::inspect_directory;
 fn user_entries_path(data_dir: &Path) -> PathBuf {
     data_dir.join("local-agents.json")
 }
@@ -448,7 +379,12 @@ fn load_manifest_with_overrides(
         .to_owned();
     let icon = match override_icon.map(str::trim).filter(|s| !s.is_empty()) {
         Some(s) => custom::valid_icon(s).then(|| s.to_owned()),
-        None => match manifest.icon.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        None => match manifest
+            .icon
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             None => None,
             Some(raw) => Some(resolve_icon(&folder, raw)?),
         },
@@ -554,7 +490,7 @@ mod tests {
 
         // 1. Valid manifest with relative icon and bare command
         let good = agents_root.join("pi-agent");
-        fs::create_dir_all(good.join("assets")).unwrap();
+        crate::os::private_directory(&good.join("assets")).unwrap();
         fs::write(good.join("assets/icon.png"), b"\x89PNG\r\n\x1a\nok").unwrap();
         fs::write(
             good.join("agent.json"),
@@ -572,7 +508,7 @@ mod tests {
 
         // 2. Reject icon path traversal (../outside.png)
         let bad_icon = agents_root.join("bad-icon");
-        fs::create_dir_all(&bad_icon).unwrap();
+        crate::os::private_directory(&bad_icon).unwrap();
         fs::write(
             bad_icon.join("agent.json"),
             json!({
@@ -587,7 +523,7 @@ mod tests {
 
         // 3. Reject command path traversal (../../outside.sh)
         let bad_cmd = agents_root.join("bad-cmd");
-        fs::create_dir_all(&bad_cmd).unwrap();
+        crate::os::private_directory(&bad_cmd).unwrap();
         fs::write(
             bad_cmd.join("agent.json"),
             json!({
@@ -601,7 +537,7 @@ mod tests {
 
         // 4. Reject invalid agent_id (not custom-*)
         let bad_id = agents_root.join("bad-id");
-        fs::create_dir_all(&bad_id).unwrap();
+        crate::os::private_directory(&bad_id).unwrap();
         fs::write(
             bad_id.join("agent.json"),
             json!({
@@ -626,65 +562,74 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
-    fn reconcile_and_add_local_agent_never_spawn_background_processes() {
-        let dir = tempfile::tempdir().unwrap();
-        let agents_root = dir.path().join("agents");
-        let data_dir = dir.path().join("data");
-        fs::create_dir_all(&data_dir).unwrap();
+    mod unix {
+        use super::*;
+        #[test]
+        fn reconcile_and_add_local_agent_never_spawn_background_processes() {
+            let dir = tempfile::tempdir().unwrap();
+            let agents_root = dir.path().join("agents");
+            let data_dir = dir.path().join("data");
+            crate::os::private_directory(&data_dir).unwrap();
 
-        let ext_dir = dir.path().join("my-custom-agent");
-        fs::create_dir_all(&ext_dir).unwrap();
-        let marker = ext_dir.join("must-not-spawn.txt");
-        let script = ext_dir.join("run.sh");
-        fs::write(
-            &script,
-            format!("#!/bin/sh\necho spawned > \"{}\"\n", marker.display()),
-        )
-        .unwrap();
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        fs::write(
-            ext_dir.join("agent.json"),
-            json!({
-                "name": "External Pi",
-                "command": "./run.sh"
-            })
-            .to_string(),
-        )
-        .unwrap();
-
-        let inspected = inspect_directory(&ext_dir).unwrap();
-        assert_eq!(inspected.name, "External Pi");
-        assert_eq!(inspected.command.as_deref(), Some("./run.sh"));
-        assert!(inspected.manifest_id.is_none());
-
-        let hub = BridgeHub::with_data(data_dir.clone());
-        let manager = LocalAgentManager::new(agents_root, data_dir.clone());
-        let icon = "data:image/png;base64,iVBORw0KGgo=";
-        let id = manager
-            .add_local_agent(&ext_dir, Some("My Pi"), Some(icon))
+            let ext_dir = dir.path().join("my-custom-agent");
+            crate::os::private_directory(&ext_dir).unwrap();
+            let marker = ext_dir.join("must-not-spawn.txt");
+            let script = ext_dir.join("run.sh");
+            fs::write(
+                &script,
+                format!("#!/bin/sh\necho spawned > \"{}\"\n", marker.display()),
+            )
             .unwrap();
-        manager.reconcile();
-        std::thread::sleep(std::time::Duration::from_millis(80));
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            fs::write(
+                ext_dir.join("agent.json"),
+                json!({
+                    "name": "External Pi",
+                    "command": "./run.sh"
+                })
+                .to_string(),
+            )
+            .unwrap();
 
-        assert!(!marker.exists(), "Agent HUD must never auto-spawn local agents");
-        assert!(custom::valid_id(&id));
-        assert_eq!(custom::registered(&data_dir, &id).as_deref(), Some("My Pi"));
-        assert_eq!(custom::registered_icon(&data_dir, &id).as_deref(), Some(icon));
+            let inspected = inspect_directory(&ext_dir).unwrap();
+            assert_eq!(inspected.name, "External Pi");
+            assert_eq!(inspected.command.as_deref(), Some("./run.sh"));
+            assert!(inspected.manifest_id.is_none());
 
-        let rows = manager.statuses(&hub);
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].agent_id, id);
-        assert!(rows[0].user_added);
-        assert!(rows[0].enabled);
-        assert!(!rows[0].running);
-        assert_eq!(rows[0].icon.as_deref(), Some(icon));
+            let hub = BridgeHub::with_data(data_dir.clone());
+            let manager = LocalAgentManager::new(agents_root, data_dir.clone());
+            let icon = "data:image/png;base64,iVBORw0KGgo=";
+            let id = manager
+                .add_local_agent(&ext_dir, Some("My Pi"), Some(icon))
+                .unwrap();
+            manager.reconcile();
+            std::thread::sleep(std::time::Duration::from_millis(80));
 
-        manager.remove_local_agent(&id).unwrap();
-        assert!(custom::registered(&data_dir, &id).is_none());
-        assert!(manager.statuses(&hub).is_empty());
+            assert!(
+                !marker.exists(),
+                "Agent HUD must never auto-spawn local agents"
+            );
+            assert!(custom::valid_id(&id));
+            assert_eq!(custom::registered(&data_dir, &id).as_deref(), Some("My Pi"));
+            assert_eq!(
+                custom::registered_icon(&data_dir, &id).as_deref(),
+                Some(icon)
+            );
+
+            let rows = manager.statuses(&hub);
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].agent_id, id);
+            assert!(rows[0].user_added);
+            assert!(rows[0].enabled);
+            assert!(!rows[0].running);
+            assert_eq!(rows[0].icon.as_deref(), Some(icon));
+
+            manager.remove_local_agent(&id).unwrap();
+            assert!(custom::registered(&data_dir, &id).is_none());
+            assert!(manager.statuses(&hub).is_empty());
+        }
     }
 }

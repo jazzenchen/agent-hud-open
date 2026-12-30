@@ -444,12 +444,22 @@ mod tests {
         assert_eq!(list[0]["name"], "Muse");
         assert_eq!(list[0]["icon"], valid_png);
         assert_eq!(registered(data, "custom-muse").as_deref(), Some("Muse"));
-        assert_eq!(registered_icon(data, "custom-muse").as_deref(), Some(valid_png));
+        assert_eq!(
+            registered_icon(data, "custom-muse").as_deref(),
+            Some(valid_png)
+        );
         let icons = registered_icons(data);
         assert_eq!(icons.len(), 1);
-        assert_eq!(icons.get("custom-muse").map(String::as_str), Some(valid_png));
+        assert_eq!(
+            icons.get("custom-muse").map(String::as_str),
+            Some(valid_png)
+        );
 
-        let list = settings(data, &json!({"change":{"id":"custom-plain","name":"Plain"}})).unwrap();
+        let list = settings(
+            data,
+            &json!({"change":{"id":"custom-plain","name":"Plain"}}),
+        )
+        .unwrap();
         let plain = list
             .as_array()
             .unwrap()

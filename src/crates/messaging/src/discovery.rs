@@ -141,10 +141,18 @@ impl Messaging {
                                 s["cwd"].as_str().or(s["project"].as_str()),
                             ) == project)
                         && (search.is_empty()
-                            || ["id", "source", "agentName", "title", "model", "cwd", "project"]
-                                .iter()
-                                .filter_map(|key| s[key].as_str())
-                                .any(|value| value.to_lowercase().contains(&search)))
+                            || [
+                                "id",
+                                "source",
+                                "agentName",
+                                "title",
+                                "model",
+                                "cwd",
+                                "project",
+                            ]
+                            .iter()
+                            .filter_map(|key| s[key].as_str())
+                            .any(|value| value.to_lowercase().contains(&search)))
                 })
                 .collect::<Vec<_>>();
             recent.sort_by_key(|s| {
@@ -322,10 +330,7 @@ mod custom_bridge_discovery_tests {
         let all_sessions = all["sessions"].as_array().unwrap();
         assert_eq!(all_sessions.len(), 3);
         let status_of = |id: &str| {
-            all_sessions
-                .iter()
-                .find(|s| s["id"] == id)
-                .unwrap()["delivery"]["status"]
+            all_sessions.iter().find(|s| s["id"] == id).unwrap()["delivery"]["status"]
                 .as_str()
                 .unwrap()
                 .to_owned()
@@ -353,7 +358,10 @@ mod custom_bridge_discovery_tests {
             )
             .unwrap();
         assert_eq!(empty_res["startFolders"]["custom-muse"]["app"], "plugin");
-        assert_eq!(empty_res["startFolders"]["custom-muse"]["withoutFolder"], true);
+        assert_eq!(
+            empty_res["startFolders"]["custom-muse"]["withoutFolder"],
+            true
+        );
         assert!(empty_res["startFolders"].get("custom-readonly").is_none());
 
         hooks.stop();
