@@ -186,6 +186,7 @@ export type NativeMethod =
   | "custom_agents"
   | "standard_plugins"
   | "brand_rows"
+  | "open_shared_codex"
   | "set_agent_switch"
   | "set_agent_engine"
   | "set_api_profile"

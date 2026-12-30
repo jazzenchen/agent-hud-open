@@ -4,8 +4,6 @@
 use super::*;
 use crate::clients::codex::local_socket::LocalSocket;
 use process::{CommandPlan, NativeProcessRunner, ProcessRunner};
-use std::io::ErrorKind;
-use tungstenite::{Message, WebSocket};
 
 #[cfg(not(test))]
 const KEY: &str = "CODEX_APP_SERVER_WS_URL";
@@ -105,50 +103,7 @@ pub(super) fn ready(data: &Path) -> std::result::Result<StdioServer, String> {
 
 pub(super) fn frames(data: &Path, timeout: Duration) -> Result<Box<dyn process::Frames>> {
     let stream = LocalSocket::connect(&socket(data), timeout)?;
-    let (ws, _) = tungstenite::client("ws://localhost/rpc", stream)
-        .map_err(|_| Failure::Unavailable("Codex daemon handshake".into()))?;
-    Ok(Box::new(Frames(ws)))
-}
-
-struct Frames(WebSocket<LocalSocket>);
-
-impl process::Frames for Frames {
-    fn post(&mut self, value: Value, deadline: Instant) -> Result<()> {
-        self.0.get_mut().set_deadline(deadline);
-        self.0
-            .send(Message::Text(value.to_string().into()))
-            .map_err(|_| Failure::Unavailable("Codex daemon send".into()))
-    }
-    fn frame(&mut self, wait: Duration) -> Result<Option<Value>> {
-        let until = Instant::now() + wait;
-        self.0.get_mut().set_deadline(until);
-        while Instant::now() < until {
-            match self.0.read() {
-                Ok(Message::Text(text)) => {
-                    return serde_json::from_str(&text)
-                        .map(Some)
-                        .map_err(|_| Failure::Protocol("Codex daemon JSON".into()))
-                }
-                Ok(Message::Ping(_) | Message::Pong(_)) => continue,
-                Err(tungstenite::Error::Io(e))
-                    if matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) =>
-                {
-                    return Ok(None)
-                }
-                _ => return Err(Failure::Unavailable("Codex daemon disconnected".into())),
-            }
-        }
-        Ok(None)
-    }
-    fn finish_within(&mut self, _wait: Duration) {
-        self.end();
-    }
-    fn end(&mut self) {
-        self.0
-            .get_mut()
-            .set_deadline(Instant::now() + Duration::from_millis(100));
-        let _ = self.0.close(None);
-    }
+    super::ws::connect(stream, LocalSocket::set_deadline)
 }
 
 #[cfg(test)]

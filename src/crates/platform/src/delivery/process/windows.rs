@@ -36,10 +36,10 @@ pub(super) fn cut(child: &mut Child) {
 /// A temporary app-server may be launched by an npm cmd/Node shim. Closing its
 /// job terminates the shim and descendants; killing only Child would leave the
 /// server behind. Assign immediately after spawn, before any protocol request.
-pub(super) struct Job(std::os::windows::io::OwnedHandle);
+pub(in crate::delivery) struct Job(std::os::windows::io::OwnedHandle);
 
 impl Job {
-    pub(super) fn new() -> Result<Self> {
+    pub(in crate::delivery) fn new() -> Result<Self> {
         use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
         use windows_sys::Win32::System::JobObjects::{
             CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
@@ -66,7 +66,7 @@ impl Job {
         Ok(Self(handle))
     }
 
-    pub(super) fn assign(&self, child: &Child) -> Result<()> {
+    pub(in crate::delivery) fn assign(&self, child: &Child) -> Result<()> {
         use std::os::windows::io::AsRawHandle;
         if unsafe {
             windows_sys::Win32::System::JobObjects::AssignProcessToJobObject(

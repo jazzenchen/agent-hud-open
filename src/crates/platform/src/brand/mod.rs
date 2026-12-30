@@ -76,10 +76,18 @@ pub fn chosen(brand: &Brand) -> Choice {
     model::choice::saved(brand, &saved[model::ENGINES], OS)
 }
 
-/// Whether the person turned `switch` on: a way its vendor does not allow
-/// other programs is on only then.
+/// The effective switch value is shared by Settings and the desktop host.
+/// Keep an explicit opt-out across upgrades and never enable sharing on Linux.
+fn switch_value(switch: &Switch, saved: &Value, os: Os) -> bool {
+    if switch.id == agent_hud_agents::codex::brand::SHARING.id {
+        return matches!(os, Os::MacOs | Os::Windows) && saved[switch.id].as_bool().unwrap_or(true);
+    }
+    saved[switch.id] == true
+}
+
 pub fn switched_on(switch: &Switch) -> bool {
-    SAVED.read().unwrap_or_else(PoisonError::into_inner)[model::SWITCHES][switch.id] == true
+    let saved = SAVED.read().unwrap_or_else(PoisonError::into_inner);
+    switch_value(switch, &saved[model::SWITCHES], OS)
 }
 
 /// Whether other agents may message `agent`'s sessions (`agents::allowed`).

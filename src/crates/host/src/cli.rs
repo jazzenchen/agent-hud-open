@@ -2,7 +2,10 @@
 pub(super) use agent_hud_runtime::packaged as resource;
 use std::process::Command;
 pub fn entry(arguments: &[String]) -> Option<i32> {
-    // Chrome starts the app as the browser extension's native host.
+    if arguments.len() == 2 && arguments[1] == "--codex-desktop-bridge" {
+        return Some(host::desktop_bridge());
+    }
+    // Chrome starts the app as a browser extension's native host.
     if let Some(status) = crate::inspect::relay(arguments) {
         return Some(status);
     }
@@ -47,6 +50,7 @@ mod host;
 #[cfg(windows)]
 #[path = "cli/windows.rs"]
 mod host;
+pub(crate) use host::launch_shared_desktop;
 use host::serve;
 
 #[cfg(test)]

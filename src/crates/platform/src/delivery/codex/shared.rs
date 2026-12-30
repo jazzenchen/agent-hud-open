@@ -1,6 +1,16 @@
-//! A connection to Codex's own local daemon. The desktop owns no HUD
-//! process and HUD owns no daemon. One observer reports which native turns
+//! A connection to Codex's own local daemon. HUD owns no daemon.
+//! One observer reports which native turns
 //! this server can actually control, regardless of who started them.
+#[cfg(any(windows, test))]
+#[path = "shared_bridge.rs"]
+mod bridge;
+#[cfg(any(windows, test))]
+#[path = "shared_proxy.rs"]
+mod proxy;
+#[cfg(any(target_os = "macos", windows, test))]
+#[path = "shared_ws.rs"]
+mod ws;
+
 use super::*;
 use process::StdioServer;
 use serde_json::{json, Value};
@@ -14,7 +24,12 @@ use std::{
 #[cfg(target_os = "macos")]
 #[path = "shared_macos.rs"]
 mod host;
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+#[path = "shared_windows.rs"]
+mod host;
+#[cfg(windows)]
+pub use host::{desktop_bridge, launch_shared_desktop};
+#[cfg(target_os = "linux")]
 #[path = "shared_other.rs"]
 mod host;
 
@@ -30,12 +45,51 @@ struct Share {
     published: bool,
 }
 
-static ACTIVE: Mutex<Option<Arc<Share>>> = Mutex::new(None);
+// Startup probes Codex outside the lock. A later Settings action or shutdown
+// invalidates the probe, even when no connection has been published yet.
+#[derive(Default)]
+struct Sharing {
+    active: Option<Arc<Share>>,
+    revision: u64,
+    // Shutdown leaves the saved switch on. A failed startup, unlike a
+    // shutdown, should still let the Windows launch button retry.
+    stopped: bool,
+}
+
+impl Sharing {
+    fn begin(&mut self, startup: bool) -> Option<u64> {
+        if startup && self.revision != 0 {
+            return None;
+        }
+        self.revision += 1;
+        Some(self.revision)
+    }
+
+    #[cfg(any(windows, test))]
+    fn begin_launch(&mut self, enabled: bool) -> Option<u64> {
+        if self.stopped || !enabled {
+            return None;
+        }
+        self.begin(false)
+    }
+
+    #[cfg(any(windows, test))]
+    fn can_launch(&self, revision: u64, data: &Path) -> bool {
+        self.revision == revision && self.active.as_ref().is_some_and(|s| s.data == data)
+    }
+}
+
+static SHARING: Mutex<Sharing> = Mutex::new(Sharing {
+    active: None,
+    revision: 0,
+    stopped: false,
+});
 
 fn active(data: &Path) -> Option<Arc<Share>> {
-    ACTIVE
+    SHARING
         .lock()
         .ok()?
+        .active
         .as_ref()
         .filter(|s| s.data == data)
         .cloned()
@@ -64,31 +118,54 @@ pub(in crate::delivery) fn turns(data: &Path) -> BTreeMap<String, String> {
         .unwrap_or_default()
 }
 
-/// Called only from desktop startup and the local Settings action. Do not
-/// publish a launch setting until the server answers the required RPCs.
+/// Only the desktop host restores sharing, after checking hooks and MCP.
+pub fn restore_codex_sharing() {
+    if crate::brand::switched_on(&crate::delivery::CODEX_SHARING) {
+        if let Err(error) = configure(true, true) {
+            eprintln!("Codex sharing: {error}");
+        }
+    }
+}
+
 pub fn configure_codex_sharing(on: bool) -> std::result::Result<(), String> {
-    let mut slot = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
+    configure(on, false)
+}
+
+fn configure(on: bool, startup: bool) -> std::result::Result<(), String> {
+    let mut state = SHARING.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(revision) = state.begin(startup) else {
+        return Ok(());
+    };
+    state.stopped = !on;
     if !on {
-        if let Some(share) = slot.as_ref() {
+        if let Some(share) = state.active.as_ref() {
             if share.published {
                 host::withdraw(&share.data)?;
             }
-            *slot = None;
+            state.active = None;
         }
         return Ok(());
     }
-    if slot.is_some() {
+    if state.active.is_some() {
         return Ok(());
     }
-    let data = crate::clients::codex::data_directory()?;
+    drop(state);
+    prepare(crate::clients::codex::data_directory()?, revision)
+}
+
+fn prepare(data: PathBuf, revision: u64) -> std::result::Result<(), String> {
     let mut server = host::ready(&data)?;
     let loaded = loaded_ids(&mut server).map_err(|e| e.to_string())?;
+    let mut state = SHARING.lock().unwrap_or_else(|e| e.into_inner());
+    if state.revision != revision || state.active.is_some() {
+        return Ok(());
+    }
     let share = Arc::new(Share {
         published: host::publish(&data)?,
         data,
         seen: Mutex::new(Snapshot::default()),
     });
-    *slot = Some(share.clone());
+    state.active = Some(share.clone());
     std::thread::spawn(move || watch(share, server, loaded));
     Ok(())
 }
@@ -165,8 +242,8 @@ fn set_reachable(share: &Arc<Share>, reachable: bool) {
     if !share.published {
         return;
     }
-    let slot = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
-    if !slot.as_ref().is_some_and(|s| Arc::ptr_eq(s, share)) {
+    let state = SHARING.lock().unwrap_or_else(|e| e.into_inner());
+    if !state.active.as_ref().is_some_and(|s| Arc::ptr_eq(s, share)) {
         return;
     }
     let result = if reachable {
@@ -236,19 +313,31 @@ fn watch(share: Arc<Share>, mut server: StdioServer, mut ids: BTreeSet<String>) 
     }
 }
 
+fn stale() -> Failure {
+    Failure::Rejected("staleTurn".into())
+}
+
 pub(super) fn control(data: &Path, request: &SendRequest) -> Result<String> {
-    let stale = || Failure::Rejected("staleTurn".into());
     let thread = &request.session_id;
     let expected = request.expected_turn_id.as_deref().ok_or_else(stale)?;
     if current(data, thread).as_deref() != Some(expected) {
         return Err(stale());
     }
     let mut server = connect(data, Duration::from_secs(8)).ok_or_else(stale)??;
-    // Never use an old status snapshot as authority to stop a newer turn.
-    let Some((id, status)) = latest(&mut server, thread)? else {
+    control_on(&mut server, request)
+}
+
+fn control_on(server: &mut StdioServer, request: &SendRequest) -> Result<String> {
+    let thread = &request.session_id;
+    // Another app-server may have taken the thread since the last event.
+    // Reading a turn from shared history alone does not prove ownership.
+    if !loaded_ids(server)?.contains(thread) {
+        return Err(stale());
+    }
+    let Some((id, status)) = latest(server, thread)? else {
         return Err(stale());
     };
-    if id != expected || status != "inProgress" {
+    if request.expected_turn_id.as_deref() != Some(id.as_str()) || status != "inProgress" {
         return Err(stale());
     }
     if request.operation == Operation::Steer {
@@ -265,7 +354,7 @@ pub(super) fn control(data: &Path, request: &SendRequest) -> Result<String> {
         let until = Instant::now() + Duration::from_secs(8);
         loop {
             let Some((last, state)) =
-                latest(&mut server, thread).map_err(|_| Failure::AcceptanceUncertain)?
+                latest(server, thread).map_err(|_| Failure::AcceptanceUncertain)?
             else {
                 return Err(Failure::AcceptanceUncertain);
             };
@@ -287,4 +376,43 @@ pub(super) fn control(data: &Path, request: &SendRequest) -> Result<String> {
         return Err(stale());
     }
     Ok(id)
+}
+
+#[cfg(test)]
+#[test]
+fn a_user_choice_or_shutdown_supersedes_an_unfinished_startup_probe() {
+    let mut state = Sharing::default();
+    let probe = state.begin(true).unwrap();
+    state.begin(false).unwrap();
+    assert_ne!(state.revision, probe);
+    assert!(state.begin(true).is_none());
+    let mut stopped = Sharing::default();
+    stopped.begin(false).unwrap();
+    assert!(stopped.begin(true).is_none());
+    assert!(stopped.begin(false).is_some());
+}
+
+#[test]
+fn desktop_launch_cannot_outlive_switch_off_or_shutdown() {
+    let mut state = Sharing::default();
+    let data = Path::new("profile");
+    state.begin(true).unwrap(); // Startup probe failed.
+    assert!(state.begin_launch(false).is_none());
+    let launch = state.begin_launch(true).unwrap();
+    assert!(!state.can_launch(launch, data));
+    state.active = Some(Arc::new(Share {
+        data: data.into(),
+        seen: Mutex::default(),
+        published: false,
+    }));
+    assert!(state.can_launch(launch, data));
+    assert!(!state.can_launch(launch, Path::new("other")));
+    state.begin(false).unwrap();
+    state.stopped = true;
+    assert!(!state.can_launch(launch, data));
+    assert!(state.begin_launch(true).is_none());
+    state.stopped = false;
+    let retry = state.begin_launch(true).unwrap();
+    assert!(!state.can_launch(launch, data));
+    assert!(state.can_launch(retry, data));
 }

@@ -86,11 +86,25 @@ function why(t: Translate, agent: string, receipt: BrandReceipt | null) {
   });
 }
 
-type State = "go" | "switch" | "chosen" | "no";
+type State = "go" | "live" | "switch" | "chosen" | "no";
 
 /** Each thing the agent has, by the best way any engine has for it. */
 export function abilityStates(row: BrandRow) {
   return CANS.map((can) => {
+    // The generic delivery routes cannot promise controls for every Codex
+    // session. A live writer can expose both even with Desktop pinned.
+    if (row.id === "codex" && (can === "steer" || can === "stop")) {
+      const sharing = row.switches.find(
+        (one) => one.id === "codex.sharedAppServer",
+      );
+      if (
+        sharing?.on ||
+        row.engines.some((engine) => engine.kind === "cli" && engine.here)
+      )
+        return { can, state: "live" as const, person: true, receipt: null };
+      if (sharing)
+        return { can, state: "switch" as const, person: true, receipt: null };
+    }
     const ways = row.abilities.filter((one) => one.can === can);
     const state: State = ways.some((one) => one.receipt.means)
       ? "go"
@@ -163,6 +177,18 @@ export function BrandAbilities({
                   {canName(t, can)}
                 </span>
               )
+            ) : state === "live" ? (
+              <Unavailable
+                key={can}
+                reason={t(
+                  "Only for turns running on the shared app-server or controlled by Agent HUD.",
+                )}
+              >
+                <span className="brand-can is-chosen">
+                  <User size={12} aria-hidden />
+                  {canName(t, can)}
+                </span>
+              </Unavailable>
             ) : state === "switch" ? (
               <button
                 key={can}
@@ -188,6 +214,7 @@ export function BrandAbilities({
   return (
     <div className="settings-card brand-abilities">
       {line("go", t("Enabled"))}
+      {line("live", t("Some sessions"))}
       {line("switch", t("Needs enabling"))}
       {line("chosen", t("Works with another engine"))}
       {line("no", t("Not supported"))}

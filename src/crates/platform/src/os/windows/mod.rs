@@ -39,6 +39,7 @@ pub(crate) use apps::{
     activate_app, antigravity_desktops, app_running, bring_window_forward, codex_applications,
     desktop_for, is_main_window, launch_app, registered_bundle, start_program,
 };
+pub(crate) use codex::launch_shared_codex_desktop;
 pub(crate) use engines::{
     application_installed, application_places, bundle_path, claude_desktop_bases,
     discovered_executable, engine_executable, engine_path, engine_places, executable_dirs,

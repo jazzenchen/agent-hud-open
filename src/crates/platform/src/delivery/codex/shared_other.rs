@@ -1,6 +1,6 @@
 use super::*;
 
-const UNAVAILABLE: &str = "Sharing Codex Desktop is only available on macOS";
+const UNAVAILABLE: &str = "Sharing Codex Desktop is unavailable on this platform";
 pub(super) fn ready(_: &Path) -> std::result::Result<StdioServer, String> {
     Err(UNAVAILABLE.into())
 }

@@ -78,6 +78,8 @@ pub struct SwitchRow {
     pub line: String,
     pub source: Option<&'static str>,
     pub on: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub launch_label: Option<String>,
 }
 
 /// Whether the installed version of an engine offers a way of it: false
@@ -176,14 +178,15 @@ fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
             .switches()
             .into_iter()
             .filter(|switch| {
-                switch.id != agent_hud_agents::codex::brand::SHARING.id || here.os == Os::MacOs
+                switch.id != agent_hud_agents::codex::brand::SHARING.id
+                    || matches!(here.os, Os::MacOs | Os::Windows)
             })
             .filter(|switch| brand.agents.is_none_or(|own| own.id != switch.id))
-            .map(|switch| switch_row(switch, (here.on)(switch)))
+            .map(|switch| switch_row(switch, (here.on)(switch), here.os))
             .collect(),
         agents: brand
             .agents
-            .map(|switch| switch_row(switch, super::agents_allowed(brand.id))),
+            .map(|switch| switch_row(switch, super::agents_allowed(brand.id), here.os)),
         takes_agents: super::agents_allowed(brand.id),
         fittings: super::fittings(brand, here.os),
         quota: brand.quota,
@@ -252,11 +255,18 @@ fn os_support(brand: &'static Brand, current: Os) -> (bool, Option<&'static str>
     (false, only)
 }
 
-fn switch_row(switch: &agent_hud_agents::brand::Switch, on: bool) -> SwitchRow {
+fn switch_row(switch: &agent_hud_agents::brand::Switch, on: bool, os: Os) -> SwitchRow {
+    use agent_hud_core::l10n::tr;
+    let launch = os == Os::Windows && switch.id == agent_hud_agents::codex::brand::SHARING.id;
     SwitchRow {
         id: switch.id,
         name: (switch.name)(),
-        line: (switch.line)(),
+        line: if launch {
+            tr!("Quit Codex Desktop from the system tray, then open it here each time you want to share. You can steer or stop turns on the shared server. Some desktop tools may be unavailable.")
+        } else {
+            (switch.line)()
+        },
+        launch_label: launch.then(|| tr!("Open Codex in shared mode")),
         source: switch.source,
         on,
     }

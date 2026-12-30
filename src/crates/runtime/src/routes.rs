@@ -98,7 +98,8 @@ impl Runtime {
         let id = params["id"].as_str().ok_or("Switch is required")?;
         let on = params["on"].as_bool().ok_or("on must be true or false")?;
         let sharing = id == agent_hud_platform::delivery::CODEX_SHARING.id;
-        let previous = self.core.agent_switches()[id] == true;
+        let previous = sharing
+            && agent_hud_platform::brand::switched_on(&agent_hud_platform::delivery::CODEX_SHARING);
         if sharing {
             agent_hud_platform::delivery::configure_codex_sharing(on)?;
         }

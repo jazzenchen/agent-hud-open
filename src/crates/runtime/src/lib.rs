@@ -1,19 +1,8 @@
 //! The application service shared by desktop, CLI and MCP transports.
 pub use agent_hud_core::StandardEvent;
 use agent_hud_core::{AccountProjection, AgentHudCore, SourceRoot};
-pub use agent_hud_platform::delivery::stop_codex_sharing;
+pub use agent_hud_platform::delivery::{restore_codex_sharing, stop_codex_sharing};
 pub use agent_hud_platform::set_page_consent;
-
-/// Only the desktop host manages the login environment, never a CLI, hook
-/// or MCP instance that happens to read the same preferences.
-pub fn restore_codex_sharing() {
-    use agent_hud_platform::{brand, delivery};
-    if brand::switched_on(&delivery::CODEX_SHARING) {
-        if let Err(error) = delivery::configure_codex_sharing(true) {
-            eprintln!("Codex sharing: {error}");
-        }
-    }
-}
 pub use agent_hud_platform::WebSignInDesk;
 use agent_hud_platform::{AccountService, FileChanges, NativePlatform};
 use serde_json::{json, Value};

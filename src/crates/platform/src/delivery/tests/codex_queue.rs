@@ -439,18 +439,39 @@ for line in sys.stdin:
     let controls = clients.turn_controls(Provider::Codex, SESSION);
     assert!(controls.steer && controls.stop);
     let mut control = request(Provider::Codex);
+    control.form = PromptForm::Own;
     control.operation = Operation::Steer;
-    control.expected_turn_id = Some("one".into());
+    let person = |by| Asked {
+        by,
+        agent: Some("codex"),
+    };
+    control.expected_turn_id = Some("initial".into());
+    control.request_id = "stale".into();
+    let stale = clients
+        .send_as(control.clone(), person(By::Here), now)
+        .unwrap();
+    assert_eq!(stale.state, DeliveryState::Failed);
+    assert_eq!(
+        stale.reason,
+        Some(Failure::Rejected("staleTurn".into()).to_string())
+    );
+    control.expected_turn_id = clients.codex_turn(SESSION);
     control.request_id = "steer".into();
     assert_eq!(
-        clients.send_at(control.clone(), now).unwrap().state,
+        clients
+            .send_as(control.clone(), person(By::Here), now)
+            .unwrap()
+            .state,
         DeliveryState::Steered
     );
     control.request_id = "stop".into();
     control.operation = Operation::Interrupt;
     control.text.clear();
     assert_eq!(
-        clients.send_at(control, now).unwrap().state,
+        clients
+            .send_as(control, person(By::Remote), now)
+            .unwrap()
+            .state,
         DeliveryState::Interrupted
     );
     assert!(clients.codex_turn(SESSION).is_none());

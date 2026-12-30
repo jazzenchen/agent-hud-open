@@ -493,22 +493,37 @@ fn rows_report_os_support_for_single_os_and_cross_platform_brands() {
 }
 
 #[test]
-fn codex_sharing_is_opt_in_on_mac_only() {
-    let mut context = here(&[]);
-    let read = |here: &Here<'_>| {
-        let codex = rows::rows(here, &|_, _| true)
+fn codex_sharing_defaults_on_only_where_supported_and_respects_saved_choices() {
+    use agent_hud_agents::codex::brand::{AGENTS, SHARING};
+    use serde_json::json;
+    let read = |os, saved: Value| {
+        let context = Here {
+            os,
+            on: &|switch| switch_value(switch, &saved, os),
+            ..here(&[])
+        };
+        rows::rows(&context, &|_, _| true)
             .into_iter()
             .find(|r| r.id == "codex")
-            .unwrap();
-        codex
+            .unwrap()
             .switches
             .into_iter()
-            .find(|s| s.id == agent_hud_agents::codex::brand::SHARING.id)
-            .map(|s| s.on)
+            .find(|s| s.id == SHARING.id)
+            .map(|s| (s.on, s.launch_label.is_some()))
     };
-    assert_eq!(read(&context), Some(false));
-    context.os = Os::Windows;
-    assert_eq!(read(&context), None);
-    context.os = Os::Linux;
-    assert_eq!(read(&context), None);
+    for os in [Os::MacOs, Os::Windows] {
+        let launcher = os == Os::Windows;
+        assert_eq!(read(os, Value::Null), Some((true, launcher)));
+        assert_eq!(read(os, json!({})), Some((true, launcher)));
+        for on in [false, true] {
+            assert_eq!(read(os, json!({(SHARING.id):on})), Some((on, launcher)));
+        }
+        assert!(!switch_value(&AGENTS, &Value::Null, os));
+    }
+    assert_eq!(read(Os::Linux, Value::Null), None);
+    assert!(!switch_value(
+        &SHARING,
+        &json!({(SHARING.id):true}),
+        Os::Linux
+    ));
 }

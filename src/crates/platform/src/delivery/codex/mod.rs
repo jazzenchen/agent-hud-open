@@ -46,7 +46,8 @@ pub(crate) const SUPPORTED: bool = true;
 pub(crate) const OPERATIONS: &[Operation] =
     &[Operation::Automatic, Operation::Start, Operation::Enqueue];
 /// Why a steer or a stop does not go to Codex.
-pub(crate) const QUEUE_ONLY: &str = "Codex takes messages only through its queue: they run after the current turn, and a turn can't be stopped from Agent HUD";
+pub(crate) const QUEUE_ONLY: &str =
+    "Codex's queue runs messages after the current turn. It cannot steer or stop that turn.";
 /// Why a message naming a model, thinking or permission level does not go.
 pub(crate) const NO_CHOICES: &str = "A message to a Codex session runs in the session's own model, thinking and permission level, and can't name others";
 

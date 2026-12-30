@@ -87,7 +87,7 @@ impl LocalClients {
                 operations: codex::OPERATIONS.to_vec(),
                 plugin_preparation: false,
                 automatic_installation: false,
-                notice: "Messages go into Codex's queue, which the Codex holding the thread runs after its current turn; without the desktop app, a thread nothing holds runs it in codex exec. Steering and stopping a turn are unsupported; uncertain submissions are never resent.".into(),
+                notice: "The Codex instance holding the thread runs queued messages after the current turn. Without the desktop app, an idle thread with no owner runs in codex exec. The queue cannot steer or stop a turn. Uncertain submissions are never resent.".into(),
             },
             Capability {
                 provider: Provider::Gemini,

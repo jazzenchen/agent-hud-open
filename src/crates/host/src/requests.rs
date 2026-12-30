@@ -97,6 +97,15 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.runtime.standard_plugin_settings(&params);
         }
+        // Waiting for Desktop to open must never hold the snapshot lock.
+        if method == "open_shared_codex" {
+            if !in_settings {
+                return Err("Open Codex Desktop from Settings".into());
+            }
+            crate::demo::leaves_clients_alone(&app)?;
+            crate::cli::launch_shared_desktop()?;
+            return Ok(Value::Null);
+        }
         if method == "set_agent_switch" {
             if !in_settings {
                 return Err("An agent's switch is turned in Settings".into());

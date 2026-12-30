@@ -20,6 +20,8 @@ mod children;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod children;
+#[cfg(any(windows, test))]
+pub(in crate::delivery) use children::Job;
 pub(super) use errand::{Errand, Silent};
 pub(super) use stdio::{Frames, StdioServer};
 

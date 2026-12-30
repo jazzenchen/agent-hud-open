@@ -1,3 +1,4 @@
+pub(crate) use agent_hud_runtime::delivery::{desktop_bridge, launch_shared_desktop};
 use std::{os::windows::process::CommandExt, process::Command};
 use windows::Win32::{
     Foundation::CloseHandle,

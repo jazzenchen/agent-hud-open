@@ -7,6 +7,9 @@
 //! and AppxManifest.xml. If the AppModel store is inaccessible, retain the
 //! existing bounded Get-AppxPackage query.
 //! Package name: learn.chatgpt.com/docs/enterprise/windows-deployment.
+mod launch;
+pub(crate) use launch::launch_shared_codex_desktop;
+
 use super::{local_app, variable, Environment};
 use sha2::{Digest, Sha256};
 use std::{
