@@ -14,7 +14,7 @@
     "start": "node src/index.mjs",
     "mock": "node src/index.mjs --mock",
     "register": "node src/index.mjs --register",
-    "check": "node --check src/hud-bridge.mjs && node --check src/pi-runner.mjs && node --check src/index.mjs",
+    "check": "node --check src/hud-bridge.mjs && node --check src/pi-runner.mjs && node --check src/session-pool.mjs && node --check src/index.mjs",
     "test": "npm run check && node src/index.mjs --smoke-test"
   },
   "keywords": [

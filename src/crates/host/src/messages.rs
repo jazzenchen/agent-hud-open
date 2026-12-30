@@ -164,6 +164,39 @@ impl AgentMessages {
             .as_array_mut()
             .filter(|tools| !tools.is_empty())
         {
+            if let Some(start) = listed.iter_mut().find(|t| t["name"] == "start_session") {
+                let mut custom_ids: Vec<String> = snapshot["customAgentIcons"]
+                    .as_object()
+                    .into_iter()
+                    .flat_map(|map| map.keys().cloned())
+                    .collect();
+                if let Some(reports) = snapshot["customAgentReports"].as_object() {
+                    for id in reports.keys() {
+                        if !custom_ids.contains(id) {
+                            custom_ids.push(id.clone());
+                        }
+                    }
+                }
+                custom_ids.sort();
+                let custom_hint = if custom_ids.is_empty() {
+                    "or any enabled custom-* agent plugin ID from list_sessions.startFolders (e.g. custom-muse, custom-chatgpt, custom-gemini)".to_owned()
+                } else {
+                    format!(
+                        "or any enabled custom-* agent plugin ID from list_sessions.startFolders (active: {})",
+                        custom_ids.join(", ")
+                    )
+                };
+                start["inputSchema"]["properties"]["client"] = json!({
+                    "type": "string",
+                    "minLength": 1,
+                    "description": format!("Built-in client (claude, codex, antigravity, deepseek, kimi, gemini) {custom_hint}.")
+                });
+                if let Some(desc) = start["description"].as_str() {
+                    start["description"] = json!(format!(
+                        "{desc} Also supports connected custom-* agent plugins listed in list_sessions.startFolders."
+                    ));
+                }
+            }
             listed.push(crate::session_actions::tool());
         } else if snapshot["settings"]["hudTools"] == true {
             tools["tools"] = serde_json::json!([Messaging::session_tool()]);
@@ -693,6 +726,27 @@ mod tests {
         );
         assert!(schema("reply_message")["properties"].get("to").is_none());
         assert_eq!(schema("get_message")["required"], serde_json::json!(["id"]));
+        // start_session accepts arbitrary custom-* plugin IDs (no rigid enum) and both
+        // send_message / start_session advertise optional `files` attachments.
+        assert!(schema("start_session")["properties"]["client"]
+            .get("enum")
+            .is_none());
+        assert_eq!(
+            schema("start_session")["properties"]["client"]["type"],
+            "string"
+        );
+        assert!(schema("start_session")["properties"]["client"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("custom-"));
+        assert_eq!(
+            schema("send_message")["properties"]["files"]["type"],
+            "array"
+        );
+        assert_eq!(
+            schema("start_session")["properties"]["files"]["type"],
+            "array"
+        );
     }
 
     #[test]

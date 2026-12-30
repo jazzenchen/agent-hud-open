@@ -18,7 +18,7 @@ impl Messaging {
     pub(super) fn start_folders(&self, host: &Host<'_>) -> serde_json::Map<String, Value> {
         // The clients `start_session` starts; the phone and the person's own
         // window also start Pi and OpenCode (`Starts::Person`).
-        self
+        let mut folders: serde_json::Map<String, Value> = self
             .starts
             .offers_kept(
                 &all_sessions(host.snapshot),
@@ -37,7 +37,24 @@ impl Messaging {
                 }
                 (offer.provider.as_str().to_owned(), start)
             })
-            .collect()
+            .collect();
+        if let Some(hub) = &self.custom_bridge {
+            for agent in hub.connected_agents() {
+                let info = hub.agent_info(&agent.agent_id).unwrap_or(agent);
+                if info.capabilities.start || info.capabilities.send {
+                    folders.insert(
+                        info.agent_id,
+                        json!({
+                            "name": info.name,
+                            "app": "plugin",
+                            "folders": [],
+                            "withoutFolder": true,
+                        }),
+                    );
+                }
+            }
+        }
+        folders
     }
 
     /// Whether a message sent with `delivery: steer` would go into a turn of

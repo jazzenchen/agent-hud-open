@@ -141,7 +141,7 @@ impl Messaging {
                                 s["cwd"].as_str().or(s["project"].as_str()),
                             ) == project)
                         && (search.is_empty()
-                            || ["id", "source", "title", "model", "cwd", "project"]
+                            || ["id", "source", "agentName", "title", "model", "cwd", "project"]
                                 .iter()
                                 .filter_map(|key| s[key].as_str())
                                 .any(|value| value.to_lowercase().contains(&search)))
@@ -333,6 +333,28 @@ mod custom_bridge_discovery_tests {
         assert_eq!(status_of("custom-muse:conv-1"), "available");
         assert_eq!(status_of("custom-readonly:conv-2"), "unavailable");
         assert_eq!(status_of("custom-offline:conv-3"), "unavailable");
+
+        // 3. Even with ZERO reported sessions (e.g. right after restart),
+        // connected & enabled custom-muse appears in list_sessions.startFolders.
+        let empty_snapshot = json!({ "settings": {}, "sessions": [] });
+        let empty_host = Host {
+            snapshot: &empty_snapshot,
+            query: &query,
+            conversations: None,
+        };
+        let empty_res = messaging
+            .call(
+                &json!({
+                    "name": "list_sessions",
+                    "arguments": { "search": "muse" }
+                }),
+                &empty_host,
+                0,
+            )
+            .unwrap();
+        assert_eq!(empty_res["startFolders"]["custom-muse"]["app"], "plugin");
+        assert_eq!(empty_res["startFolders"]["custom-muse"]["withoutFolder"], true);
+        assert!(empty_res["startFolders"].get("custom-readonly").is_none());
 
         hooks.stop();
     }

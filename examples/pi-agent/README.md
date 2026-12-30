@@ -3,7 +3,8 @@
 A minimal, zero-build Node.js (>=20) reference example showing how to connect a **Pi** (`pi --mode rpc`) agent to **Agent HUD**'s Custom Bridge v1 protocol (`custom-pi-example`) with full **bidirectional** support:
 
 - **Upstream (Pi → Agent HUD)**: reports session/turn lifecycle events (`session.created`, `session.turn.started`, `session.turn.completed`, `session.turn.failed`, `session.turn.interrupted`, `session.waiting`, `session.ended`, `session.context.compacted`, `session.request.opened`) over Agent HUD's port-free Unix domain socket (`<data_dir>/custom-bridge.sock`), with automatic fallback to `~/.agent-hud/bin/agent-hud hook custom-pi-example`.
-- **Downstream (Agent HUD → Pi)**: receives `send_message`, `start_session`, and `interrupt` commands from Agent HUD (including `require_reply: true` to await and return Pi's reply text, and `attachments` saved to `os.tmpdir()/agent-hud-pi-attachments/...` and passed into the prompt), drives the Pi RPC session, and returns `command_result`.
+- **Multi-session headless Pi Agent Server (`src/session-pool.mjs`)**: starts with **0 idle `pi` child processes** in headless mode and spawns independent `PiRunner` (`pi --mode rpc`) sessions on demand in a `Map<sessionId, runner>` pool. Multiple sessions run concurrently without colliding; `interrupt` targets only the requested `session_id`; `SIGTERM`/`SIGINT` shuts down every session cleanly.
+- **Downstream (Agent HUD → Pi)**: receives `send_message`, `start_session`, and `interrupt` commands from Agent HUD (including `require_reply: true` to await and return Pi's reply text, and `attachments` saved to `os.tmpdir()/agent-hud-pi-attachments/...` and passed into the prompt), routes to the exact `session_id`, and returns `command_result`.
 - **Reverse control (`hud_call` / `hud_result`)**: lets Pi call back into Agent HUD (`list_sessions`, `send_message`, `start_session`) directly from the REPL via `/hud list`, `/hud send <to> <text>`, and `/hud start <client> <text>`.
 - **Icon & smart socket discovery**: ships a transparent 48×48 PNG icon (`assets/pi-icon-48.png`) sent in `hello.icon` and `--register` (`custom-agents.json`), and on macOS automatically prefers whichever of `app.agenthud.mac` or `app.agenthud.next` has an active `custom-bridge.sock`.
 - **Offline `--mock` & `--smoke-test` modes**: test the entire bidirectional protocol without an LLM API key or local `pi` installation.
@@ -13,7 +14,8 @@ A minimal, zero-build Node.js (>=20) reference example showing how to connect a 
 这是一个零构建、纯 Node.js（>=20）的参考示例，演示如何将 **Pi**（`pi --mode rpc`）作为自定义 Agent（`custom-pi-example`）接入 **Agent HUD** 的 Custom Bridge v1 完整双向协议：
 
 - **上行（Pi → Agent HUD）**：通过无端口 Unix Domain Socket（`<data_dir>/custom-bridge.sock`）上报标准事件（`session.created`、`session.turn.started`、`session.turn.completed`、`session.turn.failed`、`session.turn.interrupted`、`session.waiting`、`session.ended`、`session.context.compacted`、`session.request.opened`）；若 socket 未启动，则自动降级调用 `~/.agent-hud/bin/agent-hud hook custom-pi-example`。
-- **下行（Agent HUD → Pi）**：监听来自 Agent HUD 的 `send_message`、`start_session`、`interrupt` 控制指令（支持 `require_reply: true` 等待并返回 Pi 回复文本，以及将 `attachments` 落盘到临时目录并传入提示词），驱动 Pi RPC 会话并返回 `command_result`。
+- **多会话无头 Pi Agent Server（`src/session-pool.mjs`）**：无头托管启动时保持 **0 个空闲 `pi` 子进程**，按需为每个 `start_session` / `send_message` 派生独立的 `PiRunner`（`pi --mode rpc`）实例并维护在 `Map<sessionId, runner>` 会话池中；多会话并发执行互不干扰，`interrupt` 仅中断目标会话，收到 `SIGTERM`/`SIGINT` 时统一清理所有会话。
+- **下行（Agent HUD → Pi）**：监听来自 Agent HUD 的 `send_message`、`start_session`、`interrupt` 控制指令（支持 `require_reply: true` 等待并返回 Pi 回复文本，以及将 `attachments` 落盘到临时目录并传入提示词），按 `session_id` 精确路由并返回 `command_result`。
 - **反向调用（`hud_call` / `hud_result`）**：通过 REPL 命令 `/hud list`、`/hud send <to> <text>`、`/hud start <client> <text>` 反向调用 Agent HUD 的会话列表与跨 Agent 发送/启动能力。
 - **图标与智能目录发现**：内置透明背景 48×48 PNG 图标（`assets/pi-icon-48.png`），在 `hello.icon` 与 `--register` 中自动携带；macOS 下自动优先连接存在活跃 `custom-bridge.sock` 的 `app.agenthud.mac` 或 `app.agenthud.next`。
 - **离线 `--mock` 与 `--smoke-test` 模式**：无需配置 LLM API Key 或安装 `pi`，即可本地运行并验证完整双向协议。
@@ -22,12 +24,15 @@ A minimal, zero-build Node.js (>=20) reference example showing how to connect a 
 
 ```mermaid
 flowchart LR
-    subgraph Local["examples/pi-agent (Node.js >= 20)"]
-        CLI["src/index.mjs<br/>Terminal REPL & CLI"]
+    subgraph Local["examples/pi-agent (Multi-Session Pi Server, Node.js >= 20)"]
+        CLI["src/index.mjs<br/>Headless Server / TTY REPL"]
+        Pool["src/session-pool.mjs<br/>Map&lt;sessionId, PiRunner&gt;<br/>(0 idle procs in headless mode)"]
         Runner["src/pi-runner.mjs<br/>PiRunner (pi --mode rpc)<br/>or MockPiRunner (--mock)"]
         Bridge["src/hud-bridge.mjs<br/>NDJSON v1 Bridge Client"]
-        CLI <--> Runner
+        CLI <--> Pool
+        Pool <--> Runner
         Runner <--> Bridge
+        Pool <--> Bridge
     end
 
     subgraph HUD["Agent HUD Host"]
@@ -136,14 +141,16 @@ npm start
 
 While running interactively, you can type normal prompts in the terminal **or** send messages / start sessions / interrupt turns directly from Agent HUD. Local slash commands:
 
-- `/new [title]` — start a new session
-- `/abort` — interrupt the active turn
+- `/new [title]` — spawn a new Pi session (keeps existing sessions alive)
+- `/sessions` — list all active Pi sessions in the pool
+- `/use <session_id>` — switch the REPL's active Pi session
+- `/abort` — interrupt the active session's turn
 - `/approval` — emit a sample `session.request.opened` permission request
 - `/hud list` — list Agent HUD sessions via `hud_call` (`list_sessions`)
 - `/hud send <to> <text>` — send a message to another Agent HUD session via `hud_call` (`send_message`)
 - `/hud start <client> <text>` — start a session on another Agent HUD client via `hud_call` (`start_session`)
-- `/status` — inspect bridge connection, capabilities, and session state
-- `/quit` — emit `session.ended` and exit
+- `/status` — inspect bridge connection, capabilities, and session pool status
+- `/quit` — emit `session.ended` for all sessions and exit
 
 ## Files / 目录结构
 
@@ -151,5 +158,6 @@ While running interactively, you can type normal prompts in the terminal **or** 
 - `package.json` — ESM package metadata & scripts (`start`, `mock`, `register`, `check`, `test`)
 - `assets/pi-icon-48.png` — Transparent 48×48 RGBA PNG icon (`π` + Agent HUD badge)
 - `src/hud-bridge.mjs` — `HudBridge` Unix socket client, smart macOS socket discovery, `hello` (+icon & full capabilities), `hudCall()` (`hud_call`/`hud_result`), `agent-hud hook` CLI fallback, and `custom-agents.json` `{ name, icon }` registration helper
+- `src/session-pool.mjs` — `SessionPool` (`Map<sessionId, runner>`) managing concurrent on-demand Pi sessions
 - `src/pi-runner.mjs` — `PiRunner` (`pi --mode rpc` wrapper) and `MockPiRunner` (`--mock` offline engine) with `require_reply` and `attachments` materialization
-- `src/index.mjs` — Interactive CLI entrypoint (including `/hud list|send|start`), `--register`, and `--smoke-test`
+- `src/index.mjs` — Headless server / interactive TTY REPL entrypoint (including `/sessions`, `/use`, `/hud list|send|start`), `--register`, and multi-session `--smoke-test`

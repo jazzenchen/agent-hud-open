@@ -62,9 +62,15 @@ impl Messaging {
             .collect::<Vec<_>>()
             .join(", ");
         let text = json!({"type":"string","minLength":1});
+        let files = json!({
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional local file paths to attach (supported by custom browser/local agent plugins)."
+        });
         let mut send = json!({
             "to":{"type":"string","minLength":1,"description":"Exact target ID from list_sessions."},
             "text":text,
+            "files":files,
             "delivery":{"type":"string","enum":["queue","steer"],"description":format!("Default queue starts a new turn when idle. steer interrupts an eligible turn. {delivery}")},
             "model":{"type":"string","description":"Only when the user asked for a model: an id or name from list_models. The session runs this message and the ones after it in that model. Antigravity and DeepSeek Harness sessions, and Claude Code sessions in a terminal (perMessage); left out, the session keeps its client's own choice."},
             "replaces":{"type":"array","items":{"type":"string"},"description":"IDs of your pending messages to this same session to withdraw if possible. Check each replaced outcome."}
@@ -72,6 +78,7 @@ impl Messaging {
         let mut start = json!({
             "client":{"type":"string","enum":clients},
             "text":text,
+            "files":files,
             "folder":{"type":"string","description":"A folder from startFolders, or empty for none. Defaults to your session's project."},
             "model":{"type":"string","description":"Only when the user asked for a model: an id or name from list_models, for a client whose atStart is true. Left out, the session starts in its client's own choice."},
             "reasoningEffort":{"type":"string","description":"Only when the user asked: one of the model's supportedReasoningEfforts from list_models, for a client whose reasoningEffortAtStart is true. With no model, uses the client's listed default model."},

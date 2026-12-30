@@ -793,4 +793,126 @@ mod tests {
         assert_eq!(res4["id"], "call_4");
         assert_eq!(res4["ok"], false);
     }
+
+    #[test]
+    fn multiple_concurrent_connections_share_agent_id_and_route_by_session_owner() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        register_custom_agent(&data, "custom-pi-example", "Pi Example Agent");
+
+        let hub = BridgeHub::with_data(data.clone());
+        let reminders = Reminders::default();
+        let _server = Server::start(&data, Arc::clone(&hub), reminders, Arc::new(|| {})).unwrap();
+
+        let connect = || {
+            let mut client = UnixStream::connect(socket_path(&data)).unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut reader = BufReader::new(client.try_clone().unwrap());
+            send_line(
+                &mut client,
+                &json!({
+                    "type": "hello",
+                    "agent_id": "custom-pi-example",
+                    "name": "Pi Example Agent",
+                    "version": 1,
+                    "capabilities": { "send": true, "start": true }
+                }),
+            );
+            let ack = recv_line(&mut reader);
+            assert_eq!(ack["ok"], true);
+            assert_eq!(ack["enabled"], true);
+            (client, reader)
+        };
+
+        // Connect two concurrent clients with the exact same agent_id.
+        let (mut client_a, mut reader_a) = connect();
+        let (mut client_b, mut reader_b) = connect();
+
+        // Client A reports session-a; Client B reports session-b. Neither is kicked.
+        send_line(
+            &mut client_a,
+            &json!({
+                "type": "event",
+                "event": { "type": "session.created", "session_id": "session-a", "title": "A" }
+            }),
+        );
+        send_line(
+            &mut client_b,
+            &json!({
+                "type": "event",
+                "event": { "type": "session.created", "session_id": "session-b", "title": "B" }
+            }),
+        );
+        std::thread::sleep(Duration::from_millis(50));
+
+        // Outbound command to session-a routes strictly to Client A.
+        let hub_a = Arc::clone(&hub);
+        let thread_a = std::thread::spawn(move || {
+            hub_a
+                .send_command(
+                    "custom-pi-example",
+                    BridgeCommand {
+                        action: "send_message".into(),
+                        session_id: Some("session-a".into()),
+                        text: Some("hello A".into()),
+                        ..Default::default()
+                    },
+                    Duration::from_secs(3),
+                )
+                .unwrap()
+        });
+        let cmd_a = recv_line(&mut reader_a);
+        assert_eq!(cmd_a["session_id"], "session-a");
+        assert_eq!(cmd_a["text"], "hello A");
+        send_line(
+            &mut client_a,
+            &json!({
+                "type": "command_result",
+                "id": cmd_a["id"],
+                "ok": true,
+                "session_id": "session-a",
+                "reply": "from A"
+            }),
+        );
+        assert_eq!(thread_a.join().unwrap().reply.as_deref(), Some("from A"));
+
+        // Outbound command to session-b routes strictly to Client B.
+        let hub_b = Arc::clone(&hub);
+        let thread_b = std::thread::spawn(move || {
+            hub_b
+                .send_command(
+                    "custom-pi-example",
+                    BridgeCommand {
+                        action: "send_message".into(),
+                        session_id: Some("session-b".into()),
+                        text: Some("hello B".into()),
+                        ..Default::default()
+                    },
+                    Duration::from_secs(3),
+                )
+                .unwrap()
+        });
+        let cmd_b = recv_line(&mut reader_b);
+        assert_eq!(cmd_b["session_id"], "session-b");
+        assert_eq!(cmd_b["text"], "hello B");
+        send_line(
+            &mut client_b,
+            &json!({
+                "type": "command_result",
+                "id": cmd_b["id"],
+                "ok": true,
+                "session_id": "session-b",
+                "reply": "from B"
+            }),
+        );
+        assert_eq!(thread_b.join().unwrap().reply.as_deref(), Some("from B"));
+
+        // Closing Client A leaves Client B connected!
+        drop(reader_a);
+        drop(client_a);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(hub.is_connected("custom-pi-example"));
+    }
 }

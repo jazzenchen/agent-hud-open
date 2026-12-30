@@ -271,13 +271,14 @@ struct PendingCommand {
     tx: mpsc::Sender<CommandResult>,
 }
 
-/// Shared registry of discovered/active custom bridge connections, pending
-/// outbound commands, and latest quota reports.
+/// Shared registry of discovered/active custom bridge connections, session
+/// ownership, pending outbound commands, and latest quota reports.
 #[derive(Default)]
 pub struct BridgeHub {
     data: Mutex<Option<PathBuf>>,
     next_conn_id: AtomicU64,
-    connections: Mutex<BTreeMap<String, Arc<Connection>>>,
+    connections: Mutex<BTreeMap<String, Vec<Arc<Connection>>>>,
+    session_owners: Mutex<HashMap<(String, String), u64>>,
     discovered: Mutex<BTreeMap<String, AgentInfo>>,
     pending: Mutex<HashMap<String, PendingCommand>>,
     quotas: Mutex<BTreeMap<String, QuotaReport>>,
@@ -321,7 +322,7 @@ impl BridgeHub {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(agent_id)
-            .filter(|conn| conn.conn_id == conn_id)
+            .and_then(|list| list.iter().find(|conn| conn.conn_id == conn_id))
             .map(|conn| Arc::clone(&conn.write_line));
         let Some(write_line) = writer else {
             return;
@@ -353,42 +354,50 @@ impl BridgeHub {
         }
     }
 
-    /// True if the bridge is currently connected AND registered/enabled in `custom-agents.json`.
+    /// True if at least one bridge is currently connected AND registered/enabled in `custom-agents.json`.
     pub fn is_connected(&self, agent_id: &str) -> bool {
-        let connected = self
-            .connections
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains_key(agent_id);
-        connected && self.is_enabled(agent_id)
+        self.is_socket_connected(agent_id) && self.is_enabled(agent_id)
     }
 
-    /// True if the bridge has an active socket connection (even if pending approval).
+    /// True if at least one bridge has an active socket connection (even if pending approval).
     pub fn is_socket_connected(&self, agent_id: &str) -> bool {
         self.connections
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .contains_key(agent_id)
+            .get(agent_id)
+            .is_some_and(|list| !list.is_empty())
     }
 
     pub fn agent_info(&self, agent_id: &str) -> Option<AgentInfo> {
         if !self.is_enabled(agent_id) {
             return None;
         }
-        self.connections
+        let connections = self
+            .connections
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(agent_id)
-            .map(|conn| conn.info.clone())
+            .unwrap_or_else(PoisonError::into_inner);
+        let list = connections.get(agent_id)?;
+        let mut info = list.last()?.info.clone();
+        for conn in list {
+            info.capabilities.send |= conn.info.capabilities.send;
+            info.capabilities.start |= conn.info.capabilities.start;
+            info.capabilities.interrupt |= conn.info.capabilities.interrupt;
+            info.capabilities.focus |= conn.info.capabilities.focus;
+            info.capabilities.quota |= conn.info.capabilities.quota;
+            info.capabilities.hud_call |= conn.info.capabilities.hud_call;
+            info.capabilities.files |= conn.info.capabilities.files;
+            info.capabilities.downloads |= conn.info.capabilities.downloads;
+        }
+        Some(info)
     }
 
     pub fn connected_agents(&self) -> Vec<AgentInfo> {
         self.connections
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .values()
-            .filter(|conn| self.is_enabled(&conn.info.agent_id))
-            .map(|conn| conn.info.clone())
+            .iter()
+            .filter(|(id, list)| !list.is_empty() && self.is_enabled(id))
+            .filter_map(|(_, list)| list.last().map(|c| c.info.clone()))
             .collect()
     }
 
@@ -396,12 +405,13 @@ impl BridgeHub {
     /// status computed against `custom-agents.json`.
     pub fn bridges(&self) -> Vec<BridgeStatus> {
         let data = self.data.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        let live: BTreeMap<String, AgentInfo> = self
+        let live: BTreeMap<String, bool> = self
             .connections
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
-            .map(|(k, v)| (k.clone(), v.info.clone()))
+            .filter(|(_, list)| !list.is_empty())
+            .map(|(k, _)| (k.clone(), true))
             .collect();
         let discovered = self
             .discovered
@@ -438,9 +448,10 @@ impl BridgeHub {
             .collect()
     }
 
-    /// Called after `custom-agents.json` changes in Settings so connected
-    /// bridges receive an immediate `{"type":"status","enabled":bool}` notice
-    /// and UI listeners refresh without requiring a reconnect.
+    /// Called after `custom-agents.json` changes in Settings so all connected
+    /// bridges for `agent_id` (or all agents) receive an immediate
+    /// `{"type":"status","enabled":bool}` notice and UI listeners refresh
+    /// without requiring a reconnect.
     pub fn notify_registration_changed(&self, agent_id: Option<&str>) {
         let targets: Vec<(String, Arc<Connection>)> = {
             let connections = self
@@ -450,11 +461,15 @@ impl BridgeHub {
             match agent_id {
                 Some(id) => connections
                     .get(id)
-                    .map(|c| vec![(id.to_owned(), Arc::clone(c))])
+                    .map(|list| {
+                        list.iter()
+                            .map(|c| (id.to_owned(), Arc::clone(c)))
+                            .collect()
+                    })
                     .unwrap_or_default(),
                 None => connections
                     .iter()
-                    .map(|(k, v)| (k.clone(), Arc::clone(v)))
+                    .flat_map(|(k, list)| list.iter().map(move |c| (k.clone(), Arc::clone(c))))
                     .collect(),
             }
         };
@@ -492,6 +507,9 @@ impl BridgeHub {
 
     /// Dispatch a downstream command to a connected, enabled custom agent
     /// bridge and wait up to `timeout` for its `command_result`.
+    /// When `command.session_id` matches a live connection in `session_owners`,
+    /// routes strictly to that connection; otherwise routes to the most recently
+    /// registered live connection for `agent_id`.
     pub fn send_command(
         &self,
         agent_id: &str,
@@ -501,13 +519,33 @@ impl BridgeHub {
         if !self.is_enabled(agent_id) {
             return Err(format!("Custom agent '{agent_id}' is not enabled"));
         }
-        let conn = self
-            .connections
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(agent_id)
-            .cloned()
-            .ok_or_else(|| format!("Custom agent bridge '{agent_id}' is not connected"))?;
+        let owner_conn_id = command.session_id.as_deref().and_then(|sid| {
+            self.session_owners
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(&(agent_id.to_owned(), sid.to_owned()))
+                .copied()
+        });
+        let conn = {
+            let connections = self
+                .connections
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let list = connections
+                .get(agent_id)
+                .filter(|list| !list.is_empty())
+                .ok_or_else(|| format!("Custom agent bridge '{agent_id}' is not connected"))?;
+            owner_conn_id
+                .and_then(|cid| list.iter().find(|c| c.conn_id == cid))
+                .or_else(|| {
+                    list.iter()
+                        .rev()
+                        .find(|c| c.info.capabilities.supports(&command.action))
+                })
+                .or_else(|| list.last())
+                .cloned()
+                .ok_or_else(|| format!("Custom agent bridge '{agent_id}' is not connected"))?
+        };
 
         if !conn.info.capabilities.supports(&command.action) {
             return Err(format!(
@@ -600,8 +638,14 @@ impl BridgeHub {
         let conn_id = self.next_conn_id.fetch_add(1, Ordering::AcqRel) + 1;
         let agent_id = info.agent_id.clone();
         let ext_id = info.extension_id.clone();
+        let connection = Arc::new(Connection {
+            conn_id,
+            info: info.clone(),
+            write_line,
+            close,
+        });
         {
-            let connections = self
+            let mut connections = self
                 .connections
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
@@ -616,29 +660,27 @@ impl BridgeHub {
                 discovered.retain(|other_id, other_info| {
                     other_id == &agent_id
                         || other_info.extension_id.as_deref() != Some(ext)
-                        || connections.contains_key(other_id)
+                        || connections.get(other_id).is_some_and(|list| !list.is_empty())
                         || self.is_enabled(other_id)
                 });
             }
-            discovered.insert(agent_id.clone(), info.clone());
-        }
-        let connection = Arc::new(Connection {
-            conn_id,
-            info,
-            write_line,
-            close,
-        });
-        let previous = self
-            .connections
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(agent_id, connection);
-        if let Some(old) = previous {
-            self.fail_pending_for(old.conn_id);
-            (old.close)();
+            discovered.insert(agent_id.clone(), info);
+            // Allow multiple concurrent live connections sharing the same agent_id
+            // (never kick/close existing live connections).
+            connections.entry(agent_id).or_default().push(connection);
         }
         self.emit_change();
         conn_id
+    }
+
+    pub(crate) fn record_session_owner(&self, agent_id: &str, session_id: &str, conn_id: u64) {
+        if session_id.is_empty() {
+            return;
+        }
+        self.session_owners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert((agent_id.to_owned(), session_id.to_owned()), conn_id);
     }
 
     pub(crate) fn touch_seen(&self, agent_id: &str) {
@@ -660,14 +702,19 @@ impl BridgeHub {
                 .connections
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            if connections
-                .get(agent_id)
-                .is_some_and(|conn| conn.conn_id == conn_id)
-            {
-                connections.remove(agent_id);
-                removed = true;
+            if let Some(list) = connections.get_mut(agent_id) {
+                let before = list.len();
+                list.retain(|conn| conn.conn_id != conn_id);
+                removed = list.len() != before;
+                if list.is_empty() {
+                    connections.remove(agent_id);
+                }
             }
         }
+        self.session_owners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|_, owner| *owner != conn_id);
         self.touch_seen(agent_id);
         self.fail_pending_for(conn_id);
         if removed {
@@ -700,9 +747,13 @@ impl BridgeHub {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .values()
-            .cloned()
+            .flat_map(|list| list.iter().cloned())
             .collect();
         self.connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+        self.session_owners
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
@@ -836,6 +887,9 @@ pub(super) fn handle_upstream_message(
     match msg["type"].as_str() {
         Some("event") => {
             if let Some(event) = msg.get("event") {
+                if let Some(sid) = event["session_id"].as_str().filter(|s| !s.is_empty()) {
+                    hub.record_session_owner(agent_id, sid, conn_id);
+                }
                 if custom::receive(data, agent_id, event, reminders) {
                     wake();
                 }
@@ -848,10 +902,14 @@ pub(super) fn handle_upstream_message(
                     .cloned()
                     .and_then(|v| serde_json::from_value(v).ok())
                     .unwrap_or_default();
+                let session_id = msg["session_id"].as_str().map(str::to_owned);
+                if let Some(sid) = session_id.as_deref().filter(|s| !s.is_empty()) {
+                    hub.record_session_owner(agent_id, sid, conn_id);
+                }
                 let result = CommandResult {
                     id: id.to_owned(),
                     ok: msg["ok"].as_bool().unwrap_or(false),
-                    session_id: msg["session_id"].as_str().map(str::to_owned),
+                    session_id,
                     reply: msg["reply"].as_str().map(str::to_owned),
                     files,
                     error: msg["error"].as_str().map(str::to_owned),

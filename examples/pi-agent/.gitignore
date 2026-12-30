@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Local environment & credentials
+.env
+.env.*
+auth.json
+*.local
+
+# Runtime logs, sockets & temporary data
+*.log
+*.sock
+tmp/
+sessions/
+
+# OS & editor files
+.DS_Store
+.vscode/
+.idea/

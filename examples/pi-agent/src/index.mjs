@@ -13,7 +13,7 @@ import {
   resolveBridgeSocketPath,
   resolveDataDir,
 } from "./hud-bridge.mjs";
-import { MockPiRunner, PiRunner } from "./pi-runner.mjs";
+import { SessionPool } from "./session-pool.mjs";
 
 function parseArgs(argv) {
   const opts = {
@@ -72,62 +72,34 @@ function parseArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`Agent HUD Pi Example Agent (${DEFAULT_AGENT_ID})
+  console.log(`Agent HUD Pi Example Agent Server (${DEFAULT_AGENT_ID})
 
 Usage:
   node src/index.mjs [options]
 
 Options:
-  --mock              Run offline mock Pi runner (no API key or pi CLI needed)
-  --smoke-test        Run self-contained bidirectional smoke test against an ephemeral Unix socket
+  --mock              Run offline mock Pi runners (no API key or pi CLI needed)
+  --smoke-test        Run self-contained multi-session bidirectional smoke test
   --register          Register "${DEFAULT_AGENT_ID}" (with icon) in Agent HUD's custom-agents.json and exit
   --demo-approval     Emit a sample session.request.opened event during mock turns
   --agent-id <id>     Custom agent ID (default: ${DEFAULT_AGENT_ID})
   --name <name>       Display name (default: ${DEFAULT_AGENT_NAME})
-  --cwd <path>        Working directory reported to Agent HUD (default: current directory)
+  --cwd <path>        Default working directory for sessions (default: current directory)
   --pi-bin <path>     Path to pi binary (default: "pi")
   --data-dir <path>   Override Agent HUD data directory (default: AGENTHUD_DATA_DIR / platform default)
   -h, --help          Show this help
 
-Interactive commands (while running):
-  /new [title]              Start a new Pi session
-  /abort                    Interrupt the active turn
-  /approval                 Emit a sample session.request.opened tool approval request
-  /hud list                 Call Agent HUD list_sessions via hud_call
-  /hud send <to> <text>     Send a message to another Agent HUD session via hud_call
+Interactive commands (TTY mode):
+  /new [title]               Spawn a new Pi session (keeps existing sessions alive)
+  /sessions                  List all active Pi sessions in the pool
+  /use <session_id>          Switch the REPL's active Pi session
+  /abort                     Interrupt the active session's turn
+  /approval                  Emit a sample session.request.opened tool approval request
+  /hud list                  Call Agent HUD list_sessions via hud_call
+  /hud send <to> <text>      Send a message to another Agent HUD session via hud_call
   /hud start <client> <text> Start a session on another Agent HUD client via hud_call
-  /status                   Show bridge connection and session status
-  /quit                     End session and exit`);
-}
-
-function createCommandRouter(runner) {
-  return async (cmd) => {
-    switch (cmd.action) {
-      case "send_message":
-        return runner.sendMessage(cmd.text, {
-          sessionId: cmd.session_id,
-          requireReply: Boolean(cmd.require_reply),
-          attachments: cmd.attachments,
-          timeoutMs: cmd.timeout_ms,
-        });
-      case "start_session":
-        return runner.startSession({
-          title: cmd.title,
-          text: cmd.text,
-          requireReply: Boolean(cmd.require_reply),
-          attachments: cmd.attachments,
-          timeoutMs: cmd.timeout_ms,
-        });
-      case "interrupt":
-        return runner.interrupt();
-      default:
-        return {
-          ok: false,
-          session_id: runner.getSessionId() || cmd.session_id,
-          error: `Unsupported action: ${cmd.action}`,
-        };
-    }
-  };
+  /status                    Show bridge connection and session pool status
+  /quit                      End all sessions and exit`);
 }
 
 async function runSmokeTest() {
@@ -170,7 +142,6 @@ async function runSmokeTest() {
         const parsed = JSON.parse(line);
         receivedFrames.push(parsed);
 
-        // Echo mock hud_result for reverse-control hud_call frames
         if (parsed.type === "hud_call") {
           sock.write(
             JSON.stringify({
@@ -198,13 +169,14 @@ async function runSmokeTest() {
     reconnect: false,
   });
 
-  const runner = new MockPiRunner({
+  const pool = new SessionPool({
     hudBridge: bridge,
+    mock: true,
     cwd: process.cwd(),
     stepDelayMs: 40,
     demoApproval: true,
   });
-  bridge.setCommandHandler(createCommandRouter(runner));
+  bridge.setCommandHandler((cmd) => pool.handleCommand(cmd));
 
   try {
     // 1. Register in ephemeral tempDir (never touches real user config) & verify { name, icon }
@@ -217,9 +189,11 @@ async function runSmokeTest() {
       "custom-agents.json entry should include PNG data URL icon",
     );
 
-    // 2. Connect + verify `hello` (icon + full capabilities)
+    // 2. Connect + verify `hello` (icon + full capabilities) + 0 idle sessions at startup
     const connected = await bridge.connect();
     assert.equal(connected, true, "bridge should connect to ephemeral custom-bridge.sock");
+    assert.equal(pool.size(), 0, "headless server should start with 0 idle sessions");
+
     const hello = await waitForFrame((f) => f.type === "hello", "hello frame");
     assert.equal(hello.agent_id, DEFAULT_AGENT_ID);
     assert.equal(hello.version, 1);
@@ -231,23 +205,57 @@ async function runSmokeTest() {
     assert.equal(hello.capabilities.files, true);
     assert.equal(hello.capabilities.downloads, false);
 
-    // 3. Start runner + verify `session.created`
-    const initialSessionId = await runner.start();
-    const created = await waitForFrame(
-      (f) => f.type === "event" && f.event?.type === "session.created" && f.event.session_id === initialSessionId,
-      "session.created",
+    // 3. Spawn two concurrent sessions via `start_session`
+    serverSocket.write(
+      JSON.stringify({
+        type: "command",
+        id: "cmd-start-1",
+        action: "start_session",
+        title: "Session Alpha",
+      }) + "\n",
     );
-    assert.equal(created.event.session_id, initialSessionId);
+    serverSocket.write(
+      JSON.stringify({
+        type: "command",
+        id: "cmd-start-2",
+        action: "start_session",
+        title: "Session Beta",
+      }) + "\n",
+    );
 
-    // 4. Send downstream `send_message` with `require_reply: true` and `attachments`
+    const start1 = await waitForFrame(
+      (f) => f.type === "command_result" && f.id === "cmd-start-1",
+      "command_result cmd-start-1",
+    );
+    const start2 = await waitForFrame(
+      (f) => f.type === "command_result" && f.id === "cmd-start-2",
+      "command_result cmd-start-2",
+    );
+    assert.equal(start1.ok, true);
+    assert.equal(start2.ok, true);
+    const session1 = start1.session_id;
+    const session2 = start2.session_id;
+    assert.notEqual(session1, session2, "two start_session calls must produce distinct session IDs");
+    assert.equal(pool.size(), 2, "both sessions must remain alive simultaneously");
+
+    await waitForFrame(
+      (f) => f.type === "event" && f.event?.type === "session.created" && f.event.session_id === session1,
+      "session.created #1",
+    );
+    await waitForFrame(
+      (f) => f.type === "event" && f.event?.type === "session.created" && f.event.session_id === session2,
+      "session.created #2",
+    );
+
+    // 4. Send concurrent `require_reply: true` messages to session #1 (with attachment) and session #2
     const sampleAttachmentContent = "hello from attachment\n";
     serverSocket.write(
       JSON.stringify({
         type: "command",
-        id: "cmd-1",
+        id: "cmd-msg-1",
         action: "send_message",
-        session_id: initialSessionId,
-        text: "Run checks with approval",
+        session_id: session1,
+        text: "Alpha task with approval",
         require_reply: true,
         attachments: [
           {
@@ -258,109 +266,118 @@ async function runSmokeTest() {
         ],
       }) + "\n",
     );
-
-    const cmd1Result = await waitForFrame(
-      (f) => f.type === "command_result" && f.id === "cmd-1",
-      "command_result cmd-1",
+    serverSocket.write(
+      JSON.stringify({
+        type: "command",
+        id: "cmd-msg-2",
+        action: "send_message",
+        session_id: session2,
+        text: "Beta parallel task",
+        require_reply: true,
+      }) + "\n",
     );
-    assert.equal(cmd1Result.ok, true);
-    assert.equal(cmd1Result.session_id, initialSessionId);
-    assert.ok(typeof cmd1Result.reply === "string" && cmd1Result.reply.includes("Done!"), "require_reply must return reply");
-    const savedPathMatch = cmd1Result.reply.match(/(\S+agent-hud-pi-attachments\S+notes\.txt)/);
-    assert.ok(savedPathMatch, "reply should reference saved attachment path");
+
+    const [msg1Result, msg2Result] = await Promise.all([
+      waitForFrame((f) => f.type === "command_result" && f.id === "cmd-msg-1", "command_result cmd-msg-1"),
+      waitForFrame((f) => f.type === "command_result" && f.id === "cmd-msg-2", "command_result cmd-msg-2"),
+    ]);
+
+    assert.equal(msg1Result.ok, true);
+    assert.equal(msg1Result.session_id, session1);
+    assert.ok(msg1Result.reply?.includes("Alpha task"), "session #1 reply must match Alpha prompt");
+
+    const savedPathMatch = msg1Result.reply.match(/(\S+agent-hud-pi-attachments\S+notes\.txt)/);
+    assert.ok(savedPathMatch, "session #1 reply should reference saved attachment path");
     assert.equal(existsSync(savedPathMatch[1]), true, "saved attachment file should exist");
     assert.equal(readFileSync(savedPathMatch[1], "utf8"), sampleAttachmentContent);
 
-    await waitForFrame((f) => f.type === "event" && f.event?.type === "session.turn.started", "session.turn.started");
-    await waitForFrame(
-      (f) => f.type === "event" && f.event?.type === "session.request.opened",
-      "session.request.opened",
-    );
-    const completed = await waitForFrame(
-      (f) => f.type === "event" && f.event?.type === "session.turn.completed",
-      "session.turn.completed",
-    );
-    assert.ok(completed.event.usage?.output_tokens > 0);
-    await waitForFrame((f) => f.type === "event" && f.event?.type === "session.waiting", "session.waiting");
+    assert.equal(msg2Result.ok, true);
+    assert.equal(msg2Result.session_id, session2);
+    assert.ok(msg2Result.reply?.includes("Beta parallel task"), "session #2 reply must match Beta prompt");
+    assert.ok(!msg2Result.reply.includes("Alpha task"), "session #2 reply must not leak session #1 prompt");
 
-    // 5. Reverse control: `hud_call` -> `hud_result` round-trip
+    await waitForFrame(
+      (f) => f.type === "event" && f.event?.type === "session.request.opened" && f.event.session_id === session1,
+      "session.request.opened on session1",
+    );
+
+    // 5. Interrupt session #1 mid-turn while session #2 runs to completion undisturbed
+    serverSocket.write(
+      JSON.stringify({
+        type: "command",
+        id: "cmd-long-1",
+        action: "send_message",
+        session_id: session1,
+        text: "Long Alpha task to interrupt",
+      }) + "\n",
+    );
+    serverSocket.write(
+      JSON.stringify({
+        type: "command",
+        id: "cmd-ok-2",
+        action: "send_message",
+        session_id: session2,
+        text: "Beta finishes undisturbed",
+        require_reply: true,
+      }) + "\n",
+    );
+
+    const long1Ack = await waitForFrame(
+      (f) => f.type === "command_result" && f.id === "cmd-long-1",
+      "command_result cmd-long-1",
+    );
+    assert.equal(long1Ack.ok, true);
+    assert.equal(long1Ack.reply, undefined, "immediate send_message should not include reply");
+
+    serverSocket.write(
+      JSON.stringify({
+        type: "command",
+        id: "cmd-int-1",
+        action: "interrupt",
+        session_id: session1,
+      }) + "\n",
+    );
+
+    const [int1Result, ok2Result] = await Promise.all([
+      waitForFrame((f) => f.type === "command_result" && f.id === "cmd-int-1", "command_result cmd-int-1"),
+      waitForFrame((f) => f.type === "command_result" && f.id === "cmd-ok-2", "command_result cmd-ok-2"),
+    ]);
+    assert.equal(int1Result.ok, true);
+    assert.equal(int1Result.session_id, session1);
+    assert.equal(ok2Result.ok, true);
+    assert.equal(ok2Result.session_id, session2);
+    assert.ok(ok2Result.reply?.includes("Beta finishes undisturbed"), "session #2 must complete despite session #1 interrupt");
+
+    await waitForFrame(
+      (f) => f.type === "event" && f.event?.type === "session.turn.interrupted" && f.event.session_id === session1,
+      "session.turn.interrupted on session1",
+    );
+
+    // 6. Reverse control: `hud_call` -> `hud_result` round-trip
     const hudRes = await bridge.hudCall("list_sessions", {});
     assert.equal(hudRes.method, "list_sessions");
     assert.equal(hudRes.sessions[0].id, "codex:demo-1");
 
-    // 6. Send downstream `send_message` (immediate, require_reply falsy) then `interrupt`
-    serverSocket.write(
-      JSON.stringify({
-        type: "command",
-        id: "cmd-2",
-        action: "send_message",
-        session_id: initialSessionId,
-        text: "Long task to interrupt",
-      }) + "\n",
-    );
-    const cmd2Result = await waitForFrame(
-      (f) => f.type === "command_result" && f.id === "cmd-2",
-      "command_result cmd-2",
-    );
-    assert.equal(cmd2Result.ok, true);
-    assert.equal(cmd2Result.reply, undefined, "immediate send_message should not include reply");
-
-    serverSocket.write(
-      JSON.stringify({
-        type: "command",
-        id: "cmd-3",
-        action: "interrupt",
-        session_id: initialSessionId,
-      }) + "\n",
-    );
-    const cmd3Result = await waitForFrame(
-      (f) => f.type === "command_result" && f.id === "cmd-3",
-      "command_result cmd-3",
-    );
-    assert.equal(cmd3Result.ok, true);
+    // 7. Shutdown all sessions -> verify `session.ended` emitted for both session1 and session2
+    await pool.shutdownAll("smoke-test-done");
     await waitForFrame(
-      (f) => f.type === "event" && f.event?.type === "session.turn.interrupted",
-      "session.turn.interrupted",
+      (f) => f.type === "event" && f.event?.type === "session.ended" && f.event.session_id === session1,
+      "session.ended #1",
     );
-
-    // 7. Send downstream `start_session` -> verify new `session.created`
-    serverSocket.write(
-      JSON.stringify({
-        type: "command",
-        id: "cmd-4",
-        action: "start_session",
-        title: "Fresh Pi Session",
-      }) + "\n",
-    );
-    const cmd4Result = await waitForFrame(
-      (f) => f.type === "command_result" && f.id === "cmd-4",
-      "command_result cmd-4",
-    );
-    assert.equal(cmd4Result.ok, true);
-    assert.notEqual(cmd4Result.session_id, initialSessionId);
-
-    // 8. Shutdown -> verify `session.ended`
-    await runner.shutdown("smoke-test-done");
     await waitForFrame(
-      (f) =>
-        f.type === "event" &&
-        f.event?.type === "session.ended" &&
-        f.event.session_id === cmd4Result.session_id,
-      "session.ended",
+      (f) => f.type === "event" && f.event?.type === "session.ended" && f.event.session_id === session2,
+      "session.ended #2",
     );
-
-    const eventTypes = receivedFrames
-      .filter((f) => f.type === "event")
-      .map((f) => f.event.type);
 
     console.log("Smoke test passed!");
     console.log(`  frames received: ${receivedFrames.length}`);
     console.log(`  hello.icon:      ${hello.icon.length} bytes (PNG data URL)`);
     console.log(`  capabilities:    ${JSON.stringify(hello.capabilities)}`);
-    console.log(`  require_reply:   ok (with attachment saved & verified)`);
+    console.log(`  multi-session:   ok (2 concurrent sessions: ${session1}, ${session2})`);
+    console.log(`  require_reply:   ok (concurrent replies + attachment verified + isolated interrupt)`);
     console.log(`  hud_call:        ok (list_sessions -> ${hudRes.sessions.length} session)`);
-    console.log(`  events verified: ${eventTypes.join(" -> ")}`);
   } finally {
+    await pool.shutdownAll("cleanup").catch(() => {});
     bridge.close();
     server.close();
     rmSync(tempDir, { recursive: true, force: true });
@@ -400,7 +417,7 @@ async function handleHudSlashCommand(bridge, rest) {
   console.error("Usage: /hud list | /hud send <to> <text> | /hud start <client> <text>");
 }
 
-async function runInteractive(opts) {
+async function runServer(opts) {
   const dataDir = resolveDataDir(opts.dataDir);
   const socketPath = resolveBridgeSocketPath(dataDir);
 
@@ -412,48 +429,45 @@ async function runInteractive(opts) {
     logger: (msg) => console.error(msg),
   });
 
-  const runner = opts.mock
-    ? new MockPiRunner({
-        hudBridge: bridge,
-        cwd: opts.cwd,
-        demoApproval: opts.demoApproval,
-      })
-    : new PiRunner({
-        hudBridge: bridge,
-        cwd: opts.cwd,
-        piBin: opts.piBin,
-        logger: (msg) => console.error(msg),
-      });
+  const pool = new SessionPool({
+    hudBridge: bridge,
+    mock: opts.mock,
+    cwd: opts.cwd,
+    piBin: opts.piBin,
+    demoApproval: opts.demoApproval,
+    logger: (msg) => console.error(msg),
+  });
 
-  bridge.setCommandHandler(createCommandRouter(runner));
+  bridge.setCommandHandler((cmd) => pool.handleCommand(cmd));
 
   let rl = null;
   let keepAlive = null;
 
-  runner.on("text_delta", (delta) => {
-    if (rl) process.stdout.write(delta);
+  pool.on("text_delta", ({ sessionId, delta }) => {
+    if (rl && sessionId === pool.getActiveSessionId()) {
+      process.stdout.write(delta);
+    }
   });
-  runner.on("tool_start", ({ toolName }) => {
-    if (rl) console.log(`\n[tool:start] ${toolName}`);
+  pool.on("tool_start", ({ sessionId, toolName }) => {
+    if (rl && sessionId === pool.getActiveSessionId()) {
+      console.log(`\n[tool:start] ${toolName}`);
+    }
   });
-  runner.on("tool_end", ({ toolName, isError }) => {
-    if (rl) console.log(`[tool:end] ${toolName}${isError ? " (error)" : ""}`);
+  pool.on("tool_end", ({ sessionId, toolName, isError }) => {
+    if (rl && sessionId === pool.getActiveSessionId()) {
+      console.log(`[tool:end] ${toolName}${isError ? " (error)" : ""}`);
+    }
   });
-  runner.on("turn_ended", ({ status, error }) => {
+  pool.on("turn_ended", ({ sessionId, status, error }) => {
     if (rl) {
-      console.log(`\n[turn:${status}]${error ? ` ${error}` : ""}`);
+      const prefix = sessionId === pool.getActiveSessionId() ? "" : `[${sessionId}] `;
+      console.log(`\n${prefix}[turn:${status}]${error ? ` ${error}` : ""}`);
       rl.prompt();
     }
   });
 
   const connected = await bridge.connect();
-  const sessionId = await runner.start();
-
   const isInteractive = Boolean(process.stdin.isTTY);
-  console.log(`Pi Example Agent started (${opts.mock ? "mock mode" : `pi RPC: ${opts.piBin}`}, ${isInteractive ? "interactive" : "headless"})`);
-  console.log(`  agent_id:   ${opts.agentId}`);
-  console.log(`  session_id: ${sessionId}`);
-  console.log(`  bridge:     ${connected ? `connected (${socketPath})` : `fallback CLI (${socketPath} unavailable)`}`);
 
   let shuttingDown = false;
   const shutdown = async () => {
@@ -467,7 +481,7 @@ async function runInteractive(opts) {
       rl.close();
       rl = null;
     }
-    await runner.shutdown("user-exit").catch(() => {});
+    await pool.shutdownAll("shutdown").catch(() => {});
     bridge.close();
     process.exit(0);
   };
@@ -476,13 +490,21 @@ async function runInteractive(opts) {
   process.on("SIGTERM", shutdown);
 
   if (!isInteractive) {
-    // Managed background mode (e.g. spawned by Agent HUD with stdin: null / EOF).
-    // Stay alive serving custom-bridge.sock until SIGTERM or SIGINT.
+    // Headless managed server mode: start lightweight with 0 idle pi child processes
+    // and spawn independent sessions on demand until SIGTERM/SIGINT.
+    console.log(`Pi Agent Server started (${opts.mock ? "mock mode" : `pi RPC: ${opts.piBin}`}, headless, 0 idle sessions)`);
+    console.log(`  agent_id: ${opts.agentId}`);
+    console.log(`  bridge:   ${connected ? `connected (${socketPath})` : `fallback CLI (${socketPath} unavailable)`}`);
     keepAlive = setInterval(() => {}, 60_000);
     return;
   }
 
-  console.log(`Type a prompt, or /new, /abort, /approval, /hud list|send|start, /status, /quit.\n`);
+  const initial = await pool.startSession({});
+  console.log(`Pi Agent Server started (${opts.mock ? "mock mode" : `pi RPC: ${opts.piBin}`}, interactive)`);
+  console.log(`  agent_id:   ${opts.agentId}`);
+  console.log(`  session_id: ${initial.session_id}`);
+  console.log(`  bridge:     ${connected ? `connected (${socketPath})` : `fallback CLI (${socketPath} unavailable)`}`);
+  console.log(`Type a prompt, or /new, /sessions, /use <id>, /abort, /approval, /hud list|send|start, /status, /quit.\n`);
 
   rl = readline.createInterface({
     input: process.stdin,
@@ -507,8 +529,8 @@ async function runInteractive(opts) {
           JSON.stringify(
             {
               agent_id: opts.agentId,
-              session_id: runner.getSessionId(),
-              busy: runner.isBusy(),
+              active_session_id: pool.getActiveSessionId(),
+              session_count: pool.size(),
               bridge_connected: bridge.connected,
               socket_path: socketPath,
               capabilities: bridge.capabilities,
@@ -520,13 +542,29 @@ async function runInteractive(opts) {
         rl.prompt();
         return;
       }
+      if (trimmed === "/sessions") {
+        console.log(JSON.stringify(pool.list(), null, 2));
+        rl.prompt();
+        return;
+      }
+      if (trimmed.startsWith("/use")) {
+        const target = trimmed.slice(4).trim();
+        if (!target) {
+          console.error("Usage: /use <session_id>");
+        } else {
+          const active = pool.setActiveSession(target);
+          console.log(`[session] switched active session to ${active}`);
+        }
+        rl.prompt();
+        return;
+      }
       if (trimmed === "/abort") {
-        await runner.interrupt();
+        await pool.interrupt(pool.getActiveSessionId());
         rl.prompt();
         return;
       }
       if (trimmed === "/approval") {
-        const res = await runner.triggerSampleApproval();
+        const res = await pool.triggerSampleApproval(pool.getActiveSessionId());
         console.log(`[approval] ${JSON.stringify(res)}`);
         rl.prompt();
         return;
@@ -538,13 +576,13 @@ async function runInteractive(opts) {
       }
       if (trimmed.startsWith("/new")) {
         const title = trimmed.slice(4).trim() || undefined;
-        const res = await runner.startSession({ title });
-        console.log(`[session] started ${res.session_id}`);
+        const res = await pool.startSession({ title });
+        console.log(`[session] started ${res.session_id} (pool size: ${pool.size()})`);
         rl.prompt();
         return;
       }
 
-      await runner.sendMessage(trimmed);
+      await pool.sendMessage(trimmed, { sessionId: pool.getActiveSessionId() });
     } catch (err) {
       console.error(`[error] ${err instanceof Error ? err.message : String(err)}`);
       rl.prompt();
@@ -574,7 +612,7 @@ async function main() {
     return;
   }
 
-  await runInteractive(opts);
+  await runServer(opts);
 }
 
 main().catch((err) => {

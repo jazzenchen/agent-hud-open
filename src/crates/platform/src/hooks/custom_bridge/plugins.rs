@@ -1,21 +1,19 @@
-//! Managed local Agent plugins discovered from `~/.agent-hud/agents/<name>/agent.json`.
+//! Local Agent plugin registry discovered from `~/.agent-hud/agents/<name>/agent.json`
+//! and user-added external directories in `<data_dir>/local-agents.json`.
 //!
-//! Mirrors Hook plugins (`~/.agent-hud/plugins/<name>/plugin.json`):
-//! - Discovers manifests automatically without running unenabled plugins.
-//! - Validates `id` (`custom-*`), `name`, confined relative `icon` (PNG/WebP <= 64 KiB),
-//!   and confined relative or bare-binary `command` (executed directly with no shell).
-//! - Spawns enabled plugins with `AGENTHUD_DATA_DIR=<data_dir>`, `current_dir(folder)`,
-//!   and null stdio; stops disabled/removed plugins on reconcile and on shutdown.
+//! Strictly registers and discovers local agent metadata (`id`, `name`, `icon`,
+//! `directory`, `command`) without ever auto-spawning background child processes;
+//! users launch their own local agent terminals (one or multiple concurrently,
+//! routed by `BridgeHub` session ownership).
 use super::BridgeHub;
 use crate::hooks::custom;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
 };
 
 const MAX_RAW_ICON_BYTES: usize = 48 * 1024;
@@ -86,24 +84,12 @@ pub struct LocalAgentStatus {
     pub last_error: Option<String>,
 }
 
-struct RunningProcess {
-    folder_path: PathBuf,
-    command_display: String,
-    child: Child,
-}
-
-#[derive(Default)]
-struct ManagerState {
-    running: BTreeMap<String, RunningProcess>,
-    last_errors: BTreeMap<String, String>,
-}
-
-/// Manages discovery and lifecycle of local Agent plugins under `agents_dir`
-/// (`~/.agent-hud/agents/`).
+/// Discovers and persists local Agent plugin metadata under `agents_dir`
+/// (`~/.agent-hud/agents/`) and `<data_dir>/local-agents.json`. Never spawns
+/// background child processes.
 pub struct LocalAgentManager {
     agents_dir: PathBuf,
     data_dir: PathBuf,
-    state: Mutex<ManagerState>,
 }
 
 impl LocalAgentManager {
@@ -111,7 +97,6 @@ impl LocalAgentManager {
         Arc::new(Self {
             agents_dir,
             data_dir,
-            state: Mutex::new(ManagerState::default()),
         })
     }
 
@@ -152,8 +137,8 @@ impl LocalAgentManager {
     }
 
     /// Adds an external local Agent directory (persisted in `<data_dir>/local-agents.json`),
-    /// auto-generating a unique `custom-<8hex>` ID if needed, registers it in
-    /// `custom-agents.json`, and immediately starts the managed process.
+    /// auto-generating a unique `custom-<8hex>` ID if needed, and registers it in
+    /// `custom-agents.json`. Never spawns any background process.
     pub fn add_local_agent(
         &self,
         directory: &Path,
@@ -252,93 +237,29 @@ impl LocalAgentManager {
             &resolved_name,
             resolved_icon.as_deref(),
         )?;
-        self.reconcile();
         Ok(agent_id)
     }
 
-    /// Stops and removes a user-added local Agent from `local-agents.json` and
-    /// `custom-agents.json`.
+    /// Removes a user-added local Agent from `local-agents.json` and `custom-agents.json`.
     pub fn remove_local_agent(&self, agent_id: &str) -> Result<(), String> {
         let mut entries = load_user_entries(&self.data_dir);
         entries.retain(|e| e.agent_id != agent_id);
         save_user_entries(&self.data_dir, &entries)?;
         custom::unregister_manual(&self.data_dir, agent_id)?;
-        self.reconcile();
         Ok(())
     }
 
-    /// Reconciles managed child processes against `custom-agents.json`:
-    /// - Stops processes for plugins that were disabled, removed, or changed.
-    /// - Starts processes for plugins that are enabled and not currently running.
-    /// - Never spawns unenabled plugins.
-    pub fn reconcile(&self) {
-        let discovered = self.discover();
-        let enabled_map: BTreeMap<String, DiscoveredLocalAgent> = discovered
-            .into_iter()
-            .filter(|agent| custom::registered(&self.data_dir, &agent.agent_id).is_some())
-            .map(|agent| (agent.agent_id.clone(), agent))
-            .collect();
-
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        reap_exited(&mut state);
-
-        // Stop any process whose plugin is no longer enabled or changed path/command.
-        let to_stop: Vec<String> = state
-            .running
-            .iter()
-            .filter(|(id, proc)| {
-                enabled_map.get(*id).is_none_or(|agent| {
-                    agent.folder_path != proc.folder_path
-                        || agent.command_display != proc.command_display
-                })
-            })
-            .map(|(id, _)| id.clone())
-            .collect();
-        for id in to_stop {
-            if let Some(mut proc) = state.running.remove(&id) {
-                stop_child(&mut proc.child);
-            }
-            state.last_errors.remove(&id);
-        }
-
-        // Start any enabled plugin that is not yet running.
-        for (id, agent) in enabled_map {
-            if state.running.contains_key(&id) {
-                continue;
-            }
-            match spawn_agent(&agent, &self.data_dir) {
-                Ok(child) => {
-                    state.last_errors.remove(&id);
-                    state.running.insert(
-                        id,
-                        RunningProcess {
-                            folder_path: agent.folder_path,
-                            command_display: agent.command_display,
-                            child,
-                        },
-                    );
-                }
-                Err(error) => {
-                    state.last_errors.insert(id, error);
-                }
-            }
-        }
-    }
+    /// No-op: Agent HUD never auto-spawns local Agent background processes.
+    pub fn reconcile(&self) {}
 
     /// Returns UI-facing status rows for all discovered local Agent plugins.
     pub fn statuses(&self, hub: &BridgeHub) -> Vec<LocalAgentStatus> {
-        let discovered = self.discover();
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        reap_exited(&mut state);
-
-        discovered
+        self.discover()
             .into_iter()
             .map(|agent| {
                 let enabled = custom::registered(&self.data_dir, &agent.agent_id).is_some();
                 let registered_icon = custom::registered_icon(&self.data_dir, &agent.agent_id);
-                let running = state.running.contains_key(&agent.agent_id);
                 let connected = hub.is_socket_connected(&agent.agent_id);
-                let last_error = state.last_errors.get(&agent.agent_id).cloned();
                 LocalAgentStatus {
                     agent_id: agent.agent_id,
                     name: agent.name,
@@ -348,135 +269,17 @@ impl LocalAgentManager {
                     directory: agent.folder_path.to_string_lossy().into_owned(),
                     command: agent.command_display,
                     enabled,
-                    running,
+                    running: false,
                     connected,
                     user_added: agent.user_added,
-                    last_error,
+                    last_error: None,
                 }
             })
             .collect()
     }
 
-    /// Stops and reaps all managed child processes cleanly.
-    pub fn stop_all(&self) {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        for (_, mut proc) in std::mem::take(&mut state.running) {
-            stop_child(&mut proc.child);
-        }
-    }
-}
-
-impl Drop for LocalAgentManager {
-    fn drop(&mut self) {
-        self.stop_all();
-    }
-}
-
-fn reap_exited(state: &mut ManagerState) {
-    let mut exited = Vec::new();
-    for (id, proc) in &mut state.running {
-        match proc.child.try_wait() {
-            Ok(Some(status)) => {
-                exited.push((id.clone(), status.code()));
-            }
-            Ok(None) => {}
-            Err(_) => {
-                exited.push((id.clone(), None));
-            }
-        }
-    }
-    for (id, code) in exited {
-        state.running.remove(&id);
-        if let Some(code) = code.filter(|c| *c != 0) {
-            state
-                .last_errors
-                .insert(id, format!("Process exited with code {code}"));
-        }
-    }
-}
-
-fn stop_child(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
-fn spawn_agent(agent: &DiscoveredLocalAgent, data_dir: &Path) -> Result<Child, String> {
-    let program = if agent.bare_command {
-        resolve_bare_executable(agent.executable.to_str().unwrap_or_default())
-            .unwrap_or_else(|| agent.executable.clone())
-    } else {
-        agent.executable.clone()
-    };
-    let mut cmd = Command::new(&program);
-    cmd.args(&agent.args)
-        .current_dir(&agent.folder_path)
-        .env(agent_hud_agents::DATA_DIR_VARIABLE, data_dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    cmd.spawn()
-        .map_err(|e| format!("Failed to start '{}': {e}", program.display()))
-}
-
-/// Resolves a bare binary name (e.g. `node`, `bun`, `python3`) so macOS GUI
-/// launches with minimal `PATH` still find Homebrew / user-installed runtimes.
-fn resolve_bare_executable(name: &str) -> Option<PathBuf> {
-    if name.is_empty() {
-        return None;
-    }
-    if let Some(found) = crate::client_executable(name) {
-        return Some(found);
-    }
-    #[cfg(unix)]
-    {
-        for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] {
-            let candidate = Path::new(dir).join(name);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
-}
-
-fn valid_folder_name(name: &str) -> bool {
-    !name.is_empty()
-        && !name.starts_with('.')
-        && name
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-}
-
-fn discover_in(root: &Path) -> Vec<DiscoveredLocalAgent> {
-    let Ok(entries) = fs::read_dir(root) else {
-        return Vec::new();
-    };
-    let mut seen_ids = BTreeSet::new();
-    let mut found = Vec::new();
-    let mut names: Vec<(String, PathBuf)> = entries
-        .filter_map(|e| e.ok())
-        .filter_map(|e| {
-            let name = e.file_name().to_str()?.to_owned();
-            valid_folder_name(&name).then_some((name, e.path()))
-        })
-        .collect();
-    names.sort_by(|a, b| a.0.cmp(&b.0));
-
-    for (folder_name, entry_path) in names {
-        let Some(agent) = load_manifest(&folder_name, &entry_path) else {
-            continue;
-        };
-        if seen_ids.insert(agent.agent_id.clone()) {
-            found.push(agent);
-        }
-    }
-    found
+    /// No-op: Agent HUD does not own local Agent child processes.
+    pub fn stop_all(&self) {}
 }
 
 /// Inspects a user-selected directory for an optional `agent.json` manifest
@@ -575,6 +378,40 @@ fn load_user_entries(data_dir: &Path) -> Vec<UserLocalAgentEntry> {
 
 fn save_user_entries(data_dir: &Path, entries: &[UserLocalAgentEntry]) -> Result<(), String> {
     crate::delivery::atomic_json(&user_entries_path(data_dir), &entries).map_err(|e| e.to_string())
+}
+
+fn valid_folder_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+}
+
+fn discover_in(root: &Path) -> Vec<DiscoveredLocalAgent> {
+    let Ok(entries) = fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut seen_ids = BTreeSet::new();
+    let mut found = Vec::new();
+    let mut names: Vec<(String, PathBuf)> = entries
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().to_str()?.to_owned();
+            valid_folder_name(&name).then_some((name, e.path()))
+        })
+        .collect();
+    names.sort_by(|a, b| a.0.cmp(&b.0));
+
+    for (folder_name, entry_path) in names {
+        let Some(agent) = load_manifest(&folder_name, &entry_path) else {
+            continue;
+        };
+        if seen_ids.insert(agent.agent_id.clone()) {
+            found.push(agent);
+        }
+    }
+    found
 }
 
 fn load_manifest(folder_name: &str, entry_path: &Path) -> Option<DiscoveredLocalAgent> {
@@ -790,88 +627,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn never_spawns_disabled_plugin_and_spawns_then_stops_enabled_plugin() {
-        let dir = tempfile::tempdir().unwrap();
-        let agents_root = dir.path().join("agents");
-        let data_dir = dir.path().join("data");
-        fs::create_dir_all(&data_dir).unwrap();
-
-        let plugin_dir = agents_root.join("sleeper");
-        fs::create_dir_all(&plugin_dir).unwrap();
-        let marker = plugin_dir.join("started.txt");
-        let script = plugin_dir.join("run.sh");
-        fs::write(
-            &script,
-            format!(
-                "#!/bin/sh\necho \"$AGENTHUD_DATA_DIR\" > \"{}\"\nexec sleep 30\n",
-                marker.display()
-            ),
-        )
-        .unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        fs::write(
-            plugin_dir.join("agent.json"),
-            json!({
-                "id": "custom-sleeper",
-                "name": "Sleeper",
-                "version": "1.0.0",
-                "command": "./run.sh"
-            })
-            .to_string(),
-        )
-        .unwrap();
-
-        let hub = BridgeHub::with_data(data_dir.clone());
-        let manager = LocalAgentManager::new(agents_root, data_dir.clone());
-
-        // 1. Disabled by default -> reconcile must NOT spawn it.
-        manager.reconcile();
-        std::thread::sleep(std::time::Duration::from_millis(80));
-        assert!(!marker.exists());
-        let rows = manager.statuses(&hub);
-        assert_eq!(rows.len(), 1);
-        assert!(!rows[0].enabled);
-        assert!(!rows[0].running);
-
-        // 2. Enable in custom-agents.json -> reconcile spawns it with AGENTHUD_DATA_DIR.
-        fs::write(
-            data_dir.join("custom-agents.json"),
-            json!({"custom-sleeper": "Sleeper"}).to_string(),
-        )
-        .unwrap();
-        manager.reconcile();
-        let started = (0..100).any(|_| {
-            if marker.is_file() {
-                true
-            } else {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-                false
-            }
-        });
-        assert!(started, "expected enabled plugin to spawn");
-        assert_eq!(
-            fs::read_to_string(&marker).unwrap().trim(),
-            data_dir.to_string_lossy()
-        );
-        let rows = manager.statuses(&hub);
-        assert!(rows[0].enabled);
-        assert!(rows[0].running);
-
-        // 3. Disable in custom-agents.json -> reconcile stops it cleanly.
-        fs::write(data_dir.join("custom-agents.json"), "{}").unwrap();
-        manager.reconcile();
-        let rows = manager.statuses(&hub);
-        assert!(!rows[0].enabled);
-        assert!(!rows[0].running);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn add_and_remove_external_local_agent_auto_generates_unique_id_and_manages_process() {
+    fn reconcile_and_add_local_agent_never_spawn_background_processes() {
         let dir = tempfile::tempdir().unwrap();
         let agents_root = dir.path().join("agents");
         let data_dir = dir.path().join("data");
@@ -879,8 +635,13 @@ mod tests {
 
         let ext_dir = dir.path().join("my-custom-agent");
         fs::create_dir_all(&ext_dir).unwrap();
+        let marker = ext_dir.join("must-not-spawn.txt");
         let script = ext_dir.join("run.sh");
-        fs::write(&script, "#!/bin/sh\nexec sleep 30\n").unwrap();
+        fs::write(
+            &script,
+            format!("#!/bin/sh\necho spawned > \"{}\"\n", marker.display()),
+        )
+        .unwrap();
         {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
@@ -906,6 +667,10 @@ mod tests {
         let id = manager
             .add_local_agent(&ext_dir, Some("My Pi"), Some(icon))
             .unwrap();
+        manager.reconcile();
+        std::thread::sleep(std::time::Duration::from_millis(80));
+
+        assert!(!marker.exists(), "Agent HUD must never auto-spawn local agents");
         assert!(custom::valid_id(&id));
         assert_eq!(custom::registered(&data_dir, &id).as_deref(), Some("My Pi"));
         assert_eq!(custom::registered_icon(&data_dir, &id).as_deref(), Some(icon));
@@ -915,7 +680,7 @@ mod tests {
         assert_eq!(rows[0].agent_id, id);
         assert!(rows[0].user_added);
         assert!(rows[0].enabled);
-        assert!(rows[0].running);
+        assert!(!rows[0].running);
         assert_eq!(rows[0].icon.as_deref(), Some(icon));
 
         manager.remove_local_agent(&id).unwrap();
