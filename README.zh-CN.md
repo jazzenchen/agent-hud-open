@@ -167,11 +167,6 @@ Agent HUD 通过内置的 Model Context Protocol（MCP）服务连接不同客�
 
 会话与项目文件保留在运行智能体的电脑上。远程操作要求该电脑保持唤醒，且 Agent HUD 正在运行。连接方式决定网络要求和授权范围。
 
-<p align="center">
-  <img src="docs/art/connectivity.zh-CN.png" alt="远程设置中的设备拓扑，显示本地网络、Tailscale、Agent HUD 中继和 iCloud，以及通过 iPhone 接入的 Apple Watch。" width="838"><br>
-  <sub>设备连接示意 · 绿色实线表示正在使用的连接，绿色虚线表示本机已就绪但尚未使用的通道</sub>
-</p>
-
 | 访问方式 | 连接条件 | 授权范围 |
 | --- | --- | --- |
 | 网页工作台 | 局域网或 Tailscale 直连 | 免费。浏览器需单独授权 |
