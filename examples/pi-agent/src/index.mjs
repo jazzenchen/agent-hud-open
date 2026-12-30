@@ -247,7 +247,8 @@ async function runSmokeTest() {
       "session.created #2",
     );
 
-    // 4. Send concurrent `require_reply: true` messages to session #1 (with attachment) and session #2
+    // 4. Send concurrent messages to session #1 (with attachment) and session #2:
+    //    command_result returns immediately once delivered; replies arrive asynchronously via session.turn.completed.
     const sampleAttachmentContent = "hello from attachment\n";
     serverSocket.write(
       JSON.stringify({
@@ -256,7 +257,6 @@ async function runSmokeTest() {
         action: "send_message",
         session_id: session1,
         text: "Alpha task with approval",
-        require_reply: true,
         attachments: [
           {
             name: "notes.txt",
@@ -273,7 +273,6 @@ async function runSmokeTest() {
         action: "send_message",
         session_id: session2,
         text: "Beta parallel task",
-        require_reply: true,
       }) + "\n",
     );
 
@@ -284,17 +283,38 @@ async function runSmokeTest() {
 
     assert.equal(msg1Result.ok, true);
     assert.equal(msg1Result.session_id, session1);
-    assert.ok(msg1Result.reply?.includes("Alpha task"), "session #1 reply must match Alpha prompt");
-
-    const savedPathMatch = msg1Result.reply.match(/(\S+agent-hud-pi-attachments\S+notes\.txt)/);
-    assert.ok(savedPathMatch, "session #1 reply should reference saved attachment path");
-    assert.equal(existsSync(savedPathMatch[1]), true, "saved attachment file should exist");
-    assert.equal(readFileSync(savedPathMatch[1], "utf8"), sampleAttachmentContent);
-
+    assert.equal(msg1Result.reply, undefined, "send_message must return immediately without blocking for reply");
     assert.equal(msg2Result.ok, true);
     assert.equal(msg2Result.session_id, session2);
-    assert.ok(msg2Result.reply?.includes("Beta parallel task"), "session #2 reply must match Beta prompt");
-    assert.ok(!msg2Result.reply.includes("Alpha task"), "session #2 reply must not leak session #1 prompt");
+    assert.equal(msg2Result.reply, undefined, "send_message must return immediately without blocking for reply");
+
+    const [completed1, completed2] = await Promise.all([
+      waitForFrame(
+        (f) =>
+          f.type === "event" &&
+          f.event?.type === "session.turn.completed" &&
+          f.event.session_id === session1 &&
+          f.event.message?.includes("Alpha task"),
+        "session.turn.completed #1",
+      ),
+      waitForFrame(
+        (f) =>
+          f.type === "event" &&
+          f.event?.type === "session.turn.completed" &&
+          f.event.session_id === session2 &&
+          f.event.message?.includes("Beta parallel task"),
+        "session.turn.completed #2",
+      ),
+    ]);
+
+    const savedPathMatch = completed1.event.message.match(/(\S+agent-hud-pi-attachments\S+notes\.txt)/);
+    assert.ok(savedPathMatch, "session #1 completed message should reference saved attachment path");
+    assert.equal(existsSync(savedPathMatch[1]), true, "saved attachment file should exist");
+    assert.equal(readFileSync(savedPathMatch[1], "utf8"), sampleAttachmentContent);
+    assert.ok(
+      !completed2.event.message.includes("Alpha task"),
+      "session #2 completed message must not leak session #1 prompt",
+    );
 
     await waitForFrame(
       (f) => f.type === "event" && f.event?.type === "session.request.opened" && f.event.session_id === session1,
@@ -318,16 +338,15 @@ async function runSmokeTest() {
         action: "send_message",
         session_id: session2,
         text: "Beta finishes undisturbed",
-        require_reply: true,
       }) + "\n",
     );
 
-    const long1Ack = await waitForFrame(
-      (f) => f.type === "command_result" && f.id === "cmd-long-1",
-      "command_result cmd-long-1",
-    );
+    const [long1Ack, ok2Ack] = await Promise.all([
+      waitForFrame((f) => f.type === "command_result" && f.id === "cmd-long-1", "command_result cmd-long-1"),
+      waitForFrame((f) => f.type === "command_result" && f.id === "cmd-ok-2", "command_result cmd-ok-2"),
+    ]);
     assert.equal(long1Ack.ok, true);
-    assert.equal(long1Ack.reply, undefined, "immediate send_message should not include reply");
+    assert.equal(ok2Ack.ok, true);
 
     serverSocket.write(
       JSON.stringify({
@@ -338,15 +357,23 @@ async function runSmokeTest() {
       }) + "\n",
     );
 
-    const [int1Result, ok2Result] = await Promise.all([
+    const [int1Result, completed2AfterInt] = await Promise.all([
       waitForFrame((f) => f.type === "command_result" && f.id === "cmd-int-1", "command_result cmd-int-1"),
-      waitForFrame((f) => f.type === "command_result" && f.id === "cmd-ok-2", "command_result cmd-ok-2"),
+      waitForFrame(
+        (f) =>
+          f.type === "event" &&
+          f.event?.type === "session.turn.completed" &&
+          f.event.session_id === session2 &&
+          f.event.message?.includes("Beta finishes undisturbed"),
+        "session.turn.completed #2 after interrupt",
+      ),
     ]);
     assert.equal(int1Result.ok, true);
     assert.equal(int1Result.session_id, session1);
-    assert.equal(ok2Result.ok, true);
-    assert.equal(ok2Result.session_id, session2);
-    assert.ok(ok2Result.reply?.includes("Beta finishes undisturbed"), "session #2 must complete despite session #1 interrupt");
+    assert.ok(
+      completed2AfterInt.event.message?.includes("Beta finishes undisturbed"),
+      "session #2 must complete despite session #1 interrupt",
+    );
 
     await waitForFrame(
       (f) => f.type === "event" && f.event?.type === "session.turn.interrupted" && f.event.session_id === session1,
@@ -374,7 +401,7 @@ async function runSmokeTest() {
     console.log(`  hello.icon:      ${hello.icon.length} bytes (PNG data URL)`);
     console.log(`  capabilities:    ${JSON.stringify(hello.capabilities)}`);
     console.log(`  multi-session:   ok (2 concurrent sessions: ${session1}, ${session2})`);
-    console.log(`  require_reply:   ok (concurrent replies + attachment verified + isolated interrupt)`);
+    console.log(`  async replies:   ok (immediate ack + async session.turn.completed + attachment + isolated interrupt)`);
     console.log(`  hud_call:        ok (list_sessions -> ${hudRes.sessions.length} session)`);
   } finally {
     await pool.shutdownAll("cleanup").catch(() => {});

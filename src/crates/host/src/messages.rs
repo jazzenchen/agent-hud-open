@@ -18,8 +18,7 @@ use agent_hud_runtime::delivery::{
     Handoffs, LocalClients, SessionDrivers, SessionStarts, SessionTarget,
 };
 use agent_hud_runtime::hooks::custom_bridge::{
-    load_attachments, BridgeCommand, BridgeHub, DEFAULT_COMMAND_TIMEOUT, REPLY_COMMAND_TIMEOUT,
-    REPLY_TIMEOUT_MS,
+    load_attachments, BridgeCommand, BridgeHub, CommandRecord, DEFAULT_COMMAND_TIMEOUT,
 };
 use serde_json::{json, Value};
 use std::{
@@ -226,14 +225,15 @@ impl AgentMessages {
         restore: &dyn Fn(&SessionTarget) -> bool,
     ) -> Result<Value, String> {
         let snapshot = self.snapshot()?;
-        // Route send_message / start_session targeting a connected custom-*
-        // bridge directly, without holding the Messaging lock while waiting.
+        // Route send_message / start_session / get_message targeting custom-*
+        // bridges directly, without holding the Messaging lock while waiting.
+        let app_for_flight = self.app.clone();
         if let Some(result) = dispatch_custom_bridge_if_enabled(
             &snapshot["settings"],
             &self.custom_bridge,
             params,
             DEFAULT_COMMAND_TIMEOUT,
-            &|flight| crate::activity::publish(&self.app, "hud:flight", &flight),
+            Arc::new(move |flight| crate::activity::publish(&app_for_flight, "hud:flight", &flight)),
         ) {
             return result;
         }
@@ -270,7 +270,16 @@ impl AgentMessages {
         let mut restored = false;
         loop {
             match messaging.begin(params, &host, now) {
-                Step::Answer(answer) => {
+                Step::Answer(mut answer) => {
+                    if params["name"] == "list_messages" {
+                        if let Ok(ref mut value) = answer {
+                            merge_custom_messages(
+                                &self.custom_bridge,
+                                &params["arguments"],
+                                value,
+                            );
+                        }
+                    }
                     // A reply kept for its sender ends a wait for it.
                     self.delivered.notify_all();
                     self.tell_held(&mut messaging, &host);
@@ -413,20 +422,117 @@ pub(crate) fn split_custom_session(id: &str) -> Option<(&str, &str)> {
     }
 }
 
-/// Routes `send_message` / `start_session` through `BridgeHub` when agent
-/// messaging is enabled in `settings` (following `Preferences::read`, which
-/// defaults enabled even when the legacy `agentMessages` key is absent).
+/// Routes `send_message`, `start_session`, and `get_message` through `BridgeHub`
+/// when agent messaging is enabled in `settings` (following `Preferences::read`,
+/// which defaults enabled even when the legacy `agentMessages` key is absent).
 pub(crate) fn dispatch_custom_bridge_if_enabled(
     settings: &Value,
-    bridge: &BridgeHub,
+    bridge: &Arc<BridgeHub>,
     params: &Value,
-    timeout: Duration,
-    fly: &dyn Fn(Flight),
+    default_wait: Duration,
+    fly: Arc<dyn Fn(Flight) + Send + Sync>,
 ) -> Option<Result<Value, String>> {
     if !Preferences::read(settings).enabled {
         return None;
     }
-    dispatch_custom_bridge_with_flight(bridge, params, timeout, fly)
+    dispatch_custom_bridge_with_flight(bridge, params, default_wait, fly)
+}
+
+fn command_record_to_tool_json(rec: &CommandRecord) -> Value {
+    let session_id = rec.session_id.as_deref().filter(|s| !s.is_empty());
+    let to = match session_id {
+        Some(sid) => json!({
+            "client": rec.agent_id,
+            "sessionId": format!("{}:{sid}", rec.agent_id),
+        }),
+        None => json!({
+            "client": rec.agent_id,
+        }),
+    };
+    if rec.state == "pending" {
+        let mut out = json!({
+            "ok": true,
+            "id": rec.id,
+            "state": "pending",
+            "delivered": true,
+            "to": to,
+            "from": rec.from,
+            "createdAt": rec.created_at_ms,
+            "updatedAt": rec.updated_at_ms,
+            "note": "Call get_message(id, wait: 20) to check for the reply.",
+        });
+        if let Some(sid) = session_id {
+            out["session_id"] = json!(sid);
+        }
+        return out;
+    }
+    let ok = rec.state != "failed";
+    let mut out = json!({
+        "ok": ok,
+        "id": rec.id,
+        "state": rec.state,
+        "delivered": ok,
+        "to": to,
+        "from": rec.from,
+        "createdAt": rec.created_at_ms,
+        "updatedAt": rec.updated_at_ms,
+    });
+    if let Some(sid) = session_id {
+        out["session_id"] = json!(sid);
+    }
+    if let Some(reply) = rec.reply.as_deref().filter(|s| !s.is_empty()) {
+        out["reply"] = json!(reply);
+    }
+    if !rec.files.is_empty() {
+        out["files"] = json!(rec.files);
+    }
+    if let Some(error) = rec.error.as_deref().filter(|s| !s.is_empty()) {
+        out["error"] = json!(error);
+    }
+    if rec.require_reply && matches!(rec.state.as_str(), "delivered" | "started") {
+        out["note"] = json!("Call get_message(id, wait: 20) to check for the reply.");
+    }
+    out
+}
+
+/// Merges recent custom-bridge command records into a `list_messages` tool
+/// response, sorted newest-first and respecting `limit`.
+pub(crate) fn merge_custom_messages(bridge: &BridgeHub, args: &Value, answer: &mut Value) {
+    let limit = args["limit"]
+        .as_u64()
+        .map(|n| n.clamp(1, 100) as usize)
+        .unwrap_or(20);
+    let since = args["since"].as_i64();
+    let custom = bridge.recent_commands(limit);
+    if custom.is_empty() {
+        return;
+    }
+    let Some(list) = answer["messages"].as_array_mut() else {
+        return;
+    };
+    for rec in custom {
+        if since.is_some_and(|min_ms| rec.created_at_ms < min_ms) {
+            continue;
+        }
+        if list.iter().any(|item| item["id"] == rec.id) {
+            continue;
+        }
+        let mut row = command_record_to_tool_json(&rec);
+        row["sentAt"] = json!(rec.created_at_ms);
+        if let Some(text) = &rec.text {
+            row["text"] = json!(text);
+        }
+        list.push(row);
+    }
+    let ts = |item: &Value| {
+        item["sentAt"]
+            .as_i64()
+            .or_else(|| item["createdAt"].as_i64())
+            .or_else(|| item["sentAtMs"].as_i64())
+            .unwrap_or(0)
+    };
+    list.sort_by(|a, b| ts(b).cmp(&ts(a)));
+    list.truncate(limit);
 }
 
 fn custom_flight(
@@ -482,28 +588,35 @@ pub(crate) fn parse_attachment_paths(args: &Value) -> Result<Vec<String>, String
     }
 }
 
-/// Routes `send_message` and `start_session` tool calls targeting a `custom-<slug>`
-/// agent with an active bridge connection through `BridgeHub`. Returns `None` if
-/// the call does not target a connected custom bridge.
+/// Routes `send_message`, `start_session`, and `get_message` tool calls
+/// targeting a `custom-<slug>` agent with an active bridge connection (or a
+/// tracked custom-bridge command ID) through `BridgeHub`. Returns `None` if
+/// the call does not target a custom bridge.
 #[cfg(test)]
 pub(crate) fn dispatch_custom_bridge(
-    bridge: &BridgeHub,
+    bridge: &Arc<BridgeHub>,
     params: &Value,
     timeout: Duration,
 ) -> Option<Result<Value, String>> {
-    dispatch_custom_bridge_with_flight(bridge, params, timeout, &|_| {})
+    dispatch_custom_bridge_with_flight(bridge, params, timeout, Arc::new(|_| {}))
 }
 
 pub(crate) fn dispatch_custom_bridge_with_flight(
-    bridge: &BridgeHub,
+    bridge: &Arc<BridgeHub>,
     params: &Value,
-    timeout: Duration,
-    fly: &dyn Fn(Flight),
+    default_wait: Duration,
+    fly: Arc<dyn Fn(Flight) + Send + Sync>,
 ) -> Option<Result<Value, String>> {
     let name = params["name"].as_str()?;
     let args = &params["arguments"];
     let caller = &params["caller"];
     match name {
+        "get_message" => {
+            let id = args["id"].as_str().filter(|s| !s.is_empty())?;
+            let wait_secs = args["wait"].as_u64().unwrap_or(0).min(20);
+            let rec = bridge.wait_for_reply(id, Duration::from_secs(wait_secs))?;
+            Some(Ok(command_record_to_tool_json(&rec)))
+        }
         "send_message" => {
             let to = args["to"].as_str()?;
             let (agent_id, native_session_id) = split_custom_session(to)?;
@@ -518,69 +631,39 @@ pub(crate) fn dispatch_custom_bridge_with_flight(
                 Ok(list) => list,
                 Err(error) => return Some(Err(error)),
             };
-            let require_reply = args["require_reply"].as_bool().unwrap_or(false);
-            let wait = if require_reply {
-                REPLY_COMMAND_TIMEOUT
-            } else {
-                timeout
-            };
+            let want_reply = args["require_reply"].as_bool().unwrap_or(false);
             let (outbound, inbound) = custom_flight(caller, agent_id, native_session_id, false);
+            let from_label = outbound.from.clone();
             fly(outbound);
-            let result = bridge.send_command(
+            let fly_done = Arc::clone(&fly);
+            let on_reply: Arc<dyn Fn(&CommandRecord) + Send + Sync> = Arc::new(move |rec| {
+                if rec.state == "replied" {
+                    fly_done(inbound.clone());
+                }
+            });
+            let started = match bridge.start_command_async(
                 agent_id,
                 BridgeCommand {
                     action: "send_message".into(),
                     session_id: Some(native_session_id.to_owned()),
                     text: Some(text),
                     title: None,
-                    require_reply,
-                    timeout_ms: require_reply.then_some(REPLY_TIMEOUT_MS),
+                    require_reply: false,
+                    timeout_ms: None,
                     attachments,
                 },
-                wait,
-            );
-            Some(result.map(|res| {
-                let resolved = res
-                    .session_id
-                    .as_deref()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or(native_session_id);
-                if res.ok {
-                    let reply = res.reply.filter(|s| !s.is_empty());
-                    if reply.is_some() {
-                        fly(inbound);
-                    }
-                    let state = if reply.is_some() {
-                        "replied"
-                    } else {
-                        "delivered"
-                    };
-                    let mut out = json!({
-                        "id": res.id,
-                        "state": state,
-                        "ok": true,
-                        "to": {
-                            "client": agent_id,
-                            "sessionId": format!("{agent_id}:{resolved}"),
-                        },
-                        "session_id": resolved,
-                    });
-                    if let Some(reply_text) = reply {
-                        out["reply"] = json!(reply_text);
-                    }
-                    if !res.files.is_empty() {
-                        out["files"] = json!(res.files);
-                    }
-                    out
-                } else {
-                    json!({
-                        "id": res.id,
-                        "state": "failed",
-                        "ok": false,
-                        "error": res.error.unwrap_or_else(|| "Custom agent rejected send_message".into()),
-                    })
-                }
-            }))
+                &from_label,
+                want_reply,
+                default_wait,
+                Some(on_reply),
+            ) {
+                Ok(rec) => rec,
+                Err(error) => return Some(Err(error)),
+            };
+            let current = bridge
+                .wait_command(&started.id, default_wait)
+                .unwrap_or(started);
+            Some(Ok(command_record_to_tool_json(&current)))
         }
         "start_session" => {
             let client = args["client"].as_str()?;
@@ -600,67 +683,39 @@ pub(crate) fn dispatch_custom_bridge_with_flight(
                 Ok(list) => list,
                 Err(error) => return Some(Err(error)),
             };
-            let require_reply = args["require_reply"].as_bool().unwrap_or(false);
-            let wait = if require_reply {
-                REPLY_COMMAND_TIMEOUT
-            } else {
-                timeout
-            };
+            let want_reply = args["require_reply"].as_bool().unwrap_or(false);
             let (outbound, inbound) = custom_flight(caller, client, "", true);
+            let from_label = outbound.from.clone();
             fly(outbound);
-            let result = bridge.send_command(
+            let fly_done = Arc::clone(&fly);
+            let on_reply: Arc<dyn Fn(&CommandRecord) + Send + Sync> = Arc::new(move |rec| {
+                if rec.state == "replied" {
+                    fly_done(inbound.clone());
+                }
+            });
+            let started = match bridge.start_command_async(
                 client,
                 BridgeCommand {
                     action: "start_session".into(),
                     session_id: None,
                     text: Some(text),
                     title,
-                    require_reply,
-                    timeout_ms: require_reply.then_some(REPLY_TIMEOUT_MS),
+                    require_reply: false,
+                    timeout_ms: None,
                     attachments,
                 },
-                wait,
-            );
-            Some(result.map(|res| {
-                let session_id = res.session_id.clone().filter(|s| !s.is_empty());
-                if res.ok {
-                    let reply = res.reply.filter(|s| !s.is_empty());
-                    if reply.is_some() {
-                        fly(inbound);
-                    }
-                    let state = if reply.is_some() {
-                        "replied"
-                    } else {
-                        "started"
-                    };
-                    let mut out = json!({
-                        "id": res.id,
-                        "state": state,
-                        "ok": true,
-                    });
-                    if let Some(native) = session_id {
-                        out["session_id"] = json!(native);
-                        out["to"] = json!({
-                            "client": client,
-                            "sessionId": format!("{client}:{native}"),
-                        });
-                    }
-                    if let Some(reply_text) = reply {
-                        out["reply"] = json!(reply_text);
-                    }
-                    if !res.files.is_empty() {
-                        out["files"] = json!(res.files);
-                    }
-                    out
-                } else {
-                    json!({
-                        "id": res.id,
-                        "state": "failed",
-                        "ok": false,
-                        "error": res.error.unwrap_or_else(|| "Custom agent rejected start_session".into()),
-                    })
-                }
-            }))
+                &from_label,
+                want_reply,
+                default_wait,
+                Some(on_reply),
+            ) {
+                Ok(rec) => rec,
+                Err(error) => return Some(Err(error)),
+            };
+            let current = bridge
+                .wait_command(&started.id, default_wait)
+                .unwrap_or(started);
+            Some(Ok(command_record_to_tool_json(&current)))
         }
         _ => None,
     }
@@ -1040,7 +1095,7 @@ mod tests {
                     "arguments": { "to": "custom-muse:default", "text": "Ping Muse" }
                 }),
                 Duration::from_secs(5),
-                &|_| {},
+                Arc::new(|_| {}),
             )
             .expect("should route custom-muse under default Preferences")
             .unwrap()
@@ -1065,8 +1120,10 @@ mod tests {
         assert_eq!(res["state"], "delivered");
         assert_eq!(res["to"]["sessionId"], "custom-muse:default");
 
-        // require_reply: true forwards require_reply & timeout_ms, returns reply text,
-        // and emits both outbound and return hud:flight animations.
+        // Async event-driven require_reply: send_message returns "delivered" immediately
+        // upon fast delivery ack, then a later `session.turn.completed` event with
+        // `message` + `files` transitions it to "replied", wakes `get_message(id, wait: 5)`,
+        // emits the return `hud:flight`, and appears in `list_messages`.
         let hub_reply = Arc::clone(&hub);
         let flights = Arc::new(Mutex::new(Vec::<Flight>::new()));
         let flights_cb = Arc::clone(&flights);
@@ -1078,12 +1135,12 @@ mod tests {
                     "caller": { "client": "codex", "sessionId": "abc" },
                     "arguments": {
                         "to": "custom-muse:default",
-                        "text": "What is 2+2?",
+                        "text": "Draw a cat and tell me 2+2",
                         "require_reply": true
                     }
                 }),
                 Duration::from_secs(5),
-                &move |flight| flights_cb.lock().unwrap().push(flight),
+                Arc::new(move |flight| flights_cb.lock().unwrap().push(flight)),
             )
             .expect("should route require_reply send_message")
             .unwrap()
@@ -1091,23 +1148,74 @@ mod tests {
         let reply_cmd = recv(&mut reader);
         assert_eq!(reply_cmd["type"], "command");
         assert_eq!(reply_cmd["action"], "send_message");
-        assert_eq!(reply_cmd["require_reply"], true);
-        assert_eq!(reply_cmd["timeout_ms"], REPLY_TIMEOUT_MS);
+        assert!(reply_cmd.get("require_reply").is_none());
         send(
             &mut client,
             &json!({
                 "type": "command_result",
                 "id": reply_cmd["id"],
                 "ok": true,
-                "session_id": "default",
-                "reply": "4"
+                "session_id": "default"
             }),
         );
-        let reply_res = reply_handle.join().unwrap();
-        assert_eq!(reply_res["ok"], true);
-        assert_eq!(reply_res["state"], "replied");
-        assert_eq!(reply_res["reply"], "4");
-        assert_eq!(reply_res["to"]["sessionId"], "custom-muse:default");
+        let delivered_res = reply_handle.join().unwrap();
+        assert_eq!(delivered_res["ok"], true);
+        assert_eq!(delivered_res["state"], "delivered");
+        assert!(delivered_res["note"]
+            .as_str()
+            .unwrap()
+            .contains("get_message"));
+        let cmd_id = delivered_res["id"].as_str().unwrap().to_owned();
+
+        // get_message(id, wait: 5) waits until session.turn.completed arrives.
+        let hub_get = Arc::clone(&hub);
+        let get_id = cmd_id.clone();
+        let get_handle = std::thread::spawn(move || {
+            dispatch_custom_bridge(
+                &hub_get,
+                &json!({
+                    "name": "get_message",
+                    "arguments": { "id": get_id, "wait": 5 }
+                }),
+                Duration::from_secs(5),
+            )
+            .expect("get_message should match custom-bridge id")
+            .unwrap()
+        });
+        std::thread::sleep(Duration::from_millis(60));
+        send(
+            &mut client,
+            &json!({
+                "type": "event",
+                "event": {
+                    "type": "session.turn.completed",
+                    "session_id": "default",
+                    "message": "4 — and here is your cat!",
+                    "files": [{
+                        "path": "/Users/test/Downloads/agent-hud/custom-muse/default/cat.png",
+                        "name": "cat.png",
+                        "mime": "image/png",
+                        "kind": "image"
+                    }]
+                }
+            }),
+        );
+        let collected = get_handle.join().unwrap();
+        assert_eq!(collected["ok"], true);
+        assert_eq!(collected["state"], "replied");
+        assert_eq!(collected["reply"], "4 — and here is your cat!");
+        assert_eq!(
+            collected["files"][0]["path"],
+            "/Users/test/Downloads/agent-hud/custom-muse/default/cat.png"
+        );
+        assert!((0..100).any(|_| {
+            if flights.lock().unwrap().len() == 2 {
+                true
+            } else {
+                std::thread::sleep(Duration::from_millis(5));
+                false
+            }
+        }));
         let flown = flights.lock().unwrap();
         assert_eq!(flown.len(), 2);
         assert_eq!(flown[0].from, "codex");
@@ -1118,7 +1226,7 @@ mod tests {
         assert!(!flown[1].from_left);
         assert_eq!(flown[0].lane, flown[1].lane);
 
-        // Multimodal round-trip: local file attachment -> bridge receives base64 -> returns downloaded files.
+        // Multimodal attachment send_message + list_messages merge.
         let sample_png = dir.path().join("diagram.png");
         std::fs::write(&sample_png, b"\x89PNG\r\n\x1a\nmock").unwrap();
         let sample_path = sample_png.to_string_lossy().into_owned();
@@ -1131,7 +1239,6 @@ mod tests {
                     "arguments": {
                         "to": "custom-muse:default",
                         "text": "Edit this diagram",
-                        "require_reply": true,
                         "files": [sample_path]
                     }
                 }),
@@ -1144,32 +1251,27 @@ mod tests {
         assert_eq!(files_cmd["type"], "command");
         assert_eq!(files_cmd["attachments"][0]["name"], "diagram.png");
         assert_eq!(files_cmd["attachments"][0]["mime"], "image/png");
-        assert!(files_cmd["attachments"][0]["base64"].as_str().is_some_and(|s| !s.is_empty()));
         send(
             &mut client,
             &json!({
                 "type": "command_result",
                 "id": files_cmd["id"],
                 "ok": true,
-                "session_id": "default",
-                "reply": "Here is the edited image",
-                "files": [{
-                    "path": "/Users/test/Downloads/agent-hud/custom-muse/default/out.png",
-                    "name": "out.png",
-                    "mime": "image/png",
-                    "kind": "image"
-                }]
+                "session_id": "default"
             }),
         );
         let files_res = files_handle.join().unwrap();
         assert_eq!(files_res["ok"], true);
-        assert_eq!(files_res["state"], "replied");
-        assert_eq!(files_res["reply"], "Here is the edited image");
-        assert_eq!(
-            files_res["files"][0]["path"],
-            "/Users/test/Downloads/agent-hud/custom-muse/default/out.png"
-        );
-        assert_eq!(files_res["files"][0]["kind"], "image");
+        assert_eq!(files_res["state"], "delivered");
+
+        let mut list_answer = json!({ "messages": [] });
+        merge_custom_messages(&hub, &json!({ "limit": 10 }), &mut list_answer);
+        let msgs = list_answer["messages"].as_array().unwrap();
+        assert!(msgs.iter().any(|m| {
+            m["id"] == cmd_id
+                && m["state"] == "replied"
+                && m["reply"] == "4 — and here is your cat!"
+        }));
 
         hooks.stop();
     }

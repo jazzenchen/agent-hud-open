@@ -4,7 +4,7 @@ A minimal, zero-build Node.js (>=20) reference example showing how to connect a 
 
 - **Upstream (Pi → Agent HUD)**: reports session/turn lifecycle events (`session.created`, `session.turn.started`, `session.turn.completed`, `session.turn.failed`, `session.turn.interrupted`, `session.waiting`, `session.ended`, `session.context.compacted`, `session.request.opened`) over Agent HUD's port-free Unix domain socket (`<data_dir>/custom-bridge.sock`), with automatic fallback to `~/.agent-hud/bin/agent-hud hook custom-pi-example`.
 - **Multi-session headless Pi Agent Server (`src/session-pool.mjs`)**: starts with **0 idle `pi` child processes** in headless mode and spawns independent `PiRunner` (`pi --mode rpc`) sessions on demand in a `Map<sessionId, runner>` pool. Multiple sessions run concurrently without colliding; `interrupt` targets only the requested `session_id`; `SIGTERM`/`SIGINT` shuts down every session cleanly.
-- **Downstream (Agent HUD → Pi)**: receives `send_message`, `start_session`, and `interrupt` commands from Agent HUD (including `require_reply: true` to await and return Pi's reply text, and `attachments` saved to `os.tmpdir()/agent-hud-pi-attachments/...` and passed into the prompt), routes to the exact `session_id`, and returns `command_result`.
+- **Downstream (Agent HUD → Pi)**: receives `send_message`, `start_session`, and `interrupt` commands from Agent HUD (including `attachments` saved to `os.tmpdir()/agent-hud-pi-attachments/...` and passed into the prompt), starts the Pi turn asynchronously and returns `command_result` `{ ok: true, session_id }` **immediately**; replies flow back asynchronously via `session.turn.completed` (`message`).
 - **Reverse control (`hud_call` / `hud_result`)**: lets Pi call back into Agent HUD (`list_sessions`, `send_message`, `start_session`) directly from the REPL via `/hud list`, `/hud send <to> <text>`, and `/hud start <client> <text>`.
 - **Icon & smart socket discovery**: ships a transparent 48×48 PNG icon (`assets/pi-icon-48.png`) sent in `hello.icon` and `--register` (`custom-agents.json`), and on macOS automatically prefers whichever of `app.agenthud.mac` or `app.agenthud.next` has an active `custom-bridge.sock`.
 - **Offline `--mock` & `--smoke-test` modes**: test the entire bidirectional protocol without an LLM API key or local `pi` installation.
@@ -15,7 +15,7 @@ A minimal, zero-build Node.js (>=20) reference example showing how to connect a 
 
 - **上行（Pi → Agent HUD）**：通过无端口 Unix Domain Socket（`<data_dir>/custom-bridge.sock`）上报标准事件（`session.created`、`session.turn.started`、`session.turn.completed`、`session.turn.failed`、`session.turn.interrupted`、`session.waiting`、`session.ended`、`session.context.compacted`、`session.request.opened`）；若 socket 未启动，则自动降级调用 `~/.agent-hud/bin/agent-hud hook custom-pi-example`。
 - **多会话无头 Pi Agent Server（`src/session-pool.mjs`）**：无头托管启动时保持 **0 个空闲 `pi` 子进程**，按需为每个 `start_session` / `send_message` 派生独立的 `PiRunner`（`pi --mode rpc`）实例并维护在 `Map<sessionId, runner>` 会话池中；多会话并发执行互不干扰，`interrupt` 仅中断目标会话，收到 `SIGTERM`/`SIGINT` 时统一清理所有会话。
-- **下行（Agent HUD → Pi）**：监听来自 Agent HUD 的 `send_message`、`start_session`、`interrupt` 控制指令（支持 `require_reply: true` 等待并返回 Pi 回复文本，以及将 `attachments` 落盘到临时目录并传入提示词），按 `session_id` 精确路由并返回 `command_result`。
+- **下行（Agent HUD → Pi）**：监听来自 Agent HUD 的 `send_message`、`start_session`、`interrupt` 控制指令（支持将 `attachments` 落盘到临时目录并传入提示词），按 `session_id` 异步启动 Pi 回合并**立即**返回 `command_result`（`{ ok: true, session_id }`）；模型回复在回合结束时通过 `session.turn.completed`（`message`）异步回传给 Agent HUD。
 - **反向调用（`hud_call` / `hud_result`）**：通过 REPL 命令 `/hud list`、`/hud send <to> <text>`、`/hud start <client> <text>` 反向调用 Agent HUD 的会话列表与跨 Agent 发送/启动能力。
 - **图标与智能目录发现**：内置透明背景 48×48 PNG 图标（`assets/pi-icon-48.png`），在 `hello.icon` 与 `--register` 中自动携带；macOS 下自动优先连接存在活跃 `custom-bridge.sock` 的 `app.agenthud.mac` 或 `app.agenthud.next`。
 - **离线 `--mock` 与 `--smoke-test` 模式**：无需配置 LLM API Key 或安装 `pi`，即可本地运行并验证完整双向协议。
@@ -69,11 +69,11 @@ NDJSON v1 frames:
 // 2. Upstream standard event (agent -> HUD)
 {"type":"event","event":{"type":"session.turn.started","session_id":"s1","turn_id":"t1","prompt":"Run tests"}}
 
-// 3. Downstream control command with require_reply + attachments (HUD -> agent)
-{"type":"command","id":"cmd-1","action":"send_message","session_id":"s1","text":"Summarize changes","require_reply":true,"attachments":[{"name":"notes.txt","mime":"text/plain","base64":"..."}]}
+// 3. Downstream control command with attachments (HUD -> agent)
+{"type":"command","id":"cmd-1","action":"send_message","session_id":"s1","text":"Summarize changes","attachments":[{"name":"notes.txt","mime":"text/plain","base64":"..."}]}
 
-// 4. Command acknowledgement with reply (agent -> HUD)
-{"type":"command_result","id":"cmd-1","ok":true,"session_id":"s1","reply":"..."}
+// 4. Immediate delivery acknowledgement (agent -> HUD; reply arrives asynchronously via session.turn.completed)
+{"type":"command_result","id":"cmd-1","ok":true,"session_id":"s1"}
 
 // 5. Reverse control call & result (agent <-> HUD)
 {"type":"hud_call","id":"hud-1","method":"list_sessions","arguments":{}}

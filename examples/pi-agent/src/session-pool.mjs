@@ -52,8 +52,10 @@ export class SessionPool extends EventEmitter {
 
   /**
    * Create a brand-new independent Pi session without disturbing existing sessions.
+   * Starts any initial prompt asynchronously and returns `{ ok: true, session_id }` immediately;
+   * the assistant reply is delivered asynchronously via `session.turn.completed`.
    */
-  async startSession({ title, text, cwd, requireReply = false, attachments, timeoutMs } = {}) {
+  async startSession({ title, text, cwd, attachments } = {}) {
     const runner = this.#createRunner({ cwd, title });
     const sessionId = await runner.start();
 
@@ -69,11 +71,10 @@ export class SessionPool extends EventEmitter {
     });
 
     if (text && String(text).trim()) {
-      return runner.sendMessage(text, {
+      await runner.sendMessage(text, {
         sessionId,
-        requireReply,
+        requireReply: false,
         attachments,
-        timeoutMs,
       });
     }
 
@@ -81,20 +82,21 @@ export class SessionPool extends EventEmitter {
   }
 
   /**
-   * Route a message strictly to the targeted session_id.
+   * Route a message strictly to the targeted session_id, start the turn asynchronously,
+   * and return `{ ok: true, session_id }` immediately once delivered.
    * When session_id is omitted or "default", uses the active/most-recent session
    * (or lazily spawns one if the pool is empty).
    */
-  async sendMessage(text, { sessionId, requireReply = false, attachments, timeoutMs } = {}) {
+  async sendMessage(text, { sessionId, attachments } = {}) {
     const runner = await this.#resolveRunner(sessionId, { allowCreate: true });
     const resolvedId = runner.getSessionId();
     this.activeSessionId = resolvedId;
-    return runner.sendMessage(text, {
+    await runner.sendMessage(text, {
       sessionId: resolvedId,
-      requireReply,
+      requireReply: false,
       attachments,
-      timeoutMs,
     });
+    return { ok: true, session_id: resolvedId };
   }
 
   /**
@@ -121,18 +123,14 @@ export class SessionPool extends EventEmitter {
       case "send_message":
         return this.sendMessage(cmd.text, {
           sessionId: cmd.session_id,
-          requireReply: Boolean(cmd.require_reply),
           attachments: cmd.attachments,
-          timeoutMs: cmd.timeout_ms,
         });
       case "start_session":
         return this.startSession({
           title: cmd.title,
           text: cmd.text,
           cwd: cmd.cwd,
-          requireReply: Boolean(cmd.require_reply),
           attachments: cmd.attachments,
-          timeoutMs: cmd.timeout_ms,
         });
       case "interrupt":
         return this.interrupt(cmd.session_id);
