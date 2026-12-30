@@ -179,15 +179,6 @@ pub(crate) fn parse_attachment_paths(args: &Value) -> Result<Vec<String>, String
 /// targeting a `custom-<slug>` agent with an active bridge connection (or a
 /// tracked custom-bridge command ID) through `BridgeHub`. Returns `None` if
 /// the call does not target a custom bridge.
-#[cfg(test)]
-pub(crate) fn dispatch_custom_bridge(
-    bridge: &Arc<BridgeHub>,
-    params: &Value,
-    timeout: Duration,
-) -> Option<Result<Value, String>> {
-    dispatch_custom_bridge_with_flight(bridge, params, timeout, Arc::new(|_| {}))
-}
-
 pub(crate) fn dispatch_custom_bridge_with_flight(
     bridge: &Arc<BridgeHub>,
     params: &Value,

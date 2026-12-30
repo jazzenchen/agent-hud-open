@@ -531,6 +531,14 @@ mod tests {
     #[cfg(unix)]
     mod unix {
         use super::*;
+        fn dispatch_custom_bridge(
+            bridge: &Arc<BridgeHub>,
+            params: &Value,
+            timeout: Duration,
+        ) -> Option<Result<Value, String>> {
+            dispatch_custom_bridge_with_flight(bridge, params, timeout, Arc::new(|_| {}))
+        }
+
         #[test]
         fn custom_bridge_end_to_end_event_and_outbound_commands() {
             use agent_hud_runtime::hooks::{custom_bridge, Hooks};
