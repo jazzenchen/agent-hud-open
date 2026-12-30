@@ -26,6 +26,7 @@ pub use steer::*;
 
 fn client(client: &str) -> &'static str {
     match client {
+        "lan" => "Agent HUD LAN",
         "claude" => "Claude Code",
         "gemini" => "Gemini Desktop",
         "antigravity" => "Antigravity",

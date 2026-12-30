@@ -174,11 +174,21 @@ pub(crate) fn flight(
         format!("{}:{}", to.client, to.session_id),
     ];
     ends.sort();
+    // Carry just the authenticated computer id to the host. A remote
+    // party always uses the left wing on arrival and the right on departure.
+    let endpoint = |p: &Party| {
+        if p.client == "lan" {
+            let id = p.session_id.split(':').nth(1).unwrap_or_default();
+            format!("lan:{id}")
+        } else {
+            p.client.clone()
+        }
+    };
     Flight {
         lane: ends.join("|"),
-        from: from.client.clone(),
-        to: to.client.clone(),
-        from_left,
+        from: endpoint(from),
+        to: endpoint(to),
+        from_left: from.client == "lan" || to.client == "lan" || from_left,
         arrives,
         falls,
         held: None,

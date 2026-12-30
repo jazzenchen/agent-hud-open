@@ -108,6 +108,11 @@ fn answer(request: &Value, ask: &dyn Fn(&Value) -> Result<Value, String>, wait: 
     // Whether the request reached the app at all is known only when the
     // answer was what went missing.
     let unsure = || failed(if error == NO_ANSWER { UNKNOWN } else { &error });
+    // A remote receipt belongs to the target journal. Never ask the local
+    // journal to declare it unsent after a lost network response.
+    if request["params"]["arguments"].get("device").is_some() {
+        return failed(UNKNOWN);
+    }
     let question =
         json!({"id":id,"method":"host_tool","params":{"name":"call_result","call":call}});
     loop {
@@ -153,6 +158,15 @@ mod tests {
         (response, requests.into_inner())
     }
     const LONG: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn remote_timeout_never_asks_the_local_journal_to_cancel() {
+        let mut request = send();
+        request["params"]["arguments"]["device"] = json!("windows");
+        let (reply, requests) = asked(&request, vec![Err(NO_ANSWER.into())], LONG);
+        assert_eq!(reply["error"]["message"], UNKNOWN);
+        assert_eq!(requests.len(), 1);
+    }
 
     #[test]
     fn only_calls_that_send_words_use_receipt_recovery() {

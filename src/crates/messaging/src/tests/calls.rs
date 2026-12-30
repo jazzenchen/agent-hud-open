@@ -182,3 +182,61 @@ fn a_finished_turn_and_an_explicit_reply_are_separate_facts() {
     assert!(status["execution"]["endedAtMs"].is_number(), "{status}");
     assert!(status["repliedBy"].is_null());
 }
+
+#[test]
+fn remote_reply_is_collected_only_by_its_origin() {
+    let mut world = World::on();
+    let caller = Some(("lan", "lan:mac:codex:origin"));
+    let sent = world.raw(
+        caller,
+        "send_message",
+        json!({"to":CODEX,"text":"Review","require_reply":true}),
+    );
+    assert!(sent["id"].is_string(), "{sent}");
+    let reply = world.raw(
+        Some(("codex", CODEX)),
+        "reply_message",
+        json!({"reply_to":sent["id"],"text":"build done"}),
+    );
+    assert_eq!(reply["state"], "kept", "{reply}");
+    let flights = flown(&world);
+    assert_eq!(flights.len(), 2);
+    assert_eq!(flights[0]["from"], "lan:mac");
+    assert_eq!(flights[1]["to"], "lan:mac");
+    assert!(flights.iter().all(|f| f["fromLeft"] == true));
+    let args = json!({"id":sent["id"]});
+    assert!(!world
+        .raw(
+            Some(("lan", "lan:other:codex:origin")),
+            "get_message",
+            args.clone()
+        )
+        .to_string()
+        .contains("build done"));
+    let result = world.raw(caller, "get_message", args);
+    assert!(result.to_string().contains("build done"), "{result}");
+}
+
+#[test]
+fn remote_start_is_labelled_and_respects_target_folders() {
+    let mut world = World::on();
+    world.snapshot["settings"]["agentMessagesAsUser"] = json!(true);
+    let caller = Some(("lan", "lan:mac:codex:origin"));
+    let refused = world.raw(
+        caller,
+        "start_session",
+        json!({"client":"claude","text":"build","folder":"/not-offered"}),
+    );
+    assert_eq!(refused["state"], "refused");
+    assert!(world.fixture.fake.calls.lock().unwrap().is_empty());
+    let started = world.raw(
+        caller,
+        "start_session",
+        json!({"client":"claude","text":"build","folder":"~/project","require_reply":true}),
+    );
+    assert_eq!(started["state"], "started", "{started}");
+    let call = world.fixture.fake.calls.lock().unwrap()[0].clone();
+    assert!(call
+        .iter()
+        .any(|arg| arg.contains("Agent HUD LAN") && arg.contains("lan:mac:codex:origin")));
+}

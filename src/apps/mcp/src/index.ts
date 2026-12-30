@@ -113,6 +113,11 @@ function registerHud(server: McpServer) {
       inputSchema: z
         .object({
           id: z.string().min(1),
+          device: z
+            .string()
+            .min(1)
+            .optional()
+            .describe("Exact remote id from list_devices. Omit for local."),
           limit: z.number().int().min(1).max(200).optional(),
           cursor: z.number().int().nonnegative().optional(),
           details: z.boolean().optional(),
@@ -120,11 +125,12 @@ function registerHud(server: McpServer) {
         .strict(),
       annotations: readOnly,
     },
-    ({ id, limit = 10, cursor, details }) =>
+    ({ id, device, limit = 10, cursor, details }) =>
       guarded<Record<string, unknown>>(
         "session_detail",
         {
           id,
+          ...(device === undefined ? {} : { device }),
           messageLimit: limit,
           ...(cursor === undefined
             ? { messageTail: true }
@@ -136,7 +142,7 @@ function registerHud(server: McpServer) {
           const session = data.session as Record<string, unknown> | undefined;
           const page = Object.fromEntries(
             Object.entries(data).filter(([key]) =>
-              /^(messages|messageNotice|messageCursor|nextMessageCursor|endMessageCursor|messagesTruncatedBefore|messagesPending|messagesComplete)$/.test(
+              /^(device|messages|messageNotice|messageCursor|nextMessageCursor|endMessageCursor|messagesTruncatedBefore|messagesPending|messagesComplete)$/.test(
                 key,
               ),
             ),
@@ -233,7 +239,7 @@ serveStdio(() => {
     {
       instructions: gemini
         ? undefined
-        : "Agent HUD shows local coding sessions. For user-authorized collaboration with Antigravity (agy), Codex, Claude Code or other agents, check list_sessions first. When available, prefer start_session for a new task or send_message for an existing session so the user can track it in Agent HUD. Use reply_message to answer a message by ID. Check get_message for delivery, execution and replies. A queued or kept message has not yet been confirmed delivered. Only call list_models when the user asks for a model. Respect the user's chosen route and permissions.",
+        : "Agent HUD shows local coding sessions. For cross-device work use list_devices when available, then list_sessions with the selected device. Keep that device on every remote call, including get_message to collect the reply. For user-authorized collaboration with Antigravity (agy), Codex, Claude Code or other agents, check list_sessions first. When available, prefer start_session for a new task or send_message for an existing session so the user can track it in Agent HUD. Use reply_message to answer a message by ID. Check get_message for delivery, execution and replies. A queued or kept message has not yet been confirmed delivered. Only call list_models when the user asks for a model. Respect the user's chosen route and permissions.",
     },
   );
   if (!gemini) registerHud(server);

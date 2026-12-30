@@ -9,7 +9,7 @@
 //! folder keeps their receipts, and the host follows a started Claude job
 //! into the desktop app itself.
 use crate::service::fair::Fair;
-use crate::{activity, backend::Backend, extension::Delivery, tools::Published};
+use crate::{backend::Backend, extension::Delivery, tools::Published};
 use agent_hud_messaging::{
     hand_over, not_restored, Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns,
 };
@@ -19,7 +19,6 @@ use agent_hud_runtime::delivery::{
 use serde_json::Value;
 use std::{
     panic::{catch_unwind, AssertUnwindSafe},
-    path::PathBuf,
     sync::{
         atomic::AtomicU64, mpsc, Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError, Weak,
     },
@@ -78,12 +77,12 @@ impl AgentMessages {
         backend: Weak<Fair<Backend>>,
         published: Published,
         product: Option<Delivery>,
-        data: PathBuf,
+        channel: &crate::tools::ToolsChannel,
         requests: agent_hud_runtime::Requests,
     ) -> Result<Arc<Self>, String> {
         let (delivery, own) = match product {
             Some(delivery) => (delivery, None),
-            None => own_delivery(app, data, requests)?,
+            None => own_delivery(app, channel.directory.clone(), requests)?,
         };
         let places = Places {
             codex_data: delivery.starts.codex_data.clone(),
@@ -107,14 +106,13 @@ impl AgentMessages {
             .with_acp(delivery.clients.acp())
             .with_kap(delivery.clients.kap());
         let clients = delivery.clients.clone();
-        let flights = app.clone();
         let messaging = Messaging::new(
             &delivery.directory,
             places,
             delivery.clients,
             starts,
             delivery.follow,
-            Arc::new(move |flight| activity::publish(&flights, "hud:flight", &flight)),
+            channel.flight_publisher(),
         )
         .keeping(delivery.exchanges);
         let owner = Arc::new(Self {

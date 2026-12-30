@@ -147,7 +147,7 @@ impl Service {
             Arc::downgrade(&backend),
             Arc::clone(&latest_snapshot),
             extension.as_ref().and_then(|product| product.delivery()),
-            tools_directory,
+            &tools,
             requests.clone(),
         )?;
         let actions = SessionActions::start(
@@ -157,6 +157,45 @@ impl Service {
             requests,
             app.state::<crate::AppState>().demo,
         )?;
+        if let Some(product) = &extension {
+            let local = Arc::downgrade(&messages);
+            let restore = Arc::downgrade(&actions);
+            let data = Arc::downgrade(&backend);
+            let published = latest_snapshot.clone();
+            if let Some(route) = product.device_transport(Arc::new(move |name, params| {
+                let snapshot = published
+                    .read()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone()
+                    .ok_or("Application data is loading")?;
+                if name == "read_session" {
+                    if snapshot["settings"]["hudTools"] != true {
+                        return Err("Session reading is disabled".into());
+                    }
+                    let data = data.upgrade().ok_or("Application is stopping")?;
+                    let mut owner = data.lock().unwrap_or_else(PoisonError::into_inner);
+                    return owner
+                        .runtime
+                        .local_query("session_detail", params["arguments"].clone());
+                }
+                local
+                    .upgrade()
+                    .ok_or("Application is stopping")?
+                    .call(&params, &|s| {
+                        restore.upgrade().is_some_and(|actions| {
+                            actions
+                                .ready(
+                                    s.provider.as_str(),
+                                    &s.session_id,
+                                    agent_hud_runtime::delivery::By::Agent,
+                                )
+                                .is_ok()
+                        })
+                    })
+            })) {
+                tools.attach_devices(route);
+            }
+        }
         tools.set_owners(Arc::clone(&messages), Arc::clone(&actions));
         {
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);

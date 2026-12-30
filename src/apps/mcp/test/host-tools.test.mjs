@@ -100,6 +100,7 @@ const unnamed = ({ call, ...params }) => {
 
 test("the collaboration tools preserve reply routing and query identity", async () => {
   const reads = [
+    "list_devices",
     "list_sessions",
     "list_models",
     "get_message",
@@ -132,6 +133,18 @@ test("the collaboration tools preserve reply routing and query identity", async 
       assert.ok(!names.includes(old));
     }
     const calls = [
+      ["list_devices", {}],
+      ["list_sessions", { device: "windows", client: "codex" }],
+      [
+        "start_session",
+        {
+          device: "windows",
+          client: "codex",
+          requestId: "run-1",
+          text: "Build",
+        },
+      ],
+      ["get_message", { device: "windows", id: "m-1" }],
       [
         "list_sessions",
         { client: "antigravity", search: "清理硬盘", scope: "all" },
@@ -197,6 +210,7 @@ test("read_session reads the latest page separately from forward pagination", as
         nextMessageCursor: 42,
       });
     }
+    await read({ device: "windows" });
     const full = (await read({ details: true })).structuredContent;
     assert.deepEqual(full.calls, [{}]);
     assert.deepEqual(full.children, [{}]);
@@ -211,6 +225,13 @@ test("read_session reads the latest page separately from forward pagination", as
         { id, messageLimit: 10, messageTail: true, callLimit: 1 },
         { id, messageLimit: 4, messageCursor: 0, callLimit: 1 },
         { id, messageLimit: 10, messageCursor: 42, callLimit: 1 },
+        {
+          id,
+          device: "windows",
+          messageLimit: 10,
+          messageTail: true,
+          callLimit: 1,
+        },
         { id, messageLimit: 10, messageTail: true },
       ],
     );

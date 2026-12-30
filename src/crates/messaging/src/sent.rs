@@ -104,15 +104,8 @@ impl Messaging {
         Ok(row)
     }
 
-    fn message_row(
-        &self,
-        message: &Message,
-        direction: &str,
-        host: &Host<'_>,
-        detail: bool,
-    ) -> Value {
-        let language = language(host.snapshot);
-        let progress = Provider::parse(&message.to.client)
+    pub(super) fn message_progress(&self, message: &Message) -> Option<Value> {
+        Provider::parse(&message.to.client)
             .filter(|_| {
                 !message.never_went() && !matches!(message.state.as_str(), "kept" | "expired")
             })
@@ -123,7 +116,18 @@ impl Messaging {
                     &message.to.session_id,
                     &message.request_id,
                 ),
-            });
+            })
+    }
+
+    fn message_row(
+        &self,
+        message: &Message,
+        direction: &str,
+        host: &Host<'_>,
+        detail: bool,
+    ) -> Value {
+        let language = language(host.snapshot);
+        let progress = self.message_progress(message);
         let confirmed = message.turn.is_some()
             || progress
                 .as_ref()

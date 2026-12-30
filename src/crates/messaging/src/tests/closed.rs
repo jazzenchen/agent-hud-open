@@ -382,7 +382,7 @@ fn search_the_index_and_explain_why_the_desktop_is_unavailable() {
         assert_eq!(method, "sessions");
         assert_eq!(
             args,
-            json!({"source":"antigravity","scope":"all","search":"清理硬盘","limit":1})
+            json!({"source":"antigravity","scope":"all","search":"清理硬盘","limit":1,"agentPrioritized":true})
         );
         Ok(
             json!({"items":[{"id":ANTIGRAVITY,"source":"antigravity","clientId":"antigravity","title":"清理硬盘方法指南","state":"idle"}],"nextOffset":1}),
@@ -419,6 +419,23 @@ fn search_the_index_and_explain_why_the_desktop_is_unavailable() {
         .call(&request, &host, 0)
         .unwrap_err()
         .contains("HUD tools"));
+}
+
+#[test]
+fn agent_projects_precede_newer_sessions_before_paging_unless_disabled() {
+    let mut world = World::on();
+    world.snapshot["sessions"] = json!([
+        {"id":CODEX,"source":"codex","updatedAt":"2026-02-02","agentProject":false},
+        {"id":CLAUDE,"source":"claude","updatedAt":"2026-01-01","agentProject":true}
+    ]);
+    for (args, id) in [
+        (json!({"limit":1}), CLAUDE),
+        (json!({"limit":1,"offset":1}), CODEX),
+        (json!({"limit":1,"agentPrioritized":false}), CODEX),
+    ] {
+        let page = world.raw(None, "list_sessions", args);
+        assert_eq!(page["sessions"][0]["id"], id);
+    }
 }
 
 #[test]
