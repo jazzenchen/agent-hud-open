@@ -249,8 +249,17 @@ impl Fake {
                     session,
                     text,
                     options,
-                    ..
+                    folder,
                 } => {
+                    if command.grace_ms == Some(0) {
+                        self.note(format!(
+                            "fresh {:?} {} {} {}",
+                            command.arguments,
+                            command.oldest.as_deref().unwrap_or_default(),
+                            command.lock.unwrap_or_default().display(),
+                            folder.display()
+                        ));
+                    }
                     for option in options {
                         self.note(format!("set {} {}", option.id, option.value));
                     }

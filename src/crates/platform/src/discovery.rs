@@ -1,5 +1,6 @@
 //! Read-only client discovery from the original AgentClient/AdditionalSource layouts.
 //! Never run a client, key resolver, login helper, hook, or authenticated API request.
+use crate::installs::Inventory;
 use agent_hud_agents::ALL;
 use agent_hud_core::ProviderDiscovery;
 use serde_json::Value;
@@ -13,8 +14,9 @@ pub(super) fn discover(home: &Path) -> Vec<ProviderDiscovery> {
 /// Explicit inputs also allow isolated fixture verification without changing HOME.
 /// Each client's descriptor says where to look (`Agent::discovery`).
 pub fn discover_at(home: &Path, env: &HashMap<String, String>) -> Vec<ProviderDiscovery> {
+    let mut scan = Inventory::new(home, env);
     ALL.iter()
-        .map(|agent| look_for(agent.id, agent.discovery, home, env))
+        .map(|agent| look_for(agent.id, agent.discovery, &mut scan))
         .collect()
 }
 
@@ -27,9 +29,10 @@ pub(super) fn discover_clients(home: &Path) -> Vec<ProviderDiscovery> {
 }
 
 pub fn discover_clients_at(home: &Path, env: &HashMap<String, String>) -> Vec<ProviderDiscovery> {
+    let mut scan = Inventory::new(home, env);
     agent_hud_agents::split::all()
         .flat_map(|clients| clients.iter())
-        .map(|client| look_for(client.id, client.discovery, home, env))
+        .map(|client| look_for(client.id, client.discovery, &mut scan))
         .collect()
 }
 
@@ -39,15 +42,24 @@ pub fn discover_clients_at(home: &Path, env: &HashMap<String, String>) -> Vec<Pr
 fn look_for(
     id: &str,
     discovery: &agent_hud_agents::Discovery,
-    home: &Path,
-    env: &HashMap<String, String>,
+    scan: &mut Inventory<'_>,
 ) -> ProviderDiscovery {
+    let (home, env) = (scan.home, scan.env);
     let look = Looking { home, env };
     let found = &mut ProviderDiscovery {
         id: id.into(),
         ..Default::default()
     };
     found.navigation_target = crate::navigation::app_target(discovery);
+    if let Some(page) = agent_hud_agents::account_provider(id).and_then(|p| p.usage_page) {
+        let data = crate::os::environment_value(env, agent_hud_agents::DATA_DIR_VARIABLE)
+            .filter(|path| !path.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| crate::NativePlatform { home: home.into() }.default_data_dir());
+        if crate::accounts::page::granted(&data, page) {
+            mark(found, "configured", "usage-page-consent");
+        }
+    }
     let paths = |locations: &[agent_hud_agents::Location]| {
         locations
             .iter()
@@ -66,7 +78,7 @@ fn look_for(
         .flatten()
         .any(|path| path.exists())
     {
-        mark(found, "configured", "configuration-file");
+        mark(found, "configured", ProviderDiscovery::CLIENT_SETTINGS);
     }
     // One budget for a client's session folders; a location with
     // profile folders gives each its own, as each is an installation.
@@ -96,7 +108,7 @@ fn look_for(
     // name (the Antigravity IDE's `agy`) is not the client.
     use crate::installs::Source;
     if discovery.commands.iter().any(|name| {
-        let look = crate::installs::programs(home, env, name);
+        let look = scan.programs(name);
         !look.seen.is_empty()
             || look
                 .found
@@ -395,5 +407,43 @@ mod tests {
             from_files(home, &[("CLAUDE_CONFIG_DIR", &config)])["glm"],
             ["claude-provider-route"]
         );
+    }
+}
+
+#[test]
+fn usage_consent_follows_the_active_hud_data_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let normal = home.join(".agenthud/data");
+    let custom = home.join("elsewhere");
+    fs::create_dir_all(&normal).unwrap();
+    fs::create_dir_all(&custom).unwrap();
+    let supported = crate::os::OS == agent_hud_agents::Os::Windows;
+    let redirected = HashMap::from([(
+        "AGENTHUD_DATA_DIR".into(),
+        custom.to_string_lossy().into_owned(),
+    )]);
+    for id in ["muse", "gemini-web"] {
+        let file = format!("{id}-usage.opt-in");
+        let found = |env: &HashMap<String, String>| {
+            look_for(
+                id,
+                agent_hud_agents::by_id(id).unwrap().discovery,
+                &mut Inventory::new(home, env),
+            )
+            .configured
+        };
+        assert!(!found(&HashMap::new()));
+        fs::write(normal.join(&file), b"1").unwrap();
+        assert_eq!(
+            found(&HashMap::new()),
+            supported,
+            "{id} in default data folder"
+        );
+        assert!(!found(&redirected));
+        fs::write(custom.join(&file), b"0").unwrap();
+        assert!(!found(&redirected));
+        fs::write(custom.join(&file), b"1").unwrap();
+        assert_eq!(found(&redirected), supported);
     }
 }

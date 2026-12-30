@@ -26,7 +26,8 @@ pub enum HeldStep {
 
 /// How a message nothing has could be sent now.
 pub(super) struct Ways {
-    pub ready: bool,
+    /// Whether maintenance can plan this try without another click.
+    pub may_rejoin: bool,
     pub steer: bool,
     /// Why its session would take nothing while it is queued, if so.
     pub stuck: Option<String>,
@@ -94,6 +95,13 @@ impl Messaging {
                 true => shown::ARCHIVED.to_owned(),
                 false => row.shown_code(),
             };
+            // Waiting is the person's choice. The switch blocking it can change
+            // without the saved message changing, including across restarts.
+            let waiting_for = if code == shown::WAITING && to.client == "antigravity" {
+                self.clients.antigravity_refusal(&to.session_id)
+            } else {
+                None
+            };
             json!({
                 "id": id,
                 "sentAtMs": row.sent_at_ms,
@@ -101,6 +109,7 @@ impl Messaging {
                 "to": {"client": to.client, "title": to.title, "sessionId": to.session_id},
                 "text": row.text.chars().take(SHOWN_TEXT).collect::<String>(),
                 "code": code,
+                "waitingFor": waiting_for,
                 "stage": row.stage,
                 "actions": actions,
                 "takeover": takeover,
@@ -166,8 +175,15 @@ impl Messaging {
         if reachable == false || session["archived"] == true {
             return None;
         }
+        // The desktop and IDE language server can only confirm delivery on
+        // send. Once its switch is back on (checked by antigravity_refusal
+        // above), honor an explicit wait once. An unknown route alone never
+        // authorizes a retry or a send to an unmanaged CLI session.
+        let requested_service = provider == Provider::Antigravity
+            && row.code.as_deref() == Some(shown::WAITING)
+            && !self.clients.to_server(provider, id);
         Some(Ways {
-            ready: reachable == true,
+            may_rejoin: reachable == true || requested_service,
             // The person's click is the person asking for the steer, into a
             // Codex turn as any other (Open #86).
             steer: self.steerable(client, id, session, loaded, language).0,
@@ -243,8 +259,8 @@ impl Messaging {
     }
 
     /// Lets a message go as the person decided, and notes it for its sender.
-    /// A cancelled one says why wherever its sender looks (`get_replies`,
-    /// `list_sent_messages`).
+    /// A cancelled one says why wherever its sender looks (`get_message`,
+    /// `list_messages`).
     fn decided(&mut self, row: &Held, outcome: Outcome, language: Language, now: i64) {
         if outcome == Outcome::Cancelled {
             let code = Some(undelivered::CANCELLED);

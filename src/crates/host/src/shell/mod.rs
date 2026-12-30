@@ -8,6 +8,7 @@
 //!   reopened(event)           the user asked for the app again (Dock click)
 //!   toolbar_chrome(b)         a toolbar in the title bar (Settings, Statistics, markup); on Windows the
 //!                             window has no system title bar and the page draws its caption buttons
+//!   caption_center(w)        vertical center of the native window buttons in points, if present
 //!   snap_layouts(w)           shows the system's snap layouts for a window whose page draws its own
 //!                             maximize button (Windows 11), or nothing
 //!   see_through(b)            a window whose ground can let the desktop through (Statistics)
@@ -40,7 +41,8 @@ pub(crate) use host::accent;
 #[cfg(target_os = "windows")]
 pub(crate) use host::hud_log;
 pub(crate) use host::{
-    alert, clip_shortcut, glass_available, glass_tint, in_sight, install, pointer_monitor, prepare,
-    reopened, see_through, snap_layouts, system_languages, toolbar_chrome, window_ground,
-    window_opened, window_resized, windows_changed, CLIP_SHORTCUT, SEE_THROUGH,
+    alert, caption_center, clip_shortcut, glass_available, glass_tint, in_sight, install,
+    pointer_monitor, prepare, reopened, see_through, snap_layouts, system_languages,
+    toolbar_chrome, window_ground, window_opened, window_resized, windows_changed, CLIP_SHORTCUT,
+    SEE_THROUGH,
 };

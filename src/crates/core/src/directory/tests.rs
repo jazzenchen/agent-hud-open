@@ -197,6 +197,8 @@ fn membership_pages_include_recent_roots_and_follow_identity_across_activity() {
     assert_eq!(first["nextOffset"], 2);
     assert_eq!(first["sessions"][0]["id"], id(1));
     assert_eq!(first["sessions"][1]["id"], id(2));
+    assert!(first["sessions"][0]["firstAt"].as_i64().unwrap() > 0);
+    assert!(first["sessions"][0]["firstAt"].as_i64() <= first["sessions"][0]["at"].as_i64());
     assert!(first["revision"].is_string());
 
     let path = home

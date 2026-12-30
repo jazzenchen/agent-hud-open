@@ -70,8 +70,12 @@ pub(super) fn dock_in_work_area() -> bool {
     !layer_shell()
 }
 
+pub(super) fn floating_drag() -> bool {
+    !wayland_session()
+}
+
 pub(super) fn native_drag() -> bool {
-    layer_shell()
+    layer_shell() || floating_drag()
 }
 
 /// A layer HUD's canvas is its whole output, so a drag on one display never
@@ -183,9 +187,7 @@ pub(super) fn place(
         // GTK moves an X11 window when the window manager gets to it, and
         // tao's outer position is a copy kept from the last configure event:
         // read right after the move it is still the old place (0,0 for a new
-        // window). The page centres the notch stand-in on the screen from this
-        // rect, so a stale x put it off-centre (940 px canvas at x=490 under
-        // XFCE). The frame lies inside the work area, where the window
+        // window). The frame lies inside the work area, where the window
         // manager leaves it, so it is where the window is.
         return Ok(requested(frame, scale));
     }
@@ -258,22 +260,16 @@ pub(super) fn place(
     Ok(canvas)
 }
 
-/// A layer HUD keeps taking input inside its regions while ignoring the
-/// cursor; otherwise it would never hear the pointer come back.
+/// Keep the reported regions receptive even while the rest of the canvas
+/// passes input through. XWayland can report a stale global pointer while it
+/// is over a native Wayland window, so it cannot be used to arm this shape.
 pub(super) fn set_ignore_cursor(
     window: &tauri::WebviewWindow,
     ignored: bool,
     regions: &[InteractiveRegion],
 ) -> Result<(), String> {
-    if surface(window.label()).is_none() {
-        // Refused for want of layer-shell (GNOME), the HUD window was made
-        // but never shown, so GTK has given it no window of its own yet. tao
-        // takes that window for granted when it ignores the cursor, and the
-        // app ended there. Nothing shows, so nothing is passed through.
-        if edge_hud_unsupported().is_some() {
-            return Ok(());
-        }
-        return super::generic::set_ignore_cursor(window, ignored, regions);
+    if edge_hud_unsupported().is_some() {
+        return Ok(());
     }
     let rectangles: Option<Vec<_>> = ignored.then(|| {
         regions
@@ -290,6 +286,9 @@ pub(super) fn set_ignore_cursor(
             .collect()
     });
     on_gtk(window, move |toplevel, _| {
+        if !toplevel.is_realized() {
+            return Ok(());
+        }
         match rectangles {
             Some(rectangles) => {
                 let shape = cairo::Region::create();

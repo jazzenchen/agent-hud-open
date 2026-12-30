@@ -1,8 +1,8 @@
 //! Clients driven through their own ACP servers (`kimi acp`, `agy acp`), for
 //! what their hooks cannot do: a message into a session that sits idle
 //! (`wake`) and a new session (`SessionStarts`). Antigravity's is driven for
-//! its starts and for messages into what it started (`send_to_started`): it
-//! keeps those apart from the sessions its other programs run. What differs
+//! starts and follow-ups in its own store, and for a single turn at a time
+//! in a released terminal session (`terminal`). What differs
 //! between the clients is each agent's definition (`agents::acp::Acp`). One driver per app, made where
 //! `LocalClients` is (`LocalClients::with_acp`); the clients' permission
 //! requests become the HUD's cards (`Cards`).
@@ -14,6 +14,7 @@ mod own;
 mod queue;
 mod server;
 mod steer;
+mod terminal;
 #[cfg(test)]
 mod tests;
 mod wake;
@@ -208,14 +209,33 @@ impl AcpDriver {
         text: &str,
     ) -> Result<(), AcpError> {
         let (acp, command) = self.installed(provider)?;
+        self.send_with(
+            provider,
+            (acp.server_session)(session),
+            folder,
+            text,
+            acp,
+            &command,
+        )
+        .map_err(|error| self.told(provider, error))
+    }
+
+    fn send_with(
+        &self,
+        provider: Provider,
+        session: &str,
+        folder: &Path,
+        text: &str,
+        acp: &agent_hud_agents::acp::Acp,
+        command: &AgentCommand,
+    ) -> Result<(), AcpError> {
         no_command(text)?;
-        let session = (acp.server_session)(session);
         let (wanted, options) = self.wanted_options(provider, acp, session);
-        let sent = self.acp.send(&command, session, folder, text, &options);
+        let sent = self.acp.send(command, session, folder, text, &options);
         if sent.is_ok() {
             self.mode_set(provider, session, wanted);
         }
-        sent.map_err(|error| self.told(provider, error))
+        sent
     }
 
     /// A new session in `folder` with `text` as its first prompt, what

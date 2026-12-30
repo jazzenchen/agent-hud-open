@@ -52,7 +52,7 @@ impl LocalClients {
                 // Its ACP server takes words alone, into what it started.
                 capability.supported = self.sends_to_started(capability.provider);
                 capability.operations = vec![Operation::Automatic];
-                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a second prompt goes into a turn it runs.".into();
+                capability.notice = "ACP serves sessions started here. Your message can also resume a closed terminal session.".into();
             }
             // Stopping and steering a turn are offered as the agent's brand
             // says for this system and the switches that are on.
@@ -249,7 +249,7 @@ impl LocalClients {
                         if self.to_server(target.provider, &target.session_id) =>
                     {
                         Cow::Borrowed(
-                            "Its ACP server says at submission whether it started this session",
+                            "The ACP server checks session ownership at submission",
                         )
                     }
                     Provider::Antigravity => Cow::Borrowed(

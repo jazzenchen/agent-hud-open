@@ -119,8 +119,7 @@ export default function MarkWindow({ theme }: { theme: "dark" | "light" }) {
         flexDirection: "column",
         background: colors.stage,
         color: colors.text,
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+        fontFamily: "var(--font-sans)",
         userSelect: "none",
       }}
     >

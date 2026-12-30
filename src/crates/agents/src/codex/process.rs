@@ -8,14 +8,13 @@ pub const PROGRAM: &str = "codex";
 /// The bundle of the Codex desktop app.
 const DESKTOP_BUNDLE: &str = "com.openai.codex";
 
-/// What a Codex command line runs: `cli`, `desktop` (an app-server),
-/// `daemon`, or `unknown`.
-pub fn invocation(arguments: &[String]) -> &'static str {
+/// Leave the subcommand and its arguments, skipping Codex's global options.
+fn command(arguments: &[String]) -> Option<&[String]> {
     let mut i = 1;
     while i < arguments.len() {
         let argument = &arguments[i];
         if argument == "--" {
-            return "cli";
+            return Some(&[]);
         }
         let option = argument.split('=').next().unwrap_or("");
         if matches!(
@@ -38,7 +37,7 @@ pub fn invocation(arguments: &[String]) -> &'static str {
                 | "--image"
         ) {
             if !argument.contains('=') && i + 1 >= arguments.len() {
-                return "unknown";
+                return None;
             }
             i += if argument.contains('=') { 1 } else { 2 };
             continue;
@@ -55,23 +54,38 @@ pub fn invocation(arguments: &[String]) -> &'static str {
             continue;
         }
         if argument.starts_with('-') {
-            return "unknown";
+            return None;
         }
-        return match argument.as_str() {
-            "app-server" => {
-                if arguments[i + 1..].iter().any(|s| s == "--managed-daemon") {
-                    "daemon"
-                } else {
-                    "desktop"
-                }
-            }
-            "daemon" | "desktop-daemon" => "daemon",
-            "mcp-server" | "mcp" | "login" | "logout" | "completion" | "sandbox" | "debug"
-            | "apply" | "a" | "cloud" | "features" => "unknown",
-            _ => "cli",
-        };
+        return Some(&arguments[i..]);
     }
-    "cli"
+    Some(&[])
+}
+
+pub(super) fn task(argv: &[String]) -> Option<crate::brand::cli::Task<'_>> {
+    let args = command(argv)?;
+    matches!(args.first()?.as_str(), "exec" | "e" | "review")
+        .then(|| crate::brand::cli::Task::new(args.get(1)))
+}
+
+/// What a Codex command line runs: `cli`, `desktop` (an app-server),
+/// `daemon`, or `unknown`.
+pub fn invocation(arguments: &[String]) -> &'static str {
+    let Some(args) = command(arguments) else {
+        return "unknown";
+    };
+    match args.first().map_or("", String::as_str) {
+        "app-server" => {
+            if args[1..].iter().any(|s| s == "--managed-daemon") {
+                "daemon"
+            } else {
+                "desktop"
+            }
+        }
+        "daemon" | "desktop-daemon" => "daemon",
+        "mcp-server" | "mcp" | "login" | "logout" | "completion" | "sandbox" | "debug"
+        | "apply" | "a" | "cloud" | "features" => "unknown",
+        _ => "cli",
+    }
 }
 
 /// Where a Codex session started: its terminal CLI, the desktop app's

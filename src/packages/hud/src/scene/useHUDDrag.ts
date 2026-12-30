@@ -19,14 +19,11 @@ export interface HUDDragStartArgs {
   pointer: { x: number; y: number };
   /** Target-mode runs for native snapping on horizontal and vertical edges. */
   runs: { horizontal: number; vertical: number };
-  /** The mode the person chose: a chosen Notch goes home to the notch, or to
-   * the stand-in at the top centre of a screen without one. */
-  chosenMode: HUDConfig["mode"];
 }
 
 export type HUDDragPreview = Pick<
   HUDConfig,
-  "mode" | "edge" | "offset" | "monitorIndex"
+  "mode" | "edge" | "offset" | "monitorIndex" | "floatingPosition"
 >;
 
 interface DragCandidate {
@@ -42,7 +39,6 @@ interface DragCandidate {
 export function useHUDDrag({
   snapshot,
   sourceConfig,
-  chosenMode,
   notchFrame,
   screen,
   scene,
@@ -60,7 +56,6 @@ export function useHUDDrag({
 }: {
   snapshot: Snapshot;
   sourceConfig: HUDConfig;
-  chosenMode: HUDConfig["mode"];
   notchFrame?: HUDRect;
   screen: { width: number; height: number };
   scene: RefObject<HTMLElement | null>;
@@ -138,7 +133,6 @@ export function useHUDDrag({
       mode: targetMode,
     });
     const args: HUDDragStartArgs = {
-      chosenMode,
       mode: sourceConfig.mode,
       edge: sourceConfig.mode === "notch" ? "top" : sourceConfig.edge,
       strip: { ...sourceStrip },

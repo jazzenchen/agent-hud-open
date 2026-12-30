@@ -166,9 +166,10 @@ export function useHUDLayout({
           // Below a hardware notch's row, whatever the look: the row is as
           // tall as the notch, and a see-through ground shows the first cards
           // reaching into it.
-          top: config.hasNotch
-            ? Math.max(32 + (light ? 14 : 0), Math.ceil(config.notchHeight) + 8)
-            : 32,
+          top: Math.max(
+            32 + (light ? 14 : 0),
+            Math.ceil(config.notchHeight) + 8,
+          ),
           right: side,
           bottom: end,
           left: side,
@@ -244,12 +245,17 @@ export function useHUDLayout({
     strip,
     edge,
     targetSize,
-    detached,
+    detached || Boolean(config.floatingPosition),
     anchor,
     simplePeek && !horizontal(edge) ? -strip.width / 2 : 6,
   );
-  const frame =
-    config.mode === "notch"
+  const frame = config.floatingPosition
+    ? {
+        ...placed,
+        x: Math.max(0, Math.min(placed.x, screen.width - placed.width)),
+        y: Math.max(0, Math.min(placed.y, screen.height - placed.height)),
+      }
+    : config.mode === "notch"
       ? {
           ...placed,
           x: placed.x - surfaceFlare,

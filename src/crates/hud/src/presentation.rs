@@ -22,6 +22,7 @@ use std::{
     sync::{LazyLock, Mutex, PoisonError},
     time::{SystemTime, UNIX_EPOCH},
 };
+pub use style_rules::screen_mode;
 static DEFAULTS: LazyLock<Map<String, Value>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../packages/protocol/hud-defaults.json"))
         .expect("checked-in defaults")
@@ -50,22 +51,25 @@ pub fn global_default(key: &str) -> Option<Value> {
     DEFAULTS.get(key).cloned()
 }
 const HARDWARE: &[&str] = &["monitorIndex", "hasNotch", "notchWidth", "notchHeight"];
-/// What a screen shows at all, and what its Simple dock leaves at its edge
-/// when idle: only the person sets these, in Settings; they are no part of
-/// the look a tool reads, drafts or restores.
-const PRESENCE: &[&str] = &[
-    "hidden",
-    "hidesInFullScreen",
-    "hidesMessages",
-    "hidesQuotaAlerts",
-    "hidesRequests",
-    "hidesFlights",
-    "autoHide",
-    "restStyle",
-    "restBarLength",
-    "restBarThickness",
-    "restBarColor",
-];
+/// Physical settings never inherit from "all". Presence is only edited in
+/// Settings. Neither group is a style override that "Follow All screens"
+/// resets, so the button and the presentation owner share this definition.
+#[derive(Deserialize)]
+struct ScreenFields<'a> {
+    #[serde(borrow)]
+    physical: Vec<&'a str>,
+    #[serde(borrow)]
+    presence: Vec<&'a str>,
+}
+static SCREEN_FIELDS: LazyLock<ScreenFields<'static>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../packages/protocol/hud-screen-fields.json"
+    ))
+    .expect("checked-in HUD screen fields")
+});
+fn keep_on_style_reset(key: &str) -> bool {
+    SCREEN_FIELDS.physical.contains(&key) || SCREEN_FIELDS.presence.contains(&key)
+}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Saved {
@@ -141,6 +145,13 @@ fn merge(target: &mut Map<String, Value>, patch: &Map<String, Value>) {
 /// Merge a HUD style patch into `target`, deep-merging `hudSurface` and
 /// treating `null` values as clearing an override back to defaults.
 pub(super) fn merge_style_patch(target: &mut Map<String, Value>, patch: &Map<String, Value>) {
+    // A free drop carries its edge fallback too. Only an edge placement on
+    // its own replaces the free position, in Settings and in a draft or Save.
+    if !patch.contains_key("floatingPosition")
+        && (patch.contains_key("edge") || patch.contains_key("offset"))
+    {
+        target.remove("floatingPosition");
+    }
     for (k, v) in patch {
         if k == "hudSurface" {
             if v.is_null() {

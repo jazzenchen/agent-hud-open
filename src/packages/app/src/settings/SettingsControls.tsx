@@ -1,6 +1,12 @@
 /* The controls that sit at a Settings row's right: switches, segments, menus,
  * sliders and buttons, and the disabled state that says why. */
-import { useMemo, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@agent-hud/ui/components/button";
 import { Slider } from "@agent-hud/ui/components/slider";
@@ -138,40 +144,42 @@ export function Menu({
   width?: number | "auto";
   placeholder?: string;
 }) {
-  // Keep the mounted rows stable across HUD clock and snapshot updates.
-  // New, renamed and removed options take effect on close.
+  // Rendering the Radix root realigns the list with its selected row. Keep
+  // the open menu stable across snapshots, but send edits to the latest handler.
   const [frozen, setFrozen] = useState<typeof options | null>(null);
   const shown = frozen ?? options;
-  const items = useMemo(
-    () =>
-      shown.map(([key, name]) => (
-        <SelectItem key={key} value={key} className="settings-select-item">
-          {name}
-        </SelectItem>
-      )),
-    [shown],
-  );
-  const control = (
-    <Select
-      value={value}
-      onValueChange={change}
-      disabled={disabled}
-      onOpenChange={(open) => setFrozen(open ? options : null)}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className="settings-select"
-        size="sm"
-        style={{ width }}
+  const handler = useRef(change);
+  useLayoutEffect(() => {
+    handler.current = change;
+  }, [change]);
+  const control = useMemo(
+    () => (
+      <Select
+        value={value}
+        onValueChange={(next) => handler.current?.(next)}
+        disabled={disabled}
+        onOpenChange={(open) => setFrozen(open ? shown : null)}
       >
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      {/* Radix keeps the rest of Settings inert until the exit animation
-          ends. WebKit can leave that invisible menu mounted indefinitely. */}
-      <SelectContent className="data-[state=closed]:animate-none!">
-        {items}
-      </SelectContent>
-    </Select>
+        <SelectTrigger
+          aria-label={label}
+          className="settings-select"
+          size="sm"
+          style={{ width }}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        {/* Radix keeps the rest of Settings inert until the exit animation
+            ends. WebKit can leave that invisible menu mounted indefinitely. */}
+        <SelectContent className="data-[state=closed]:animate-none!">
+          {shown.map(([key, name]) => (
+            <SelectItem key={key} value={key} className="settings-select-item">
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ),
+    [shown, value, disabled, label, width, placeholder],
   );
   return disabled && reason ? (
     <Unavailable reason={reason}>{control}</Unavailable>

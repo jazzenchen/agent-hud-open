@@ -72,3 +72,30 @@ emulated, for a helper built for that.
 With `run.sh 1.5.22` and `run.sh 1.5.24` on 2026-12-05 (Linux arm64; `acp-helper` on amd64, emulated) every case gave the same
 on both, but for the error codes of an unknown session. 1.5.24 no longer resumed anything in the first table's cases (`live`,
 `second-stays`, `interrupted`, `commands`); its changelog says it kept doing so in its servers.
+
+### Comparing 1.5.22 and 1.6.5
+
+Repeated these cases on 2026-12-29 with the Linux arm64 binaries and an arm64 build of the ACP helper.
+Here a request means a call to the container's fake model. The checks used no personal account.
+
+| Case | 1.5.22 | 1.6.5 |
+| --- | --- | --- |
+| `live` without a guard | A second process called the model for the running conversation. | No such request in any of the four guard cases, including three consecutive starts with the bare hook. |
+| `commands` | `models` and `-p /usage` left notices that reached the original process's next model request. | No restart notice or extra request from `models`, `-p /usage` or `--version`. |
+| `usage` | `usage --json` logged one resume. No restart notice or extra model request was observed. | No resume, restart notice or extra model request. |
+| `acp-shared` | First `session/new` caused one request for the other conversation. | Zero, including both interrupted cases. |
+| `acp-own` | A second server restarted a turn in the same folder, even with both servers alive. | Zero requests for the first turn across the three cases. |
+| `acp-left` | One extra request without the halt, zero with it. | Zero in both cases. |
+| `acp-busy` | Explicitly resuming and prompting a busy terminal session caused one request and a restart notice. | Same. The new prompt did not answer during the observation. |
+| `acp-resume` | A server with a session open missed the terminal's later turn, even after close and resume. | Same. |
+| `acp-beside`, `acp-helper` | No extra request for the terminal's conversation. | Same. |
+
+The `usage` case checks whether a quota read disturbs a turn. The test
+container has a local model and no subscription. The query exited with
+code 2 in both runs, so these runs cannot verify a subscriber's quota.
+
+For both versions, the helper started a session, surfaced a command approval and continued the same conversation.
+A second helper on the same folder was refused before any model request. Keep the dedicated application folder,
+single-owner lock and refusal to resume an open terminal session. On macOS with 1.6.5 and a loopback fake
+model, alternating CLI → fresh helper process → CLI → fresh helper process on the same conversation preserved
+all four prompt markers. The helper held the presence lock until each turn ended.

@@ -12,13 +12,13 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 mod cascade_config;
-mod command_line;
+pub(super) mod command_line;
 mod model_list;
 mod picker;
 mod session;
 pub(super) use model_list::models;
 pub(in crate::delivery) use session::SessionDriver;
-// The systems differ in the service a start picks.
+// Both transports use the same GUI service selection.
 #[cfg(unix)]
 #[path = "unix.rs"]
 mod transport;

@@ -58,7 +58,7 @@ pub fn serve(
                 text,
                 options,
             }) => {
-                let reply = replies.expect(id, &command.client);
+                let reply = replies.expect(id, &crate::agents::send_key(&command, &session));
                 agents.send(command, session, folder, text, options, reply);
             }
             Ok(Order::Steer {

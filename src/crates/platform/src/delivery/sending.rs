@@ -239,7 +239,9 @@ impl LocalClients {
             self.managed_way(request) == Ok(route)
         } else {
             (request.provider == Provider::Codex
-                && self.taken_over(Provider::Codex, &request.session_id))
+                && (self.taken_over(Provider::Codex, &request.session_id)
+                    || (matches!(request.operation, Operation::Steer | Operation::Interrupt)
+                        && self.codex_turn(&request.session_id).is_some())))
                 || (request.provider == Provider::Claude
                     && self.claude_sessions.owns(&request.session_id))
                 || self.to_server(request.provider, &request.session_id)
@@ -351,7 +353,7 @@ impl LocalClients {
                 }
             }
             Provider::Antigravity => match way {
-                Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt),
+                Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt, asked),
                 Some(Ok(Means::LanguageServer)) => {
                     self.antigravity.deliver(target, request, self.timeout)
                 }

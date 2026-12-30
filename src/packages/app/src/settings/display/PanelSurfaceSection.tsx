@@ -48,13 +48,21 @@ export function PanelSurfaceSection({
 
 /** The resting HUD's: the Floating dock, and a notch dragged out of the
  * notch (at the notch it stays black). */
-export function HUDSurfaceSection({ config, update, t }: DisplayProps) {
+export function HUDSurfaceSection({
+  config,
+  update,
+  t,
+  showsNotchSettings,
+}: DisplayProps & { showsNotchSettings: boolean }) {
   return (
     <Section
       title={t("HUD appearance")}
-      footer={t(
-        "At the camera notch the notch stays black; dragged out, it takes this look.",
-      )}
+      footer={
+        showsNotchSettings &&
+        t(
+          "At the camera notch the notch stays black; dragged out, it takes this look.",
+        )
+      }
     >
       <SurfaceRows
         surface={config.hudSurface ?? {}}

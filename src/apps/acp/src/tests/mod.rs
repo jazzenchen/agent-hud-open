@@ -665,3 +665,47 @@ fn an_order_whose_words_have_not_left_when_the_helper_stops_fails() {
         panic!("{replies:?}");
     };
 }
+
+#[test]
+fn a_fresh_send_uses_neither_the_started_server_nor_a_previous_turns_history() {
+    let fake = Fake::new(Offers {
+        resume: true,
+        shows: Some(says),
+        ..Offers::default()
+    });
+    let app = drive(&fake, LONG);
+    let own = app.start("ours");
+    until("first idle", || !app.running(&own));
+    let initial = fake.count("connect");
+    let path = std::env::temp_dir().join(format!("acp-terminal-{}.lock", std::process::id()));
+    let file = std::fs::File::create(&path).unwrap();
+    let send = || {
+        app.order(|id| Order::Send {
+            id,
+            command: AgentCommand {
+                grace_ms: Some(0),
+                lock: Some(path.clone()),
+                ..kimi()
+            },
+            session: "external".into(),
+            folder: std::env::temp_dir(),
+            text: "continue".into(),
+            options: Vec::new(),
+        })
+    };
+    file.try_lock().unwrap();
+    assert!(send().is_err());
+    file.unlock().unwrap();
+    for n in 1..=2 {
+        send().unwrap();
+        until("external idle", || !app.running("external"));
+        file.try_lock().unwrap();
+        file.unlock().unwrap();
+        assert_eq!(fake.count("connect"), initial + n);
+    }
+    app.send(&own, "another").unwrap();
+    assert_eq!(fake.count("connect"), initial + 2);
+    app.stop().unwrap();
+    drop(file);
+    std::fs::remove_file(path).unwrap();
+}

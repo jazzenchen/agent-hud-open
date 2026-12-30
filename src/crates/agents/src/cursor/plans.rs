@@ -23,6 +23,7 @@ const LEGACY: &str = "legacy";
 
 pub static CATALOG: Catalog = Catalog {
     provider: "cursor",
+    vendor: None,
     plans: &[
         Plan {
             id: "cursor.plus",

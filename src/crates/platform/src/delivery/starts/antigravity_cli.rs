@@ -28,46 +28,28 @@ impl SessionStarts {
     pub(super) fn antigravity_service(&self) -> bool {
         closed_entirely(self.access, Provider::Antigravity, Use::LocalService).is_none()
     }
-    /// Whether a new Antigravity session starts with its command line:
-    /// always while the language server is closed, and, with both routes
-    /// on, whenever `agy` is there, by Antigravity's own order
-    /// (its brand: its command line first). The language server
-    /// then keeps the sessions its apps already have. With the language
-    /// server's route alone nothing changes: it starts them.
-    pub fn agy_starts(&self) -> bool {
-        use agent_hud_agents::brand::{by_id, Kind};
-        // One engine alone chosen: the command line starts it, or nothing
-        // of the command line does.
+    /// In smart mode prefer the running Desktop service. An installed
+    /// app, the IDE and agy's own language server do not count as Desktop.
+    pub(super) fn antigravity_apps(&self) -> (StartApp, Vec<StartApp>) {
+        use agent_hud_agents::brand::Kind;
+        use StartApp::{Cli, Desktop};
         match pinned_kind() {
-            Some(Kind::Cli) => return true,
-            Some(_) => return false,
+            Some(Kind::Cli) => return (Cli, vec![]),
+            Some(_) => return (Desktop, vec![]),
             None => {}
         }
         if !self.antigravity_service() {
-            return true;
+            (Cli, vec![])
+        } else if self.agy().is_err() {
+            (Desktop, vec![])
+        } else if (self.antigravity_running)() {
+            (Desktop, vec![Desktop, Cli])
+        } else {
+            (Cli, vec![])
         }
-        // In smart mode only a managed start outranks an available app.
-        let brand = by_id(Provider::Antigravity.as_str()).expect("Antigravity brand");
-        let open = closed_entirely(self.access, Provider::Antigravity, Use::CommandLine).is_none();
-        let ready = open && self.starts_over_acp(Provider::Antigravity) && self.agy().is_ok();
-        let here = crate::brand::Here {
-            os: crate::brand::OS,
-            record: &[],
-            known: &|_| true,
-            on: &|_| true,
-            chosen: &crate::brand::chosen,
-        };
-        crate::brand::for_start(brand, &here, false, &|engine, way| {
-            if engine.kind == Kind::Cli {
-                way.starts_managed() && ready
-            } else {
-                self.desktop(Provider::Antigravity)
-            }
-        })
-        .took
-        .map_or(open && self.agy().is_ok(), |(engine, _)| {
-            engine.kind == Kind::Cli
-        })
+    }
+    pub fn agy_starts(&self) -> bool {
+        self.antigravity_apps().0 == StartApp::Cli
     }
     pub(super) fn start_antigravity_headless(
         &self,
@@ -292,9 +274,4 @@ fn valid_slug(name: &str) -> bool {
 /// The kind of engine the person chose alone for Antigravity, where one is.
 fn pinned_kind() -> Option<agent_hud_agents::brand::Kind> {
     crate::brand::chosen(&agent_hud_agents::antigravity::brand::BRAND).kind()
-}
-
-/// Whether one engine alone is chosen for Antigravity.
-pub(super) fn antigravity_pinned() -> bool {
-    pinned_kind().is_some()
 }

@@ -32,6 +32,24 @@ mod unix;
 #[cfg(target_os = "macos")]
 pub use target::registered_applications;
 pub(crate) use target::*;
+
+#[cfg(unix)]
+pub(crate) mod program_cache {
+    use super::{Environment, Path};
+    use crate::installs::Programs;
+    pub(crate) fn forget() {}
+    #[derive(Default)]
+    pub(crate) struct Checks {}
+    pub(crate) fn get_or_lookup(
+        _: &mut Checks,
+        _: &Path,
+        _: &Environment,
+        _: &str,
+        lookup: impl FnOnce() -> Programs,
+    ) -> Programs {
+        lookup()
+    }
+}
 #[cfg(not(target_os = "macos"))]
 pub(crate) mod gemini {
     use crate::delivery::Failure;
@@ -626,8 +644,11 @@ mod holder_names {
     /// Names the holder of a chain of processes, nearest first; the last
     /// one's parent is 1.
     fn named(chain: &[&str], bundles: bool) -> Option<String> {
-        holder_name(10, bundles, |pid| {
-            let at = (pid - 10) as usize;
+        // A container can assign the test runner PID 10. No fake process
+        // should then be recognized as the running Agent HUD.
+        let first = std::process::id() + 1;
+        holder_name(first, bundles, |pid| {
+            let at = (pid - first) as usize;
             let up = if at + 1 < chain.len() { pid + 1 } else { 1 };
             chain.get(at).map(|path| (up, PathBuf::from(path)))
         })

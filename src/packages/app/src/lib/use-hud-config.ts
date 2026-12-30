@@ -210,7 +210,7 @@ export function useHUDConfig(
   const selected = screens.find((screen) => screen.id === selectedId) ?? {
     id: selectedId || "preview",
     monitorIndex: 0,
-    hasNotch: false,
+    notch: null,
   };
   return {
     config: getScreenHUDConfig(loaded.store, selected, glassTint),

@@ -2,9 +2,12 @@ import {
   Fragment,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -26,6 +29,7 @@ import type {
   SourcePreferences,
 } from "@agent-hud/protocol";
 import appIcon from "../assets/app-icon.png";
+import { SidebarFooter, SidebarMode } from "../SourceMenu";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { LoadingState } from "../LoadingState";
 import { ViewErrorBoundary } from "../ViewErrorBoundary";
@@ -42,8 +46,11 @@ import { GuideLayer } from "../guide/GuideLayer";
 import type { ProductGuide } from "../guide/plan";
 import { openSettingsSteps } from "../guide/steps";
 import type { SettingsPaneProps } from "./SettingsPrimitives";
-import { WindowCaption } from "../window-caption/WindowCaption";
+import { ownCaption, WindowCaption } from "../window-caption/WindowCaption";
 import { useOverlayScrollbars } from "../lib/use-overlay-scrollbars";
+import { usesMacWords } from "../lib/host-os";
+import { filterSidebarPages } from "./pages-filter";
+import { SidebarSearch } from "./SidebarSearch";
 
 // A resting HUD does not need the settings panes.
 const SettingsPane = lazy(() => import("../SettingsPanes"));
@@ -57,9 +64,16 @@ const MOVED: Record<string, string> = {
   quota: "agents",
 };
 
+export type SessionsView = ComponentType<{
+  theme: "dark" | "light";
+  onSidebar: (width: number) => void;
+  onReady: () => void;
+}>;
+
 /** The Settings window: the sidebar of pages, and the chosen page's header
  * and pane. */
 export function SettingsWindow({
+  sessionsView: Sessions,
   extensionPages,
   guide,
   agentPlugins,
@@ -87,6 +101,7 @@ export function SettingsWindow({
   preferences,
   onPreferences,
 }: {
+  sessionsView?: SessionsView;
   extensionPages: AppExtensionPage[];
   guide?: ProductGuide;
   agentPlugins: AgentPluginItem[];
@@ -120,6 +135,40 @@ export function SettingsWindow({
     () => sidebarPages(extensionPages, t, language),
     [extensionPages, t, language],
   );
+  // Keep Settings visible during the first themed paint. Once the frame
+  // is ready, switching views preserves conversations and drafts.
+  const [mode, setMode] = useState<
+    "initial" | "opening" | "settings" | "sessions"
+  >("initial");
+  const sessionsReady = useCallback(() => {
+    setMode((current) => (current === "opening" ? "sessions" : current));
+  }, []);
+  const sidebar = useRef<HTMLElement>(null);
+  // Dragging only changes the overlay's geometry. Keep the full settings
+  // tree out of the frame loop, even while the settings pane is mounted.
+  const resizeSidebar = useCallback((width: number) => {
+    const element = sidebar.current;
+    if (!element) return;
+    element.style.setProperty("--session-width", `${width}px`);
+    element.toggleAttribute("data-collapsed", width === 0);
+  }, []);
+  const inSessions = mode === "sessions";
+  const select = (next: "settings" | "sessions") => {
+    setMode((current) => {
+      const cold = current === "initial" || current === "opening";
+      if (next === "sessions" && Sessions) return cold ? "opening" : "sessions";
+      return cold ? "initial" : "settings";
+    });
+  };
+  const [filter, setFilter] = useState("");
+  const visiblePages = useMemo(
+    () =>
+      filterSidebarPages(allPages, filter, (group) =>
+        groupTitle(group as (typeof pageGroups)[number], t),
+      ),
+    [allPages, filter, t],
+  );
+  const mac = usesMacWords(snapshot);
   const [page, setPage] = useState<Page>("overview");
   // On Agents, the client whose page a link opened ("agents/claude"); on a
   // product's page, the part of it a link named ("remote/browser").
@@ -133,6 +182,8 @@ export function SettingsWindow({
   // A page by id, or one agent's page; a product page that takes a built-in
   // page's place answers for it.
   const go = (id: string) => {
+    if (id === "sessions" || id === "settings") return select(id);
+    select("settings");
     const [name = "", ...rest] = id.split("/");
     const moved = MOVED[name] ?? name;
     const target =
@@ -161,11 +212,11 @@ export function SettingsWindow({
     };
     const take = () =>
       void invoke<string | null>("take_settings_page").then(open);
-    take();
-    const subscription = getCurrentWebviewWindow().listen<string>(
+    const subscription = getCurrentWebviewWindow().listen(
       "settings:page",
       take,
     );
+    void subscription.then(take);
     return () => void subscription.then((unlisten) => unlisten());
   }, []);
   const currentPage = allPages.find((item) => item.id === page);
@@ -176,59 +227,107 @@ export function SettingsWindow({
           ref={setWindowRoot}
           className="apple-app overlay-scrollbars"
           data-theme={theme}
+          data-own-caption={ownCaption ? "true" : undefined}
+          data-main-view={
+            Sessions ? (inSessions ? "sessions" : "settings") : undefined
+          }
         >
           <WindowCaption />
-          <aside className="apple-sidebar">
-            <div className="sidebar-drag-space" data-tauri-drag-region />
-            <nav aria-label={t("Settings")}>
-              {pageGroups.map((group) => {
-                const items = allPages.filter((item) => item.group === group);
-                if (!items.length) return null;
-                return (
-                  <div className="sidebar-group" key={group}>
-                    {groupTitle(group, t) && (
-                      <div className="sidebar-group-title">
-                        {groupTitle(group, t)}
-                      </div>
-                    )}
-                    {items.map((item) => {
-                      const { id, label, icon: Icon, color } = item;
-                      return (
-                        <Button
-                          key={id}
-                          variant="ghost"
-                          className={`apple-navigation ${page === id ? "is-selected" : ""}`}
-                          onClick={() => go(id)}
-                          aria-current={page === id ? "page" : undefined}
-                        >
-                          <span
-                            className="sidebar-symbol"
-                            style={{ background: color }}
-                          >
-                            {item.customIcon ?? (
-                              <Icon size={13} strokeWidth={1.9} />
-                            )}
-                          </span>
-                          <span>{label}</span>
-                        </Button>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </nav>
-            <div className="sidebar-product">
-              <img src={appIcon} alt="Agent HUD" width={32} height={32} />
-              <div>
-                <strong>{productName}</strong>
-                <span>
-                  {runningVersion ?? version} · {demo ? t("Demo") : t("Live")}
-                </span>
-              </div>
-              {sourceMenu}
+          {Sessions && mode !== "initial" && (
+            <div
+              className="sessions-surface"
+              inert={!inSessions}
+              aria-busy={mode === "opening"}
+              data-tauri-drag-region
+            >
+              <Sessions
+                theme={theme}
+                onSidebar={resizeSidebar}
+                onReady={sessionsReady}
+              />
             </div>
+          )}
+          <aside ref={sidebar} className="apple-sidebar">
+            <div className="sidebar-drag-space" data-tauri-drag-region />
+            {Sessions && (
+              <SidebarMode inSessions={inSessions} select={select} />
+            )}
+            {!inSessions && (
+              <SidebarSearch
+                value={filter}
+                onChange={setFilter}
+                onSubmit={() => {
+                  const first = visiblePages[0];
+                  if (first) go(first.id);
+                }}
+                mac={mac}
+                t={t}
+              />
+            )}
+            <nav aria-label={t("Settings")} inert={inSessions}>
+              {visiblePages.length === 0 ? (
+                <div className="sidebar-search-empty">
+                  {t("No matching settings")}
+                </div>
+              ) : (
+                pageGroups.map((group) => {
+                  const items = visiblePages.filter(
+                    (item) => item.group === group,
+                  );
+                  if (!items.length) return null;
+                  return (
+                    <div className="sidebar-group" key={group}>
+                      {groupTitle(group, t) && (
+                        <div className="sidebar-group-title">
+                          {groupTitle(group, t)}
+                        </div>
+                      )}
+                      {items.map((item) => {
+                        const { id, label, icon: Icon, color } = item;
+                        return (
+                          <Button
+                            key={id}
+                            variant="ghost"
+                            className={`apple-navigation ${page === id ? "is-selected" : ""}`}
+                            onClick={() => go(id)}
+                            aria-current={page === id ? "page" : undefined}
+                          >
+                            <span
+                              className="sidebar-symbol"
+                              style={{ background: color }}
+                            >
+                              {item.customIcon ?? (
+                                <Icon size={13} strokeWidth={1.9} />
+                              )}
+                            </span>
+                            <span>{label}</span>
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  );
+                })
+              )}
+            </nav>
+            {Sessions ? (
+              <SidebarFooter
+                productName={productName}
+                version={runningVersion}
+              />
+            ) : (
+              <div className="sidebar-product">
+                <img src={appIcon} alt="" width={32} height={32} />
+                <div>
+                  <strong>{productName}</strong>
+                  <span>
+                    {runningVersion ?? version} · {demo ? t("Demo") : t("Live")}
+                  </span>
+                </div>
+                {sourceMenu}
+              </div>
+            )}
           </aside>
-          <main className="apple-content">
+          <main className="apple-content" inert={inSessions}>
             <div className="settings-header" data-tauri-drag-region="deep">
               <div className="settings-column">
                 <h1>{currentPage?.label}</h1>

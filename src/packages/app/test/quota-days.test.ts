@@ -114,3 +114,59 @@ test("a five-hour window's day is its highest reading, and the cycles that ran o
   assert.equal(days[2].value, 70);
   assert.equal(days[2].level, 70);
 });
+
+test("a week's count includes each exhausted cycle once, even across midnight", () => {
+  const overnight = {
+    start: at(1, 22),
+    end: at(2, 3),
+    used: 100,
+    readings: 2,
+    current: false,
+    partial: false,
+  };
+  const last = new Date(2027, 10, 1).getTime();
+  const short = window(18_000, {
+    cycles: [
+      overnight,
+      { ...overnight, start: at(6, 19), end: at(7), used: 95 },
+      { ...overnight, start: at(7), end: at(7, 5), used: 94 },
+      { ...overnight, start: last, end: last + 5 * 3_600_000, current: true },
+    ],
+  });
+  const days = quotaDays(short, first, 7);
+  assert.equal(days[1].ranOut, 1);
+  assert.equal(days[2].ranOut, 1);
+
+  const weeks = quotaDays(short, first, 365);
+  assert.equal(weeks[0].ranOut, 2);
+  assert.equal(weeks[0].value, 100);
+  assert.equal(weeks[1].ranOut, 0);
+  assert.equal(weeks[1].value, 94);
+  assert.equal(weeks[2].value, null);
+  assert.equal(weeks.length, 53);
+  assert.equal(weeks[52].start, last);
+  assert.equal(weeks[52].end, new Date(2027, 10, 2).getTime());
+  assert.equal(weeks[52].ranOut, 0);
+  assert.equal(weeks[52].value, 100);
+});
+
+test("a long window's week still sums daily use across a reset", () => {
+  const weeks = quotaDays(
+    window(604_800, {
+      resets: [at(1)],
+      segments: [
+        [
+          [at(0), 60],
+          [at(0, 20), 90],
+        ],
+        [[at(1, 3), 10]],
+      ],
+    }),
+    first,
+    365,
+  );
+  assert.equal(weeks[0].value, 40);
+  assert.equal(weeks[0].level, 10);
+  assert.deepEqual(weeks[0].resets, [at(1)]);
+  assert.equal(weeks[1].value, null);
+});

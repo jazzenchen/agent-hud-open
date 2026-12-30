@@ -6,6 +6,7 @@ import { useT } from "@agent-hud/ui/format-context";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertInk, alertText } from "../tokens";
+import { HUD_MONO_FONT } from "../scene/hud-ground";
 
 /** One thing in the window: a copy in the draft, or the latest copy not
  * added yet (`pending`). Both draw alike, so the field a comment is typed
@@ -114,7 +115,7 @@ function Preview({
             style={{
               ...line,
               fontSize: 10.5,
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontFamily: HUD_MONO_FONT,
               color: alertInk(0.6, ground),
             }}
           >
@@ -148,7 +149,7 @@ function Preview({
           overflowY: "auto",
           whiteSpace: "pre-wrap",
           overflowWrap: "anywhere",
-          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+          fontFamily: HUD_MONO_FONT,
           color: alertInk(0.8, ground),
         }}
       >

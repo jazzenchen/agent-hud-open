@@ -7,7 +7,7 @@ import {
   updateScreenHUDConfig,
 } from "../src/lib/hud-config-store.ts";
 
-const screen = { id: "main", monitorIndex: 0, hasNotch: false };
+const screen = { id: "main", monitorIndex: 0, notch: null };
 const second = { ...screen, id: "second", monitorIndex: 1 };
 const saved = { version: 3 as const, global: {}, screens: {} };
 

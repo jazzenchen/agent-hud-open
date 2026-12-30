@@ -13,7 +13,11 @@
 use super::{discovery::doors, running, Endpoint, Unanswered};
 use reqwest::blocking::{Client, Response};
 use serde_json::{json, Value};
-use std::{io::Read, time::Duration};
+use std::{
+    io::Read,
+    sync::{Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 
 /// The service, under the name its skill gives.
 const SERVICE: &str = "product.v1.ConversationService";
@@ -65,7 +69,18 @@ enum Looked {
 impl Conversations {
     /// Whether the desktop app runs, by its process alone.
     pub(crate) fn app_runs() -> bool {
-        running::app_runs()
+        // Session rows and start offers refresh together. Share the process
+        // scan for five seconds. A launch still verifies the actual endpoint.
+        static LAST: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+        let mut known = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+        match *known {
+            Some((at, runs)) if at.elapsed() < Duration::from_secs(5) => runs,
+            _ => {
+                let runs = running::app_runs();
+                *known = Some((Instant::now(), runs));
+                runs
+            }
+        }
     }
 
     /// Finds the desktop app's server. Its command line's and its IDE's have

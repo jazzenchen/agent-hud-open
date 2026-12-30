@@ -7,11 +7,14 @@ use super::*;
 
 /// The models the running language server offers now.
 pub fn models() -> Result<models::Models> {
-    let status = crate::clients::antigravity::service::call(
-        "GetUserStatus",
-        &json!({ "metadata": metadata() }),
-    )
-    .map_err(Failure::Rejected)?;
+    let endpoint = crate::clients::antigravity::service::app_start_endpoint()
+        .map_err(Failure::Rejected)?
+        .ok_or_else(|| {
+            Failure::Unavailable("No running Antigravity service is available".into())
+        })?;
+    let status = endpoint
+        .call("GetUserStatus", &json!({ "metadata": metadata() }))
+        .map_err(Failure::Rejected)?;
     Ok(listed(&status, picker::picked()))
 }
 

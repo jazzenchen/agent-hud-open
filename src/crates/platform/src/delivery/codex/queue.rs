@@ -3,7 +3,18 @@
 //! from [`QUEUE_FROM`] that holds the thread runs it once the thread is idle.
 use super::*;
 use agent_hud_agents::codex::brand::QUEUE_FROM;
+use serde_json::Value;
 use std::{collections::BTreeMap, path::PathBuf};
+
+/// Current Codex echoes our message id. Accept a legacy queue entry id on
+/// its own, but never take a different message's receipt for ours.
+fn confirms(params: &Value, answer: &Value) -> bool {
+    let queued = &answer["queuedSubmission"];
+    match queued.get("clientUserMessageId") {
+        Some(id) => id.is_string() && id == &params["clientUserMessageId"],
+        None => queued["id"].as_str().is_some_and(|id| !id.is_empty()),
+    }
+}
 
 /// Adds a message to Codex's queue through a short-lived app-server.
 pub(super) fn enqueue_stdio(
@@ -27,7 +38,7 @@ pub(in crate::delivery) fn enqueue_through(
     programs: &[PathBuf],
     environment: &BTreeMap<String, String>,
     data: &Path,
-    params: serde_json::Value,
+    params: Value,
     timeout: Duration,
 ) -> Result<()> {
     let mut without_queue = Vec::new();
@@ -48,7 +59,7 @@ pub(in crate::delivery) fn enqueue_through(
                 without_queue.push(program.display().to_string());
             }
             Err(failure) => return Err(failure),
-            Ok(value) if value["queuedSubmission"].is_object() => return Ok(()),
+            Ok(value) if confirms(&params, &value) => return Ok(()),
             Ok(_) => return Err(Failure::AcceptanceUncertain),
         }
     }
@@ -60,6 +71,22 @@ pub(in crate::delivery) fn enqueue_through(
             without_queue.join(", ")
         ))
     })
+}
+
+#[test]
+fn queue_receipts_identify_the_message_or_a_legacy_entry() {
+    use serde_json::json;
+    let request = json!({"clientUserMessageId":"agent-hud:mine"});
+    let accepts = |queued| confirms(&request, &json!({"queuedSubmission":queued}));
+    assert!(accepts(
+        json!({"id":"q1","clientUserMessageId":"agent-hud:mine"})
+    ));
+    assert!(accepts(json!({"id":"q1"})));
+    assert!(!accepts(
+        json!({"id":"q1","clientUserMessageId":"agent-hud:other"})
+    ));
+    assert!(!accepts(json!({})));
+    assert!(!accepts(Value::Null));
 }
 
 /// Why a message Codex queued has not gone in yet. While another program

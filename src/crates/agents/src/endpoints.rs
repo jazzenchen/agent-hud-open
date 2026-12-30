@@ -21,6 +21,7 @@ pub enum HostKind {
 /// an Anthropic-compatible endpoint Claude Code can call.
 const VENDOR_HOSTS: &[&str] = &[
     "api.openai.com",
+    "chatgpt.com",
     "generativelanguage.googleapis.com",
     "api.x.ai",
     "api.z.ai",
@@ -131,6 +132,7 @@ mod tests {
         for (host, kind) in [
             ("api.anthropic.com", HostKind::Official),
             ("API.Anthropic.com.", HostKind::Official),
+            ("chatgpt.com", HostKind::Vendor),
             ("api.z.ai", HostKind::Vendor),
             ("api.deepseek.com", HostKind::Vendor),
             ("api.minimax.cn", HostKind::Vendor),

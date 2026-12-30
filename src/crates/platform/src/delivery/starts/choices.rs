@@ -64,6 +64,9 @@ pub struct ClientChoices {
     pub default_reasoning_effort: Option<String>,
     /// Empty where no way takes a model.
     pub models: Vec<models::Model>,
+    /// A separate CLI catalog only when the two routes use different ids.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cli_models: Option<models::Models>,
     /// The ways a new session may start, the default first. Empty where the
     /// client starts none here.
     pub apps: Vec<AppChoices>,
@@ -86,9 +89,7 @@ impl SessionStarts {
                     .flatten()
                     .is_some()
             }),
-            Provider::Antigravity => {
-                self.agy_starts() && self.agy().is_ok() && self.starts_over_acp(provider)
-            }
+            Provider::Antigravity => self.agy().is_ok() && self.starts_over_acp(provider),
             _ => false,
         }
     }
@@ -97,25 +98,23 @@ impl SessionStarts {
     /// command line) or until its first turn ends and then in the desktop
     /// app. Codex can also keep its own writer for CLI turns.
     pub fn start_apps(&self, provider: Provider) -> Vec<StartApp> {
-        if provider == Provider::Codex
-            && self.desktop(provider)
-            && codex_pinned().is_none()
-            && self.config.codex().is_some()
-        {
-            return vec![StartApp::Cli, StartApp::Desktop];
+        self.start_routes(provider).1
+    }
+    pub(super) fn start_routes(&self, provider: Provider) -> (StartApp, Vec<StartApp>) {
+        if provider == Provider::Antigravity {
+            return self.antigravity_apps();
         }
         let both = match provider {
+            Provider::Codex => {
+                codex_pinned().is_none() && self.config.codex().is_some() && self.desktop(provider)
+            }
             Provider::Claude => self.desktop(provider) && self.config.claude().is_some(),
             _ => false,
         };
         if both {
-            vec![StartApp::Cli, StartApp::Desktop]
-        } else {
-            Vec::new()
+            return (StartApp::Cli, vec![StartApp::Cli, StartApp::Desktop]);
         }
-    }
-    pub(super) fn default_desktop(&self, provider: Provider) -> bool {
-        match provider {
+        let desktop = match provider {
             Provider::Gemini => true,
             Provider::Claude => self.config.claude().is_none() && self.desktop(provider),
             Provider::Codex => {
@@ -125,20 +124,27 @@ impl SessionStarts {
                         None => self.config.codex().is_none(),
                     }
             }
-            Provider::Antigravity if self.agy_starts() => false,
             _ => self.desktop(provider),
-        }
+        };
+        (
+            if desktop {
+                StartApp::Desktop
+            } else {
+                StartApp::Cli
+            },
+            vec![],
+        )
+    }
+    pub(super) fn default_desktop(&self, provider: Provider) -> bool {
+        self.start_routes(provider).0 == StartApp::Desktop
     }
     /// Whether a start runs in the client's desktop app: the one it names,
     /// where the client has it, else the client's usual way.
     pub(super) fn runs_in_desktop(&self, request: &StartRequest) -> Result<bool> {
-        let usual = self.default_desktop(request.provider);
+        let (usual, apps) = self.start_routes(request.provider);
         match request.app {
-            None => Ok(usual),
-            Some(app) if (app == StartApp::Desktop) == usual => Ok(usual),
-            Some(app) if self.start_apps(request.provider).contains(&app) => {
-                Ok(app == StartApp::Desktop)
-            }
+            None => Ok(usual == StartApp::Desktop),
+            Some(app) if app == usual || apps.contains(&app) => Ok(app == StartApp::Desktop),
             Some(app) => Err(Failure::Unsupported(format!(
                 "A new {} session cannot start in its {} here",
                 request.provider.as_str(),
@@ -189,6 +195,12 @@ impl SessionStarts {
     /// too). Each client's levels that ask for nothing come last, marked
     /// (Claude's auto and bypass, Codex's full access, Kimi's YOLO): the
     /// person's to choose, never preselected (owner, 2026-12-07).
+    pub fn permission_levels_in(&self, provider: Provider, desktop: bool) -> Vec<PermissionLevel> {
+        if desktop && provider == Provider::Antigravity {
+            return vec![];
+        }
+        self.permission_levels(provider)
+    }
     pub fn permission_levels(&self, provider: Provider) -> Vec<PermissionLevel> {
         let level = |id: &str, name: &str| PermissionLevel {
             id: id.into(),
@@ -223,9 +235,7 @@ impl SessionStarts {
                 level("auto", "Auto"),
                 unasked("yolo", "YOLO"),
             ],
-            Provider::Antigravity
-                if self.agy_starts() && self.starts_over_acp(Provider::Antigravity) =>
-            {
+            Provider::Antigravity if self.starts_over_acp(Provider::Antigravity) => {
                 vec![
                     level("default", "Default"),
                     level("accept-edits", "Accept edits"),
@@ -241,15 +251,21 @@ impl SessionStarts {
     /// runs as the person would see it preselected. None where no level is
     /// offered; the client's own settings hold then.
     pub fn default_level(&self, provider: Provider) -> Option<String> {
+        Self::default_for(
+            provider,
+            &self.permission_levels_in(provider, self.default_desktop(provider)),
+        )
+    }
+    pub(super) fn default_for(provider: Provider, levels: &[PermissionLevel]) -> Option<String> {
         let own = match provider {
             // Codex's own: on request, in the workspace.
             Provider::Codex => "auto",
             _ => "default",
         };
-        self.permission_levels(provider)
-            .into_iter()
+        levels
+            .iter()
             .find(|level| level.id == own)
-            .map(|level| level.id)
+            .map(|level| level.id.clone())
     }
     /// What a person may choose for `provider`: `offer` is what it offers
     /// them now (none where they may start none), `per_message` whether
@@ -261,46 +277,56 @@ impl SessionStarts {
         provider: Provider,
         per_message: bool,
     ) -> Option<ClientChoices> {
-        let apps: Vec<StartApp> = match offer {
-            None => Vec::new(),
-            Some(offer) if offer.apps.is_empty() => {
-                vec![if offer.app == "desktop" {
+        let routes: Vec<_> = offer
+            .into_iter()
+            .flat_map(|offer| {
+                if offer.apps.is_empty() {
+                    std::slice::from_ref(&offer.app)
+                } else {
+                    &offer.apps
+                }
+            })
+            .map(|app| {
+                if app == "desktop" {
                     StartApp::Desktop
                 } else {
                     StartApp::Cli
-                }]
-            }
-            // The command line first: the one a start from the page takes
-            // unless the person picks the app.
-            Some(_) => vec![StartApp::Cli, StartApp::Desktop],
-        };
-        let apps: Vec<AppChoices> = apps
-            .into_iter()
-            .map(|app| {
-                let desktop = app == StartApp::Desktop;
-                AppChoices {
-                    app,
-                    model_at_start: self.model_at_start_in(provider, desktop),
-                    reasoning_effort_at_start: self.effort_at_start_in(provider, desktop),
-                    permissions: self.permission_levels(provider),
-                    default_permission: self.default_level(provider),
                 }
             })
             .collect();
-        let models_wanted = per_message || apps.iter().any(|app| app.model_at_start);
+        let models_wanted = per_message
+            || routes
+                .iter()
+                .any(|&app| self.model_at_start_in(provider, app == StartApp::Desktop));
+        let list = |app| {
+            self.models_in(provider, app)
+                .ok()
+                .filter(|listed| !listed.models.is_empty())
+        };
         let listed = models_wanted
-            .then(|| self.models(provider).ok())
-            .flatten()
-            .filter(|listed| !listed.models.is_empty());
+            .then(|| list(routes.first().copied()))
+            .flatten();
+        let separate_cli = provider == Provider::Antigravity && routes.len() > 1;
+        let cli_models = separate_cli.then(|| list(Some(StartApp::Cli))).flatten();
         let per_message = per_message && listed.is_some();
-        let apps: Vec<AppChoices> = apps
+        let apps: Vec<AppChoices> = routes
             .into_iter()
-            .map(|mut app| {
-                if listed.is_none() {
-                    app.model_at_start = false;
-                    app.reasoning_effort_at_start = false;
+            .map(|app| {
+                let desktop = app == StartApp::Desktop;
+                let has_models = if separate_cli && !desktop {
+                    cli_models.is_some()
+                } else {
+                    listed.is_some()
+                };
+                let permissions = self.permission_levels_in(provider, desktop);
+                AppChoices {
+                    app,
+                    model_at_start: has_models && self.model_at_start_in(provider, desktop),
+                    reasoning_effort_at_start: has_models
+                        && self.effort_at_start_in(provider, desktop),
+                    default_permission: Self::default_for(provider, &permissions),
+                    permissions,
                 }
-                app
             })
             .collect();
         let managed_start = apps.iter().any(|way| way.app == StartApp::Cli)
@@ -325,6 +351,7 @@ impl SessionStarts {
         Some(ClientChoices {
             client: provider,
             managed_start,
+            cli_models,
             default,
             default_reasoning_effort,
             models,

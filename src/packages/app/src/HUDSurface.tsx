@@ -19,7 +19,7 @@ import type {
   NativeHUDMonitor,
 } from "./lib/use-hud-geometry";
 import { useHUDPointer } from "./lib/use-hud-pointer";
-import { dragToHost, notchInCanvas } from "./lib/hud-units";
+import { dragToHost } from "./lib/hud-units";
 import { HUDCanvas } from "./HUDCanvas";
 import { useHUDTextFocus } from "./lib/use-hud-text-focus";
 import type { ProductGuide } from "./guide/plan";
@@ -69,30 +69,36 @@ export default function NativeHUDSurface({
     nativePointer?.inside,
   );
   const [dragEndSequence, setDragEndSequence] = useState(0);
-  const lastPreview = useRef<Pick<HUDConfig, "edge" | "offset"> | null>(null);
+  const lastPreview = useRef<Pick<
+    HUDConfig,
+    "edge" | "offset" | "floatingPosition"
+  > | null>(null);
   // After a drop the saved placement reaches this window through Settings a moment later.
   // Keep showing the dropped placement until then, instead of jumping back to the old one.
   // A drop saves the place alone: the mode stays the one chosen, and a Simple
   // dock resting in the notch draws as it (`drawnConfig`).
-  const [held, setHeld] = useState<Pick<HUDConfig, "edge" | "offset"> | null>(
-    null,
-  );
+  const [held, setHeld] = useState<Pick<
+    HUDConfig,
+    "edge" | "offset" | "floatingPosition"
+  > | null>(null);
   const [dragPreview, setDragPreview] = useState<Pick<
     HUDConfig,
-    "mode" | "edge" | "offset" | "monitorIndex"
+    "mode" | "edge" | "offset" | "monitorIndex" | "floatingPosition"
   > | null>(null);
   useEffect(() => {
     if (!held) return;
     if (
       config.edge === held.edge &&
-      Math.abs(config.offset - held.offset) < 1e-6
+      Math.abs(config.offset - held.offset) < 1e-6 &&
+      config.floatingPosition?.x === held.floatingPosition?.x &&
+      config.floatingPosition?.y === held.floatingPosition?.y
     ) {
       setHeld(null);
       return;
     }
     const timer = setTimeout(() => setHeld(null), 800);
     return () => clearTimeout(timer);
-  }, [held, config.edge, config.offset]);
+  }, [held, config.edge, config.offset, config.floatingPosition]);
   const shownConfig = held ? { ...config, ...held } : config;
   const configure = useCallback(() => {
     void invoke("hud_show_main");
@@ -193,13 +199,14 @@ export default function NativeHUDSurface({
     const previewSubscription = listen<
       { screenId: string } & Pick<
         HUDConfig,
-        "mode" | "edge" | "offset" | "monitorIndex"
+        "mode" | "edge" | "offset" | "monitorIndex" | "floatingPosition"
       >
     >("hud:drag-preview", (event) => {
       if (disposed || event.payload.screenId !== screenId) return;
-      const { mode, edge, offset, monitorIndex } = event.payload;
-      lastPreview.current = { edge, offset };
-      setDragPreview({ mode, edge, offset, monitorIndex });
+      const { mode, edge, offset, monitorIndex, floatingPosition } =
+        event.payload;
+      lastPreview.current = { edge, offset, floatingPosition };
+      setDragPreview({ mode, edge, offset, monitorIndex, floatingPosition });
     });
     const subscription = listen<{ screenId: string; cancelled: boolean }>(
       "hud:drag-end",
@@ -256,7 +263,6 @@ export default function NativeHUDSurface({
     }
     return primary;
   })();
-  const notchFrame = geometry ? notchInCanvas(geometry) : undefined;
   return (
     <HUDCanvas
       geometry={geometry}
@@ -274,7 +280,7 @@ export default function NativeHUDSurface({
         botDirections={botDirections}
         glowHidden={glowHidden}
         onBotLooked={looked}
-        notchFrame={notchFrame}
+        notchFrame={geometry?.notchInViewport ?? undefined}
         height={geometry?.canvas.height ?? window.innerHeight}
         onConfigure={configure}
         onStats={stats}

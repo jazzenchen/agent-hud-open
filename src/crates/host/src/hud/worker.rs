@@ -125,7 +125,7 @@ fn poll_pointer(app: tauri::AppHandle, shared: Arc<Shared>) {
         }
         if let Some(placement) = placement {
             // The dropped place becomes the screen's saved placement.
-            crate::coordinator::save_placement(&app, serde_json::json!(placement));
+            crate::coordinator::save_placement(&app, placement);
         }
         if let Some(preview) = preview {
             emit_drag_preview(&app, &preview);

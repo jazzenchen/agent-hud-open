@@ -344,6 +344,33 @@ fn the_next_step_box_keeps_the_buttons_the_app_draws() {
 }
 
 #[test]
+fn the_desktop_index_only_reads_selected_homes_and_keeps_their_third_party_tabs() {
+    let temp = tempfile::tempdir().unwrap();
+    let support = temp.path().join("Library/Application Support");
+    let cli = "66666666-6666-4666-8666-666666666666";
+    write_desktop_tab(
+        &support.join("Claude-3p"),
+        "claude-code-sessions",
+        "local_88888888-8888-4888-8888-888888888888",
+        cli,
+        false,
+        None,
+    );
+    let mut index = ClaudeDesktopIndex::default();
+    index.refresh(&[]);
+    assert!(index.targets.is_empty());
+    // A custom CLAUDE_CONFIG_DIR can put the projects outside the computer's home.
+    index.set_bases(vec![support.join("Claude")]);
+    index.refresh(&[]);
+    assert!(index.targets.contains_key(cli));
+    index.set_bases(vec![]);
+    index.refresh(&[]);
+    assert!(index.targets.is_empty());
+    index.refresh(&[(temp.path().join(".claude/projects"), "claude")]);
+    assert!(index.targets.contains_key(cli));
+}
+
+#[test]
 fn the_desktop_index_also_reads_the_folders_the_platform_names() {
     let temp = tempfile::tempdir().unwrap();
     let base = temp.path().join("AppData/Roaming/Claude");

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   dragToHost,
   geometryToPage,
-  notchInCanvas,
   pageZoom,
   pointerToPage,
   rectToHost,
@@ -135,7 +134,6 @@ test("a drag's pickup crosses in points, its grip unchanged", () => {
     strip: { x: 400, y: 0, width: 320, height: 40 },
     pointer: { x: 480, y: 20 },
     runs: { horizontal: 320, vertical: 180 },
-    chosenMode: "simple" as const,
   };
   const host = dragToHost(args, 1.25);
   assert.deepEqual(host.strip, { x: 500, y: 0, width: 400, height: 50 });
@@ -155,7 +153,6 @@ test("at zoom 1 nothing is converted", () => {
     strip: card,
     pointer: { x: 1, y: 2 },
     runs: { horizontal: 3, vertical: 4 },
-    chosenMode: "notch" as const,
   };
   assert.equal(dragToHost(args, 1), args);
   const pointer = {
@@ -170,37 +167,17 @@ test("at zoom 1 nothing is converted", () => {
   assert.equal(pointerToPage(pointer, 1), pointer);
 });
 
-// Measured on Ubuntu 24.04, XFCE (X11) at 1920x1080 with its 27 px top panel:
-// the Notch HUD's 940 px canvas sits at x=490 in the work area, y=27.
-test("the notch stand-in sits at the screen's centre, below a top panel", () => {
-  const geometry = {
-    notchInViewport: null,
-    screen: { x: 0, y: 0, width: 1920, height: 1080 },
-    canvas: { x: 490, y: 27, width: 940, height: 1053 },
-    menuBarHeight: 24,
-  };
-  const notch = notchInCanvas(geometry);
-  assert.deepEqual(notch, { x: 370, y: 0, width: 200, height: 24 });
-  assert.equal(geometry.canvas.x + notch.x + notch.width / 2, 960);
-});
-
-test("a canvas at the screen's top keeps the stand-in at the top", () => {
-  const notch = notchInCanvas({
-    notchInViewport: null,
-    screen: { x: 1920, y: 0, width: 2560, height: 1440 },
-    canvas: { x: 2730, y: 0, width: 940, height: 1440 },
-    menuBarHeight: 24,
+test("only a measured notch has a rectangle in the HUD canvas", () => {
+  assert.equal(geometryToPage(geometry, 1.25).notchInViewport, null);
+  const notch = { x: 300, y: 0, width: 185, height: 32 };
+  const page = geometryToPage(
+    { ...geometry, hasNotch: true, notch, notchInViewport: notch },
+    1.25,
+  );
+  assert.deepEqual(page.notchInViewport, {
+    x: 240,
+    y: 0,
+    width: 148,
+    height: 25.6,
   });
-  assert.deepEqual(notch, { x: 370, y: 0, width: 200, height: 24 });
-});
-
-test("a real notch wins over the stand-in", () => {
-  const real = { x: 300, y: 0, width: 185, height: 32 };
-  const notch = notchInCanvas({
-    notchInViewport: real,
-    screen: { x: 0, y: 0, width: 1512, height: 982 },
-    canvas: { x: 286, y: 0, width: 940, height: 982 },
-    menuBarHeight: 32,
-  });
-  assert.equal(notch, real);
 });

@@ -1,0 +1,24 @@
+{
+  "physical": [
+    "mode",
+    "edge",
+    "offset",
+    "floatingPosition",
+    "hidden",
+    "hidesInFullScreen",
+    "notchOut"
+  ],
+  "presence": [
+    "hidden",
+    "hidesInFullScreen",
+    "hidesMessages",
+    "hidesQuotaAlerts",
+    "hidesRequests",
+    "hidesFlights",
+    "autoHide",
+    "restStyle",
+    "restBarLength",
+    "restBarThickness",
+    "restBarColor"
+  ]
+}

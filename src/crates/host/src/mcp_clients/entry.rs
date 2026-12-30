@@ -85,13 +85,15 @@ impl Entry {
 
 /// The settings file the client's command line writes the server into.
 pub(super) fn file(client: Client, places: &Places) -> Option<PathBuf> {
-    let (variable, folder, name) = match client {
-        Client::ClaudeCode => ("CLAUDE_CONFIG_DIR", places.home.clone(), ".claude.json"),
-        Client::Codex => ("CODEX_HOME", places.home.join(".codex"), "config.toml"),
-        _ => return None,
-    };
-    let folder = std::env::var_os(variable).map_or(folder, PathBuf::from);
-    Some(folder.join(name))
+    match client {
+        Client::ClaudeCode => Some(
+            std::env::var_os("CLAUDE_CONFIG_DIR")
+                .map_or_else(|| places.home.clone(), PathBuf::from)
+                .join(".claude.json"),
+        ),
+        Client::Codex => Some(places.codex_home().join("config.toml")),
+        _ => None,
+    }
 }
 
 /// The entry in a client whose command line adds the server; None for the
@@ -145,6 +147,16 @@ mod tests {
     use super::*;
 
     const APP: &str = "/Applications/Agent HUD.app/Contents/MacOS/Agent HUD";
+
+    #[test]
+    fn codex_inspection_follows_the_profile_in_places() {
+        let home = std::env::current_dir().unwrap();
+        let places = Places::new(&home, &[("CODEX_HOME".into(), "profile B".into())].into());
+        assert_eq!(
+            file(Client::Codex, &places),
+            Some(home.join("profile B/config.toml"))
+        );
+    }
 
     fn entry(command: &str) -> Entry {
         Entry {

@@ -48,9 +48,15 @@ export function hudStepText(
 }
 
 export function modeStepText(
+  hasNotch: boolean,
   screens: number,
   t: Translate,
 ): { title: string; body: string } {
+  if (!hasNotch)
+    return {
+      title: t("Floating"),
+      body: t("A small dock you can drag to any edge."),
+    };
   return {
     title: t("Display mode"),
     body:

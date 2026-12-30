@@ -1,4 +1,4 @@
-use super::super::fixtures::{StartFixture, JOB, REQUEST, SESSION};
+use super::super::fixtures::{FakeClaude, StartFixture, JOB, REQUEST, SESSION};
 use super::*;
 use serde_json::json;
 
@@ -187,6 +187,30 @@ fn manager_starts_are_scoped_to_one_provisioned_folder_and_request() {
         Err(Failure::IdentityConflict)
     ));
     assert_eq!(fixture.fake.ran("--bg"), 0);
+}
+
+#[test]
+fn side_chat_adds_a_trusted_instruction_and_keeps_its_parent_on_retry() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    let request = fixture.request();
+    let start =
+        |id| starts.start_side_chat(request.clone(), &starts.offers, By::default(), id, false);
+    assert_eq!(start(REQUEST).unwrap().state, "started");
+    assert_eq!(start(REQUEST).unwrap().state, "started");
+    assert!(matches!(start(SESSION), Err(Failure::IdentityConflict)));
+    assert!(matches!(
+        starts.start(request.clone()),
+        Err(Failure::IdentityConflict)
+    ));
+    let calls = fixture.fake.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    let args = &calls[0];
+    assert_eq!(args[0], "--append-system-prompt");
+    assert!(args[1].contains(REQUEST) && args[1].contains("read_session"));
+    assert!(!args[1].contains(&request.text));
+    assert_eq!(args.last(), Some(&request.text));
 }
 
 #[test]
@@ -570,19 +594,25 @@ fn harness_sessions(fixture: &StartFixture) -> Vec<Value> {
     sessions.push(json!({"id":format!("deepseek:{HARNESS_SESSION}"),"source":"deepseek","cwd":fixture.home().join("project"),"updatedAt":"2026-10-21T10:00:00Z","parentId":null}));
     sessions
 }
-/// A Harness host running Agent HUD's plugin: after `delay` it checks in under
-/// process 777, then writes `answer` over the first start asked of it and
-/// returns what was asked.
-fn harness_host(channel: &Path, delay: Duration, answer: Value) -> std::thread::JoinHandle<Value> {
+/// A running host checks in immediately. A cold host checks in only when
+/// the runner opens the desktop app, however long the start takes to reach it.
+fn harness_host(
+    channel: &Path,
+    on_open: Option<&FakeClaude>,
+    answer: Value,
+) -> std::thread::JoinHandle<Value> {
+    let hosts = channel.join("hosts");
+    let check_in = move || {
+        crate::os::private_directory(&hosts).unwrap();
+        fs::write(hosts.join("777.json"), br#"{"at":1,"desktop":true}"#).unwrap();
+    };
+    if let Some(runner) = on_open {
+        *runner.on_open.lock().unwrap() = Some(Box::new(check_in));
+    } else {
+        check_in();
+    }
     let channel = channel.to_path_buf();
     std::thread::spawn(move || {
-        std::thread::sleep(delay);
-        crate::os::private_directory(&channel.join("hosts")).unwrap();
-        fs::write(
-            channel.join("hosts/777.json"),
-            br#"{"at":1,"desktop":true}"#,
-        )
-        .unwrap();
         for _ in 0..500 {
             // As the plugin does: only `.json` requests (Agent HUD writes
             // each through a `.tmp` beside it first), answered by a rename.
@@ -695,7 +725,7 @@ fn a_harness_start_opens_the_desktop_app_when_no_host_runs() {
     starts.update_offers(&harness_sessions(&fixture));
     let host = harness_host(
         &channel,
-        Duration::from_millis(100),
+        Some(&fixture.fake),
         json!({"takenAt":1,"sessionId":HARNESS_SESSION,"startedAt":2}),
     );
     let receipt = starts.start(harness_request(&fixture)).unwrap();
@@ -724,12 +754,9 @@ fn a_harness_start_reports_what_harness_refused() {
         .with_deepseek_channel(Some(DeepSeekChannel::new(channel.clone())));
     let host = harness_host(
         &channel,
-        Duration::ZERO,
+        None,
         json!({"takenAt":1,"refused":"no such folder"}),
     );
-    while !channel.join("hosts/777.json").exists() {
-        std::thread::sleep(Duration::from_millis(5));
-    }
     starts.update_offers(&harness_sessions(&fixture));
     let receipt = starts.start(harness_request(&fixture)).unwrap();
     host.join().unwrap();
@@ -886,6 +913,28 @@ fn a_pi_start_runs_pi_with_its_first_message_on_standard_input() {
         .unwrap();
     assert_eq!(again.session_id, receipt.session_id);
     assert_eq!(fixture.fake.launches().len(), 1);
+
+    let parent = format!("pi:{REQUEST}");
+    let side = starts
+        .start_side_chat(
+            StartRequest {
+                provider: Provider::Pi,
+                request_id: SESSION.into(),
+                text: text.into(),
+                ..fixture.request()
+            },
+            &starts.offers,
+            By::default(),
+            &parent,
+            false,
+        )
+        .unwrap();
+    assert_eq!(side.session_id, Some(format!("pi:{SESSION}")));
+    let launches = fixture.fake.launches();
+    let (plan, input) = &launches[1];
+    assert_eq!(plan.arguments[3], "--append-system-prompt");
+    assert!(plan.arguments[4].contains(&parent) && !plan.arguments[4].contains(text));
+    assert_eq!(input, text);
 }
 
 #[test]
@@ -1498,6 +1547,49 @@ fn claude_starts_never_take_the_desktop_apps_copy() {
         }])),
         Some(manual)
     );
+}
+
+#[test]
+fn codex_start_prefers_the_apps_own_copy_over_an_older_cli_on_path() {
+    use crate::installs::{Program, Programs, Source};
+    let fixture = StartFixture::new();
+    let stale_cli = fixture.home().join(".local/bin/codex");
+    let app_bundled = fixture
+        .home()
+        .join("WindowsApps/OpenAI.Codex_26.1218.6710.0/app/resources/codex");
+    let programs = |found: Vec<Program>| Programs {
+        found,
+        ..Programs::default()
+    };
+    assert_eq!(
+        codex_program(programs(vec![
+            Program {
+                path: stale_cli.clone(),
+                source: Source::Path,
+            },
+            Program {
+                path: app_bundled.clone(),
+                source: Source::App,
+            },
+        ])),
+        Some(app_bundled)
+    );
+    assert_eq!(
+        codex_program(programs(vec![Program {
+            path: stale_cli.clone(),
+            source: Source::Path,
+        }])),
+        Some(stale_cli)
+    );
+    let manual = fixture.home().join("chosen/codex");
+    assert_eq!(
+        codex_program(programs(vec![Program {
+            path: manual.clone(),
+            source: Source::Manual,
+        }])),
+        Some(manual)
+    );
+    assert_eq!(codex_program(programs(Vec::new())), None);
 }
 
 #[test]

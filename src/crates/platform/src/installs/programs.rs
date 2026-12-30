@@ -1,11 +1,12 @@
 //! Where a client's command line is: the path set in Settings, or the
 //! host's places, the shell's `PATH` and editors' extensions.
 use super::{
-    commands_of, extensions::extension_programs, Given, Problem, Program, Programs, Source,
+    commands_of, extensions::extension_programs, program_cache, Given, Problem, Program, Programs,
+    Source,
 };
 use crate::os::{self, Environment};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     path::{Path, PathBuf},
     sync::{PoisonError, RwLock},
 };
@@ -27,7 +28,12 @@ pub fn set_program_paths(saved: &serde_json::Value) {
             manual.insert((*command).to_owned(), PathBuf::from(path));
         }
     }
-    *MANUAL.write().unwrap_or_else(PoisonError::into_inner) = manual;
+    let mut active = MANUAL.write().unwrap_or_else(PoisonError::into_inner);
+    if *active != manual {
+        *active = manual;
+        drop(active);
+        program_cache::forget();
+    }
 }
 
 /// Reads what the shell sets again ([`super::refresh`]). A read that gives
@@ -195,9 +201,12 @@ fn looked_for(home: &Path, env: &Environment, name: &str, shell: &[PathBuf]) -> 
     let env = &env;
     // The host's own places, and which of them an app carries inside itself.
     let (places, carried) = os::engine_places(home, env, name);
+    // Normalize each candidate once. Keep first-seen spelling and order in
+    // the result, and never let a previous lookup hide a new installation.
+    let mut checked = HashSet::with_capacity(places.len());
     let mut take = |path: PathBuf, source: Option<Source>, seen: bool| {
         let out = &mut out;
-        if out.looked.iter().any(|looked| same_path(looked, &path)) {
+        if !checked.insert(os::path_key(&path).into_owned()) {
             return;
         }
         out.looked.push(path.clone());
@@ -305,7 +314,7 @@ pub(super) fn is_script(path: &Path) -> bool {
 }
 
 pub(super) fn same_path(a: &Path, b: &Path) -> bool {
-    os::same_path(a, b)
+    os::path_key(a) == os::path_key(b)
 }
 
 /// Where a found program came from, by the step that found it: a copy the

@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 import { ENVELOPE, PLANE_CREASES, PLANE_POINTS } from "./flight-shapes";
 import type { Point } from "./flight-route";
+import { HUD_FONT } from "./hud-ground";
 
 /** A still element centred on a point (reduced motion's envelopes). */
 export function Placed({
@@ -259,7 +260,7 @@ export function Count({ value, size }: { value: number; size: number }) {
         borderRadius: 8,
         background: "#ff453a",
         color: "#fff",
-        font: '600 10.5px/16px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+        font: `600 10.5px/16px ${HUD_FONT}`,
         textAlign: "center",
         boxShadow: "0 1px 2px rgba(0,0,0,0.35)",
       }}

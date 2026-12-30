@@ -12,6 +12,7 @@ use crate::plans::{Catalog, Plan};
 
 pub static CATALOG: Catalog = Catalog {
     provider: "copilot",
+    vendor: None,
     plans: &[
         Plan {
             id: "copilot.pro",

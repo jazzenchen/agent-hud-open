@@ -12,10 +12,7 @@ impl StartConfig {
         Self {
             home: home.to_path_buf(),
             claude_config: crate::claude_plugin::claude_config_directory(home),
-            codex_data: std::env::var_os("CODEX_HOME")
-                .map(PathBuf::from)
-                .filter(|path| path.is_absolute())
-                .unwrap_or_else(|| home.join(".codex")),
+            codex_data: crate::clients::codex::data_directory_in(home, &std::env::vars().collect()),
             // Each is looked for at each use (`StartConfig::claude`,
             // `StartConfig::codex`, `SessionStarts::agy`): a path set or
             // cleared in Settings, and a program installed since launch,

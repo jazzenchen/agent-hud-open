@@ -420,7 +420,7 @@ fn rules_text_hash() -> u64 {
 /// and records only the new hash.
 #[test]
 fn the_rules_version_is_raised_with_the_rules() {
-    const RECORDED: (u32, u64) = (7, 12_298_477_028_705_690_348);
+    const RECORDED: (u32, u64) = (7, 13_220_262_493_931_987_503);
     assert_eq!(
         (VERSION, rules_text_hash()),
         RECORDED,

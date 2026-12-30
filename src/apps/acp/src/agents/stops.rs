@@ -34,7 +34,7 @@ impl Agents {
         reply: Reply,
     ) {
         let mut state = self.lock();
-        let process = self.process(&mut state, command);
+        let process = self.process(&mut state, command.client.clone(), command);
         if process.turns.contains_key(&session) {
             return reply.send(Err(AcpError::Failed("a turn is running".into())));
         }
@@ -49,8 +49,8 @@ impl Agents {
 
     /// Stops the turn Agent HUD sent that runs in `client`'s `session`.
     pub fn cancel(&self, client: &str, session: String) {
-        let state = self.lock();
-        let process = state.agents.get(client);
+        let mut state = self.lock();
+        let process = state.active(client, &session);
         if let Some(process) = process.filter(|p| p.turns.get(&session) == Some(&true)) {
             let _ = process.jobs.unbounded_send(Job::Cancel(session));
         }

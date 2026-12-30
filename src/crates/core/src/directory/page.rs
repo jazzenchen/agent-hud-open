@@ -150,6 +150,17 @@ impl AgentHudCore {
                 self.directory_row(head, at, state, many.copied().unwrap_or(0), &presentation);
             if let Some(family) = &family {
                 row["stamp"] = json!(excerpt::stamp(&family.own(head)));
+                // A later prompt can move activity days beyond the command
+                // that started the session. Use the indexed timestamp only.
+                if let Some(first) = head
+                    .prompts
+                    .first
+                    .as_ref()
+                    .and_then(|p| p.at)
+                    .or_else(|| head.live.started_at())
+                {
+                    row["firstAt"] = json!(first);
+                }
             }
             rows.push((at, row));
         }

@@ -4,53 +4,89 @@ use super::{integer, tools_from, tools_text, usage, Event, Mark};
 use crate::Usage;
 use chrono::Utc;
 use rusqlite::{params, Connection};
+use std::collections::BTreeMap;
 
-fn bucket_delta(
-    db: &Connection,
-    path: &str,
-    source: &str,
-    model: &str,
-    at: i64,
-    value: Usage,
-    sign: i64,
-    updated_at_ms: i64,
-) -> rusqlite::Result<()> {
-    db.execute(
-        "INSERT INTO usage_meter_bucket(contribution,source,model,at_ms,input,output,cache_read,cache_write,reasoning,updated_at_ms)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
-         ON CONFLICT(contribution,model,at_ms) DO UPDATE SET
-           input=input+excluded.input,
-           output=output+excluded.output,
-           cache_read=cache_read+excluded.cache_read,
-           cache_write=cache_write+excluded.cache_write,
-           reasoning=reasoning+excluded.reasoning,
-           updated_at_ms=excluded.updated_at_ms",
-        params![
-            path,
-            source,
-            model,
-            at.div_euclid(900_000) * 900_000,
-            integer(value.input)? * sign,
-            integer(value.output)? * sign,
-            integer(value.read)? * sign,
-            integer(value.write)? * sign,
-            integer(value.reasoning)? * sign,
-            updated_at_ms
-        ],
-    )?;
-    Ok(())
+/// What a write adds to the ledger's 15-minute buckets and to the largest
+/// prompt of each model, summed so that each row is written once however many
+/// of its calls came together.
+#[derive(Default)]
+struct Sums {
+    /// (model, bucket start) → input, output, cache read, cache write, reasoning.
+    buckets: BTreeMap<(String, i64), [i64; 5]>,
+    prompts: BTreeMap<String, u64>,
+}
+
+impl Sums {
+    fn bucket(&mut self, model: &str, at: i64, value: Usage, sign: i64) -> rusqlite::Result<()> {
+        let sum = self
+            .buckets
+            .entry((model.to_owned(), at.div_euclid(900_000) * 900_000))
+            .or_default();
+        for (sum, part) in sum.iter_mut().zip([
+            value.input,
+            value.output,
+            value.read,
+            value.write,
+            value.reasoning,
+        ]) {
+            *sum += integer(part)? * sign;
+        }
+        Ok(())
+    }
+
+    /// Notes the prompt of a call to `model`, for the largest one it was seen
+    /// with: that tells its context window where no log states it
+    /// (agent-hud-native-open `model_context`).
+    fn prompt(&mut self, model: &str, prompt: u64) {
+        if prompt == 0 || model.is_empty() {
+            return;
+        }
+        match self.prompts.get_mut(model) {
+            Some(largest) => *largest = prompt.max(*largest),
+            None => {
+                self.prompts.insert(model.to_owned(), prompt);
+            }
+        }
+    }
+
+    fn write(self, db: &Connection, path: &str, source: &str, now_ms: i64) -> rusqlite::Result<()> {
+        let mut statement = db.prepare_cached(
+            "INSERT INTO usage_meter_bucket(contribution,source,model,at_ms,input,output,cache_read,cache_write,reasoning,updated_at_ms)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+             ON CONFLICT(contribution,model,at_ms) DO UPDATE SET
+               input=input+excluded.input,
+               output=output+excluded.output,
+               cache_read=cache_read+excluded.cache_read,
+               cache_write=cache_write+excluded.cache_write,
+               reasoning=reasoning+excluded.reasoning,
+               updated_at_ms=excluded.updated_at_ms",
+        )?;
+        for ((model, at), [input, output, read, write, reasoning]) in self.buckets {
+            statement.execute(params![
+                path, source, model, at, input, output, read, write, reasoning, now_ms
+            ])?;
+        }
+        let mut statement = db.prepare_cached(
+            "INSERT INTO usage_meter_model_context(source,model,largest) VALUES(?1,?2,?3)
+             ON CONFLICT(source,model) DO UPDATE SET largest=MAX(largest,excluded.largest)",
+        )?;
+        for (model, prompt) in self.prompts {
+            statement.execute(params![source, model, integer(prompt)?])?;
+        }
+        Ok(())
+    }
 }
 
 fn repair_gap(db: &Connection, path: &str, key: &str) -> rusqlite::Result<()> {
-    db.execute(
+    db.prepare_cached(
         "UPDATE usage_meter_event AS current SET gap_ms=(
             SELECT current.at_ms-previous.at_ms FROM usage_meter_event previous
             WHERE previous.contribution=current.contribution
               AND (previous.at_ms,previous.event_key)<(current.at_ms,current.event_key)
             ORDER BY previous.at_ms DESC,previous.event_key DESC LIMIT 1
          ) WHERE current.contribution=?1 AND current.event_key=?2",
-        params![path, key],
-    )?;
+    )?
+    .execute(params![path, key])?;
     Ok(())
 }
 
@@ -70,7 +106,12 @@ pub(crate) fn write(
 ) -> rusqlite::Result<bool> {
     let now_ms = Utc::now().timestamp_millis();
     let mut changed = false;
-    for event in events {
+    let mut sums = Sums::default();
+    // Oldest first: a new call then follows the ones written before it, and
+    // its gap is right the first time.
+    let mut ordered = events.iter().collect::<Vec<_>>();
+    ordered.sort_unstable_by(|a, b| (a.at, &a.key).cmp(&(b.at, &b.key)));
+    for event in ordered {
         let old = {
             let mut s = db.prepare_cached(
                 "SELECT model,at_ms,input,output,cache_read,cache_write,reasoning,context_window,tools,duration_ms FROM usage_meter_event WHERE contribution=?1 AND event_key=?2",
@@ -109,15 +150,15 @@ pub(crate) fn write(
             // last block, read a pass after its first) changes no bucket
             // and no gap.
             if old.as_ref().is_some_and(|old| old.5 != event.duration_ms) {
-                db.execute(
+                db.prepare_cached(
                     "UPDATE usage_meter_event SET duration_ms=?3,updated_at_ms=?4 WHERE contribution=?1 AND event_key=?2",
-                    params![
-                        path,
-                        event.key,
-                        event.duration_ms.map(integer).transpose()?,
-                        now_ms
-                    ],
-                )?;
+                )?
+                .execute(params![
+                    path,
+                    event.key,
+                    event.duration_ms.map(integer).transpose()?,
+                    now_ms
+                ])?;
                 changed = true;
             }
             continue;
@@ -125,12 +166,17 @@ pub(crate) fn write(
         changed = true;
         let mut old_next = None;
         if let Some((model, at, old_usage, ..)) = old {
-            bucket_delta(db, path, source, &model, at, old_usage, -1, now_ms)?;
+            sums.bucket(&model, at, old_usage, -1)?;
             old_next = successor(db, path, at, &event.key)?;
         }
-        db.execute(
-            "INSERT INTO usage_meter_event(contribution,event_key,source,model,at_ms,input,output,cache_read,cache_write,reasoning,updated_at_ms,context_window,tools,duration_ms)
-             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+        // The gap since the log's previous call goes in with the call.
+        db.prepare_cached(
+            "INSERT INTO usage_meter_event(contribution,event_key,source,model,at_ms,input,output,cache_read,cache_write,reasoning,updated_at_ms,context_window,tools,duration_ms,gap_ms)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,(
+               SELECT ?5-previous.at_ms FROM usage_meter_event previous
+               WHERE previous.contribution=?1 AND previous.event_key<>?2
+                 AND (previous.at_ms,previous.event_key)<(?5,?2)
+               ORDER BY previous.at_ms DESC,previous.event_key DESC LIMIT 1))
              ON CONFLICT(contribution,event_key) DO UPDATE SET
                model=excluded.model,
                at_ms=excluded.at_ms,
@@ -142,32 +188,30 @@ pub(crate) fn write(
                updated_at_ms=excluded.updated_at_ms,
                context_window=excluded.context_window,
                tools=excluded.tools,
-               duration_ms=excluded.duration_ms",
-            params![
-                path,
-                event.key,
-                source,
-                model,
-                event.at,
-                integer(event.usage.input)?,
-                integer(event.usage.output)?,
-                integer(event.usage.read)?,
-                integer(event.usage.write)?,
-                integer(event.usage.reasoning)?,
-                now_ms,
-                event.context_window.map(integer).transpose()?,
-                tools_text(&event.tools),
-                event.duration_ms.map(integer).transpose()?,
-            ],
-        )?;
-        bucket_delta(db, path, source, &model, event.at, event.usage, 1, now_ms)?;
-        note_context(
-            db,
+               duration_ms=excluded.duration_ms,
+               gap_ms=excluded.gap_ms",
+        )?
+        .execute(params![
+            path,
+            event.key,
             source,
+            model,
+            event.at,
+            integer(event.usage.input)?,
+            integer(event.usage.output)?,
+            integer(event.usage.read)?,
+            integer(event.usage.write)?,
+            integer(event.usage.reasoning)?,
+            now_ms,
+            event.context_window.map(integer).transpose()?,
+            tools_text(&event.tools),
+            event.duration_ms.map(integer).transpose()?,
+        ])?;
+        sums.bucket(&model, event.at, event.usage, 1)?;
+        sums.prompt(
             &model,
             event.usage.input + event.usage.write + event.usage.read,
-        )?;
-        repair_gap(db, path, &event.key)?;
+        );
         if let Some(next) = old_next {
             repair_gap(db, path, &next)?;
         }
@@ -175,21 +219,10 @@ pub(crate) fn write(
             repair_gap(db, path, &next)?;
         }
     }
-    Ok(changed)
-}
-
-/// Keeps the largest prompt each model was seen with, which tells its context
-/// window where no log states it (agent-hud-native-open `model_context`).
-fn note_context(db: &Connection, source: &str, model: &str, prompt: u64) -> rusqlite::Result<()> {
-    if prompt == 0 || model.is_empty() {
-        return Ok(());
+    if changed {
+        sums.write(db, path, source, now_ms)?;
     }
-    db.prepare_cached(
-        "INSERT INTO usage_meter_model_context(source,model,largest) VALUES(?1,?2,?3)
-         ON CONFLICT(source,model) DO UPDATE SET largest=MAX(largest,excluded.largest)",
-    )?
-    .execute(params![source, model, integer(prompt)?])?;
-    Ok(())
+    Ok(changed)
 }
 
 /// Records where a log's turns start and where its client compacted the

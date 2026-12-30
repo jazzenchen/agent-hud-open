@@ -14,15 +14,9 @@ mod discovery;
 mod kept;
 mod message;
 mod running;
-#[cfg(unix)]
-mod start_unix;
-#[cfg(windows)]
-mod start_windows;
+mod start;
 
-#[cfg(unix)]
-pub(crate) use start_unix::start_endpoint;
-#[cfg(windows)]
-pub(crate) use start_windows::app_start_endpoint;
+pub(crate) use start::app_start_endpoint;
 
 use answers::answer_error;
 pub(crate) use conversations::{Conversations, Outcome};

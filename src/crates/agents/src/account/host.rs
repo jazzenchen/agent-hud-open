@@ -114,6 +114,16 @@ pub enum Occasion {
 /// What an account reader may ask of the machine it runs on. Platform
 /// implements it once per operating system.
 pub trait Host {
+    /// Read an opted-in desktop usage page on the serial account worker.
+    /// Headless hosts have no browser and return no observation.
+    fn usage_page(
+        &self,
+        _provider: &str,
+        _script: &'static str,
+        _cancel: &dyn Fn() -> bool,
+    ) -> Option<Value> {
+        None
+    }
     /// The operating system the engine runs on.
     fn os(&self) -> Os;
     /// The user's home folder.
@@ -233,6 +243,10 @@ pub trait Host {
     /// would, for a reader that has to pass over one that is not the client.
     fn executables(&self, name: &str) -> Vec<PathBuf> {
         self.executable(name).into_iter().collect()
+    }
+    /// Version of this particular program, which may differ from the one on PATH.
+    fn executable_version(&self, _program: &Path) -> Option<String> {
+        None
     }
     /// Start a client's program as an engine. It fails when the reading is
     /// being stopped.

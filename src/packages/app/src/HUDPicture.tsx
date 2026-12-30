@@ -23,7 +23,8 @@ import {
   accountRow,
   drawnConfig,
 } from "@agent-hud/hud/model";
-import { getScreenHUDConfig } from "./lib/hud-config-store";
+import { getScreenHUDConfig, hudScreenContext } from "./lib/hud-config-store";
+import type { NativeHUDMonitor } from "./lib/use-hud-geometry";
 import { withAppDraft } from "./lib/app-draft";
 import {
   presentationStore,
@@ -41,7 +42,7 @@ interface Job {
   metadata: Record<string, unknown>;
   snapshot: Snapshot;
   presentation: PresentationState & {
-    screens: { id: string; monitorIndex: number; hasNotch: boolean }[];
+    screens: NativeHUDMonitor[];
   };
 }
 /** Mask after filtering by the real account/project keys, before anything enters the DOM. */
@@ -121,14 +122,16 @@ export default function HUDPicture() {
         invoke("picture_complete", { id, error: String(error) }),
       );
   }, [id]);
-  const screen = job?.presentation.screens.find(
-    (s) => s.id === job.params.screen,
-  ) ??
-    job?.presentation.screens[0] ?? {
-      id: "preview",
-      monitorIndex: 0,
-      hasNotch: false,
-    };
+  const monitor =
+    job?.presentation.screens.find((s) => s.screenId === job.params.screen) ??
+    job?.presentation.screens[0];
+  const screen = monitor
+    ? hudScreenContext(monitor)
+    : {
+        id: "preview",
+        monitorIndex: 0,
+        notch: null,
+      };
   // As the screen draws it: a Simple dock resting in the notch is the notch.
   const store = job ? presentationStore(job.presentation) : null;
   // The app's one Appearance, as a draft would change it.

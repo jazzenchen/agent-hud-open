@@ -9,6 +9,7 @@ import { agentVendorName } from "../agent-artwork";
 import {
   balanceColumns,
   balanceMeasures,
+  hasBalanceMetrics,
   knowsDayCost,
   visibleBalances,
   type BalanceMeasure,
@@ -53,7 +54,8 @@ export function SourceBalances({
   return (
     <>
       {accounts.map((account) => {
-        const isCredits = account.currency.toLowerCase() === "credits";
+        const measured = hasBalanceMetrics(account);
+        const chart = measured && layout.widget === "chart";
         const metrics = account.metrics?.periods[period];
         const points = metrics?.series ?? [],
           peak = Math.max(0.00001, ...points.map((point) => point.amount));
@@ -77,7 +79,7 @@ export function SourceBalances({
               <strong style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>
                 {agentVendorName(account.vendor)}
               </strong>
-              {!isCredits && (
+              {measured && !chart && (
                 <div
                   role="group"
                   aria-label={t("Balance metric")}
@@ -134,7 +136,7 @@ export function SourceBalances({
                 {account.notice}
               </div>
             )}
-            {!isCredits && (
+            {measured && (
               <div
                 role="group"
                 aria-label={t("Consumption period")}
@@ -160,7 +162,7 @@ export function SourceBalances({
                 ))}
               </div>
             )}
-            {layout.widget === "chart" ? (
+            {chart ? (
               <div
                 aria-label={t("Estimated spending history")}
                 title={metrics?.coverage.notice ?? undefined}

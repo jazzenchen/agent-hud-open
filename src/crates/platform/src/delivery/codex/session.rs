@@ -110,7 +110,7 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
             return None;
         }
         let noted = self.noted(thread);
-        if noted && running(&self.data, thread) {
+        if noted && (running(&self.data, thread) || shared::loaded(&self.data, thread)) {
             return Some(Hold::Ours);
         }
         let open = thread_open(&self.data, thread);
@@ -134,6 +134,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     fn ours(&self, thread: &str) -> Ours {
         if running(&self.data, thread) {
             return Ours::Busy;
+        }
+        if self.noted(thread) && shared::loaded(&self.data, thread) {
+            return Ours::Idle;
         }
         match thread_open(&self.data, thread) {
             false if self.noted(thread) => Ours::Idle,

@@ -4,7 +4,7 @@ use crate::{
     checkpoints::{self, LogHead},
     compressed,
     log_files::FileStamp,
-    metering, pricing, source_db, AgentHudCore, Log, PARSER_VERSION,
+    metering, source_db, AgentHudCore, Log, PARSER_VERSION,
 };
 use chrono::Utc;
 use std::{
@@ -17,6 +17,7 @@ mod scan;
 mod sync;
 mod waiting;
 
+use lines::read_ahead;
 pub(crate) use lines::{line, read_lines};
 
 /// Logs whose last read failed. Each is tried again only after a pause that
@@ -226,15 +227,11 @@ impl AgentHudCore {
         paths
     }
 
-    /// Has the logs priced again whose calls went to an API now known to be on
-    /// another platform than `before` said: those of the models it concerns,
-    /// and no others, as every launch learns the platforms anew.
-    pub(crate) fn reprice_moved(&mut self, before: &pricing::PriceRegions) {
+    /// Invalidate just the logs with calls whose price basis changed. A log
+    /// can cover many models and routes, even when its last model did not move.
+    pub(crate) fn reprice_moved(&mut self, moved: impl Fn(&str, &str) -> bool) {
         let Some(database) = &self.database else {
             return;
-        };
-        let moved = |source: &str, model: &str| {
-            before.region(source, model) != self.price_regions.region(source, model)
         };
         let Ok(paths) = metering::contributions_of(database, moved) else {
             return;

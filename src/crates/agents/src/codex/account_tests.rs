@@ -248,6 +248,31 @@ fn the_app_server_reports_limits_and_the_account() {
 }
 
 #[test]
+fn free_accounts_keep_a_single_weekly_window_with_either_engine_response() {
+    let account = json!({"type":"chatgpt","email":"free@example.com","planType":"free"});
+    let week = window(0.0, 10_080);
+    // Older engines return the main bucket directly. Others put it in
+    // the map, and can leave one of the two windows absent.
+    for limits in [
+        json!({"accountId":"ws","rateLimits":{"limitId":"codex","primary":week}}),
+        json!({"accountId":"ws","rateLimitsByLimitId":{"codex":{"secondary":week,"planType":"free"}}}),
+    ] {
+        let host = installed(limits, account.clone());
+        let reading = read(&host).unwrap();
+        let signed_in = reading.account.unwrap();
+        assert_eq!(signed_in["plan"], "free");
+        assert_eq!(signed_in["label"], "free@example.com");
+        assert_eq!(reading.quotas.len(), 1);
+        let quota = &reading.quotas[0];
+        assert_eq!(quota["accountId"], signed_in["id"]);
+        assert_eq!(quota["consumerSource"], "codex");
+        assert_eq!(quota["windowDurationSeconds"], 604_800.0);
+        assert_eq!(quota["usedPercent"], 0.0);
+        assert_eq!(quota["name"], "Weekly limit");
+    }
+}
+
+#[test]
 fn a_remembered_email_names_a_workspace_reported_alone() {
     let host = installed(limits(), Value::Null);
     let home = host.home().join(".codex").to_string_lossy().into_owned();

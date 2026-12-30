@@ -70,8 +70,7 @@ pub(in crate::hud) fn measure_screens(
                     width: frame.size.width,
                     height: frame.size.height,
                 };
-                // These public properties arrived in macOS 12. Older supported hosts return an
-                // accurately measured menu-bar stand-in, without claiming hardware-notch support.
+                // Older systems can measure the menu bar but have no notch API.
                 let top = if screen.respondsToSelector(objc2::sel!(safeAreaInsets)) {
                     screen.safeAreaInsets().top
                 } else {

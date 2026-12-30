@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <strong>Português (Brasil)</strong> · <a href="README.tr.md">Türkçe</a> · <a href="README.ru.md">Русский</a>
+  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <strong>Português (Brasil)</strong> · <a href="README.tr.md">Türkçe</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">
@@ -38,6 +38,8 @@ npx @agenthud/install                            # Mac, Windows ou Linux, com No
 ```
 
 Ou baixe a [versão compilada](https://agenthud.app/mac). Se o Agent HUD for útil para você, uma estrela ajuda outras pessoas a encontrá-lo.
+
+[Instalação e primeira sessão](https://agenthud.app/docs/en/getting-started/install/)
 
 ## Uma única bancada, em qualquer navegador.
 
@@ -108,12 +110,14 @@ Instale e faça login nos agentes que você quer acompanhar; o Agent HUD os enco
 | **Antigravity** | ✓ | ✓ | Opcional | Opcional | Opcional | App | Opcional |
 | **DeepSeek&nbsp;Harness** | Saldo | ✓ | ✓ | ✓ | ✓ | Janela | ✓ |
 
-**Problema conhecido: Antigravity.** Os recursos opcionais acima vêm desativados por padrão. O Agent HUD pode trabalhar com o Antigravity de duas formas. Você ativa uma manualmente em Ajustes → Agentes → Antigravity → Rota, depois de ler os riscos envolvidos, e a escolha é sua.
+**Antigravity**
 
-- **`agy`, a linha de comando do Antigravity (recomendado).** Os [termos do Google](https://antigravity.google/terms) permitem seu uso. Você pode iniciar uma sessão, listar modelos, atualizar sua cota e enviar mensagens de acompanhamento para sessões CLI gerenciadas pelo Agent HUD. Interagir com o Antigravity Desktop ou a IDE exige o servidor de linguagem, mesmo quando a conversa está ociosa. O `agy` tem um bug conhecido: desde a versão 1.5.17, um `agy` recém-iniciado pode assumir uma conversa que outro `agy` está executando ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), o que pode atrapalhar seu trabalho e consumir cota, às vezes bastante. Reproduzimos isso nas versões 1.5.18 e 1.5.21 e não encontramos forma de evitar externamente, por isso recomendamos usar esta rota apenas quando nenhuma outra sessão CLI do Antigravity estiver em execução.
+O Agent HUD usa o `agy` nas sessões de CLI que inicia. Em **Ajustes → Agentes → Antigravity**, confira separadamente as permissões para mensagens de outros agentes e para o servidor de linguagem local.
+
+- **`agy`, a linha de comando do Antigravity (recomendado).** Os [termos do Google](https://antigravity.google/terms) permitem seu uso. Você pode iniciar uma sessão, listar modelos, atualizar sua cota e enviar mensagens de acompanhamento para sessões CLI gerenciadas pelo Agent HUD. Interagir com o Antigravity Desktop ou a IDE exige o servidor de linguagem, mesmo quando a conversa está ociosa. Versões antigas do `agy` podem [interferir em uma sessão em andamento](https://github.com/google-antigravity/antigravity-cli/issues/1884) e consumir cota extra. O Agent HUD guarda suas sessões em uma pasta separada. [Testes com as versões 1.5.22 e 1.6.5](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165).
 - **Servidor de linguagem local do Antigravity.** Ele traz todos os recursos opcionais acima, inclusive no aplicativo desktop. O suporte do Google afirmou que aplicativos de terceiros [nunca devem chamar esta interface interna](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602), e os termos do Google permitem apenas interfaces suportadas e dizem que seu acesso ao Antigravity pode ser suspenso por violá-los, com possibilidade de recurso. Recomendamos usar o `agy` em vez disso.
 
-Com qualquer uma das rotas ou nenhuma, Voltar em um clique abre o Antigravity ou a pasta da sessão, não a conversa exata, e o Agent HUD nunca lê o login salvo do Antigravity. Sem nenhuma rota ativada, sessões, tokens, status ao vivo e a cota da linha de status da CLI continuam funcionando; no Windows, onde a linha de status não pode ser instalada, a cota precisa de uma das rotas. Mais detalhes: [nossa pergunta ao Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) e [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
+Com qualquer uma das rotas ou nenhuma, Voltar em um clique abre o Antigravity ou a pasta da sessão, não a conversa exata, e o Agent HUD nunca lê o login salvo do Antigravity. Sem nenhuma rota ativada, sessões, tokens, status ao vivo e a cota da linha de status da CLI continuam funcionando. Mais detalhes: [nossa pergunta ao Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) e [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
 <summary><strong>Os outros 25 agentes, e o que funciona com cada um</strong></summary>

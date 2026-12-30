@@ -119,6 +119,27 @@ pub struct Process {
     pub rests: u64,
 }
 
+/// A send that cannot reuse cached history has its own process. The
+/// events and permission cards still use the original provider id.
+pub fn send_key(command: &AgentCommand, session: &str) -> String {
+    if command.grace_ms == Some(0) {
+        format!("{}/{session}", command.client)
+    } else {
+        command.client.clone()
+    }
+}
+
+impl State {
+    pub fn active(&mut self, client: &str, session: &str) -> Option<&mut Process> {
+        let key = format!("{client}/{session}");
+        if self.agents.contains_key(&key) {
+            self.agents.get_mut(&key)
+        } else {
+            self.agents.get_mut(client)
+        }
+    }
+}
+
 impl Agents {
     pub fn new(
         events: Events,
@@ -161,7 +182,7 @@ impl Agents {
         reply: Reply,
     ) {
         let mut state = self.lock();
-        let process = self.process(&mut state, command);
+        let process = self.process(&mut state, command.client.clone(), command);
         process.starting += 1;
         // Nothing takes it only once the thread has failed; `reply` says so.
         let job = Job::Start {
@@ -185,7 +206,7 @@ impl Agents {
         reply: Reply,
     ) {
         let mut state = self.lock();
-        let process = self.process(&mut state, command);
+        let process = self.process(&mut state, send_key(&command, &session), command);
         if process.turns.contains_key(&session) {
             return reply.send(Err(AcpError::Failed("a turn is running".into())));
         }
@@ -204,12 +225,13 @@ impl Agents {
     fn process<'a>(
         self: &Arc<Self>,
         state: &'a mut State,
+        key: String,
         command: AgentCommand,
     ) -> &'a mut Process {
         let State {
             agents, started, ..
         } = state;
-        agents.entry(command.client.clone()).or_insert_with(|| {
+        agents.entry(key.clone()).or_insert_with(|| {
             *started += 1;
             let (jobs, inbox) = mpsc::unbounded();
             let (kill, killed) = oneshot::channel();
@@ -217,7 +239,7 @@ impl Agents {
             Process {
                 id,
                 jobs,
-                thread: std::thread::spawn(move || run(agents, command, id, inbox, killed)),
+                thread: std::thread::spawn(move || run(agents, command, key, id, inbox, killed)),
                 kill,
                 turns: HashMap::new(),
                 steers: HashMap::new(),
@@ -274,11 +296,12 @@ fn ended_within(threads: &[JoinHandle<()>], wait: Duration) {
 fn run(
     agents: Arc<Agents>,
     command: AgentCommand,
+    key: String,
     id: u64,
     mut jobs: Jobs,
     killed: oneshot::Receiver<()>,
 ) {
-    let link = Link::new(&agents, &command, id);
+    let link = Link::new(&agents, &command, key, id);
     // Held until this process of the agent is done with.
     let _held = match crate::lock::held(&command) {
         Ok(held) => held,
@@ -311,6 +334,7 @@ fn run(
             Either::Right(_) => Ok(()),
         }
     });
+    drop(_held);
     link.end(|_| true);
     let Err(error) = ended else {
         // Jobs still queued say the connection ended as they are dropped.

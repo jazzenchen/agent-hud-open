@@ -64,6 +64,10 @@ impl Plan {
 pub struct Catalog {
     /// The provider's id in readings (`agents::account::Provider::id`).
     pub provider: &'static str,
+    /// The one vendor whose models the plans sell, as the price catalog names
+    /// it; None where they sell several vendors' (Cursor, Copilot,
+    /// Antigravity).
+    pub vendor: Option<&'static str>,
     pub plans: &'static [Plan],
     /// The spellings, as in `Plan::spellings`, of the provider's free tier.
     /// It is kept out of `plans`, which phones read and which price every

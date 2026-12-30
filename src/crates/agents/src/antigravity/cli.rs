@@ -1,8 +1,10 @@
-//! agy's read-only `/usage` slash command, as recorded by the native app's
-//! AntigravityCLITests. It takes no model turn, and reports quota groups but
-//! no signed-in identity. `usage` says when it may run.
+//! agy's quota command. Both versions return the same groups but no
+//! signed-in identity. `usage` says when a reading is due.
 use super::buckets;
-use crate::account::{account_id, legacy_unresolved, status, Answer, EngineStart, Host, Reading};
+use crate::account::{
+    account_id, legacy_unresolved, status, Answer, EngineStart, Host, Occasion, Reading,
+};
+use crate::brand::install::older;
 use crate::l10n::tr;
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -14,6 +16,16 @@ use std::{
 
 fn failure() -> String {
     tr!("The Antigravity CLI's quota could not be read")
+}
+
+/// `agy usage --json` reports a missing sign-in on stderr with no JSON.
+/// Never copy the diagnostic itself into the quota cache or the UI.
+fn no_output(stderr: Option<&str>) -> String {
+    if stderr.is_some_and(|text| text.contains("Please sign in to view account usage.")) {
+        tr!("Sign in to agy in a terminal, then refresh your quota.")
+    } else {
+        failure()
+    }
 }
 
 /// The installed CLI, never the desktop IDE's launcher of the same name,
@@ -29,19 +41,33 @@ pub(super) fn find(host: &dyn Host) -> Option<PathBuf> {
     })
 }
 
-pub(super) fn read(host: &dyn Host, executable: &Path) -> Result<Reading, String> {
+/// Print mode can start interactive Google OAuth on Windows. Never use it
+/// on a timer, on an unknown version or as a retry after a failed read.
+/// https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.22
+pub(super) fn read(host: &dyn Host, executable: &Path) -> Option<Result<Reading, String>> {
+    let legacy = host
+        .executable_version(executable)
+        .is_some_and(|version| older(&version, "1.5.22"));
+    let args: &[&str] = match (legacy, host.occasion()) {
+        (true, Occasion::Schedule) => return None,
+        (true, Occasion::Asked) => &["-p", "/usage", "--output-format", "json"],
+        (false, _) => &["usage", "--json"],
+    };
+    Some(run(host, executable, args))
+}
+
+fn run(host: &dyn Host, executable: &Path, args: &[&str]) -> Result<Reading, String> {
     let mut process = host.start_engine(&EngineStart {
         executable,
-        args: &["-p", "/usage", "--output-format", "json"],
+        args,
         folder: "antigravity",
         env: &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true".into())],
     })?;
-    let body = process
-        .joined(Instant::now() + Duration::from_secs(60))
-        .ok_or_else(failure)?;
+    let body = process.joined(Instant::now() + Duration::from_secs(60));
     if !process.ended() {
         return Err(failure());
     }
+    let body = body.ok_or_else(|| no_output(process.stderr_preview(400).as_deref()))?;
     parse(
         &host
             .home()
@@ -191,12 +217,12 @@ mod tests {
     #[test]
     fn reads_only_usage_from_the_running_executable() {
         let mut host = FakeHost::new("/u");
-        host.engine_output.insert("-p".into(), vec![usage()]);
-        let result = read(&host, &installed_cli()).unwrap();
+        host.engine_output.insert("usage".into(), vec![usage()]);
+        let result = read(&host, &installed_cli()).unwrap().unwrap();
         assert_eq!(result.quotas.len(), 4);
         let started = host.started.borrow();
         assert_eq!(started[0].0, installed_cli());
-        assert_eq!(started[0].1, ["-p", "/usage", "--output-format", "json"]);
+        assert_eq!(started[0].1, ["usage", "--json"]);
         assert_eq!(
             started[0].3,
             [("AGY_CLI_DISABLE_AUTO_UPDATE".into(), "true".into())]
@@ -226,10 +252,25 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_sign_in_reports_the_next_step_without_forwarding_stderr() {
+        let stderr = "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\r\nhttps://example.invalid/private";
+        assert_eq!(
+            no_output(Some(stderr)),
+            "Sign in to agy in a terminal, then refresh your quota."
+        );
+        assert_eq!(
+            no_output(Some("Request failed. https://example.invalid/private")),
+            failure()
+        );
+        assert_eq!(no_output(None), failure());
+    }
+
+    #[test]
     fn incomplete_cli_output_is_not_a_successful_reading() {
         let mut host = FakeHost::new("/u");
-        host.engine_output.insert("-p".into(), vec![usage()]);
+        host.engine_output.insert("usage".into(), vec![usage()]);
         host.engine_ends = false;
-        assert!(read(&host, &installed_cli()).is_err());
+        assert!(read(&host, &installed_cli()).unwrap().is_err());
+        assert_eq!(host.started.borrow().len(), 1);
     }
 }

@@ -62,6 +62,12 @@ fn takes_value(option: &str) -> bool {
     )
 }
 
+const PRINT_FLAGS: &[&str] = &["-p", "--print"];
+
+pub(super) fn task(argv: &[String]) -> Option<crate::brand::cli::Task<'_>> {
+    crate::brand::cli::flag(argv, PRINT_FLAGS, takes_value)
+}
+
 /// Whether the arguments start an interactive terminal session.
 fn interactive(arguments: &[String]) -> bool {
     let mut i = 1;
@@ -71,18 +77,19 @@ fn interactive(arguments: &[String]) -> bool {
             break;
         }
         let option = argument.split('=').next().unwrap_or("");
-        if matches!(
-            option,
-            "-p" | "--print"
-                | "--background"
-                | "--bg"
-                | "--init-only"
-                | "--cloud"
-                | "--remote"
-                | "--sdk-url"
-                | "--input-format"
-                | "--output-format"
-        ) {
+        if PRINT_FLAGS.contains(&option)
+            || matches!(
+                option,
+                "--background"
+                    | "--bg"
+                    | "--init-only"
+                    | "--cloud"
+                    | "--remote"
+                    | "--sdk-url"
+                    | "--input-format"
+                    | "--output-format"
+            )
+        {
             return false;
         }
         i += if !argument.contains('=') && takes_value(option) {

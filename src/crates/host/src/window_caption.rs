@@ -1,8 +1,16 @@
-//! The caption buttons a window's page draws where the system's title bar
-//! is gone (Windows): minimize, maximize or restore, close, and the snap
-//! layouts its maximize button offers. One command, so the page needs no
-//! window permissions of its own.
+//! Placement of the native caption buttons on Mac and the actions of
+//! the custom caption on Windows.
 use crate::inspect::marking;
+
+/// Distance in points from the top of the full-size content view to the
+/// middle of the window controls. AppKit owns their final placement.
+#[tauri::command]
+pub(crate) fn window_caption_center(window: tauri::WebviewWindow) -> Option<f64> {
+    if window.label() != "main" {
+        return None;
+    }
+    crate::shell::caption_center(&window)
+}
 
 #[tauri::command]
 pub(crate) fn window_caption(window: tauri::WebviewWindow, action: String) -> Result<(), String> {

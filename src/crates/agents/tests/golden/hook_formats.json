@@ -20073,7 +20073,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PostToolUseFailure": [
@@ -20085,7 +20085,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PreToolUse": [
@@ -20097,7 +20097,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -20118,7 +20118,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PostToolUseFailure": [
@@ -20130,7 +20130,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PreToolUse": [
@@ -20142,7 +20142,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -20361,7 +20361,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -20373,7 +20373,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -20415,7 +20415,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -20427,7 +20427,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -20496,7 +20496,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -20508,7 +20508,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -20520,7 +20520,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -20544,7 +20544,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -20556,7 +20556,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -20568,7 +20568,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -20681,7 +20681,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -20703,7 +20703,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -20725,7 +20725,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -20770,7 +20770,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -20792,7 +20792,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -20814,7 +20814,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -33482,7 +33482,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "beforeMCPExecution": [
@@ -33494,7 +33494,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -33515,7 +33515,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             },
             {
               "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --call-note-hook cursor",
@@ -33531,7 +33531,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             },
             {
               "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --call-note-hook cursor",
@@ -33552,7 +33552,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "beforeMCPExecution": [
@@ -33564,7 +33564,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         },
@@ -33597,7 +33597,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -33633,7 +33633,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             },
             {
               "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --call-note-hook cursor",
@@ -33665,7 +33665,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         },
@@ -33687,7 +33687,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "beforeMCPExecution": [
@@ -33699,7 +33699,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -33720,7 +33720,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             },
             {
               "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --call-note-hook cursor",
@@ -33736,7 +33736,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             },
             {
               "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --call-note-hook cursor",
@@ -33757,7 +33757,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "beforeMCPExecution": [
@@ -33769,7 +33769,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         },
@@ -33791,7 +33791,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "beforeMCPExecution": [
@@ -33803,7 +33803,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -33824,7 +33824,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             },
             {
               "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --call-note-hook cursor",
@@ -33840,7 +33840,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             },
             {
               "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --call-note-hook cursor",
@@ -33861,7 +33861,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "beforeMCPExecution": [
@@ -33873,7 +33873,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         },
@@ -46645,7 +46645,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PostToolUseFailure": [
@@ -46657,7 +46657,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PreToolUse": [
@@ -46669,7 +46669,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -46757,7 +46757,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PostToolUseFailure": [
@@ -46769,7 +46769,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PreToolUse": [
@@ -46781,7 +46781,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "Stop": [
@@ -47268,7 +47268,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47280,7 +47280,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47382,7 +47382,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47394,7 +47394,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47464,7 +47464,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47476,7 +47476,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47488,7 +47488,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -47527,7 +47527,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47539,7 +47539,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47551,7 +47551,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -47588,7 +47588,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47600,7 +47600,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47612,7 +47612,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -47647,7 +47647,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47659,7 +47659,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47671,7 +47671,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -47708,7 +47708,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47720,7 +47720,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47732,7 +47732,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -47761,7 +47761,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47773,7 +47773,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47785,7 +47785,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -47814,7 +47814,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47826,7 +47826,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -47838,7 +47838,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -47974,7 +47974,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -47996,7 +47996,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -48018,7 +48018,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -48206,7 +48206,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -48227,7 +48227,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "enabled": true,
@@ -48241,7 +48241,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -48253,7 +48253,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -48265,7 +48265,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -48282,7 +48282,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -48373,7 +48373,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -48395,7 +48395,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -48417,7 +48417,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -48864,7 +48864,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -48876,7 +48876,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -48986,7 +48986,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -48998,7 +48998,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49236,7 +49236,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -49283,7 +49283,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49330,7 +49330,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49470,7 +49470,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -49482,7 +49482,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49494,7 +49494,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49522,7 +49522,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -49534,7 +49534,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49546,7 +49546,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49594,7 +49594,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49629,7 +49629,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -49650,7 +49650,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49662,7 +49662,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49713,7 +49713,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -49725,7 +49725,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49737,7 +49737,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49765,7 +49765,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -49777,7 +49777,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49789,7 +49789,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49815,7 +49815,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -49827,7 +49827,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49839,7 +49839,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49867,7 +49867,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -49879,7 +49879,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -49891,7 +49891,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -49993,7 +49993,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -50005,7 +50005,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -50017,7 +50017,7 @@
                     "type": "command"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -92727,7 +92727,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -92743,7 +92743,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -92759,7 +92759,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -92783,7 +92783,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -92799,7 +92799,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -92815,7 +92815,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -92924,7 +92924,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -92952,7 +92952,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -92980,7 +92980,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -93016,7 +93016,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -93044,7 +93044,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -93072,7 +93072,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -106227,7 +106227,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PostToolUseFailure": [
@@ -106239,7 +106239,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PreToolUse": [
@@ -106251,7 +106251,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -106428,7 +106428,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -106444,7 +106444,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -106460,7 +106460,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -111814,7 +111814,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PostToolUseFailure": [
@@ -111826,7 +111826,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ],
           "PreToolUse": [
@@ -111838,7 +111838,7 @@
                   "type": "command"
                 }
               ],
-              "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+              "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
             }
           ]
         }
@@ -112176,7 +112176,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -112192,7 +112192,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -112208,7 +112208,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -112237,7 +112237,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -112253,7 +112253,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -112269,7 +112269,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -112373,7 +112373,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -112402,7 +112402,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -112431,7 +112431,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -112473,7 +112473,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -112502,7 +112502,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -112531,7 +112531,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -112682,7 +112682,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -112710,7 +112710,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -112738,7 +112738,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -112779,7 +112779,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -112807,7 +112807,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -112835,7 +112835,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -113047,7 +113047,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -113091,7 +113091,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -113135,7 +113135,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }
@@ -113192,7 +113192,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PostToolUseFailure": [
@@ -113236,7 +113236,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ],
             "PreToolUse": [
@@ -113280,7 +113280,7 @@
                     "type": "process"
                   }
                 ],
-                "matcher": "^(mcp__agent[-_]hud__)(send_message|start_session)$"
+                "matcher": "^(mcp__agent[-_]hud__)(send_message|reply_message|start_session|get_message|list_messages|list_sessions|archive_sessions)$"
               }
             ]
           }

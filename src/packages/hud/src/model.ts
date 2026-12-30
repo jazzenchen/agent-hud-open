@@ -62,6 +62,7 @@ export interface HUDConfig {
   glowGridDensity: number;
   edge: HUDEdge;
   offset: number;
+  floatingPosition?: { x: number; y: number } | null;
   /** Native runtime display index; this is not a persistent hardware identity. */
   monitorIndex: number;
   /** This screen has no HUD: no strip, no panel and no cards. */
@@ -152,7 +153,7 @@ export interface HUDConfig {
    * of each section an agent added to the panel. */
   panelSections: string[];
   panelOrder: string[];
-  /** Native host measurements; the defaults are a non-notched display's stand-in. */
+  /** Native host measurements. Only a physical notch can host Notch mode. */
   hasNotch: boolean;
   notchWidth: number;
   notchHeight: number;

@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::{collections::BTreeMap, path::PathBuf};
 
 /// Raised with every change the other side could misread.
-pub const PROTOCOL: u32 = 3;
+pub const PROTOCOL: u32 = 4;
 
 /// From the app to the helper.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -202,7 +202,8 @@ pub struct AgentCommand {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oldest: Option<String>,
     /// How long the agent's process stays up after its last order, where
-    /// that is not the hello's `grace_ms`.
+    /// that is not the hello's `grace_ms`. Zero on Send requests a fresh
+    /// process for this session only, released before idle is reported.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grace_ms: Option<u64>,
     /// A file the helper keeps locked while the agent's process runs, for

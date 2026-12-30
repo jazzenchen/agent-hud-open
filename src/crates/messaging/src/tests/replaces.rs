@@ -40,7 +40,7 @@ fn a_correction_takes_its_stale_message_out_of_harness_queue() {
     let plugin = queued_in_harness(&world, &stale, "cancelledAt");
     let fixed = replacing(&mut world, HARNESS, "Use the new parser", &[&stale]);
     plugin.join().unwrap();
-    assert_eq!(fixed["delivered"], true, "{fixed}");
+    assert_queued(&fixed);
     assert_eq!(
         fixed["replaced"],
         json!([{"id": stale, "outcome": "withdrawn"}])

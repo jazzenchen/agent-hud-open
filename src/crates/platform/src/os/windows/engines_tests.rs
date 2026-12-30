@@ -15,6 +15,55 @@ fn write(path: &Path, text: &str) {
 }
 
 #[test]
+fn a_lookup_checks_path_aliases_once_and_sees_a_new_preferred_copy_immediately() {
+    use crate::installs::{programs_given, Given, Source};
+    let temp = tempdir().unwrap();
+    let home = temp.path();
+    let first = home.join("first");
+    let second = home.join("Éditeur");
+    let path = std::env::join_paths([&first, &second]).unwrap();
+    let env = Environment::from([("Path".into(), path.into_string().unwrap())]);
+    let given = Given {
+        path: vec![second
+            .to_string_lossy()
+            .to_lowercase()
+            .replace('\\', "/")
+            .into()],
+        ..Given::default()
+    };
+    let old = second.join("zzhudprobe.exe");
+    let new = first.join("zzhudprobe.exe");
+    write(&old, "MZ");
+    let lookup = || programs_given(home, &env, "zzhudprobe", &given);
+    let before = lookup();
+    assert_eq!(before.paths(), std::slice::from_ref(&old));
+    assert_eq!(before.found[0].source, Source::Path);
+    assert_eq!(
+        before
+            .looked
+            .iter()
+            .filter(|p| p.ends_with("zzhudprobe.exe") && p.is_file())
+            .count(),
+        1
+    );
+    write(&new, "MZ");
+    let after = lookup();
+    assert_eq!(after.paths(), [new, old]);
+    assert_eq!(after.looked, before.looked);
+}
+
+#[test]
+fn codex_profile_environment_is_case_insensitive() {
+    let temp = tempdir().unwrap();
+    let data = temp.path().join("profile A");
+    let env = [("Codex_Home".into(), data.to_string_lossy().into_owned())].into();
+    assert_eq!(
+        crate::clients::codex::data_directory_in(temp.path(), &env),
+        data
+    );
+}
+
+#[test]
 fn npm_claude_cmd_unwraps_to_native_exe_before_cmd_fallback() {
     let tmp = tempdir().unwrap();
     let home = tmp.path();
@@ -277,6 +326,37 @@ fn the_codex_apps_own_codex_comes_first_and_batch_files_last() {
     );
 }
 
+/// A PATH hit must not hide a desktop installation that appears later.
+/// Neither the standalone executable nor the Store runtime folder changes.
+#[test]
+fn codex_discovers_a_new_bundled_copy_while_the_old_cli_still_exists() {
+    use crate::installs::{programs, Source};
+    let tmp = tempdir().unwrap();
+    let home = tmp.path();
+    let local = home.join("AppData/Local");
+    let cli = home.join(".local/bin/codex.exe");
+    let app = local.join("Programs/Codex/resources/codex.exe");
+    let env = Environment::from([
+        ("LOCALAPPDATA".into(), local.to_string_lossy().into_owned()),
+        (
+            "PATH".into(),
+            home.join(".local/bin").to_string_lossy().into_owned(),
+        ),
+    ]);
+    let copies = || {
+        programs(home, &env, "codex")
+            .found
+            .into_iter()
+            .filter(|program| program.path == cli || program.path == app)
+            .map(|program| program.source)
+            .collect::<Vec<_>>()
+    };
+    write(&cli, "MZ");
+    assert_eq!(copies(), [Source::Path]);
+    write(&app, "MZ");
+    assert_eq!(copies(), [Source::App, Source::Path]);
+}
+
 /// The registry keeps `PATH` with its `%NAME%` parts; each is the variable's
 /// value, whatever its case, and one that is not set stays as written.
 #[test]
@@ -324,6 +404,12 @@ fn agy_installed_from_inside_a_packaged_app_is_found() {
     fs::create_dir_all(&bin).unwrap();
     let cli = bin.join("agy.exe");
     super::stand_in_executable(&cli).unwrap();
+    // A redirected agy install belongs on the child PATH, but unrelated
+    // command lookups must not walk the Store directories (#359).
+    assert!(std::env::split_paths(&engine_path(&home, &env)).any(|dir| dir == bin));
+    assert!(!executable_dirs(&home, &env).contains(&bin));
+    let other = programs_given(&home, &env, "other", &Given::default());
+    assert!(!other.looked.iter().any(|path| path.starts_with(&bin)));
     let look = programs_given(&home, &env, "agy", &Given::default());
     assert!(
         look.found
@@ -336,4 +422,29 @@ fn agy_installed_from_inside_a_packaged_app_is_found() {
     assert!(look
         .looked
         .contains(&home.join("AppData/Local/agy/bin/agy.exe")));
+}
+
+/// Probing every Store package's redirected `LocalCache/Local/agy/bin` is only
+/// for `agy` lookups and constructing child `PATH`, never for unrelated CLIs.
+#[test]
+fn store_agy_dirs_are_scoped_to_agy_and_child_path() {
+    let temp = tempdir().unwrap();
+    let home = temp.path().join("home");
+    let local = home.join("AppData/Local");
+    let store_agy = local.join("Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/agy/bin");
+    fs::create_dir_all(store_agy.ancestors().nth(4).unwrap()).unwrap();
+    let env = Environment::from([
+        ("LOCALAPPDATA".into(), local.to_string_lossy().into_owned()),
+        (
+            "APPDATA".into(),
+            home.join("AppData/Roaming").to_string_lossy().into_owned(),
+        ),
+    ]);
+
+    assert!(!executable_dirs(&home, &env).contains(&store_agy));
+    assert!(!engine_candidates(&home, &env, "codex").contains(&store_agy.join("codex.exe")));
+    assert!(!engine_candidates(&home, &env, "agy").contains(&store_agy.join("agy.exe")));
+    fs::create_dir_all(&store_agy).unwrap();
+    assert!(engine_candidates(&home, &env, "agy").contains(&store_agy.join("agy.exe")));
+    assert!(std::env::split_paths(&engine_path(&home, &env)).any(|dir| dir == store_agy));
 }

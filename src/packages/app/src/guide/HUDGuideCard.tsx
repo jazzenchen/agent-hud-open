@@ -15,7 +15,7 @@ export interface HUDGuideCardProps {
   view: GuideView;
   /** The first step's panel has been looked at. */
   looked: boolean;
-  place: Place;
+  place: Place & Pick<HUDConfig, "hasNotch">;
   /** Option on the Mac, Alt on Windows and Linux. */
   mac: boolean;
   screens: number;
@@ -154,12 +154,14 @@ function ModeStep({
   );
   return (
     <>
-      <Body {...modeStepText(screens, t)} />
+      <Body {...modeStepText(place.hasNotch, screens, t)} />
       <DragHint moving={moving} />
-      <div style={{ display: "flex", gap: 8 }}>
-        {option("notch", t("Notch"))}
-        {option("simple", t("Floating"))}
-      </div>
+      {place.hasNotch && (
+        <div style={{ display: "flex", gap: 8 }}>
+          {option("notch", t("Notch"))}
+          {option("simple", t("Floating"))}
+        </div>
+      )}
       <Actions>
         <Button size="sm" variant="ghost" onClick={back} className="mr-auto">
           {t("Back [step]")}

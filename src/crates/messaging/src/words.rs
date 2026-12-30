@@ -51,17 +51,14 @@ fn started(which: &str) -> &'static str {
     driven.map_or_else(|| client(which), acp::name)
 }
 
-/// Agent HUD's send_message as the recipient's client names it to its model.
-/// Each client also has a send_message of its own (Claude Code's SendMessage,
-/// Codex's for its collaborators, Harness's for its sub-agents), so a bare
-/// "send_message" is taken for those. Antigravity's name is not known yet.
+/// Name the exact MCP tool the recipient can call.
 fn reply_tool(language: Language, client: &str) -> String {
     let name = match client {
         // Their logs show the Claude Code naming for Agent HUD's tools.
         "claude" | "deepseek" | "kimi" | "qoder" | "qoder-cn" | "qoder-work" | "workbuddy"
-        | "codebuddy" | "zcode" => "mcp__agent-hud__send_message",
-        "codex" => "mcp__agent_hud__send_message",
-        _ => return tr_in(language, "agent-hud's send_message tool"),
+        | "codebuddy" | "zcode" => "mcp__agent-hud__reply_message",
+        "codex" => "mcp__agent_hud__reply_message",
+        _ => return tr_in(language, "agent-hud's reply_message tool"),
     };
     fill(
         &tr_in(language, "agent-hud's MCP tool {{name}}"),
@@ -71,7 +68,7 @@ fn reply_tool(language: Language, client: &str) -> String {
 
 /// The words delivered. Labelled: a first line naming the sender and the
 /// message, and the commit the sender's folder was at when it is in a git
-/// work tree, the text, and a last line saying how to reply: with send_message
+/// work tree, the text, and a last line saying how to reply: with reply_message
 /// and reply_to, as the recipient's client names that tool, so the reply comes
 /// back as a message; the sender reads nothing else. The line has no
 /// condition in it: asked, the recipient always answers when it finishes,
@@ -108,7 +105,10 @@ pub fn compose(
     };
     // One line, no condition in it: asked, the recipient always answers, a
     // reply as well as a first message.
-    let footer = tr_in(language, "When you finish, reply with {{tool}}, reply_to: {{id}}, even if only to say done: your reply reaches the sender as a message.");
+    let footer = tr_in(
+        language,
+        "When you finish, reply with {{tool}}, reply_to: {{id}}, even if only to say done.",
+    );
     let parent = reply_to.unwrap_or_default();
     let label = fill(
         &label,
@@ -213,17 +213,6 @@ pub fn unknown_reply(language: Language, id: &str) -> String {
             "reply_to {{id}} names no message this session received.",
         ),
         &[("id", &id)],
-    )
-}
-/// `to` and `reply_to` name different sessions: say both, and how to mean
-/// one of them.
-pub fn conflicting_targets(language: Language, to: &str, sender: &str) -> String {
-    fill(
-        &tr_in(
-            language,
-            "to {{to}} and the sender of the reply_to message, {{sender}}, are different sessions. Leave to out to answer the sender, or send a separate message to {{to}} without reply_to.",
-        ),
-        &[("to", &to), ("sender", &sender)],
     )
 }
 pub fn limit(language: Language, limit: u32) -> String {

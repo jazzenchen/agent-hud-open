@@ -21,7 +21,7 @@ The implementation follows the original Swift account readers:
 | Grok CLI                   | The CLI's own xAI sign-in (`auth.json` in `GROK_HOME`, else `~/.grok`), never refreshed or rewritten; an expired one keeps the last credits until the CLI runs again (it renews its token on every run), and only a missing or refused sign-in counts as signed out                                                                                                                                                                                                                                                                                       | The CLI's billing endpoint (`cli-chat-proxy.grok.com/v1/billing?format=credits`): the share of the period's credits used, on-demand credits of their cap when reported, the plan from `/v1/settings`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Copilot                    | Once Copilot quota reading is on: the GitHub CLI's sign-in (environment, credential store, `hosts.yml`), then the one GitHub's Copilot clients keep (`github-copilot/apps.json`, older `hosts.json`); a token GitHub refuses gives way to the next                                                                                                                                                                                                                                                                                                        | `copilot_internal/user`; premium requests beyond the plan as an estimated overage in US dollars (US$0.04 each, GitHub's published price)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Hermes / Nous Portal       | Hermes's own Nous Portal sign-in (`auth.json` in `HERMES_HOME`, else `~/.hermes`: `providers.nous`, else the credential pool; else `shared/nous_auth.json`), never refreshed or rewritten, since Nous rotates its refresh tokens and a reused one signs Hermes out; an expired access token is never sent: the reading is transient, so the last credits stay as they were for 10 minutes and then show stale with the reason that Hermes renews its Nous Portal sign-in the next time it runs and the credits update then; no Nous sign-in shows nothing | `GET /api/oauth/account` on the stored portal only when it is `https` on `nousresearch.com` or a subdomain, else `portal.nousresearch.com`: the month's subscription credits used of the grant (resetting at the period end), the top-up credits in US dollars, the plan; a refused token is a sign-out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Antigravity                | Connected CLI status-line reports. Off until the person turns on a route (`agents::access`): on `agy`, with no report, `agy -p "/usage"` when they refresh; on the language server's, running language servers. The CLI's saved sign-in is never read                                                                                                                                                                                                                                                                                                     | Identified quota callbacks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Antigravity                | CLI status-line reports, running language servers when enabled and the [CLI quota command](#antigravity-accounts) when needed.                                                                                                                                                                                                                                                                                                     | Identified quota callbacks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Factory Droid              | A Factory API key only: `FACTORY_API_KEY` in the environment, else in `~/.factory/.env` (CodexBar's place for it); Droid's own sign-in and the web app's cookies are never read. No key leaves a notice, not a sign-out; a key Factory refuses (401/403) is signed out                                                                                                                                                                                                                                                                                    | `GET api.factory.ai/api/billing/limits`, as the CLI's `/usage` does: the share used of the five-hour, weekly and monthly windows of the Standard pool and, where reported, the Droid Core pool (a positive `secondsRemaining` sets the reset, else a future `windowEnd`; a window whose end passed reads as reset), and the extra usage balance in US dollars. A plan with no windows there shows a notice. Shapes follow CodexBar's Factory probe (MIT)                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Cline (ClinePass)          | Cline's own sign-in in `providers.json` (`providers.cline.settings`, under `CLINE_DATA_DIR`, else `CLINE_DIR`/`~/.cline` `data/settings`): its browser sign-in's access token, sent as `workos:<token>`, else a saved API key, else `CLINE_API_KEY`; never refreshed or rewritten. An expired token keeps the last reading until Cline runs again; a 401 is a sign-out, a 403 or 404 an account with no plan to read                                                                                                                                      | `api.cline.bot/api/v1/users/me/plan/usage-limits`: the 5-hour, weekly and monthly share used and their resets                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Qoder, Qoder CN, QoderWork | Separate providers (`qoder`, `qoder-cn`, `qoder-work`). Each reads its own local desktop `auth.v1.dat` (`com.qoder.app.stable`, `com.qoder.cn.stable`, `com.qoder.work.stable`) or IDE `User/globalStorage/state.vscdb` (`secret://aicoding.auth.{userInfo,userPlan,creditUsage}`) in read-only mode, never calling `/api/v1/deviceToken/refresh`; `qoder` and `qoder-cn` also accept a sign-in on `qoder.com` or `qoder.com.cn` in Agent HUD's window as fallback                                                                                        | `GET {openapi}/sash/api/v2/me/usage` (`openapi.qoder.sh`, `openapi.qoder.com.cn`, or `dedicatedOpenapi` from `app.json`) with cached `creditUsage` fallback when the local token is refused; a Teams organization package (`orgResourcePackage`) in the same answer is its own `:org-credits` row beside `:credits`, and one marked unavailable is noted only when no personal credits show; web sign-in is the fallback when there is no local sign-in, when the local reading fails, or when local usage switches to `displayMode: "enterprise"`, reading `GET /api/v2/me/usages/big_model_credits` and, only after an enterprise redirect or when that answer shows no personal credits (and has neither an organization package nor folded `shared_quota`), also `GET /api/v1/me/organization-shared-usages/big_model_credits` (`shared_quota.quota_summary`; 403/404 treated as no organization) for `:org-credits` |
@@ -105,6 +105,53 @@ If permission is denied or the token expires, the usual cache rules apply.
 After a Keychain refusal, restart Agent HUD to let macOS ask again. A valid
 cache retains its original observation time. A temporary server failure
 keeps the last reading and respects the server's retry delay.
+
+## Gemini Web usage on Windows
+
+The **Gemini Web** tray menu reads the personal
+[Usage page](https://gemini.google.com/usage). Choose **Sign in…**, complete
+sign-in and close the window. **Enable usage reading** grants access separately.
+**Stop reading usage** removes that consent and clears the restart snapshot.
+Use Google's own sign-out controls to end the login. An embedded sign-in that
+Google declines cannot be used. No browser profile is imported.
+
+This source has its own WebView2 profile, independent of Muse and Gemini
+Desktop. It does not need an open browser or Desktop usage pane. It uses the
+same serial worker and 14-second deadline as Muse, so two consecutive timeouts
+can delay other collection by up to 28 seconds. No extra timer is installed.
+
+The two rows report current and weekly percentages **used**. Both labels and
+their values must be visible in the English or Simplified Chinese page.
+Unknown resets stay blank. The timestamp is a local observation adjusted for
+any recognized age on the page. It cannot establish when Google's servers
+last updated. The site can change or require sign-in again. No account ID is
+available from these controls. If you also enable a Desktop reader, the two
+sources can describe the same allowance. Do not add them together.
+
+## Personal Muse usage on Windows
+
+The Windows desktop host offers **Meta Muse** in the tray. Choose **Sign in…**,
+sign in on the first-party site and close that window. Choose **Enable usage
+reading** separately to opt in. Closing a sign-in window alone never enables
+background reads. **Stop reading usage** removes the local opt-in, not the site
+login. To sign out, use the site's own controls in the sign-in window. The
+standard quota level and pace also apply.
+
+This source covers personal muse.ai, not Muse Code or task activity. It uses a
+dedicated WebView2 folder under the HUD data directory. It does not import
+browser credentials or require a browser extension. The account worker opens
+a fresh hidden page under the collection gate. It reads the Settings → General
+usage section and closes the page. Other collection waits during a read, with
+a 14-second deadline. No chat history or raw page text is included in the
+reading. Normal account snapshot and retention rules apply.
+
+The weekly and optional extra bars report percentages used. The extra
+remaining-token label is approximate and keeps the displayed unit. A weekly
+reset is shown only for a recognized unambiguous date. The current reader
+supports Chinese and English usage labels and Chinese reset dates. Site
+changes, a sign-in challenge or an unavailable WebView2 profile can prevent
+a read. The observation time records a successful local read, not a server
+sync. An externally forced WebView2 user-data folder disables the reader.
 
 ## Web sign-in
 
@@ -267,77 +314,72 @@ trigger renewal unless you selected that directory with `KIMI_CODE_HOME`.
 ## Antigravity accounts
 
 In **Settings → Agents → Antigravity → Antigravity CLI accounts**, add the
-CLI's `settings.json` files, one per line, then select **Connect accounts**.
-**Add default configuration** supplies
+CLI's `settings.json` files, one per line, then select **Connect**.
+**Add default** supplies
 `~/.gemini/antigravity-cli/settings.json`. Restart each connected CLI to begin
 receiving its account reports. The paths are saved as
 `settings.antigravityCliSettings`; they identify CLI settings, not credential
 stores or invented profile directories.
 
-Agent HUD connects the CLI's official status-line callback, preserving an
-existing status-line command and its visible output. Clearing the list and
-connecting again disconnects the callbacks and restores the original settings.
-The installer currently supports macOS and Linux. On Windows, the connection
-controls report that callbacks are unavailable and leave CLI settings untouched.
+Connecting requires a fixed executable, as described in
+[Build from source](build-from-source.md). On Windows the official CLI runs
+the callback through `cmd /c`. It keeps the built-in status line visible.
+The owner must be on a local drive. An active custom renderer or an unsafe
+path stops the connection without changing any files. A disabled renderer
+stays inactive. On macOS and Linux
+the callback can also chain an existing renderer. Clear the list and connect
+again to restore the original settings.
+
+Reports arrive as the interactive CLI changes state. They use the same
+account refresh schedule as the other providers. An idle CLI may send no
+new reports. Rereading an old report preserves its observation time.
+
 The callback retains only email, plan, quota percentages, reset times and the
 observation time. It does not retain the callback's workspace, conversation or
-transcript fields. A current report's email is the account a language server
-reports for that email, whatever team the server adds: it shows once, with the
-CLI's windows. No login, credential switching, or model request is needed.
+transcript fields. Agent HUD matches a CLI account to the language server by
+email because the CLI does not report the team. A current CLI window takes
+precedence over the server's model-family totals. No login, credential switching,
+or model request is needed.
 
 Each reported email appears as a separate account. Switching accounts in a
 connected CLI retains the earlier account's latest observation; multiple
 connected CLI configurations work the same way. The same email is deduplicated.
 Observations older than five minutes, or past their reset, remain visibly stale
-until the CLI supplies a new report. Cached reports expire after 30 days;
-disconnecting a configuration removes its readings from the selected sources.
+until a new reading arrives. With automatic source selection and the language
+server enabled, a live reading for the same account replaces an empty or
+fully expired CLI report. If some CLI windows are still current, only a new
+reading for the same account and bucket can replace an expired window.
+Cached reports expire after 30 days. Disconnecting a configuration removes
+its readings from the selected sources.
 Unknown percentages remain unavailable.
 
-Anything more needs one of Antigravity's two routes, off by default, which the
-person turns on in Settings → Agents → Antigravity → Route after reading its
-notice ("What Agent HUD has closed" in [agent-messages.md](agent-messages.md),
-Open #214). With none on, a computer with no status-line report, such as
-Windows, shows no Antigravity quota, and the notice says how to see it.
-Changing the route drops what the other one read, with a reading in progress,
-and reads again.
+**CLI quota command.** Without a status-line report or usable service reading,
+Agent HUD can run [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/).
+The result names no account and appears as
+**Antigravity CLI**. It cannot replace a reading tied to a particular email.
+The desktop IDE's launcher can also be named `agy`. Only the native CLI is used.
+A window with a reset time in 1970 has no known reset.
 
-**On the `agy` route** (recommended), the language servers are never looked
-for. `/usage` starts `agy`'s own server, and from 1.5.17 on an `agy` that
-starts can resume conversations another one is running
-([antigravity-cli 1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)),
-which the route's notice says.
+By default, only an explicit refresh asks the CLI to update its reading. This is a
+backend quota refresh. [Google recommends against polling](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602).
+An explicit interval uses `pace::ANTIGRAVITY_USAGE`. The last result and attempt
+time are kept in `antigravity-usage.json`. A restart does not retrigger a recent
+attempt, a failure retains the last good sample and the usual expiry applies.
 
-With no status-line report, as on Windows, where the callback cannot be
-installed, Agent HUD runs the installed CLI's `agy -p "/usage"
---output-format json`. It takes no model turn and names no account, so its
-reading is labeled **Antigravity CLI**; automatic updates are disabled for the
-short-lived query. Each run makes Antigravity refresh the quota on its servers
-and [Google advises against polling it](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602),
-so it is never on the account schedule. It runs only when the person refreshes (the
-panel, the menu, Settings; `antigravity/usage.rs`), not when Agent HUD starts
-or the route is turned on. The last reading is kept
-in Agent HUD's data folder (`antigravity-usage.json`) and shown at its own
-time: stale after five minutes, as a report is, and gone after 30 days. A run
-that failed is shown with its reason until the next one. `host.occasion()`
-tells a reader which of these a reading is: only `AccountService::refresh`
-makes it `Asked`, not a callback, a changed setting or a turn that ended.
-Only the native program named `agy` is run: the desktop IDE installs a
-launcher under the same name, which would open the IDE. `/usage` is never run
-to refresh an identified account, whose reports stay the reading however old.
-A window not in use comes with a reset time in 1970, which is read as none.
+Print mode can open Google sign-in on Windows and
+[disturb a running turn](../src/tooling/antigravity-takeover/README.md#comparing-1522-and-165).
+Only a manual refresh on a CLI known to predate
+[1.5.22](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.22)
+uses `agy -p "/usage" --output-format json`. Scheduled checks on those versions
+keep the cached result and its original timestamp. An unknown version uses
+the dedicated command. A sign-in error or timeout never retries in print mode.
 
-**On the language server's route**, every readable running Antigravity
-language server also contributes its email/team account, and `/usage` is never
-run. Google's support has said that third-party apps should never call that
-server
-([antigravity-cli 2053](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)),
-which this route's notice says. Identified CLI weekly and five-hour windows take precedence
-over that same account's native model-family totals, whose window lengths are
-unknown. The original CLI observation time remains visible even when a native
-service is running. Different native team identities remain separate because
-the status-line payload provides no team identity.
-
-The CLI's saved sign-in is closed on both routes.
+**Local language server.** The switch under **Settings → Agents → Antigravity**
+is independent of the CLI. It is off by default. An existing opt-in survives
+migration from the older route setting. Each readable service identifies an
+email and, where available, a team. Different native teams remain separate.
+A source selected explicitly is read on its own. The merge rules above apply
+to automatic selection. The CLI's saved sign-in stays closed.
 
 The verified CLI contract and official references are recorded in
 [the Antigravity parity ledger](parity/c02b-antigravity-cursor.md#cli-account-selection-investigation-2026-10-22).
@@ -372,7 +414,8 @@ Each provider with subscription tiers lists them in its folder
 (`agents/src/<agent>/plans.rs`, gathered by `agents::plans`): the vendor's
 current name, the monthly list price in US dollars (monthly billing, before
 tax, checked on `plans::CHECKED`), the usage multiple of the base paid tier
-where the vendor states one, and the spellings its reader reports. Seat-priced
+where the vendor states one, the spellings its reader reports, and the vendor
+whose models the plans sell where that is only one. Seat-priced
 tiers, quotes and names that could be more than one tier (a bare Claude `max`
 since the October 2026 rename) are not listed and stay unpriced. Each quota
 reading keeps the plan it was taken under (`quota_sample.plan`: the tier's id,
@@ -381,7 +424,9 @@ else the reported plan; none for readings before the column existed).
 The Statistics window's **Plan value** (`plan_value`) shows each signed-in
 account of such a provider: its tier and list price, the provider's calls on
 this Mac over the last 30 days at API list prices (calls through a relay or a
-coding plan left out), and that as a multiple of the monthly price, marked "≥"
+coding plan left out, and, for a plan that sells one vendor's models, calls to
+a model the price catalog lists under another vendor, such as Claude Code on
+DeepSeek's API), and that as a multiple of the monthly price, marked "≥"
 while logs are still read, when the ledger begins inside the 30 days, or when
 some calls are unpriced or priced in another currency. Several accounts of one
 provider share its calls, so none of them gets a value. The page prices its own
@@ -415,6 +460,22 @@ Nothing is sent to a relay found in a client's configuration until it is switche
 A balance becomes one billing row per relay (`vendor` `relay`, `relay` the host, `consumerRoutes` its routes). The snapshot shows it once under each agent that uses it, as that agent's balance (`id` `relay:<agent>:<host>`), and under none when no agent does. A relay's price list prices the calls recorded under any of its routes. A relay no template fits shows a notice and a "Choose type" button. The owner then picks one of the templates for that address, or describes its balance endpoint (custom: a GET path on the relay or an HTTPS address on its host, the JSON path of the balance, a divisor, USD or CNY, and optionally the header the key goes in). The choice is kept by host (`set_relay_kind`), so every client that uses the relay reads it the same way; choosing "find out" forgets it.
 
 A relay's price list may name models its own way. A call's model is matched by its exact name, then without a date, then without a `vendor/` prefix and with dots read as dashes, as long as every such match has the same price.
+
+The balance card estimates spend from calls recorded on this computer. It uses
+the relay host in a call's route, a Codex provider ID on Codex calls, or
+`openrouter` for `openrouter.ai`. When several clients share a balance,
+each copy of that card shows the same combined usage. Choosing a HUD icon
+has no effect on which calls count. A call without a recorded route stays
+unassigned, even if the client now has a relay configured.
+
+If the same host has different keys or a route belongs to two hosts, the
+balance stays visible and its billing routes are empty. The card estimates
+cost over 24 hours, 7 days and 30 days only when all the linked calls in the
+period can be priced in the balance currency. The daily rate divides that
+cost by the number of days. A positive balance and rate give an estimated
+depletion date from the time the balance was read. A stale balance has no
+depletion date. Output speed uses timed calls or the gaps between calls on
+the same linked routes and can be shown even when prices are missing.
 
 A relay can also be added by hand on the Relays page, for any agent: its HTTPS address, its key, and a name if the owner wants one (else the relay's own name or host is shown). It belongs to no agent; who uses it is seen as above. It is kept with the other API credentials, and the chosen types, in the private `account-credentials/relays.json`, read without a separate switch, and the key is never shown back.
 

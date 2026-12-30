@@ -8,14 +8,14 @@ use crate::presentation::surface::{self, SurfaceKind};
 /// except hardware, presence, global-only keys, and panel layout keys.
 fn look_key(key: &str) -> bool {
     !HARDWARE.contains(&key)
-        && !PRESENCE.contains(&key)
+        && !SCREEN_FIELDS.presence.contains(&key)
         && !GLOBAL.contains(&key)
         && !super::panel_keys::panel_key(key)
 }
 
 /// Inheritable HUD look key (allowed on `"all"` and saved in presets).
 pub(super) fn inheritable_key(key: &str) -> bool {
-    look_key(key) && !PHYSICAL_STORED.contains(&key) && key != "solidTransparency"
+    look_key(key) && !SCREEN_FIELDS.physical.contains(&key) && key != "solidTransparency"
 }
 
 fn attach_legacy_hud_surface(style: &mut Map<String, Value>) {
@@ -69,19 +69,13 @@ pub(in crate::presentation) fn effective_defaults(s: &State) -> Map<String, Valu
 /// shared `"all"` defaults (`screen_defaults`), then the screen's own overrides.
 pub(super) fn drawn(saved: &Saved, key: &str, has_notch: bool) -> Map<String, Value> {
     let mut style = DEFAULTS.clone();
-    style.insert(
-        "mode".into(),
-        json!(if has_notch { "notch" } else { "simple" }),
-    );
     merge_style_patch(&mut style, &saved.screen_defaults);
     let own = saved.screens.get(key).cloned().unwrap_or(Value::Null);
     if let Some(own) = own.as_object() {
         merge_style_patch(&mut style, own);
     }
-    if let Some(mode) = style.get("mode").and_then(Value::as_str) {
-        let mode = drawn_mode(mode).to_owned();
-        style.insert("mode".into(), json!(mode));
-    }
+    let mode = screen_mode(has_notch, style.get("mode").and_then(Value::as_str));
+    style.insert("mode".into(), json!(mode));
     let screen_defaults = Value::Object(saved.screen_defaults.clone());
     style.insert(
         "simpleStyle".into(),
@@ -112,10 +106,6 @@ pub(in crate::presentation) fn effective(
     has_notch: bool,
 ) -> Map<String, Value> {
     let mut style = DEFAULTS.clone();
-    style.insert(
-        "mode".into(),
-        json!(if has_notch { "notch" } else { "simple" }),
-    );
     merge_style_patch(&mut style, &s.saved.screen_defaults);
     if let Some(all_draft) = s.styles.get("all").and_then(Value::as_object) {
         merge_style_patch(&mut style, all_draft);
@@ -127,10 +117,8 @@ pub(in crate::presentation) fn effective(
     if let Some(draft) = s.styles.get(key).and_then(Value::as_object) {
         merge_style_patch(&mut style, draft);
     }
-    if let Some(mode) = style.get("mode").and_then(Value::as_str) {
-        let mode = drawn_mode(mode).to_owned();
-        style.insert("mode".into(), json!(mode));
-    }
+    let mode = screen_mode(has_notch, style.get("mode").and_then(Value::as_str));
+    style.insert("mode".into(), json!(mode));
     // The built-in defaults always name a simpleStyle, so it is worked out
     // from the scopes, nearest first, as `drawn` does: an older screen saved
     // with only `showsRings: false` still reads as numbers.
@@ -198,10 +186,7 @@ pub(super) fn default_look(s: &State, has_notch: bool) -> Map<String, Value> {
     style.remove("showsRings");
     attach_legacy_hud_surface(&mut style);
     style.retain(|key, _| look_key(key));
-    style.insert(
-        "mode".into(),
-        json!(if has_notch { "notch" } else { "simple" }),
-    );
+    style.insert("mode".into(), json!(screen_mode(has_notch, None)));
     style
 }
 

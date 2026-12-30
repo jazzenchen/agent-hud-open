@@ -6,6 +6,7 @@
   "glowEffect": "breathe",
   "edge": "top",
   "offset": 0.5,
+  "floatingPosition": null,
   "monitorIndex": 0,
   "hidden": false,
   "hidesMessages": false,
@@ -75,7 +76,7 @@
   ],
   "panelOrder": [],
   "hasNotch": false,
-  "notchWidth": 200,
-  "notchHeight": 24,
+  "notchWidth": 0,
+  "notchHeight": 0,
   "animations": true
 }

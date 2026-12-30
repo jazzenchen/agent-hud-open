@@ -161,9 +161,11 @@ pub(super) fn run(
         let attempted = Instant::now();
         let attempted_ms = chrono::Utc::now().timestamp_millis();
         // The gate, not the shared state or the Runtime, is held across the I/O.
+        // Consent changes take this same gate. Keep it through publication
+        // and the whole restart write, including copies made by other readers.
+        let turn = gate.lock();
         let source;
         let result = {
-            let _turn = gate.lock();
             if context.cancelled.load(Ordering::Acquire) {
                 return;
             }
@@ -189,14 +191,20 @@ pub(super) fn run(
                 agents::account::ways::read_from(selected.1, &reading_context, source.as_deref())
             }
         };
+        #[cfg(test)]
+        if let Some(pause) = shared.before_publish.get() {
+            pause();
+        }
         let (waker, copy) = {
             let mut state = shared.state.lock().unwrap_or_else(PoisonError::into_inner);
             if state.stopped {
                 return;
             }
             state.asking = None;
-            // A removed home must not reappear when its in-flight read completes.
-            if state.account_homes.get(selected.0) != selected.2.get(selected.0) {
+            // A queued job may have lost consent or its home before taking the gate.
+            if !state.enabled.contains(selected.0)
+                || state.account_homes.get(selected.0) != selected.2.get(selected.0)
+            {
                 continue;
             }
             // Changing the route, source or reading level schedules a new reading.
@@ -239,10 +247,15 @@ pub(super) fn run(
             .then(|| restart_copy::copy(&state.entries, &state.account_homes));
             (state.waker.clone(), copy)
         };
+        #[cfg(test)]
+        if let Some(pause) = shared.before_save.get() {
+            pause();
+        }
         if let Some(copy) = copy {
             saved = Some(Instant::now());
             restart_copy::save(&context.data_dir, &copy);
         }
+        drop(turn);
         if let Some(waker) = waker {
             waker();
         }

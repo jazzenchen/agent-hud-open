@@ -29,6 +29,12 @@ Deliberate differences:
 - Demo mode only through `--demo`.
 - The LAN token-usage and session service, which Open does not have.
 - The Windows and Linux adapters.
+- Optional Gemini Web quota on Windows. The usage page works without an open
+  Gemini Desktop window and has no session access. It shares the serial page
+  reader with Muse. See [account usage](../accounts.md#gemini-web-usage-on-windows).
+- Opt-in personal Muse usage on Windows. A hidden WebView2 reads the visible
+  usage controls because the Swift reference has no personal Muse reader.
+  This adds no session or task source. See [account usage](../accounts.md#personal-muse-usage-on-windows).
 - Decided 2026-10-20:
   - during the preview, client hooks default off and install only with a delegated fixed executable, so a preview build never rewrites existing client hooks;
   - the Settings window opens at launch with a Dock icon (since 2026-10-21 the HUD shows from the first run, as in Open; hiding it stays an extra choice);
@@ -42,7 +48,7 @@ Open is the floor, not the ceiling. Next must not do worse than Open; where it c
 
 | Chunk | Open scope | Rows | same | deliberate | better | fixed | missing | differs | unclear |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [c01](c01-claude-codex.md) | Claude, Codex, provider kit | 132 | 45 | 6 | 10 | 50 | 1 | 15 | 5 |
+| [c01](c01-claude-codex.md) | Claude, Codex, provider kit | 132 | 44 | 7 | 10 | 50 | 1 | 15 | 5 |
 | [c02](c02-deepseek-catalog.md) | DeepSeek, provider catalog, window names | 43 | 10 | 0 | 1 | 5 | 3 | 21 | 3 |
 | [c02a](c02a-grok-devin.md) | Grok CLI, Grok Bot, Devin | 55 | 18 | 4 | 0 | 2 | 11 | 19 | 1 |
 | [c02b](c02b-antigravity-cursor.md) | Antigravity, Cursor | 51 | 21 | 1 | 2 | 5 | 6 | 16 | 0 |
@@ -56,7 +62,7 @@ Open is the floor, not the ceiling. Next must not do worse than Open; where it c
 | [c08](c08-bots.md) | Bots and Clawd | 58 | 35 | 1 | 2 | 1 | 1 | 15 | 3 |
 | [c09](c09-app-settings.md) | App lifecycle, Settings, menu bar | 90 | 25 | 6 | 6 | 8 | 8 | 32 | 5 |
 | [c10](c10-statistics-debug.md) | Statistics, sessions window, debug, recording | 101 | 14 | 1 | 9 | 13 | 8 | 54 | 2 |
-| **Total** | | **1,217** | **408** | **48** | **51** | **174** | **86** | **404** | **46** |
+| **Total** | | **1,217** | **407** | **49** | **51** | **174** | **86** | **404** | **46** |
 
 `pnpm run parity:ledger` recounts this table from the rows; `pnpm run check` fails when it is stale.
 

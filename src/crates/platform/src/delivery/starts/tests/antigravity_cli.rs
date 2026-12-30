@@ -375,12 +375,8 @@ fn starts_closed_for_agents_alone_still_go_for_the_person() {
     assert_eq!(started.unwrap().state, "started");
 }
 
-/// Which of Antigravity's routes starts a new session: its command line
-/// alone on its route, the language server alone on its own, and, with
-/// both on, the command line first, by Antigravity's own order
-/// (`agents::provider`).
 #[test]
-fn a_new_session_starts_with_agy_first_where_both_routes_are_on() {
+fn without_a_running_desktop_smart_starts_with_the_cli_when_available() {
     use agent_hud_agents::antigravity::routes;
     static BOTH: Access = Access::with_routes(&routes::AGY, &routes::LANGUAGE_SERVER);
     let fixture = StartFixture::new();
@@ -406,11 +402,112 @@ fn a_new_session_starts_with_agy_first_where_both_routes_are_on() {
 }
 
 #[test]
-fn smart_prefers_the_cli_even_with_both_routes() {
+fn smart_prefers_live_desktop_and_an_explicit_cli_start_uses_its_own_models() {
     use agent_hud_agents::antigravity::routes;
     static BOTH: Access = Access::with_routes(&routes::AGY, &routes::LANGUAGE_SERVER);
     let fixture = StartFixture::new();
-    let both = starts(&fixture, BOTH);
+    let provider = Provider::Antigravity;
+    let mut both = starts(&fixture, BOTH);
+    both.antigravity_running = || true;
+    assert!(!both.agy_starts());
+    let offers = both.update_offers(&sessions(&fixture));
+    let offer = offers.iter().find(|o| o.provider == provider).unwrap();
+    assert_eq!(offer.app, "desktop");
+    assert_eq!(offer.apps, ["desktop", "cli"]);
+    assert!(offer.permissions.is_empty());
+    assert!(both.runs_in_desktop(&request(&fixture)).unwrap());
+    *fixture.fake.on_run.lock().unwrap() = Some(Box::new(|_| ProcessOutput {
+        stdout: b"Available models:\ngemini-4-neon-high\tGemini 4 Neon (High)\n".to_vec(),
+        ..ended(0, "")
+    }));
+    // The test host blocks real LS requests. CLI choices must survive that.
+    let choices = both.choices(Some(offer), provider, false).unwrap();
+    assert_eq!(choices.apps[0].app, StartApp::Desktop);
+    assert!(!choices.apps[0].model_at_start);
+    assert_eq!(choices.apps[1].app, StartApp::Cli);
+    assert!(choices.apps[1].model_at_start);
+    assert_eq!(
+        choices.cli_models.unwrap().models[0].id,
+        "gemini-4-neon-high"
+    );
+    runs(&fixture, &init(), None, "");
+    let receipt = both
+        .start(StartRequest {
+            app: Some(StartApp::Cli),
+            model: Some("gemini-4-neon-high".into()),
+            ..request(&fixture)
+        })
+        .unwrap();
+    assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
+    assert_eq!(fixture.fake.launches().len(), 1);
+
+    both.antigravity_running = || false;
     assert!(both.agy_starts());
-    assert!(!both.default_desktop(Provider::Antigravity));
+    assert!(both.start_apps(provider).is_empty());
+    assert!(both
+        .runs_in_desktop(&StartRequest {
+            app: Some(StartApp::Desktop),
+            ..request(&fixture)
+        })
+        .is_err());
+}
+
+#[test]
+fn a_closed_service_never_checks_running_apps_and_a_closed_cli_is_not_offered() {
+    let fixture = StartFixture::new();
+    let mut cli = starts(&fixture, AGY);
+    cli.antigravity_running = || panic!("LS off");
+    assert_eq!(cli.antigravity_apps(), (StartApp::Cli, vec![]));
+    let mut desktop = starts(&fixture, SERVER);
+    desktop.antigravity_running = || true;
+    assert_eq!(desktop.antigravity_apps(), (StartApp::Desktop, vec![]));
+}
+
+#[test]
+fn a_managed_cli_keeps_its_acp_permissions_with_desktop_as_default() {
+    use crate::acp::fake::{Fake, Offers};
+    use crate::delivery::acp::AcpDriver;
+    use agent_hud_agents::antigravity::routes;
+    static BOTH: Access = Access::with_routes(&routes::AGY, &routes::LANGUAGE_SERVER);
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let acp = AcpDriver::with_helper(
+        Default::default(),
+        fake.launcher(),
+        fixture.config(),
+        fixture.root.join("bin/agy"),
+    );
+    let mut both = starts(&fixture, BOTH).with_acp(Some(acp));
+    both.antigravity_running = || true;
+    let offers = both.update_offers(&sessions(&fixture));
+    let provider = Provider::Antigravity;
+    let offer = offers.iter().find(|o| o.provider == provider).unwrap();
+    let choices = both.choices(Some(offer), provider, false).unwrap();
+    assert!(choices.managed_start);
+    assert!(choices.apps[0].permissions.is_empty());
+    assert!(choices.apps[0].default_permission.is_none());
+    assert_eq!(
+        choices.apps[1].default_permission.as_deref(),
+        Some("default")
+    );
+    assert!(choices.apps[1].permissions.iter().any(|p| p.id == "plan"));
+    assert!(matches!(
+        both.start(StartRequest {
+            permission: Some("plan".into()),
+            ..request(&fixture)
+        }),
+        Err(Failure::Unsupported(_))
+    ));
+    let receipt = both
+        .start_managed(
+            StartRequest {
+                app: Some(StartApp::Cli),
+                ..request(&fixture)
+            },
+            &offers,
+            By::Here,
+        )
+        .unwrap();
+    assert_eq!(receipt.channel, Some(agent_hud_agents::brand::Means::Acp));
+    assert_eq!(receipt.session_id.as_deref(), Some("antigravity:session_1"));
 }

@@ -39,8 +39,10 @@ their shared lock; owning hooks never replaces the data lock. A second native
 launch of the same executable brings the running app forward. An occupied or
 unavailable lock prevents another collector from starting. To use browser
 development while the native app runs, give the development engine its own
-`AGENTHUD_DATA_DIR`. The MCP app-channel relay takes neither lock and
-creates no collector.
+`AGENTHUD_DATA_DIR`. On Windows, when the desktop app owns client hooks, it
+includes that override in Codex's PowerShell commands. Changing or clearing
+the override changes the commands, so Codex may ask you to review them again.
+The MCP app-channel relay takes neither lock and creates no collector.
 
 ## Run the workspace
 
@@ -71,6 +73,19 @@ pnpm --silent run mcp      # MCP stdio service; stdout is protocol-only
 CI runs the browser tests separately. Before the first local run, use
 `pnpm exec playwright install --only-shell chromium` or set
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to an existing Chromium executable.
+
+For an optional DeepSeek Harness compatibility check, set `AGENTHUD_TEST_DSH`
+to the absolute path of an installed `@deepseek-ai/dsh/lib/bin.js` and run
+`pnpm run test:plugins` with a compatible Node runtime. The check reads all
+frames of each compressed session log, including on Node versions that
+return one frame at a time (tested with 24.18.0, 24.19.0, 24.21.0 and 24.22.3).
+The test starts a loopback web host with an empty temporary home. It registers
+an in-process model with fixed replies through the installed Harness LLM API.
+The real controllers list and select that model, start a session through a
+symlink or Windows junction, handle a follow-up, and start another session in
+a secondary folder. The test checks request IDs, replies and directories in
+the compressed logs, workspace membership, host and session check-ins, and
+the original model default. No model credentials are needed.
 
 `pnpm run build:macos`, `pnpm run build:windows` and `pnpm run build:linux` build
 on the matching host. They select the same shared runtime and that host's native

@@ -4,6 +4,43 @@ use crate::transcript::items::{self, Items, Line, LineItem, ToolCall};
 use serde_json::{json, Value};
 use std::path::Path;
 
+/// Explicit end markers also occur in the middle of an older transcript page.
+pub fn ended(value: &Value) -> Option<(&str, &'static str)> {
+    let payload = &value["payload"];
+    let outcome = match payload["type"].as_str()? {
+        "task_complete" => super::live::completion(&payload["error"]),
+        "turn_aborted" if payload["reason"] == "interrupted" => "interrupted",
+        _ => return None,
+    };
+    Some((payload["turn_id"].as_str()?, outcome))
+}
+
+/// Use actual process completions. A Desktop script can define a helper
+/// without running it, or invoke the same helper many times.
+fn execution(value: &Value) -> Option<crate::transcript::native::Execution<'_>> {
+    let payload = &value["payload"];
+    let item = &payload["item"];
+    if value["type"] != "event_msg"
+        || payload["type"] != "item_completed"
+        || item["type"] != "CommandExecution"
+    {
+        return None;
+    }
+    let failed = match item["status"].as_str()? {
+        "completed" => item["exit_code"].as_i64().is_some_and(|exit| exit != 0),
+        "failed" => true,
+        _ => return None,
+    };
+    Some(crate::transcript::native::Execution {
+        id: item["id"].as_str()?,
+        argv: item["command"].as_array()?,
+        started_at_ms: payload["started_at_ms"].as_i64().filter(|t| *t > 0),
+        completed_at_ms: payload["completed_at_ms"].as_i64().filter(|t| *t > 0),
+        output: item["aggregated_output"].as_str(),
+        failed,
+    })
+}
+
 /// The part of its conversation a rollout holds: its file name without
 /// `.zst` (or `.zstd`); "" for a file that is not a rollout.
 ///
@@ -131,6 +168,7 @@ pub fn response_items(value: &Value, offset: u64) -> Option<Vec<LineItem>> {
 /// nothing.
 pub static ITEMS: Items = Items {
     native: crate::transcript::native::Provider {
+        execution: Some(execution),
         confirms: |c| {
             c.exact()
                 || (c.reply.is_some()

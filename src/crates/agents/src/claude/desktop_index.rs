@@ -82,31 +82,28 @@ impl ClaudeDesktopIndex {
     /// Reads the desktop app's session metadata again, every collection pass
     /// as Open does, and says whether the archive or the tabs changed.
     pub fn refresh(&mut self, provider_roots: &[(PathBuf, &'static str)]) -> bool {
-        let mut homes = Vec::new();
-        for (root, source) in provider_roots {
-            if *source == "claude" {
-                if let Some(home) = root.parent().and_then(Path::parent) {
-                    if !homes.contains(&home.to_path_buf()) {
-                        homes.push(home.to_path_buf());
-                    }
-                }
-            }
-        }
-        if let Some(env_home) = std::env::var_os("HOME").map(PathBuf::from) {
-            if !homes.contains(&env_home) {
-                homes.push(env_home);
-            }
-        }
-        let mut bases: Vec<PathBuf> = homes
+        // The platform supplies this computer's own base, even with a custom
+        // CLAUDE_CONFIG_DIR. Consulting process HOME here would also read the
+        // developer's real tabs in every isolated index, including tests.
+        let mac_base = Path::new("Library/Application Support/Claude");
+        let inferred = provider_roots
             .iter()
-            .flat_map(|home| {
-                let support = home.join("Library/Application Support");
-                ["Claude", "Claude-3p"].map(|name| support.join(name))
-            })
-            .collect();
-        for base in &self.bases {
-            if !bases.contains(base) {
-                bases.push(base.clone());
+            .filter(|(_, source)| *source == "claude")
+            .filter_map(|(root, _)| root.parent()?.parent())
+            .map(|home| home.join(mac_base));
+        let mut bases = Vec::new();
+        for base in inferred.chain(self.bases.iter().cloned()) {
+            if bases.contains(&base) {
+                continue;
+            }
+            let third_party = base
+                .ends_with(mac_base)
+                .then(|| base.with_file_name("Claude-3p"));
+            bases.push(base);
+            if let Some(other) = third_party {
+                if !bases.contains(&other) {
+                    bases.push(other);
+                }
             }
         }
         self.worktrees.refresh(&bases);

@@ -3,7 +3,16 @@
 use crate::{metering, requests, Log, MAX_LINE};
 use chrono::Utc;
 use serde_json::Value;
-use std::io::BufRead;
+use std::{
+    fs::File,
+    io::{BufRead, BufReader},
+};
+
+/// A log's reader. Most lines are whole within what it holds, and are parsed
+/// without being copied out first.
+pub(super) fn read_ahead(file: File) -> BufReader<File> {
+    BufReader::with_capacity(64 * 1024, file)
+}
 
 /// Reads whole lines into `log` until the pass's `budget` is spent. Logs are
 /// read newest first, so a long one takes what is left before an older one
@@ -19,34 +28,45 @@ pub(crate) fn read_lines(
 ) -> std::io::Result<()> {
     log.waiting_for_more = false;
     while *budget > 0 {
-        let (bytes, skeleton, consumed, complete) = line_with_skeleton(reader)?;
-        if consumed == 0 {
-            log.decoded_complete = archive;
-            break;
-        }
-        if !complete {
-            log.waiting_for_more = true;
-            log.decoded_complete = archive;
-            break;
-        }
+        // A line the reader holds whole is parsed where it lies.
+        let held = reader.fill_buf()?;
+        let (parsed, consumed) = match memchr::memchr(b'\n', held) {
+            Some(end) if end < MAX_LINE => {
+                let parsed = serde_json::from_slice::<Value>(&held[..=end]);
+                reader.consume(end + 1);
+                (Some(parsed), end as u64 + 1)
+            }
+            _ => {
+                let (bytes, skeleton, consumed, complete) = line_with_skeleton(reader)?;
+                if consumed == 0 {
+                    log.decoded_complete = archive;
+                    break;
+                }
+                if !complete {
+                    log.waiting_for_more = true;
+                    log.decoded_complete = archive;
+                    break;
+                }
+                let bytes = if bytes.len() > MAX_LINE {
+                    skeleton
+                } else {
+                    Some(bytes)
+                };
+                let parsed = bytes.map(|bytes| serde_json::from_slice::<Value>(&bytes));
+                (parsed, consumed)
+            }
+        };
         log.meter_line_start = log.offset;
         log.offset += consumed;
         *budget = budget.saturating_sub(consumed);
-        let bytes = if bytes.len() > MAX_LINE {
-            match skeleton {
-                Some(skeleton) => skeleton,
-                None => {
-                    errors.push(format!(
-                        "{} contains an oversized record; usage may be incomplete",
-                        log.source
-                    ));
-                    continue;
-                }
-            }
-        } else {
-            bytes
+        let Some(parsed) = parsed else {
+            errors.push(format!(
+                "{} contains an oversized record; usage may be incomplete",
+                log.source
+            ));
+            continue;
         };
-        match serde_json::from_slice::<Value>(&bytes) {
+        match parsed {
             Ok(value) => {
                 let before = conversation
                     .is_some()
@@ -112,9 +132,7 @@ pub(crate) fn line_with_skeleton(
         if chunk.is_empty() {
             return Ok((out, None, consumed, false));
         }
-        let count = chunk
-            .iter()
-            .position(|&byte| byte == b'\n')
+        let count = memchr::memchr(b'\n', chunk)
             .map(|index| index + 1)
             .unwrap_or(chunk.len());
         let complete = chunk[count - 1] == b'\n';

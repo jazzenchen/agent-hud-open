@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ru.md">Русский</a>
+  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">
@@ -38,6 +38,8 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 ```
 
 也可以直接下载[发行版](https://agenthud.app/mac)。如果 Agent HUD 对你有用，点个 Star，能让更多人找到它。
+
+[安装与首次接入](https://agenthud.app/docs/zh/getting-started/install/)
 
 ## 一个工作台，任何浏览器都能打开
 
@@ -108,12 +110,14 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 | **Antigravity** | ✓ | ✓ | 需开启 | 需开启 | 需开启 | 应用 | 需开启 |
 | **DeepSeek&nbsp;Harness** | 余额 | ✓ | ✓ | ✓ | ✓ | 窗口 | ✓ |
 
-**已知问题：Antigravity。** 上表中标为「需开启」的功能默认关闭。Agent HUD 有两种方式可以与 Antigravity 配合，需要你在「设置 → 智能体 → Antigravity → 连接方式」中手动开启其中一种。开启前会说明风险，由你决定是否使用。
+**Antigravity**
 
-- **Antigravity 的命令行工具 `agy`（推荐）。** [Google 的条款](https://antigravity.google/terms)允许这种方式。你可以新建会话、列出模型、刷新额度，也可以给 Agent HUD 托管的 CLI 会话继续发消息。与 Antigravity 桌面端或 IDE 交互必须开启语言服务（Language Server），即使会话空闲也一样。`agy` 有一个已知问题：从 1.5.17 起，新启动的 `agy` 可能会接管另一个 `agy` 正在运行的对话（[antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)），干扰正在进行的工作并消耗额度，有时消耗很多。我们在 1.5.18 和 1.5.21 上复现了这个问题，没有找到从外部预防的办法，因此建议只在没有其他 Antigravity CLI 会话运行时使用。
+Agent HUD 通过 `agy` 管理自己启动的 CLI 会话。进入**设置 → 智能体 → Antigravity**，分别查看其他智能体的发信权限和本地语言服务的开关。
+
+- **Antigravity 的命令行工具 `agy`（推荐）。** [Google 的条款](https://antigravity.google/terms)允许这种方式。你可以新建会话、列出模型、刷新额度，也可以给 Agent HUD 托管的 CLI 会话继续发消息。与 Antigravity 桌面端或 IDE 交互必须开启语言服务（Language Server），即使会话空闲也一样。旧版 `agy` 可能[干扰正在运行的会话](https://github.com/google-antigravity/antigravity-cli/issues/1884)，产生额外的额度消耗。Agent HUD 把自己启动的会话放在单独的目录里。详见 [1.5.22 和 1.6.5 的隔离测试](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165)。
 - **Antigravity 的本地 language server。** 支持上表中所有「需开启」的功能，包括桌面 App 中的对话。Google 支持人员表示，第三方应用[绝不应调用这个内部接口](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)；Google 的条款只允许使用受支持的接口，并说明违反条款可能会被暂停 Antigravity 的使用权限，可以申诉。我们推荐改用 `agy`。
 
-无论开启哪种方式或都不开启，「回到会话」都只能打开 Antigravity 或会话所在的文件夹，不能定位到具体对话；Agent HUD 也不会读取 Antigravity 保存的登录信息。两种方式都不开启时，会话、Token、实时状态以及来自 CLI 状态栏的额度仍可使用；Windows 上装不了状态栏，需要开启其中一种方式才能看到额度。详情见[我们向 Google 提的问题](https://github.com/google-antigravity/antigravity-cli/issues/2053)和 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
+无论开启哪种方式或都不开启，「回到会话」都只能打开 Antigravity 或会话所在的文件夹，不能定位到具体对话；Agent HUD 也不会读取 Antigravity 保存的登录信息。两种方式都不开启时，会话、Token、实时状态以及来自 CLI 状态栏的额度仍可使用。详情见[我们向 Google 提的问题](https://github.com/google-antigravity/antigravity-cli/issues/2053)和 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
 
 <details>
 <summary><strong>其余 25 款 agent，以及每一款支持什么</strong></summary>

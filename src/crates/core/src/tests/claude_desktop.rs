@@ -57,6 +57,49 @@ fn claude_desktop_targets_only_its_own_sessions_and_archiving_there_shows_withou
 }
 
 #[test]
+fn a_claude_job_returns_to_its_imported_tab_before_the_transcript_changes() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let id = "11111111-2222-4333-8444-555555555555";
+    let tab = "local_66666666-7777-4888-8999-000000000000";
+    let project = home.join(".claude/projects/test");
+    let job = home.join(".claude/jobs/abc123");
+    let tabs = home.join("Library/Application Support/Claude/claude-code-sessions/org/acct");
+    for directory in [&project, &job, &tabs] {
+        fs::create_dir_all(directory).unwrap();
+    }
+    let line = json!({
+        "sessionId":id,"entrypoint":"cli","timestamp":Utc::now().to_rfc3339(),"type":"assistant",
+        "message":{"id":"m-job","model":"claude-fable-5","usage":{"input_tokens":1,"output_tokens":1}}
+    });
+    fs::write(project.join(format!("{id}.jsonl")), format!("{line}\n")).unwrap();
+    fs::write(
+        job.join("state.json"),
+        json!({"state":"done","sessionId":id}).to_string(),
+    )
+    .unwrap();
+    let mut backend = fixture(home);
+    let mut target = || {
+        let snapshot = backend.request("refresh", json!({})).unwrap();
+        let rows = snapshot["sessions"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["id"], id);
+        rows[0]["navigationTarget"].clone()
+    };
+    assert_eq!(
+        target(),
+        json!({"kind":"claude-background-job","id":id,"job":"abc123"})
+    );
+    // Claude has imported the job but kept its state file and CLI transcript.
+    fs::write(
+        tabs.join(format!("{tab}.json")),
+        json!({"sessionId":tab,"cliSessionId":id,"isArchived":false}).to_string(),
+    )
+    .unwrap();
+    assert_eq!(target(), json!({"kind":"claude-desktop","id":tab}));
+}
+
+#[test]
 fn claude_desktop_archive_filtering_navigation_targets_and_asks() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();

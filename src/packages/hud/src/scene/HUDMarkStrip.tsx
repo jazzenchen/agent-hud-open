@@ -220,7 +220,7 @@ export function HUDMarkStrip({
             cursor: dragVisual ? "grabbing" : "default",
           }}
         >
-          {config.hasNotch && cardVisible && light && (
+          {cardVisible && light && (
             <Silhouette
               width={strip.width + 16}
               height={strip.height}

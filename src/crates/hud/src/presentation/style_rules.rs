@@ -12,14 +12,6 @@ const ALL: &[&str] = &["notch", "simple"];
 const DOCKS: &[&str] = &["simple"];
 /// Physical per-screen HUD fields that never inherit from `"all"`.
 const SCREEN_ONLY: &[&str] = &["mode", "edge", "position"];
-pub(super) const PHYSICAL_STORED: &[&str] = &[
-    "mode",
-    "edge",
-    "offset",
-    "hidden",
-    "hidesInFullScreen",
-    "notchOut",
-];
 pub(super) use look::{
     applying, effective, effective_defaults, inheritable_snapshot, listing, own_keys, restoring,
 };
@@ -213,12 +205,13 @@ const RETIRED_MODES: &[&str] = &["dynamic", "logos"];
 /// The hud fields that set only the retired Dynamic mode.
 const RETIRED_FIELDS: &[&str] = &["logoSize", "logoGap", "edgeDistance", "showLogos"];
 
-/// A saved mode as the screen draws it: a retired one draws as Simple.
-fn drawn_mode(stored: &str) -> &str {
-    if RETIRED_MODES.contains(&stored) {
+/// Resolve the choice after merging preferences. Older versions let any
+/// display choose Notch, even if there was no camera housing to draw around.
+pub fn screen_mode(has_notch: bool, stored: Option<&str>) -> &'static str {
+    if !has_notch || stored.is_some_and(|mode| mode == "simple" || RETIRED_MODES.contains(&mode)) {
         "simple"
     } else {
-        stored
+        "notch"
     }
 }
 

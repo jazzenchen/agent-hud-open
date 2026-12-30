@@ -92,23 +92,23 @@ pub(crate) fn query_events_between(
     Ok(result)
 }
 
-pub(crate) fn query_deepseek_billing_events(
+/// Read individual calls for pricing tiers and measured reply times. A log
+/// can contain both direct and routed calls, even to several relays.
+pub(crate) fn query_billing_events(
     db: &Connection,
-    paths: &[String],
+    path: &str,
     since_ms: i64,
 ) -> rusqlite::Result<Vec<EventRow>> {
-    let mut s = db.prepare(
-        "WITH selected(contribution) AS(SELECT value FROM json_each(?1))
-         SELECT model,at_ms,input,output,cache_read,cache_write,reasoning,gap_ms,duration_ms
-         FROM usage_meter_event JOIN selected USING(contribution)
-         WHERE source='deepseek' AND model LIKE '%#deepseek-official' AND at_ms>=?2
-         ORDER BY at_ms,event_key",
+    let mut s = db.prepare_cached(
+        "SELECT model,at_ms,input,output,cache_read,cache_write,reasoning,gap_ms,duration_ms,source
+         FROM usage_meter_event
+         WHERE contribution=?1 AND at_ms>=?2 AND instr(model,'#')>0",
     )?;
-    let mut rows = s.query(params![json!(paths).to_string(), since_ms])?;
+    let mut rows = s.query(params![path, since_ms])?;
     let mut events = Vec::new();
     while let Some(r) = rows.next()? {
         events.push(EventRow {
-            source: "deepseek".into(),
+            source: r.get(9)?,
             model: r.get(0)?,
             at: r.get(1)?,
             usage: usage(r, 2)?,

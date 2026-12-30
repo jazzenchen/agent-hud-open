@@ -15,6 +15,7 @@ mod holder;
 mod junction;
 pub(crate) mod pipe;
 mod process;
+pub(crate) mod program_cache;
 pub(crate) use holder::file_holder;
 /// A process is only ended for good here, with no word to it first and its
 /// console left as it was: a session another program has open stays there.
@@ -45,7 +46,7 @@ pub(crate) use engines::{
 pub(crate) use process::{
     codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start, terminal_io,
 };
-pub(crate) use shell_path::{same_path, shell_reading};
+pub(crate) use shell_path::{path_key, shell_reading};
 pub(crate) use shims::engine_command;
 /// No application bundles here: an MCP call is matched by its own parent.
 pub(crate) fn app_ancestors(_pid: u32) -> Vec<u32> {

@@ -28,6 +28,22 @@ static FILES: Way = Way::new(Means::Files, &[Status]);
 // Both keep their sessions in `.kimi-code`, which says nothing of either.
 pub static CLI_FOUND: Discovery = Discovery {
     commands: &["kimi"],
+    cli_task: Some(|argv| {
+        crate::brand::cli::flag(argv, &["-p", "--prompt"], |s| {
+            matches!(
+                s,
+                "--model"
+                    | "-m"
+                    | "--work-dir"
+                    | "-w"
+                    | "--agent"
+                    | "--config"
+                    | "--session"
+                    | "--output-format"
+                    | "--input-format"
+            )
+        })
+    }),
     ..Discovery::NONE
 };
 /// Known on macOS only: no app's name to look for elsewhere.

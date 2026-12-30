@@ -31,7 +31,7 @@ fn everything_there() -> FakeHost {
     );
     host.executables
         .insert("agy".into(), "/installed/agy".into());
-    host.engine_output.insert("-p".into(), vec![json!({
+    host.engine_output.insert("usage".into(), vec![json!({
             "status":"SUCCESS","command":{"name":"usage","data":{"groups":[
                 {"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.25}]}
             ]}}
@@ -47,10 +47,11 @@ fn agent_hud_reads_only_the_status_line() {
     assert!(reading.account.is_none() && reading.quotas.is_empty());
     assert!(reading.notice.unwrap().contains("Antigravity CLI"));
     assert!(host.started.borrow().is_empty());
-    // No status line there to connect on Windows.
+    // Windows can connect the status line even without completion hooks.
     let mut windows = everything_there();
     windows.os = Os::Windows;
     let notice = super::read(&windows).unwrap().notice.unwrap();
+    assert!(notice.contains("connect the Antigravity CLI"), "{notice}");
     assert!(notice.contains("language server"), "{notice}");
 
     // Reported: that account alone, and nothing else is asked or opened.
@@ -62,7 +63,7 @@ fn agent_hud_reads_only_the_status_line() {
             "other@example.com",
             &now,
             0.75,
-            "2026-12-30T00:00:00Z",
+            "2099-12-30T00:00:00Z",
         )],
     );
     let reading = super::read(&host).unwrap();
@@ -388,7 +389,7 @@ fn a_tokenless_running_cli_is_read_when_no_native_quota_is_available() {
         Ok(json!({"accounts":[],"cliExecutable":"/installed/agy"})),
     );
     host.occasion = Occasion::Asked;
-    host.engine_output.insert("-p".into(), vec![json!({
+    host.engine_output.insert("usage".into(), vec![json!({
             "status":"SUCCESS","command":{"name":"usage","data":{"groups":[
                 {"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.25}]}
             ]}}
@@ -647,6 +648,117 @@ fn unknown_cli_quota_preserves_identity_and_readable_native_windows() {
 }
 
 #[test]
+fn fresh_empty_or_expired_reports_yield_to_live_quota_for_the_same_account() {
+    let server = Access::with_route(Some(&crate::antigravity::routes::LANGUAGE_SERVER));
+    for os in [Os::MacOs, Os::Windows, Os::Linux] {
+        for empty in [false, true] {
+            let mut status = status_body();
+            status["userStatus"]["userTier"]["name"] = json!("Free");
+            status["userStatus"]["teamId"] = json!("team");
+            status["userStatus"]["cascadeModelConfigData"]["clientModelConfigs"] = json!([
+                {"label":"Gemini","quotaInfo":{"remainingFraction":1.0,"resetTime":"2099-01-01T00:00:00Z"}}
+            ]);
+            let mut host = answering(Ok(status));
+            host.os = os;
+            let now = Utc::now().to_rfc3339();
+            let mut mine = report("me@example.com", &now, 0.0, "2020-01-01T00:00:00Z");
+            mine["plan_tier"] = json!("Free");
+            if empty {
+                mine["quota"] = json!({});
+            }
+            let other = report("other@example.com", &now, 0.0, "2020-01-01T00:00:00Z");
+            host.account_reports
+                .insert("antigravity".into(), vec![mine, other]);
+            let reading = read_with(&host, server);
+            assert_eq!(reading.additional_accounts.len(), 1);
+            assert_eq!(reading.quotas.len(), 2);
+            let live = reading
+                .quotas
+                .iter()
+                .find(|q| q["readFrom"]["id"] == "languageServer")
+                .unwrap();
+            assert_eq!(live["usedPercent"], 0.0);
+            assert_eq!(live["accountId"], reading.account.as_ref().unwrap()["id"]);
+            let old = reading
+                .quotas
+                .iter()
+                .find(|q| q["account"] == "other@example.com")
+                .unwrap();
+            assert_eq!(old["status"], "stale");
+            assert!(host.started.borrow().is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_live_cli_window_keeps_priority_but_its_expired_sibling_can_roll_over() {
+    let mut host = everything_there();
+    let now = Utc::now().to_rfc3339();
+    let mut current = report("me@example.com", &now, 0.4, "2099-01-01T00:00:00Z");
+    current["quota"]["gemini-5h"] =
+        json!({"remaining_fraction":0.0,"reset_time":"2020-01-01T00:00:00Z"});
+    host.account_reports
+        .insert("antigravity".into(), vec![current]);
+    let summary = json!({"groups":[{"buckets":[
+        {"id":"gemini-weekly","remainingFraction":0.2},
+        {"id":"gemini-5h","remainingFraction":1.0,"resetTime":"2099-01-01T00:00:00Z"}
+    ]}]});
+    host.natives.insert(
+        ("antigravity".into(), "ReadAccounts".into()),
+        Ok(json!({"accounts":[{"source":"desktop","status":status_body(),"summary":summary}]})),
+    );
+    let reading = read(&host).unwrap();
+    assert_eq!(reading.quotas.len(), 2);
+    let bucket = |key: &str| {
+        reading
+            .quotas
+            .iter()
+            .find(|q| q["windowKey"] == key)
+            .unwrap()
+    };
+    assert_eq!(bucket("antigravity:gemini-weekly")["usedPercent"], 60.0);
+    assert_eq!(
+        bucket("antigravity:gemini-weekly")["readFrom"]["id"],
+        "statusLine"
+    );
+    assert_eq!(bucket("antigravity:gemini-5h")["usedPercent"], 0.0);
+    assert_eq!(
+        bucket("antigravity:gemini-5h")["readFrom"]["id"],
+        "languageServer"
+    );
+    assert!(reading.additional_accounts.is_empty());
+}
+
+#[test]
+fn no_live_service_window_keeps_the_last_report_and_does_not_run_agy() {
+    let mut host = everything_there();
+    let now = Utc::now().to_rfc3339();
+    let expired = report("me@example.com", &now, 0.0, "2020-01-01T00:00:00Z");
+    host.account_reports
+        .insert("antigravity".into(), vec![expired]);
+    host.occasion = Occasion::Asked;
+    for reset in [Value::Null, json!("2020-01-02T00:00:00Z")] {
+        let mut status = status_body();
+        status["userStatus"]["cascadeModelConfigData"]["clientModelConfigs"] = if reset.is_null() {
+            json!([])
+        } else {
+            json!([{"label":"Gemini","quotaInfo":{"remainingFraction":1.0,"resetTime":reset}}])
+        };
+        host.natives.insert(
+            ("antigravity".into(), "ReadAccounts".into()),
+            Ok(json!({"accounts":[{"source":"desktop","status":status}]})),
+        );
+        for reading in [read(&host).unwrap(), read_with(&host, AGY)] {
+            assert_eq!(reading.quotas.len(), 1);
+            assert_eq!(reading.quotas[0]["status"], "stale");
+            assert_eq!(reading.quotas[0]["usedPercent"], 100.0);
+            assert_eq!(reading.quotas[0]["readFrom"]["id"], "statusLine");
+        }
+    }
+    assert!(host.started.borrow().is_empty());
+}
+
+#[test]
 fn a_native_failure_does_not_discard_identified_cli_accounts() {
     let mut host = answering(Err("unavailable".into()));
     host.account_reports.insert(
@@ -734,7 +846,7 @@ fn a_cli_report_is_the_servers_account_of_the_same_email_and_any_team() {
             "me@example.com",
             &chrono::Utc::now().to_rfc3339(),
             0.75,
-            "2026-12-30T00:00:00Z",
+            "2099-12-30T00:00:00Z",
         )],
     );
     let reading = read(&host).unwrap();

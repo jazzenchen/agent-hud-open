@@ -305,9 +305,9 @@ pub(super) fn numeric_order(a: &str, b: &str) -> std::cmp::Ordering {
     left.len().cmp(&right.len())
 }
 
-/// Whether two paths name the same place, as this host reads names.
-pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
-    a == b
+/// Keep native path equality, including non-UTF-8 file names.
+pub(crate) fn path_key(path: &Path) -> std::borrow::Cow<'_, Path> {
+    std::borrow::Cow::Borrowed(path)
 }
 
 #[cfg(test)]

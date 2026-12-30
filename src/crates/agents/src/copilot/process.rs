@@ -16,10 +16,10 @@ fn arguments<'a>(caller: &'a Caller) -> Option<&'a [String]> {
     })
 }
 
-/// Options whose value is the next argument.
+const PROMPT_FLAGS: &[&str] = &["-p", "--prompt"];
+
+/// Other options whose value is the next argument.
 const VALUED: &[&str] = &[
-    "-p",
-    "--prompt",
     "--model",
     "--agent",
     "--allow-tool",
@@ -33,6 +33,10 @@ const VALUED: &[&str] = &[
     "--additional-mcp-config",
     "--disable-mcp-server",
 ];
+
+pub(super) fn task(argv: &[String]) -> Option<crate::brand::cli::Task<'_>> {
+    crate::brand::cli::flag(argv, PROMPT_FLAGS, |option| VALUED.contains(&option))
+}
 
 /// A run nobody watches, or one that approves its tools by itself: `-p`
 /// prompts once and leaves, and `--allow-all-tools`, `--allow-all` and
@@ -52,10 +56,9 @@ pub fn unattended(caller: &Caller) -> bool {
         let (option, inline) = argument
             .split_once('=')
             .map_or((argument, None), |(a, b)| (a, Some(b)));
-        if matches!(
-            option,
-            "-p" | "--prompt" | "--allow-all-tools" | "--allow-all" | "--yolo"
-        ) {
+        if PROMPT_FLAGS.contains(&option)
+            || matches!(option, "--allow-all-tools" | "--allow-all" | "--yolo")
+        {
             return true;
         }
         i += if inline.is_none() && VALUED.contains(&option) {

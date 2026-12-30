@@ -2,6 +2,56 @@
 //! in that folder: a worktree stays the worktree, Codex's own included.
 use super::*;
 
+#[test]
+fn harness_offers_only_the_main_directory_of_each_default_environment() {
+    let fixture = StartFixture::new();
+    let channel = fixture.root.join("deepseek-channel");
+    crate::os::private_directory(&channel.join("hosts")).unwrap();
+    fixture.install("DeepSeek Harness.app", false, true);
+    let home = fixture.home();
+    for folder in ["project", "主目录", "secondary", "other", ".dsh/storages"] {
+        fs::create_dir_all(home.join(folder)).unwrap(); // plain directory
+    }
+    let dir = |name: &str| json!({"kind": "dir", "path": home.join(name)});
+    fs::write(
+        home.join(".dsh/storages/workspace.json"),
+        json!({
+            "unit": {"name": "workspace", "version": 3},
+            "global": {"workspaceIds": ["missing", "a", "b", "empty", "file", "c", "d"]},
+            "tables": {
+                "workspaces": {
+                    "missing": {"defaultEnvironmentId": "gone"},
+                    "a": {"defaultEnvironmentId": "main"},
+                    "b": {"defaultEnvironmentId": "recent"},
+                    "empty": {"defaultEnvironmentId": "empty"},
+                    "file": {"defaultEnvironmentId": "invalid"},
+                    "c": {"defaultEnvironmentId": "third"},
+                    "d": {"defaultEnvironmentId": "same"}
+                },
+                "environments": {
+                    "main": {"resources": [dir("主目录"), dir("secondary")]},
+                    "recent": {"resources": [dir("project")]},
+                    "empty": {"resources": []},
+                    "invalid": {"resources": [{"kind": "file", "path": home.join("secondary")}]},
+                    "third": {"resources": [dir("other")]},
+                    "same": {"resources": [dir("主目录")]}
+                }
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut starts = fixture
+        .starts()
+        .with_deepseek_channel(Some(DeepSeekChannel::new(channel)));
+    let offer = starts
+        .update_offers(&harness_sessions(&fixture))
+        .into_iter()
+        .find(|offer| offer.provider == Provider::DeepSeek)
+        .unwrap();
+    assert_eq!(offer.folders, ["~/project", "~/主目录", "~/other"]);
+}
+
 /// A Harness host with `workspace` (under home) in its sidebar, the offers
 /// it leads to, and what the host was asked when a start named `folder`.
 fn started_in(workspace: &str, folder: impl Fn(&StartFixture, &[String]) -> String) -> Value {
@@ -36,7 +86,7 @@ fn started_in(workspace: &str, folder: impl Fn(&StartFixture, &[String]) -> Stri
     );
     let host = harness_host(
         &channel,
-        Duration::ZERO,
+        None,
         json!({"takenAt":1,"sessionId":HARNESS_SESSION,"startedAt":2}),
     );
     let mut request = harness_request(&fixture);

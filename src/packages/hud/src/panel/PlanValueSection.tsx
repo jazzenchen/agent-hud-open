@@ -5,7 +5,11 @@ import type {
   Snapshot,
 } from "@agent-hud/protocol";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
-import { listCost, listPrice, type Translate } from "@agent-hud/ui/format";
+import { listCost, type Translate } from "@agent-hud/ui/format";
+import {
+  planValueLabels,
+  planValueRevision,
+} from "@agent-hud/ui/lib/plan-value";
 import { usePanelQuery } from "../PanelContext";
 import { useGround } from "../ground";
 import { palette, tabular, type Logo } from "./theme";
@@ -55,7 +59,7 @@ export function PlanValueSection({
   const query = usePanelQuery<PlanValueResponse>(
     "plan_value",
     { hiddenModels: [...(layout.hiddenModels ?? [])].sort() },
-    snapshot.statisticsRevision,
+    planValueRevision(snapshot),
     active,
     quotaAccountScope(snapshot),
   );
@@ -65,7 +69,6 @@ export function PlanValueSection({
       snapshot.settings.quotaSource?.[account.provider] !== "external-file" &&
       agentShown(account.provider, layout, focusVendor),
   );
-  const usd = (amount: number) => listPrice(amount, "USD", language);
   return (
     <section
       className="hud-source-plan-value"
@@ -91,6 +94,7 @@ export function PlanValueSection({
         <SectionNote colors={colors}>{t("No plans to value")}</SectionNote>
       )}
       {accounts.map((account) => {
+        const labels = planValueLabels(account, language);
         const value = account.value;
         const worth = value
           ? `${listCost(value.amounts, language) || "—"}${value.unpricedTokens > 0 ? "+" : ""}`
@@ -110,13 +114,15 @@ export function PlanValueSection({
                 <Logo source={account.provider} size={13} light={light} />
               )}
               <strong style={{ ...ellipsis, color: colors.text }}>
-                {account.plan?.name ?? account.planLabel ?? "—"}
+                {labels.title}
               </strong>
-              <span
-                style={{ ...ellipsis, fontSize: 11, color: colors.secondary }}
-              >
-                {account.name}
-              </span>
+              {labels.subtitle && (
+                <span
+                  style={{ ...ellipsis, fontSize: 11, color: colors.secondary }}
+                >
+                  {labels.subtitle}
+                </span>
+              )}
               <span style={{ flex: 1 }} />
               <span
                 title={t(
@@ -135,11 +141,7 @@ export function PlanValueSection({
                 color: colors.secondary,
               }}
             >
-              {account.plan
-                ? t("{{price}}/mo", { price: usd(account.plan.monthlyUSD) })
-                : account.free
-                  ? t("Free")
-                  : t("No monthly list price")}
+              {labels.price}
               {" · "}
               {worth
                 ? t("API value {{worth}}", { worth })

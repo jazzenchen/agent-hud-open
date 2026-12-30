@@ -93,7 +93,7 @@ impl View {
                     Some(
                         "tab_stop_Allow"
                         | "tab_stop_Cancel"
-                        | "tab_stop_允许一次"
+                        | "tab_stop_允许一次" // l10n-ignore: Gemini accessibility identifier
                         | "tab_stop_Allow once",
                     ) => view.approval = true,
                     Some("send_button") => view.submit = Some(node),
@@ -333,7 +333,7 @@ fn transact(
                 && !v.approval
                 && binding
                     .as_ref()
-                    .map_or_else(|| v.turns == count, |b| v.anchor() == Some(b.anchor))
+                    .map_or(v.turns == count, |b| v.anchor() == Some(b.anchor))
         };
         for _ in 0..25 {
             sleep(Duration::from_millis(160));

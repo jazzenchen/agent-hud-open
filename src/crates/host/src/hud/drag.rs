@@ -14,17 +14,16 @@ pub(super) struct DragState {
     pub(super) display: Display,
     pub(super) edge: Edge,
     pub(super) runs: DragRuns,
-    /// The person chose the Notch for this screen: on a screen without a
-    /// notch, the stand-in at the top centre is still where it goes home.
-    pub(super) chosen_notch: bool,
     pub(super) grab_fraction: f64,
+    pub(super) strip: InteractiveRegion,
+    pub(super) grip: Point,
     pub(super) preview: Option<HudPlacement>,
 }
 
 pub(super) enum DragTick {
     Unchanged,
     Preview(HudPlacement),
-    Dropped(HudPlacement),
+    Dropped(serde_json::Value),
 }
 
 /// The frontend owns the 6 pt / 300 ms pickup gesture. Native code owns movement and release,
@@ -38,7 +37,6 @@ pub async fn hud_drag_start(
     strip: InteractiveRegion,
     pointer: DragPointer,
     runs: DragRuns,
-    chosen_mode: Option<Mode>,
     windows: tauri::State<'_, HudWindows>,
 ) -> Result<(), String> {
     let shared = owner_for_window(&windows.0, &window)?;
@@ -140,8 +138,12 @@ pub async fn hud_drag_start(
             // notch draws as the notch HUD there, and dragged out it is Simple
             // again; a Notch dragged out keeps the notch's look at its edge.
             runs,
-            chosen_notch: chosen_mode == Some(Mode::Notch),
             grab_fraction: (grip / run).clamp(0.0, 1.0),
+            grip: Point {
+                x: (pointer.x - strip.x).clamp(0.0, strip.width),
+                y: (pointer.y - strip.y).clamp(0.0, strip.height),
+            },
+            strip,
             preview: None,
         });
         let preview = match preview_drag(&app, &mut state, &shared, position) {
@@ -267,6 +269,7 @@ pub(super) fn poll_drag(
     let drag = state.drag.as_ref().unwrap();
     let display = resolve_display(app, &drag.config)?;
     let placement = drop_placement(drag, pointer, &display);
+    let update = placement.update(display.measured.notch.is_some());
     let mut config = drag.config.clone();
     config.mode = placement.mode;
     config.edge = placement.edge;
@@ -276,5 +279,5 @@ pub(super) fn poll_drag(
     state.drag = None;
     host::set_drag_cursor(app, owner, false);
     restore_input(app, window, state);
-    Ok(DragTick::Dropped(placement))
+    Ok(DragTick::Dropped(update))
 }

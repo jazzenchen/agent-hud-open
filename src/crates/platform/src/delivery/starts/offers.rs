@@ -138,15 +138,10 @@ impl SessionStarts {
             // Each client also offers a task with no project, in a folder of
             // its own under the task folder. Claude Code starts only in a
             // folder it trusts, so that start trusts the task folder first.
-            let app = if self.default_desktop(provider) {
-                StartApp::Desktop
-            } else {
-                StartApp::Cli
-            };
-            let apps = self.start_apps(provider);
-            let default = self.default_level(provider);
-            let permissions = self
-                .permission_levels(provider)
+            let (app, apps) = self.start_routes(provider);
+            let levels = self.permission_levels_in(provider, app == StartApp::Desktop);
+            let default = Self::default_for(provider, &levels);
+            let permissions = levels
                 .into_iter()
                 .map(|level| OfferedLevel {
                     default: default.as_deref() == Some(level.id.as_str()),

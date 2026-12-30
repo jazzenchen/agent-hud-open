@@ -76,6 +76,13 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
         .flatten()
         .filter_map(|saved| {
             let facts = readers.iter().find(|facts| saved["provider"] == facts.id)?;
+            // A crash can leave a copy written before consent was removed.
+            if facts
+                .usage_page
+                .is_some_and(|page| !super::page::granted(data_dir, page))
+            {
+                return None;
+            }
             let checked_at = saved["checkedAt"].as_str()?.to_owned();
             let mut reading = AccountReading {
                 provider: facts.id,

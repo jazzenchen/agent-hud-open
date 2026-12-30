@@ -193,6 +193,15 @@ test("a message waits while a turn runs, and goes in one per turn", async () => 
   );
 });
 
+test("two messages within a millisecond go in by arrival time before request id", async () => {
+  const claude = await session();
+  claude.send("z", 1, { subMsNanos: 100_000 });
+  claude.send("a", 1, { subMsNanos: 200_000 });
+  await claude.poll();
+  assert.deepEqual(claude.submitted.map(({ text }) => text), ["words of z"]);
+  assert.equal(claude.state("a").takenAt, undefined);
+});
+
 test("a held message can still be withdrawn", async () => {
   const claude = await session();
   await claude.fire("turn.start", { text: "typed", turnId: "t1" });

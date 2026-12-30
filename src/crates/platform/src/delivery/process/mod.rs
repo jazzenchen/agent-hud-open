@@ -21,7 +21,7 @@ mod children;
 #[path = "windows.rs"]
 mod children;
 pub(super) use errand::{Errand, Silent};
-pub(super) use stdio::StdioServer;
+pub(super) use stdio::{Frames, StdioServer};
 
 #[derive(Clone, Debug)]
 pub struct CommandPlan {

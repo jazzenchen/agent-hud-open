@@ -76,17 +76,11 @@ impl LocalClients {
         }
     }
 
-    /// Whether a message of the person's would take `session` over, now or
-    /// after its turn: it can then be sent although no program takes it.
-    pub fn would_take_over(&self, provider: Provider, session: &str) -> bool {
-        self.may_seize(provider, session) != Seize::No
-    }
-
-    fn may_seize(&self, provider: Provider, session: &str) -> Seize {
+    pub(super) fn may_seize(&self, provider: Provider, session: &str) -> Seize {
         let Some(drivers) = self.drivers() else {
             return Seize::No;
         };
-        match self.takes_over() {
+        match self.takes_over(provider) {
             true => drivers.may_seize(provider, session),
             false => Seize::No,
         }
@@ -96,7 +90,6 @@ impl LocalClients {
         self.seizing.parts.get()?.1.upgrade()
     }
 
-    /// Reads the `settings` object from `<data>/settings.json`.
     fn stored_settings(&self) -> Value {
         fs::read(self.data().join("settings.json"))
             .ok()
@@ -106,8 +99,8 @@ impl LocalClients {
     }
 
     /// Whether auto-takeover on send is enabled (default: true).
-    fn takes_over(&self) -> bool {
-        self.stored_settings()["takeOver"].as_bool().unwrap_or(true)
+    pub(super) fn takes_over(&self, provider: Provider) -> bool {
+        agent_hud_agents::switches::TAKE_OVER.on_for(&self.stored_settings(), provider.as_str())
     }
 
     /// Idle minutes before a taken-over session is automatically released (0 = off, default: 2).
@@ -231,6 +224,9 @@ impl LocalClients {
         }
         if by == By::Agent {
             return Seize::No;
+        }
+        if self.terminal_turn(target.provider, &target.session_id) {
+            return Seize::AfterTurn;
         }
         // A live channel can carry the words without ending its owner.
         if target.provider == Provider::Claude

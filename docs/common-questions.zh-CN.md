@@ -1,5 +1,8 @@
 # 常见问题
 
+- **该下载哪个文件？** 按系统选择安装包，核对来源并找到第一条会话，见[安装 Agent HUD](https://agenthud.app/docs/zh/getting-started/install/)。
+- **为什么能看见余额却找不到对话？** 只有 API 密钥也能读到余额。先[检查本机客户端和会话](https://agenthud.app/docs/zh/troubleshooting/)，再[给已有会话发一条测试消息](https://agenthud.app/docs/zh/mcp/messaging/)。
+
 - **Claude Code 和 Codex 的额度还剩多少，什么时候重置？** 每项额度都在屏幕边缘，带已用比例和重置时间。 [Claude Code](https://agenthud.app/guides/how-to-check-claude-code-usage?lang=cn) · [Codex](https://agenthud.app/guides/how-to-check-codex-usage?lang=cn)
 - **Codex 额度为什么提前重置了？重置的时候能提醒我吗？** OpenAI 有时会提前重置额度。新读数确认重置后，Agent HUD 会提醒你。 [Codex 额度重置](https://agenthud.app/guides/codex-limit-reset?lang=cn)
 - **额度能撑到重置吗？** 每项额度都显示消耗速度，以及照这个速度什么时候用完。 [额度预测](https://agenthud.app/guides/quota-windows?lang=cn)

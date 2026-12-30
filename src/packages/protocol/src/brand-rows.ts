@@ -114,6 +114,10 @@ export interface BrandRow {
   fittings: BrandFitting[];
   /** The account readers whose readings are its quota. */
   quota: string[];
+  /** Whether this brand has any engine or quota integration supported on this OS. */
+  supportedOnOs?: boolean;
+  /** Set when this brand is supported on only one other OS (e.g. "macOS"). */
+  onlyOs?: string | null;
 }
 /** What the check at launch found of each brand's fittings
  * (`native_launch_check`). */

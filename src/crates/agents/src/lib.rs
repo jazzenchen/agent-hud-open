@@ -60,6 +60,7 @@ pub mod deepseek;
 pub mod devin;
 pub mod droid;
 pub mod gemini;
+pub mod gemini_web;
 pub mod glm;
 pub mod goose;
 pub mod grok;
@@ -67,6 +68,7 @@ pub mod hermes;
 pub mod kimi;
 pub mod minimax;
 pub mod minimax_code;
+pub mod muse;
 pub mod openclaw;
 pub mod opencode;
 pub mod pi;
@@ -82,7 +84,13 @@ pub use hooks::configuration::{
 pub use hooks::events::{enrich_codebuddy_completion, parse_event, HookEvent};
 pub use hooks::observer::parse_observation;
 pub use hooks::request::{parse_request, Request};
-pub use hooks::windows::{patch_configuration_for_windows, windows_hook_handler};
+pub use hooks::windows::{
+    patch_configuration_for_windows, patch_configuration_for_windows_with_data_dir,
+    windows_hook_handler,
+};
+
+/// Names the data folder shared by the app and its callbacks.
+pub const DATA_DIR_VARIABLE: &str = "AGENTHUD_DATA_DIR";
 
 /// The clients with a permission hook, from their descriptors (see the test).
 pub const PERMISSION_SOURCES: &[&str] = &[

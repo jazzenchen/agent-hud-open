@@ -6,8 +6,11 @@
 
 @theme inline {
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", monospace;
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --font-mono:
+    ui-monospace, "SF Mono", "Cascadia Mono", "Cascadia Code", Consolas,
+    monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -33,6 +36,14 @@
 }
 
 /* Original Theme+Palettes.swift tokens. shadcn source stays registry-owned. */
+:root {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --font-mono:
+    ui-monospace, "SF Mono", "Cascadia Mono", "Cascadia Code", Consolas,
+    monospace;
+}
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
@@ -566,13 +577,22 @@ html:is(
   border-radius: 3px;
   background: color-mix(in srgb, var(--foreground) 38%, transparent);
   opacity: 0;
+  pointer-events: none;
   transition:
     opacity 240ms ease,
     width 120ms ease,
+    margin-left 120ms ease,
     background-color 120ms ease;
+}
+.overlay-scrollbar-thumb[data-visible],
+.overlay-scrollbar-thumb[data-dragging] {
+  pointer-events: auto;
 }
 .overlay-scrollbar-thumb:hover,
 .overlay-scrollbar-thumb[data-dragging] {
+  width: 8px;
+  margin-left: -2px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--foreground) 55%, transparent);
 }
 .statistics-scroll:focus,

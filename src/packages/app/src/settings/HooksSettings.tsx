@@ -323,7 +323,7 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
               : a.paused
                 ? [t("Automatic setup paused"), "gray"]
                 : !a.here
-                  ? [t("Not installed"), "gray"]
+                  ? [t("Client not detected"), "gray"]
                   : !a.active
                     ? [t("Off"), "gray"]
                     : hasChanges(a)

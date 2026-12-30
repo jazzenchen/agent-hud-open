@@ -15,6 +15,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(target_os = "macos")]
+mod macos;
+
 /// A Unix socket of the user's own, with one deadline for every operation.
 pub struct LocalSocket {
     stream: UnixStream,

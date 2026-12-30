@@ -170,6 +170,51 @@ fn oversized_and_partial_records_are_bounded() {
 }
 
 #[test]
+fn a_log_reads_the_same_however_much_of_it_is_held_at_a_time() {
+    let line = |id: &str, pad: usize| {
+        let usage = json!({"input_tokens":10,"output_tokens":3});
+        json!({"sessionId":"s","type":"assistant","message":{"id":id,"usage":usage},"pad":"x".repeat(pad)})
+    };
+    let mut data = String::new();
+    for (id, pad) in [
+        ("m1", 0),
+        ("m2", 300),
+        ("m3", MAX_LINE + 10),
+        ("m4", 70_000),
+    ] {
+        data += &format!("{}\n", line(id, pad));
+    }
+    // An empty line, a broken one, one with no skeleton, and one half written.
+    data += &format!("\nnot json\n\"{}\n", "x".repeat(MAX_LINE));
+    data += &format!("{}\n{{\"type\":", line("m5", 5));
+    let read = |held: usize| {
+        let mut log = Log::new("session.jsonl".into(), "claude");
+        let (mut budget, mut errors) = (u64::MAX, Vec::new());
+        crate::ingestion::read_lines(
+            &mut log,
+            &mut BufReader::with_capacity(held, data.as_bytes()),
+            &mut budget,
+            &Default::default(),
+            &mut errors,
+            false,
+            None,
+        )
+        .unwrap();
+        (
+            (log.offset, log.meter_line_start, log.waiting_for_more),
+            (u64::MAX - budget, log.usage.total(), errors),
+        )
+    };
+    let whole = read(data.len());
+    assert_eq!(whole.0 .0, data.rfind('\n').unwrap() as u64 + 1);
+    assert!(whole.0 .2);
+    assert_eq!(whole.1 .1, 5 * 13);
+    for held in [16, 1024, 64 * 1024, MAX_LINE + 1, MAX_LINE + 200] {
+        assert_eq!(read(held), whole, "{held}");
+    }
+}
+
+#[test]
 fn logs_of_any_age_are_read_newest_first_and_removed_ones_keep_what_they_counted() {
     use std::time::{Duration, SystemTime};
     let temp = tempfile::tempdir().unwrap();

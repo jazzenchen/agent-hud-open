@@ -122,7 +122,7 @@ fn plan(
         mode,
         edge,
         &labels,
-        monitor.notch.map_or(200.0, |notch| notch.width),
+        monitor.notch.map_or(0.0, |notch| notch.width),
     );
     let card = layout["style"]["width"]
         .as_f64()

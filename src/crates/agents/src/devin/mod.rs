@@ -24,6 +24,9 @@ static DISCOVERY: Discovery = Discovery {
     settings: &[Location::config_home(&["devin"], "config.json")],
     sessions: &[Location::data_home(&["devin"], "cli/sessions.db")],
     commands: &["devin"],
+    cli_task: Some(|argv| {
+        (process::invocation(argv) == "print").then(|| crate::brand::cli::Task::new(None))
+    }),
     apps: &["Devin", "Windsurf"],
     bundles: &["com.exafunction.windsurf"],
     ..Discovery::NONE

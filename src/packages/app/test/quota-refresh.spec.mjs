@@ -36,6 +36,7 @@ test("agent refresh keeps the sampled time and shows errors beside cached window
         import { provider, snapshotWith } from "@agent-hud/protocol/test-fixtures";
         import { translator } from "@agent-hud/ui/format";
         import { BrandQuota } from "../src/settings/brands/BrandQuota";
+        import { agentItems } from "../src/settings/brands/agent-items";
         import { quotaItems } from "../src/settings/agents/quota-rows";
         const root = createRoot(document.body);
         const id = "antigravity";
@@ -55,6 +56,9 @@ test("agent refresh keeps the sampled time and shows errors beside cached window
           const snapshot = snapshotWith({providers:[source],accountsAsking: busy ? [id] : [],
             quotas:empty ? [] : [{vendor:id, id:"w", name:"Gemini", usedPercent:7,
               accountId:"example", observedAt:"2026-11-04T10:03:04Z"}]});
+          window.item = here => agentItems(translator("en"), snapshot, {}, [
+            {id, name:id, quota:[id], engines:[{id}], here},
+          ], null)[0];
           root.render(<TooltipProvider><BrandQuota t={translator("en")} snapshot={snapshot} layout={{}}
             item={quotaItems(snapshot,{})[0]} action={action}/></TooltipProvider>);
         };
@@ -66,6 +70,16 @@ test("agent refresh keeps the sampled time and shows errors beside cached window
   });
   await page.setContent("<!doctype html><body></body>");
   await page.addScriptTag({ content: bundle.output[0].code });
+  // A reading keeps the row visible without claiming a local app is installed.
+  expect(await page.evaluate(() => window.item(false))).toMatchObject({
+    dotLabel: "Quota only",
+    absent: false,
+  });
+  expect(await page.evaluate(() => window.item(true))).toMatchObject({
+    dotLabel: "Ready",
+    absent: false,
+    on: true,
+  });
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
   const row = page
     .locator(".settings-row")
@@ -84,6 +98,10 @@ test("agent refresh keeps the sampled time and shows errors beside cached window
   await page.evaluate(() => window.show({ notice: "Sign in again" }));
   await expect(row).toContainText("Sign in again");
   await page.evaluate(() => window.show({ empty: true }));
+  expect(await page.evaluate(() => window.item(false))).toMatchObject({
+    dotLabel: "Not installed",
+    absent: true,
+  });
   await expect(row).toContainText("No quota or balance read yet");
   await page.evaluate(() => (window.rejectRefresh = true));
   await refresh.click();

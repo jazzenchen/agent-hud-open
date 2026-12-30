@@ -31,9 +31,9 @@ fn a_family_costs_what_its_priced_calls_cost_and_counts_the_rest() {
         row
     };
     let mut own = head("/a.jsonl", "s", None);
-    own.set_list_cost(cost(Some(2), None, 0));
+    own.set_list_cost(cost(Some(2), None, 0), false);
     let mut helper = head("/b.jsonl", "h", Some("s"));
-    helper.set_list_cost(cost(Some(1), None, 500));
+    helper.set_list_cost(cost(Some(1), None, 500), false);
     assert_eq!(
         money(&[&own, &helper], true),
         json!({"cost": null, "pricedCost": 3.0, "unpricedTokens": 500})
@@ -45,7 +45,7 @@ fn a_family_costs_what_its_priced_calls_cost_and_counts_the_rest() {
     // A helper whose API is priced in yuan, with the more tokens: the session
     // is in yuan, and its dollars are told apart, never added.
     let mut yuan = head("/c.jsonl", "y", Some("s"));
-    yuan.set_list_cost(cost(None, Some(5), 0));
+    yuan.set_list_cost(cost(None, Some(5), 0), false);
     assert_eq!(
         money(&[&own, &yuan], true),
         json!({"cost": null, "pricedCost": 5.0, "unpricedTokens": 0, "currency": "CNY",

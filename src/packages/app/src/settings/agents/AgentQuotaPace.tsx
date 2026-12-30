@@ -153,7 +153,7 @@ function Clock({
       {clock.id === "antigravity.usage" && step !== "manual" && (
         <Notice tone="warning">
           {t(
-            "Google asks that agy /usage run only when you press refresh, not on a timer. Each run also starts agy, which can take over an agy conversation that is at work.",
+            "We recommend refreshing manually. Automatic checks require the agy usage command. On older versions, a manual refresh may open Google sign-in or interrupt a running session.",
           )}
         </Notice>
       )}

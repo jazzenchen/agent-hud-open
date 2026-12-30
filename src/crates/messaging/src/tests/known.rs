@@ -10,7 +10,7 @@ const OLD_CASCADE: &str = "antigravity:bbbbbbbb-0000-4000-8000-0000000000a1";
 const OLD_CLAUDE: &str = "bbbbbbbb-0000-4000-8000-0000000000c1";
 
 impl World {
-    /// A session only the index has: `hud_sessions` lists it, the snapshot
+    /// A session only the index has: `list_sessions` lists it, the snapshot
     /// does not.
     fn indexed(&self, row: Value) {
         let id = row["id"].as_str().unwrap().to_owned();
@@ -49,7 +49,7 @@ fn a_send_reaches_an_older_session_the_index_knows() {
         "send_message",
         json!({"to": OLD_CASCADE, "text": "Build finished"}),
     );
-    assert_eq!(sent, json!({"delivered": true}));
+    assert_queued(&sent);
     let message = world.newest().unwrap();
     assert_eq!(message.to.client, "antigravity");
     assert_eq!(message.to.session_id, OLD_CASCADE);
@@ -86,7 +86,8 @@ fn an_older_session_of_a_closed_client_is_refused_with_why() {
             .contains("turns on a route"),
         "{sent}"
     );
-    assert!(world.newest().is_none(), "nothing is held for the person");
+    assert_eq!(world.newest().unwrap().state, "refused");
+    assert!(world.messaging.held.rows().is_empty());
 }
 
 /// One that cannot take a message now is refused with the reason, not held
@@ -109,7 +110,8 @@ fn an_older_session_that_cannot_take_it_now_is_refused_not_held() {
     );
     assert_eq!(sent["delivered"], false, "{sent}");
     assert_eq!(sent["reason"], words::claude_not_loaded(Language::En));
-    assert!(world.newest().is_none(), "nothing is held for the person");
+    assert_eq!(world.newest().unwrap().state, "refused");
+    assert!(world.messaging.held.rows().is_empty());
 }
 
 /// The index's sub-agents and archived sessions stay out of reach.
@@ -132,7 +134,11 @@ fn an_indexed_sub_agent_or_archived_session_is_still_unknown() {
         assert_eq!(sent["delivered"], false, "{id}: {sent}");
         assert_eq!(sent["reason"], words::unknown(Language::En), "{id}");
     }
-    assert!(world.newest().is_none());
+    assert!(world
+        .messaging
+        .journal
+        .messages()
+        .all(|m| m.state == "refused"));
 }
 
 /// A message to an archived session has it restored first: no agent does that
@@ -167,7 +173,11 @@ fn a_message_to_an_archived_session_has_it_restored_first() {
         (session.provider, session.session_id.as_str()),
         (Provider::Codex, OLD)
     );
-    assert!(world.newest().is_none());
+    assert!(world
+        .messaging
+        .journal
+        .messages()
+        .all(|m| m.state == "refused"));
     // It stayed archived: the sender hears so, and nothing was sent.
     let answer = world.raw(
         Some(("claude", CLAUDE)),
@@ -176,7 +186,11 @@ fn a_message_to_an_archived_session_has_it_restored_first() {
     );
     assert_eq!(answer["delivered"], false);
     assert_eq!(answer["reason"], words::still_archived(Language::En));
-    assert!(world.newest().is_none());
+    assert!(world
+        .messaging
+        .journal
+        .messages()
+        .all(|m| m.state == "refused"));
 
     world.indexed(json!({"id":OLD,"source":"codex","title":"Old","parentId":null,"state":"idle"}));
     match begin(&mut world) {

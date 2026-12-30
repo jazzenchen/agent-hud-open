@@ -47,6 +47,14 @@ impl AccountContext {
 }
 
 impl Host for AccountContext {
+    fn usage_page(
+        &self,
+        provider: &str,
+        script: &'static str,
+        cancel: &dyn Fn() -> bool,
+    ) -> Option<Value> {
+        (self.page_reader.get()?)(provider, script, cancel)
+    }
     fn os(&self) -> Os {
         crate::os::OS
     }
@@ -242,6 +250,9 @@ impl Host for AccountContext {
     }
     fn executables(&self, name: &str) -> Vec<PathBuf> {
         crate::os::find_engines(&self.home, &self.env, name)
+    }
+    fn executable_version(&self, program: &Path) -> Option<String> {
+        crate::installs::version(program)
     }
     fn start_engine(&self, start: &EngineStart) -> Result<Box<dyn Engine>, String> {
         Ok(Box::new(engine::Engine::start(

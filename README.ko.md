@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <strong>한국어</strong> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ru.md">Русский</a>
+  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <strong>한국어</strong> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">
@@ -38,6 +38,8 @@ npx @agenthud/install                            # Mac, Windows 또는 Linux (No
 ```
 
 또는 [릴리스](https://agenthud.app/mac)에서 직접 다운로드할 수 있습니다. Agent HUD가 유용했다면 Star를 눌러 다른 사람들도 찾을 수 있게 도와주세요.
+
+[설치 및 첫 세션](https://agenthud.app/docs/en/getting-started/install/)
 
 ## 어떤 브라우저에서든 열리는 하나의 워크벤치.
 
@@ -108,12 +110,14 @@ npx @agenthud/install                            # Mac, Windows 또는 Linux (No
 | **Antigravity** | ✓ | ✓ | 선택 활성화 | 선택 활성화 | 선택 활성화 | 앱 | 선택 활성화 |
 | **DeepSeek&nbsp;Harness** | 잔액 | ✓ | ✓ | ✓ | ✓ | 창 | ✓ |
 
-**알려진 문제: Antigravity.** 위 표의 '선택 활성화' 기능은 기본적으로 꺼져 있습니다. Agent HUD는 Antigravity와 두 가지 방식으로 연동할 수 있으며, 위험 요소를 확인한 뒤 **설정 → 에이전트 → Antigravity → 경로**에서 직접 하나를 켜서 사용할 수 있습니다. 선택은 전적으로 사용자의 몫입니다.
+**Antigravity**
 
-- **`agy`, Antigravity 공식 CLI (권장).** [Google 약관](https://antigravity.google/terms)에서 허용되는 방식입니다. 세션을 시작하고, 모델 목록을 불러오고, 할당량을 새로고침하며, Agent HUD가 관리하는 CLI 세션에 후속 메시지를 보낼 수 있습니다. Antigravity Desktop이나 IDE와 상호작용하려면 대화가 유휴 상태일 때도 Language Server가 필요합니다. `agy`에는 알려진 버그가 있습니다. 1.5.17 이후 버전에서는 새로 시작한 `agy`가 다른 `agy`가 실행 중인 대화를 가로채는 문제가 발생하며([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), 이로 인해 작업이 방해받고 할당량이 크게 소모될 수 있습니다. 1.5.18 및 1.5.21에서 재현되었고 외부에서 막을 방법을 찾지 못했으므로, 다른 Antigravity CLI 세션이 실행 중이지 않을 때만 이 경로를 사용하는 것을 권장합니다.
+Agent HUD는 직접 시작한 CLI 세션을 `agy`로 관리합니다. **설정 → 에이전트 → Antigravity**에서 다른 에이전트의 메시지 권한과 로컬 언어 서버 설정을 각각 확인하세요.
+
+- **`agy`, Antigravity 공식 CLI (권장).** [Google 약관](https://antigravity.google/terms)에서 허용되는 방식입니다. 세션을 시작하고, 모델 목록을 불러오고, 할당량을 새로고침하며, Agent HUD가 관리하는 CLI 세션에 후속 메시지를 보낼 수 있습니다. Antigravity Desktop이나 IDE와 상호작용하려면 대화가 유휴 상태일 때도 Language Server가 필요합니다. 이전 버전의 `agy`는 [실행 중인 세션에 영향을 주고](https://github.com/google-antigravity/antigravity-cli/issues/1884) 할당량을 추가로 소모할 수 있습니다. Agent HUD는 직접 시작한 세션을 별도 폴더에 보관합니다. [1.5.22 및 1.6.5 테스트 결과](src/tooling/antigravity-takeover/README.md#comparing-1522-and-165)를 참고하세요.
 - **Antigravity의 로컬 Language Server.** 데스크톱 앱을 포함해 위의 모든 선택 활성화 기능을 제공합니다. 다만 Google 지원팀은 서드파티 앱이 [이 내부 인터페이스를 절대 호출해서는 안 된다](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)고 밝혔으며, Google 약관은 지원되는 인터페이스만 허용하고 위반 시 Antigravity 액세스가 정지될 수 있다고 명시하고 있습니다(이의 제기 절차 제공). 대신 `agy` 사용을 권장합니다.
 
-어느 경로를 쓰든 쓰지 않든, 원클릭 복귀는 정확한 대화가 아니라 Antigravity 앱이나 세션 폴더를 열며, Agent HUD는 Antigravity에 저장된 로그인 정보를 절대 읽지 않습니다. 경로를 켜지 않아도 세션, 토큰, 실시간 상태 및 CLI 상태 표시줄에서 가져오는 할당량은 계속 동작합니다. 단, 상태 표시줄을 설치할 수 없는 Windows에서는 할당량 확인을 위해 두 경로 중 하나가 필요합니다. 자세한 내용: [Google에 보낸 문의](https://github.com/google-antigravity/antigravity-cli/issues/2053) 및 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
+어느 경로를 쓰든 쓰지 않든, 원클릭 복귀는 정확한 대화가 아니라 Antigravity 앱이나 세션 폴더를 열며, Agent HUD는 Antigravity에 저장된 로그인 정보를 절대 읽지 않습니다. 경로를 켜지 않아도 세션, 토큰, 실시간 상태 및 CLI 상태 표시줄에서 가져오는 할당량은 계속 동작합니다. 자세한 내용: [Google에 보낸 문의](https://github.com/google-antigravity/antigravity-cli/issues/2053) 및 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
 <summary><strong>그 외 25개 에이전트와 각 지원 기능</strong></summary>

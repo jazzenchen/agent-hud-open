@@ -28,9 +28,8 @@ pub(crate) use costs::{
     write_currency, ListCost, Priced, CURRENCIES,
 };
 pub(crate) use queries::{
-    changed_since, first_bucket, insert_quota_sample, prune_quota_samples,
-    query_deepseek_billing_events, query_events_between, samples, statistics_models,
-    statistics_rows, Samples, StatsBucketRow,
+    changed_since, first_bucket, insert_quota_sample, prune_quota_samples, query_billing_events,
+    query_events_between, samples, statistics_models, statistics_rows, Samples, StatsBucketRow,
 };
 pub(crate) use replies::{reply_rate, reply_span};
 pub(crate) use spend::Recent;
@@ -64,16 +63,15 @@ fn usage(row: &rusqlite::Row<'_>, start: usize) -> rusqlite::Result<Usage> {
 }
 
 pub(crate) fn reset(db: &Connection, path: &str) -> rusqlite::Result<bool> {
-    let events = db.execute(
+    let mut removed = 0;
+    for sql in [
         "DELETE FROM usage_meter_event WHERE contribution=?1",
-        [path],
-    )?;
-    let buckets = db.execute(
         "DELETE FROM usage_meter_bucket WHERE contribution=?1",
-        [path],
-    )?;
-    let marks = db.execute("DELETE FROM usage_meter_mark WHERE contribution=?1", [path])?;
-    Ok(events > 0 || buckets > 0 || marks > 0)
+        "DELETE FROM usage_meter_mark WHERE contribution=?1",
+    ] {
+        removed += db.prepare_cached(sql)?.execute([path])?;
+    }
+    Ok(removed > 0)
 }
 
 pub(crate) fn move_contribution(
@@ -171,6 +169,7 @@ pub(crate) struct Meters {
 /// (`update`), and replies summed in memory as the clock moves (`refresh_clock`).
 #[derive(Default)]
 pub(crate) struct View {
+    pub(crate) generation: u64,
     buckets: Vec<Bucket>,
     /// (source, model, within the hour, timed by its log) → (output +
     /// reasoning, span ms, calls).

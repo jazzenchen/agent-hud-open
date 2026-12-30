@@ -17,11 +17,11 @@
 //! (`problem`), beside what the lookup would have found without the path
 //! (`elsewhere`).
 //!
-//! A lookup only reads the disk, so it is made at each use and never goes
-//! stale. Two things are kept: the shell's `PATH`, read again by
-//! [`refresh`] (at launch, on "Check again", when the setting changes), and
-//! a program's version, kept while the file stays the same.
-use crate::os::{self, Environment};
+//! On Windows only, passive inventory reads can reuse a recent scan of
+//! stable folders. Launching a command or querying its version always looks
+//! it up afresh. The shell's PATH is re-read by [`refresh`] and a version is
+//! kept only while the file stays the same.
+use crate::os::{self, program_cache, Environment};
 use agent_hud_agents::{split, Discovery};
 use std::path::{Path, PathBuf};
 
@@ -92,6 +92,7 @@ pub struct Given {
 /// launch, "Check again" and a changed setting, never a timer.
 pub fn refresh() {
     programs::read_shell();
+    program_cache::forget();
     versions::forget();
 }
 
@@ -119,15 +120,10 @@ fn clients() -> Vec<(&'static str, &'static Discovery)> {
 /// (`--version`, a few seconds at most) where its version is not kept yet.
 pub fn record(home: &Path, env: &Environment, versions: bool) -> Vec<Install> {
     let mut record = Vec::new();
+    let mut inventory = Inventory::new(home, env);
     for (client, discovery) in clients() {
         if !discovery.commands.is_empty() {
-            record.push(command_line(
-                home,
-                env,
-                client,
-                discovery.commands,
-                versions,
-            ));
+            record.push(inventory.command_line(client, discovery.commands, versions));
         }
         if !discovery.apps.is_empty() || !discovery.bundles.is_empty() {
             let app = client_application(home, env, client, discovery.apps, discovery.bundles);
@@ -159,6 +155,29 @@ pub fn record(home: &Path, env: &Environment, versions: bool) -> Vec<Install> {
     record
 }
 
+/// One passive scan. Launch and version checks always resolve a fresh path.
+pub(crate) struct Inventory<'a> {
+    pub(crate) home: &'a Path,
+    pub(crate) env: &'a Environment,
+    checks: program_cache::Checks,
+}
+
+impl<'a> Inventory<'a> {
+    pub(crate) fn new(home: &'a Path, env: &'a Environment) -> Self {
+        Self {
+            home,
+            env,
+            checks: Default::default(),
+        }
+    }
+
+    pub(crate) fn programs(&mut self, name: &str) -> Programs {
+        program_cache::get_or_lookup(&mut self.checks, self.home, self.env, name, || {
+            programs(self.home, self.env, name)
+        })
+    }
+}
+
 /// The command-line end of a client: the first of its command lines found.
 pub fn command_line(
     home: &Path,
@@ -167,47 +186,57 @@ pub fn command_line(
     commands: &[&str],
     with_version: bool,
 ) -> Install {
-    let mut install = Install {
-        client: client.into(),
-        surface: Surface::Cli,
-        found: false,
-        path: None,
-        source: None,
-        version: None,
-        looked: Vec::new(),
-        problem: None,
-        problem_kind: None,
-        needs: None,
-        written: None,
-        elsewhere: None,
-        elsewhere_source: None,
-        also: Vec::new(),
-    };
-    for name in commands {
-        let look = programs(home, env, name);
-        install.looked.extend(look.looked);
-        install.written = install.written.or(look.written);
-        if let (None, Some((kind, text))) = (&install.problem, look.problem) {
-            install.problem = Some(text);
-            install.problem_kind = Some(kind);
+    Inventory::new(home, env).command_line(client, commands, with_version)
+}
+
+impl Inventory<'_> {
+    fn command_line(&mut self, client: &str, commands: &[&str], with_version: bool) -> Install {
+        let mut install = Install {
+            client: client.into(),
+            surface: Surface::Cli,
+            found: false,
+            path: None,
+            source: None,
+            version: None,
+            looked: Vec::new(),
+            problem: None,
+            problem_kind: None,
+            needs: None,
+            written: None,
+            elsewhere: None,
+            elsewhere_source: None,
+            also: Vec::new(),
+        };
+        for name in commands {
+            let look = if with_version {
+                programs(self.home, self.env, name)
+            } else {
+                self.programs(name)
+            };
+            install.looked.extend(look.looked);
+            install.written = install.written.or(look.written);
+            if let (None, Some((kind, text))) = (&install.problem, look.problem) {
+                install.problem = Some(text);
+                install.problem_kind = Some(kind);
+            }
+            if let (None, Some(other)) = (&install.elsewhere, look.elsewhere.into_iter().next()) {
+                install.elsewhere = Some(other.path);
+                install.elsewhere_source = Some(other.source);
+            }
+            let mut found = look.found.into_iter();
+            if let Some(found_first) = found.next() {
+                install.also = found.map(|other| other.path).collect();
+                let found = found_first;
+                install.found = true;
+                install.version = with_version.then(|| version(&found.path)).flatten();
+                install.path = Some(found.path);
+                install.source = Some(found.source);
+                reminders::remind(&mut install, name, with_version);
+                break;
+            }
         }
-        if let (None, Some(other)) = (&install.elsewhere, look.elsewhere.into_iter().next()) {
-            install.elsewhere = Some(other.path);
-            install.elsewhere_source = Some(other.source);
-        }
-        let mut found = look.found.into_iter();
-        if let Some(found_first) = found.next() {
-            install.also = found.map(|other| other.path).collect();
-            let found = found_first;
-            install.found = true;
-            install.version = with_version.then(|| version(&found.path)).flatten();
-            install.path = Some(found.path);
-            install.source = Some(found.source);
-            reminders::remind(&mut install, name, with_version);
-            break;
-        }
+        install
     }
-    install
 }
 
 /// The record's line for one client's command line, with its version.

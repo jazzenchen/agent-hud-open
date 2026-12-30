@@ -1,6 +1,7 @@
 //! Where the app's data and its shared lock are, and moving earlier builds'
 //! folders there at launch (`home_folder`, `data_folder`).
-use crate::{data_folder, directory, home_folder, instance, os, NativePlatform, DATA_DIR_VARIABLE};
+use crate::{data_folder, directory, home_folder, instance, os, NativePlatform};
+use agent_hud_agents::DATA_DIR_VARIABLE;
 use std::path::{Path, PathBuf};
 
 impl NativePlatform {
@@ -8,9 +9,9 @@ impl NativePlatform {
     /// own (`data_folder`): on Windows in `~/.agenthud`, or where an earlier
     /// build kept it until the app has moved it (`home_folder`).
     pub fn data_dir(&self) -> PathBuf {
-        if let Some(path) = directory(DATA_DIR_VARIABLE) {
-            return path;
-        }
+        directory(DATA_DIR_VARIABLE).unwrap_or_else(|| self.default_data_dir())
+    }
+    pub(crate) fn default_data_dir(&self) -> PathBuf {
         if let Some(before) = self.unmoved_data() {
             return before;
         }

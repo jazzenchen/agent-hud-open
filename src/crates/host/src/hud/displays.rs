@@ -105,6 +105,7 @@ pub(super) fn display_catalog(app: &tauri::AppHandle) -> Result<Vec<Display>, St
                     height: work.size.height,
                 },
                 scale_factor: monitor.scale_factor(),
+                floating_drag: host::floating_drag(),
                 notch,
                 notch_coordinate_space: "global-logical-top-left",
             };
@@ -155,6 +156,10 @@ pub(super) fn dock_bounds(monitor: &tauri::Monitor) -> Rect {
 }
 
 pub(super) fn edge_frame(bounds: Rect, scale: f64, config: &HudConfig) -> Rect {
+    // X11 keeps a fixed-size window. The strip moves inside this full canvas.
+    if host::floating_drag() {
+        return bounds;
+    }
     let width = (config.width * scale)
         .round()
         .clamp(1.0, f64::from(bounds.width)) as u32;
