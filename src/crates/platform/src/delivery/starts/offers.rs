@@ -70,7 +70,10 @@ impl SessionStarts {
     /// one: each that exists, after the client's own, where the client would
     /// start in it (Claude Code's workspace trust). Only the person adds to them; agents only choose among them.
     pub fn offers_kept(&self, sessions: &[Value], by: By, kept: &[String]) -> Vec<StartOffer> {
-        let asked = Asked { by, agent: None };
+        self.offers_from_rows(&Self::recent_rows(sessions), by, kept)
+    }
+
+    fn recent_rows(sessions: &[Value]) -> Vec<&Value> {
         let mut rows = sessions
             .iter()
             .filter(|session| session["parentId"].is_null())
@@ -81,6 +84,11 @@ impl SessionStarts {
                 .cmp(&a["updatedAt"].as_str())
                 .then_with(|| b["id"].as_str().cmp(&a["id"].as_str()))
         });
+        rows
+    }
+
+    fn offers_from_rows(&self, rows: &[&Value], by: By, kept: &[String]) -> Vec<StartOffer> {
+        let asked = Asked { by, agent: None };
         let mut offers = Vec::new();
         let mut claude = None;
         for provider in started() {
@@ -165,28 +173,82 @@ impl SessionStarts {
         }
         offers
     }
-    /// A project picker shared by clients may offer any folder already offered
-    /// to this person. Keep each client's own choices first and respect trust.
-    pub fn share_project_folders(&self, offers: &mut [StartOffer]) {
-        let folders = offers
+    /// A remote picker may offer any folder already offered to this person,
+    /// subject to the selected client's trust. Rank the union once across clients.
+    pub fn remote_offers(
+        &self,
+        sessions: &[Value],
+        same_access: Option<&[StartOffer]>,
+    ) -> Vec<StartOffer> {
+        let mut rows = Self::recent_rows(sessions);
+        // A session's project flag belongs to its listed folder. Its current
+        // working directory (the start offer) can be somewhere else.
+        let mut projects = std::collections::BTreeSet::new();
+        let mut latest = HashMap::new();
+        for row in &rows {
+            let cwd = row["cwd"].as_str();
+            if row["agentProject"] == true {
+                if let Some(folder) = row["folder"]
+                    .as_str()
+                    .or(cwd)
+                    .and_then(|p| self.offered_folder(p))
+                {
+                    projects.insert(folder);
+                }
+            }
+            if let Some(folder) = cwd.and_then(|p| self.offered_folder(p)) {
+                latest
+                    .entry(folder)
+                    .or_insert(row["updatedAt"].as_str().unwrap_or_default());
+            }
+        }
+        // Apply the same priority before each client takes ten distinct folders.
+        // Reuse local offers only when the cutoff and access rules match.
+        let mut offers = if let Some(local) = same_access.filter(|_| projects.is_empty()) {
+            local.to_vec()
+        } else {
+            rows.sort_by_cached_key(|row| {
+                !row["cwd"]
+                    .as_str()
+                    .and_then(|cwd| self.offered_folder(cwd))
+                    .is_some_and(|folder| projects.contains(&folder))
+            });
+            self.offers_from_rows(&rows, By::Remote, &[])
+        };
+        // Windows also offers saved Codex roots with no recent session.
+        #[cfg(windows)]
+        if offers.iter().any(|offer| offer.provider == Provider::Codex) {
+            projects.extend(self.codex_projects.roots(self));
+        }
+        let mut ordered = offers
             .iter()
             .flat_map(|offer| offer.folders.iter().cloned())
-            .collect::<std::collections::BTreeSet<_>>();
-        for offer in offers {
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        ordered.sort_by_key(|path| {
+            (
+                !projects.contains(path),
+                std::cmp::Reverse(latest.get(path)),
+            )
+        });
+        for offer in &mut offers {
             if offer.provider == Provider::Gemini {
                 continue;
             }
             let trust = (offer.provider == Provider::Claude).then(|| self.claude_trust());
-            let own = offer.folders.iter().cloned().collect();
-            for folder in folders.difference(&own) {
-                if trust.as_ref().is_none_or(|settings| {
-                    self.offered_path(folder)
-                        .is_some_and(|path| super::trust::trusts(settings, &path))
-                }) {
-                    offer.folders.push(folder.clone());
-                }
-            }
+            offer.folders = ordered
+                .iter()
+                .filter(|folder| {
+                    trust.as_ref().is_none_or(|settings| {
+                        self.offered_path(folder)
+                            .is_some_and(|path| super::trust::trusts(settings, &path))
+                    })
+                })
+                .cloned()
+                .collect();
         }
+        offers
     }
     /// Whether `provider` can start a session here now. Each only where it
     /// is installed: Antigravity's app alone will do while its language
