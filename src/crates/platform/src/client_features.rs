@@ -109,11 +109,13 @@ mod tests {
 
     #[test]
     fn talk_matches_os_hook_support_for_every_message_client() {
-        let posix_only = ["trae", "trae-cn", "codebuddy", "kimi"];
+        let posix_only = ["codebuddy", "kimi"];
         // Antigravity too, on its language server's route
         // (`a_closed_feature_is_not_listed_and_says_why`).
         let everywhere = [
             "cursor",
+            "trae",
+            "trae-cn",
             "claude",
             "codex",
             "deepseek",

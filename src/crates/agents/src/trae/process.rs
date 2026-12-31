@@ -5,10 +5,37 @@
 //! sets it. Those callbacks are TRAE's, not a Claude Code session's.
 use crate::process::Caller;
 use serde_json::Value;
+use std::path::Path;
 
 /// The bundles of the two builds (CodeIsland's `TerminalActivator`, the
 /// Homebrew casks); their helpers' identifiers start with them.
 pub const BUNDLES: [&str; 2] = ["com.trae.app", "cn.trae.app"];
+
+/// Whether `path` names a desktop program of TRAE or TRAE CN: a Windows
+/// `.exe` whose executable stem and install folder both name one of the
+/// desktop apps in the two clients' discovery metadata. Purely lexical, so a
+/// caller can reject shells, interpreters and lookalikes before reading more.
+pub fn windows_desktop_application(path: &Path) -> bool {
+    let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
+        return false;
+    };
+    let Some(folder) = path
+        .parent()
+        .and_then(|parent| parent.file_name())
+        .and_then(|folder| folder.to_str())
+    else {
+        return false;
+    };
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
+        && [super::TRAE_DISCOVERY.apps, super::TRAE_CN_DISCOVERY.apps]
+            .into_iter()
+            .any(|apps| {
+                apps.iter().any(|name| stem.eq_ignore_ascii_case(name))
+                    && apps.iter().any(|name| folder.eq_ignore_ascii_case(name))
+            })
+}
 
 /// Whether a callback of Claude Code's hooks comes from TRAE. Claude Code
 /// names its transcript in every callback; TRAE names none, sets
@@ -73,5 +100,33 @@ mod tests {
         // Only the hooks TRAE imports: its own and the others' stay theirs.
         assert_eq!(by("trae", &both, &trae), None);
         assert_eq!(by("codex", &both, &trae), None);
+    }
+
+    #[test]
+    fn windows_desktop_programs_come_only_from_trae_discovery_names() {
+        for program in [
+            "Trae/trae.exe",
+            "TRAE/TRAE.EXE",
+            "TRAE SOLO/TRAE SOLO.exe",
+            "Trae CN/Trae CN.exe",
+            "TRAE CN/TRAE CN.EXE",
+            "TRAE SOLO CN/TRAE SOLO CN.exe",
+        ] {
+            assert!(windows_desktop_application(Path::new(program)), "{program}");
+        }
+        for other in [
+            "System32/cmd.exe",
+            "WindowsPowerShell/powershell.exe",
+            "nodejs/node.exe",
+            "Trae CN/electron.exe",
+            "Trae CN/Trae.exe",
+            "TRAE/TRAE SOLO CN.exe",
+            "Trae CN/agent-hud-mcp.exe",
+            "Portable/Trae CN.exe",
+            "Other/Trae.exe",
+            "Trae CN/Trae CN.exe.bak",
+        ] {
+            assert!(!windows_desktop_application(Path::new(other)), "{other}");
+        }
     }
 }
