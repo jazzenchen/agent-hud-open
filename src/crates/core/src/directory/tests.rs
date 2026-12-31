@@ -102,6 +102,44 @@ fn read(core: &mut AgentHudCore, params: Value) -> (Vec<String>, Value) {
 }
 
 #[test]
+fn desktop_roots_apply_across_clients_before_index_paging() {
+    let home = Home::new();
+    home.claude(1, 0, "cli", None);
+    home.claude(2, 2, "cli", None);
+    let file = home
+        .temp
+        .path()
+        .join(format!(".claude/projects/p/{}.jsonl", id(1)));
+    let contents = fs::read_to_string(&file)
+        .unwrap()
+        .replace("/w/app", "/w/app/tmp");
+    fs::write(file, contents).unwrap();
+    let codex = home.temp.path().join(".codex");
+    fs::create_dir_all(&codex).unwrap();
+    fs::write(
+        codex.join(".codex-global-state.json"),
+        json!({"local-projects":{"saved":{"rootPaths":["/w/elsewhere","/w/app/"]}}}).to_string(),
+    )
+    .unwrap();
+    let mut core = home.core();
+    let (_, page) = read(&mut core, json!({}));
+    assert_eq!(page["sessions"][0]["agentProject"], false);
+    assert_eq!(page["sessions"][1]["agentProject"], true);
+    let (matches, _) = read(&mut core, json!({"search":"Task","limit":1}));
+    assert_eq!(matches, [id(2)]);
+    for (prioritize, offset, expected) in [(true, 0, 2), (true, 1, 1), (false, 0, 1)] {
+        let page = core
+            .request(
+                "sessions",
+                json!({"scope":"all","agentPrioritized":prioritize,"limit":1,"offset":offset}),
+            )
+            .unwrap();
+        assert_eq!(page["items"][0]["id"], id(expected));
+        assert_eq!(page["items"][0]["agentProject"], expected == 2);
+    }
+}
+
+#[test]
 fn claude_3p_tabs_supply_both_listed_and_archived_states() {
     let home = Home::new();
     for n in 1..=2 {
@@ -197,6 +235,8 @@ fn membership_pages_include_recent_roots_and_follow_identity_across_activity() {
     assert_eq!(first["nextOffset"], 2);
     assert_eq!(first["sessions"][0]["id"], id(1));
     assert_eq!(first["sessions"][1]["id"], id(2));
+    assert!(first["sessions"][0]["firstAt"].as_i64().unwrap() > 0);
+    assert!(first["sessions"][0]["firstAt"].as_i64() <= first["sessions"][0]["at"].as_i64());
     assert!(first["revision"].is_string());
 
     let path = home

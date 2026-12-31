@@ -63,20 +63,110 @@ pub(crate) fn plan_key(provider: &str, reported: &str) -> Option<String> {
 }
 
 /// Whether `catalog`'s plans pay for the calls a client they cover made to
-/// `model`: not those through a route (what follows `#`: a relay or a coding
-/// plan), nor, for plans that sell one vendor's models, those to a model the
-/// price catalog lists under another vendor (Claude Code on DeepSeek's own
-/// API). A model the price catalog does not know counts.
-pub(crate) fn pays_for(catalog: &Catalog, source: &str, model: &str) -> bool {
-    !model.contains('#')
-        && catalog.vendor.is_none_or(|vendor| {
-            pricing::model_for(&format!("{source}-model:{model}"))
+/// `model`: not those through a third-party route (what follows `#`, unless
+/// routed to the vendor's own subscription endpoint), nor, for plans that
+/// sell one vendor's models, those to a model the price catalog lists under
+/// another vendor (Claude Code on DeepSeek's own API). A model the price
+/// catalog does not know counts.
+pub(crate) fn pays_for(catalog: Option<&Catalog>, source: &str, model: &str) -> bool {
+    pricing::counts_toward_plan(source, model)
+        && catalog.and_then(|c| c.vendor).is_none_or(|vendor| {
+            let base = model.split('#').next().unwrap_or(model);
+            pricing::model_for(&format!("{source}-model:{base}"))
                 .is_none_or(|listed| listed.vendor == vendor)
         })
 }
 
 fn plan_json(plan: &Plan) -> Value {
     json!({"id":plan.id,"name":plan.name,"monthlyUSD":plan.monthly_usd,"multiple":plan.multiple,"shortMultiple":plan.short_multiple})
+}
+
+/// The owner's custom monthly price for an account (checked by account id
+/// first, then by provider id), from `settings.customPlanPrices`.
+pub(crate) fn custom_plan_price(
+    settings: &Value,
+    account_id: Option<&str>,
+    provider: &str,
+) -> Option<(String, f64)> {
+    let prices = settings["customPlanPrices"].as_object()?;
+    let entry = account_id
+        .filter(|id| !id.is_empty())
+        .and_then(|id| prices.get(id))
+        .or_else(|| prices.get(provider))?;
+    let currency = match entry["currency"].as_str() {
+        Some(currency @ ("USD" | "CNY")) => currency,
+        _ => return None,
+    };
+    let monthly = entry["monthly"]
+        .as_f64()
+        .filter(|v| v.is_finite() && *v >= 0.0)?;
+    Some((currency.to_owned(), monthly))
+}
+
+/// Every provider that has a custom monthly price on itself or one of its
+/// accounts, so statistics also tracks its range plan use.
+pub(crate) fn custom_plan_providers(settings: &Value, accounts: &[Value]) -> BTreeSet<String> {
+    let mut providers = BTreeSet::new();
+    let Some(prices) = settings["customPlanPrices"].as_object() else {
+        return providers;
+    };
+    for key in prices.keys() {
+        if agent_hud_agents::account_provider(key).is_some() {
+            providers.insert(key.clone());
+        }
+    }
+    for account in accounts {
+        let Some(provider) = account["provider"].as_str() else {
+            continue;
+        };
+        if account["id"]
+            .as_str()
+            .is_some_and(|id| prices.contains_key(id))
+        {
+            providers.insert(provider.to_owned());
+        }
+    }
+    providers
+}
+
+struct EffectivePrice {
+    monthly_price: Value,
+    custom_price: Value,
+    free: bool,
+    currency: String,
+    monthly: Option<f64>,
+}
+
+fn effective_price(
+    custom: Option<(String, f64)>,
+    plan: Option<&Plan>,
+    is_free: bool,
+) -> EffectivePrice {
+    if let Some((currency, monthly)) = custom {
+        EffectivePrice {
+            monthly_price: json!({"currency": currency, "amount": monthly, "origin": "custom"}),
+            custom_price: json!({"currency": currency, "monthly": monthly}),
+            free: monthly == 0.0,
+            currency,
+            monthly: (monthly > 0.0).then_some(monthly),
+        }
+    } else if let Some(plan) = plan {
+        EffectivePrice {
+            monthly_price: json!({"currency": "USD", "amount": plan.monthly_usd, "origin": "catalog"}),
+            custom_price: Value::Null,
+            free: false,
+            currency: "USD".to_owned(),
+            monthly: Some(plan.monthly_usd),
+        }
+    } else {
+        EffectivePrice {
+            monthly_price: Value::Null,
+            custom_price: Value::Null,
+            free: is_free,
+            currency: "USD".to_owned(),
+            monthly: None,
+        }
+    }
 }
 
 /// A completed cycle of a window: its highest reading, whether its last
@@ -90,7 +180,102 @@ struct Cycle {
 }
 
 impl AgentHudCore {
-    pub(super) fn plan_value(&self, params: Value) -> Result<Value, String> {
+    /// Every signed-in subscription account shown on Settings → Prices, plus
+    /// any standalone provider override saved in `customPlanPrices`.
+    pub(crate) fn plan_price_rows(&self) -> Vec<Value> {
+        let mut rows = Vec::new();
+        let mut seen_keys = BTreeSet::new();
+        let providers = custom_plan_providers(&self.settings, &self.accounts.accounts);
+        for account in self
+            .accounts
+            .accounts
+            .iter()
+            .filter(|account| self.shown(account, "provider"))
+        {
+            let provider = account["provider"].as_str().unwrap_or_default();
+            if provider.is_empty() {
+                continue;
+            }
+            let account_id = account["id"].as_str().filter(|id| !id.is_empty());
+            let custom = custom_plan_price(&self.settings, account_id, provider);
+            let has_plan = account["plan"]
+                .as_str()
+                .is_some_and(|label| !label.trim().is_empty());
+            let has_quota = account_id.is_some_and(|id| {
+                self.accounts
+                    .quotas
+                    .iter()
+                    .any(|row| row["accountId"].as_str() == Some(id))
+            });
+            let has_plan_service = account_id.is_some_and(|id| {
+                self.accounts
+                    .services
+                    .iter()
+                    .any(|row| row["accountId"].as_str() == Some(id) && row["product"] != "relay")
+            });
+            if plans::catalog(provider).is_none()
+                && !providers.contains(provider)
+                && !has_plan
+                && !has_quota
+                && !has_plan_service
+            {
+                continue;
+            }
+            let plan = account["plan"]
+                .as_str()
+                .and_then(|reported| tier(provider, reported));
+            let is_free = account["plan"]
+                .as_str()
+                .is_some_and(|reported| free(provider, reported));
+            let price = effective_price(custom, plan, is_free);
+            let heading = self.account_heading(account);
+            let id = account_id.unwrap_or(provider);
+            seen_keys.insert(id.to_owned());
+            rows.push(json!({
+                "id": id,
+                "provider": provider,
+                "providerName": vendor_name(provider),
+                "name": heading["name"],
+                "planLabel": plan.map(|p| json!(p.name)).unwrap_or_else(|| heading["planLabel"].clone()),
+                "free": price.free,
+                "monthlyPrice": price.monthly_price,
+                "custom": price.custom_price,
+            }));
+        }
+        // Keep the provider default editable separately from accounts that inherit it.
+        // An offline account can also retain its own override.
+        if let Some(overrides) = self.settings["customPlanPrices"].as_object() {
+            for (key, entry) in overrides {
+                if seen_keys.contains(key) {
+                    continue;
+                }
+                let Some(currency) = entry["currency"].as_str() else {
+                    continue;
+                };
+                let Some(monthly) = entry["monthly"].as_f64() else {
+                    continue;
+                };
+                let provider = if agent_hud_agents::account_provider(key).is_some() {
+                    key.as_str()
+                } else {
+                    key.split(':').next().unwrap_or(key.as_str())
+                };
+                rows.push(json!({
+                    "id": key,
+                    "provider": provider,
+                    "providerName": vendor_name(provider),
+                    "name": key,
+                    "planLabel": Value::Null,
+                    "free": monthly == 0.0,
+                    "monthlyPrice": json!({"currency": currency, "amount": monthly, "origin": "custom"}),
+                    "custom": json!({"currency": currency, "monthly": monthly}),
+                }));
+            }
+        }
+        rows
+    }
+
+    pub(super) fn plan_value(&mut self, params: Value) -> Result<Value, String> {
         let hidden = match &params["hiddenModels"] {
             Value::Null => BTreeSet::new(),
             Value::Array(items) => items
@@ -100,25 +285,54 @@ impl AgentHudCore {
                 .ok_or("plan_value.hiddenModels must be a list of model ids")?,
             _ => return Err("plan_value.hiddenModels must be a list of model ids".into()),
         };
+        let now = Utc::now().timestamp_millis();
+        self.ensure_usage_projection();
+        self.prepare_meters()?;
+        let view_generation = self.meters.view.as_ref().map_or(0, |view| view.generation);
+        let cache_key = (
+            self.statistics.revision,
+            self.render.accounts,
+            view_generation,
+            hidden.clone(),
+        );
+        if let Some((saved_key, cached_at, response)) = &self.plan_value_cache {
+            if *saved_key == cache_key && now.saturating_sub(*cached_at) < 30_000 {
+                return Ok(response.clone());
+            }
+        }
         let keep = |source: &str, model: &str| {
             hidden.is_empty() || !hidden.contains(&model_id(source, model))
         };
-        let now = Utc::now().timestamp_millis();
         let since = now - VALUE_MS;
         let db = self.database.as_ref().ok_or("Plan value is unavailable")?;
         let pending = self.pending_meter_bounds();
+        // The ledger groups calls by provider. Keep unpriced siblings in
+        // the response so a single override cannot claim the whole group.
+        let providers = custom_plan_providers(&self.settings, &self.accounts.accounts);
         let accounts = self
             .accounts
             .accounts
             .iter()
             .filter(|account| self.shown(account, "provider"))
             .filter(|account| {
-                account["provider"]
-                    .as_str()
-                    .and_then(plans::catalog)
-                    .is_some()
+                let Some(provider) = account["provider"].as_str() else {
+                    return false;
+                };
+                plans::catalog(provider).is_some() || providers.contains(provider)
             })
             .collect::<Vec<_>>();
+        // Scan the 30-day model distribution once instead of per account.
+        let mut models_by_source: BTreeMap<String, Vec<(String, u64)>> = BTreeMap::new();
+        if let Some(view) = self.meters.view.as_ref() {
+            for ((source, model), tokens) in view.models_between(since, now) {
+                if tokens > 0 && pricing::counts_toward_plan(&source, &model) {
+                    models_by_source
+                        .entry(source)
+                        .or_default()
+                        .push((model, tokens));
+                }
+            }
+        }
         // One window's readings of the last 30 days, by the table's key.
         let read = |id: &str| -> rusqlite::Result<Vec<(i64, f64, Option<String>)>> {
             let mut statement = db.prepare_cached(
@@ -139,13 +353,15 @@ impl AgentHudCore {
         let mut rows = Vec::new();
         for account in &accounts {
             let provider = account["provider"].as_str().unwrap_or_default();
-            let catalog = plans::catalog(provider).ok_or("A plan catalog went missing")?;
+            let catalog = plans::catalog(provider);
             let plan = account["plan"]
                 .as_str()
                 .and_then(|reported| tier(provider, reported));
             let is_free = account["plan"]
                 .as_str()
                 .is_some_and(|reported| free(provider, reported));
+            let custom = custom_plan_price(&self.settings, account["id"].as_str(), provider);
+            let price = effective_price(custom, plan, is_free);
             let sources = agent_hud_agents::account_provider(provider)
                 .map(|reader| reader.sources())
                 .unwrap_or_default();
@@ -156,19 +372,19 @@ impl AgentHudCore {
                 > 1;
             // The provider's models over the stretch, as the value counts
             // them, most used first.
-            let mut models = self
-                .meters
-                .view
-                .as_ref()
-                .map(|view| view.models_between(since, now))
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|((source, model), tokens)| {
-                    *tokens > 0
-                        && sources.contains(&source.as_str())
-                        && pays_for(catalog, source, model)
+            let mut models = sources
+                .iter()
+                .filter_map(|source| {
+                    models_by_source
+                        .get(*source)
+                        .map(|entries| (*source, entries))
                 })
-                .map(|((source, model), tokens)| (model_id(&source, &model), tokens))
+                .flat_map(|(source, entries)| {
+                    entries
+                        .iter()
+                        .filter(move |(model, _)| pays_for(catalog, source, model))
+                        .map(move |(model, tokens)| (model_id(source, model), *tokens))
+                })
                 .fold(
                     BTreeMap::<String, u64>::new(),
                     |mut models, (id, tokens)| {
@@ -206,13 +422,16 @@ impl AgentHudCore {
                             .is_none_or(|latest| latest.is_some_and(|at| at < since))
                     });
                     let from = oldest.unwrap_or(since).max(since);
-                    let usd = spent.costs.get("USD").copied();
+                    let matched = spent.costs.get(price.currency.as_str()).copied();
                     partial = !indexed
                         || from > since + DAY_MS
                         || spent.unpriced_tokens > 0
-                        || spent.costs.keys().any(|currency| currency != "USD");
-                    if let (Some(plan), Some(usd)) = (plan, usd) {
-                        ratio = json!(usd as f64 / 1e12 / plan.monthly_usd);
+                        || spent
+                            .costs
+                            .keys()
+                            .any(|currency| currency != &price.currency);
+                    if let (Some(monthly), Some(cost_pico)) = (price.monthly, matched) {
+                        ratio = json!(cost_pico as f64 / 1e12 / monthly);
                     }
                     value = json!({"from":iso(from),"tokens":spent.tokens,
                         "amounts":spent.costs.iter().map(|(currency,pico)|(currency.clone(),*pico as f64/1e12)).collect::<BTreeMap<_,_>>(),
@@ -222,8 +441,8 @@ impl AgentHudCore {
             } else {
                 Some(tr!("Usage is still loading"))
             };
-            let advice = match plan {
-                Some(plan) if plan.multiple.is_some() => {
+            let advice = match (catalog, plan) {
+                (Some(catalog), Some(plan)) if plan.multiple.is_some() => {
                     let mut windows = Vec::new();
                     for row in self.accounts.quotas.iter().filter(|row| {
                         row["accountId"] == account["id"]
@@ -257,14 +476,14 @@ impl AgentHudCore {
                 .collect::<Vec<_>>();
             rows.push(
                 json!({"id":account["id"],"provider":provider,"providerName":vendor_name(provider),"models":models,"name":heading["name"],
-                "planLabel":heading["planLabel"],"plan":plan.map(plan_json),"free":is_free,"value":value,
+                "planLabel":heading["planLabel"],"plan":plan.map(plan_json),"monthlyPrice":price.monthly_price,"customPrice":price.custom_price,"free":price.free,"value":value,
                 "ratio":ratio,"partial":partial,"unavailable":unavailable,"advice":advice}),
             );
         }
-        Ok(
-            json!({"kind":"plan_value","generatedAt":Utc::now().to_rfc3339(),"checked":plans::CHECKED,
-            "from":iso(since),"to":iso(now),"accounts":rows}),
-        )
+        let response = json!({"kind":"plan_value","generatedAt":Utc::now().to_rfc3339(),"checked":plans::CHECKED,
+            "from":iso(since),"to":iso(now),"accounts":rows});
+        self.plan_value_cache = Some((cache_key, now, response.clone()));
+        Ok(response)
     }
 }
 

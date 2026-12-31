@@ -1,20 +1,21 @@
 # Antigravity startup takeover
 
-Shows, without an account, what a starting `agy` does to a conversation another `agy` is running
-([antigravity-cli 1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), what a hook can and cannot
-stop, and what its ACP server, `agy acp`, does when a client speaks to it. It is for measuring only: nothing here is part of
-Agent HUD.
+This test harness measures how starting a second `agy` affects an existing conversation ([antigravity-cli issue 1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)). It tests CLI commands, hooks and the `agy acp` server with a local model stub. Agent HUD does not run the harness at startup.
+
+## Run a case
+
+Run from the repository root with Docker, Bash, `curl` and Python 3. Supply a version followed by one or more case names. With no arguments the script still selects 1.5.21 and attempts every case. For the newer comparison, see [1.5.22 and 1.6.5](#comparing-1522-and-165).
 
 ```sh
-src/tooling/antigravity-takeover/run.sh 1.5.21        # every case
-src/tooling/antigravity-takeover/run.sh 1.5.18 live   # one: live, second-stays, background, tool,
-                                                      # interactive, interrupted, commands, nested
-src/tooling/antigravity-takeover/run.sh 1.5.24 acp-shared acp-beside   # the server's cases, below
+src/tooling/antigravity-takeover/run.sh 1.6.5 live commands usage
+src/tooling/antigravity-takeover/run.sh 1.6.5 acp-shared acp-beside
 ```
 
-It needs Docker, `curl` and Python 3. The first run of a version downloads Google's Linux build of it from GitHub, checks it
-against GitHub's digest, and keeps it in `$AGY_TAKEOVER_DIR` (a temporary folder by default). The evidence of each case goes to
-`out/<version>/` there: the endpoint's requests with their bodies, the hook calls, the conversation files and `agy`'s logs.
+[CLI cases](run.py) include `live`, `second-stays`, `background`, `tool`, `interactive`, `interrupted`, `commands`, `usage` and `nested`. The separate `usage` case runs `agy usage --json`. The `commands` case includes `agy -p /usage`.
+
+For `acp-helper` and `acp-left`, set `AGY_TAKEOVER_HELPER` to the absolute path of a Linux build of the [ACP helper](../../apps/acp) matching the container architecture. Set `AGY_TAKEOVER_ARCH` to `amd64` or `arm64` to override the Docker server's architecture. Check the output for `not run` and `did not run` before interpreting any [ACP results](acp.py).
+
+The [launcher](run.sh) pulls the container image and caches the Linux CLI after verifying the archive against GitHub's digest. It writes request bodies, hook calls, conversations and logs under `$AGY_TAKEOVER_DIR/out/<version>/`. The default working directory is `${TMPDIR:-/tmp}/antigravity-takeover`.
 
 ## What keeps it apart from a real Antigravity
 
@@ -25,16 +26,11 @@ against GitHub's digest, and keeps it in `$AGY_TAKEOVER_DIR` (a temporary folder
 
 ## Reading the results
 
-A is the `agy` whose conversation it is; the other one is started for something else. The endpoint finds which process sent a
-request by its socket. Requests from before the second `agy` started are not in the counts, except in `nested`.
+In the tables, A owns the original conversation. The endpoint identifies the requesting process by its socket. Counts exclude requests made before the second `agy` started, except in `nested`.
 
-`prototype_guard.py` is a `PreInvocation` hook that ends a model call for a conversation another live `agy` runs. It stops the
-second `agy`'s call, but the conversation can still get one: `agy` puts its restart notice in the conversation's `messages`
-folder before any hook runs, and A, in a turn, then reads it and calls the model itself. Its variants show what else was tried:
-`message` (an `errorMessage` step) and `retract` (ending A's own next call as well).
+On early CLI versions, [the prototype guard](prototype_guard.py) could stop the second process's model call at `PreInvocation`. By then, `agy` had already written a restart notice into the conversation's `messages` folder. A could read that notice and issue another call. The `message` variant added an `errorMessage` step. The `retract` variant also stopped A's next call.
 
-`commands` varies from run to run: each command races to exit against its own recovery. `nested` has a fake model that does
-what the notice says, so it shows what can happen, not how often.
+The `commands` results depended on whether each command exited before recovery. In `nested` the fake model followed the notice deliberately, so the result demonstrates a possible sequence of events without measuring its frequency.
 
 With `run.sh 1.5.18` and `run.sh 1.5.21` on 2026-12-01 (Linux arm64), in every case where A was in a turn, the guard moved the
 extra model request from the second `agy` to A.
@@ -66,9 +62,33 @@ requests for it that the server sent.
 | `acp-failure` | A model call that fails ends the turn with `end_turn`, after `⚠ agent executor error:` in the chat. |
 | `acp-helper` | Agent HUD's own helper (`src/apps/acp`) with the server: a start, its permission request, a later message, how each turn ended and what a failed one said last, a second helper kept out by the folder's lock, a session the server does not have, a server older than is asked for, and one with no sign-in. |
 
-`acp-helper` needs a Linux build of the helper, given as `AGY_TAKEOVER_HELPER`. `AGY_TAKEOVER_ARCH=amd64` runs the x64 `agy`
-emulated, for a helper built for that.
-
 With `run.sh 1.5.22` and `run.sh 1.5.24` on 2026-12-05 (Linux arm64; `acp-helper` on amd64, emulated) every case gave the same
 on both, but for the error codes of an unknown session. 1.5.24 no longer resumed anything in the first table's cases (`live`,
 `second-stays`, `interrupted`, `commands`); its changelog says it kept doing so in its servers.
+
+### Comparing 1.5.22 and 1.6.5
+
+Repeated these cases on 2026-12-29 with the Linux arm64 binaries and an arm64 build of the ACP helper.
+Here a request means a call to the container's fake model. The checks used no personal account.
+
+| Case | 1.5.22 | 1.6.5 |
+| --- | --- | --- |
+| `live` without a guard | A second process called the model for the running conversation. | No such request in any of the four guard cases, including three consecutive starts with the bare hook. |
+| `commands` | `models` and `-p /usage` left notices that reached the original process's next model request. | No restart notice or extra request from `models`, `-p /usage` or `--version`. |
+| `usage` | `usage --json` logged one resume. No restart notice or extra model request was observed. | No resume, restart notice or extra model request. |
+| `acp-shared` | First `session/new` caused one request for the other conversation. | Zero, including both interrupted cases. |
+| `acp-own` | A second server restarted a turn in the same folder, even with both servers alive. | Zero requests for the first turn across the three cases. |
+| `acp-left` | One extra request without the halt, zero with it. | Zero in both cases. |
+| `acp-busy` | Explicitly resuming and prompting a busy terminal session caused one request and a restart notice. | Same. The new prompt did not answer during the observation. |
+| `acp-resume` | A server with a session open missed the terminal's later turn, even after close and resume. | Same. |
+| `acp-beside`, `acp-helper` | No extra request for the terminal's conversation. | Same. |
+
+The `usage` case checks whether a quota read disturbs a turn. The test
+container has a local model and no subscription. The query exited with
+code 2 in both runs, so these runs cannot verify a subscriber's quota.
+
+For both versions, the helper started a session, surfaced a command approval and continued the same conversation.
+A second helper on the same folder was refused before any model request. Keep the dedicated application folder,
+single-owner lock and refusal to resume an open terminal session. On macOS with 1.6.5 and a loopback fake
+model, alternating CLI → fresh helper process → CLI → fresh helper process on the same conversation preserved
+all four prompt markers. The helper held the presence lock until each turn ended.

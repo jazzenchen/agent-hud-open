@@ -51,7 +51,7 @@ fn other_calls_answer_while_a_message_is_handed_over() {
         "send_message",
         json!({"to":CLAUDE,"text":"Elsewhere"}),
     );
-    assert_eq!(world.deliver(elsewhere)["delivered"], true);
+    assert_queued(&world.deliver(elsewhere));
     // The same call, its result, and the next message into that session wait.
     assert!(waits(&world.begin(
         "c1",
@@ -64,7 +64,7 @@ fn other_calls_answer_while_a_message_is_handed_over() {
         "send_message",
         json!({"to":QUIET,"text":"Two"})
     )));
-    assert_eq!(world.deliver(first)["delivered"], true);
+    assert_queued(&world.deliver(first));
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn a_call_that_comes_again_after_its_delivery_sends_once_and_in_order() {
     let Step::Answer(Ok(answer)) = again else {
         panic!("expected the first answer");
     };
-    assert_eq!(answer["delivered"], true);
+    assert_queued(&answer);
     let Step::Answer(Ok(found)) = world.begin("c1", "call_result", Value::Null) else {
         panic!("expected the call's result");
     };

@@ -18,6 +18,7 @@ const idle: RestGate = {
   cardVisible: false,
   alert: false,
   ends: false,
+  flying: false,
   dragging: false,
   guide: false,
   typing: false,

@@ -1,0 +1,8 @@
+{
+  "id": "custom-pi-example",
+  "name": "Pi Example Agent",
+  "version": "0.0.1",
+  "icon": "./assets/pi-icon-48.png",
+  "command": "node",
+  "args": ["./src/index.mjs"]
+}

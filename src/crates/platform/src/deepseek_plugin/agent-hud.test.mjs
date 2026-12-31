@@ -8,8 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-// The plugin as Harness loads it: agent-hud.mjs with agent-hud-inbox.mjs and
-// agent-hud-steer.mjs after it, as `SCRIPT` in mod.rs joins them.
+// Join the plugin modules in the order of `SCRIPT` in mod.rs.
 const joined = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-plugin-module-"));
 fs.writeFileSync(
   path.join(joined, "agent-hud.mjs"),
@@ -21,15 +20,65 @@ const { start, apply } = await import(pathToFileURL(path.join(joined, "agent-hud
 test.after(() => fs.rmSync(joined, { recursive: true, force: true }));
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function until(check, ms = 2000) {
+async function until(check, ms = 2000, interval = 5) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     const value = check();
     if (value) return value;
-    await wait(5);
+    await wait(interval);
   }
   throw new Error("timed out");
 }
+
+// Opt in with the installed package's lib/bin.js. Never use a running
+// Harness host or its home, configuration, credentials or environment.
+const harnessCli = process.env.AGENTHUD_TEST_DSH;
+if (harnessCli) test("installed Harness groups a new session and resumes it once", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createRequire } = await import("node:module");
+  const cli = path.resolve(harnessCli);
+  const llm = pathToFileURL(createRequire(cli).resolve("@deepseek-ai/dsh-llm")).href;
+  const home = path.join(joined, "fixture home");
+  const dsh = path.join(home, ".dsh");
+  const cwd = path.join(home, "work");
+  const result = path.join(home, "result.json");
+  for (const dir of [cwd, dsh, path.join(home, "secondary")]) fs.mkdirSync(dir, { recursive: true });
+  const probe = path.join(joined, "harness-fixture.mjs");
+  fs.copyFileSync(new URL("./harness-fixture.mjs", import.meta.url), probe);
+  fs.writeFileSync(path.join(dsh, "cordis.patch.yml"), JSON.stringify([
+    { insert: [{ id: "hud-harness-test", name: probe, config: { result, llm } }] },
+  ]));
+  const env = {
+    HOME: home, USERPROFILE: home, DSH_HOME: dsh,
+    APPDATA: path.join(home, "Roaming"), LOCALAPPDATA: path.join(home, "Local"),
+    TMPDIR: home, TMP: home, TEMP: home,
+    PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter),
+  };
+  if (process.env.SystemRoot) {
+    env.SystemRoot = process.env.SystemRoot;
+    env.PATH = [path.dirname(process.execPath), path.join(env.SystemRoot, "System32")].join(path.delimiter);
+  }
+  const child = spawn(process.execPath, [
+    cli, "web", "--no-open", "--host", "127.0.0.1", "--port", "0",
+  ], { cwd, env, stdio: "ignore", windowsHide: true });
+  const exited = new Promise((resolve) => child.once("close", resolve));
+  let failed;
+  child.once("error", (error) => { failed = error; });
+  try {
+    const answer = await until(() => {
+      if (failed) throw failed;
+      const status = child.exitCode ?? child.signalCode;
+      assert.equal(status, null, `Harness exited before the fixture finished (${status})`);
+      return fs.existsSync(result) && JSON.parse(fs.readFileSync(result, "utf8"));
+    }, 45_000, 50);
+    if (answer.error) assert.fail(answer.error);
+    assert.equal(answer.passed, true);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGINT");
+    const timeout = setTimeout(() => child.kill("SIGKILL"), 5_000);
+    await exited.finally(() => clearTimeout(timeout));
+  }
+});
 
 /** Harness's ctx as far as the plugin uses it. */
 function harness() {
@@ -168,6 +217,26 @@ test("words left for a session are queued through the session controller", async
   assert.equal(typeof json("prompts", session, `${id}.json`).takenAt, "number");
   plugin.tick();
   assert.equal(sent.length, 2, "a taken prompt is never submitted again");
+});
+
+test("Harness gets messages within a millisecond in order, including older files", async (t) => {
+  const { h, plugin, channel } = setup(t);
+  h.agents.set(session, { id: session });
+  const sent = [];
+  h.ctx.controller = {
+    prompt: async ({ requestId }) => {
+      sent.push(requestId);
+      return { accepted: true };
+    },
+  };
+  const dir = path.join(channel, "prompts", session);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [id, at, subMsNanos] of [["old", 1], ["z", 2, 100_000], ["a", 2, 200_000]]) {
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, text: id, at, subMsNanos }));
+  }
+  plugin.tick();
+  await until(() => sent.length === 3);
+  assert.deepEqual(sent, ["old", "z", "a"]);
 });
 
 test("words behind a turn wait in Harness's queue, start when a turn takes them, and can be withdrawn there", async (t) => {
@@ -493,6 +562,45 @@ test("a start that names a model on a Harness with no selector is refused before
   assert.equal(created, 0);
 });
 
+test("Harness 0.4 lists and rechecks models through modelController before creating a session", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  const choice = { provider: "offline", model: "small" };
+  const model = { id: choice.model, name: "Small" };
+  const offer = { default: choice, groups: [{ id: choice.provider, name: "Local", models: [model] }] };
+  const calls = [];
+  h.ctx.services.modelController = {
+    catalog: async () => offer,
+  };
+  h.ctx.controller = {
+    create: async () => (calls.push("create"), { sessionId: session }),
+    resolveAgent: async () => ({ agent: { model: { select: (value) => calls.push(value) } } }),
+    prompt: async () => (calls.push("prompt"), { accepted: true }),
+  };
+  const dir = path.join(channel, "starts", "4242");
+  fs.mkdirSync(dir, { recursive: true });
+  const ask = async (id) => {
+    fs.writeFileSync(path.join(dir, id + ".json"), JSON.stringify({ id, cwd: channel, text: "hi", model: choice }));
+    plugin.tick();
+    return until(() => {
+      const reply = json("starts", "4242", id + ".json");
+      return (reply.startedAt || reply.refused) && reply;
+    });
+  };
+  assert.equal((await ask("valid")).sessionId, session);
+  assert.deepEqual(calls.splice(0), ["create", choice, "prompt"]);
+  plugin.tick();
+  assert.deepEqual(json("hosts", "4242.json").models, offer);
+
+  // The periodic check-in still has the old listing. The start must use
+  // the live catalog even when an older API is also present.
+  h.ctx.controller.modelCatalog = async () => offer;
+  h.ctx.services.modelController.catalog = async () => ({ groups: [] });
+  assert.match((await ask("withdrawn")).refused, /does not offer offline\/small/);
+  h.ctx.services.modelController.catalog = async () => { throw new Error("catalog unavailable"); };
+  assert.match((await ask("offline")).refused, /catalog unavailable/);
+  assert.deepEqual(calls, []);
+});
+
 test("a named start uses a session-only model and effort; the host lists available efforts", async (t) => {
   const { h, plugin, channel, json } = setup(t);
   h.agents.set(session, { id: session });
@@ -656,6 +764,47 @@ test("Harness 0.4 keeps a workspace's folder in its default environment", async 
   // A second folder of a workspace is not where its sessions start.
   await ask("1-1-1", extraFolder);
   assert.deepEqual(made, [{ workspaceId: "ws-2" }, { cwd: extraFolder }]);
+});
+
+test("a start follows a folder alias only to an unambiguous Harness workspace", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  const starts = path.join(channel, "starts", "4242");
+  fs.mkdirSync(starts, { recursive: true });
+  const made = [];
+  h.ctx.controller = {
+    create: async (input) => (made.push(input), { sessionId: `session-${made.length}` }),
+    prompt: async () => ({ accepted: true }),
+  };
+  const ask = async (id, cwd) => {
+    fs.writeFileSync(path.join(starts, id + ".json"), JSON.stringify({ id, cwd, text: "go" }));
+    plugin.tick();
+    plugin.tick();
+    await until(() => json("starts", "4242", id + ".json").startedAt);
+  };
+  const main = path.join(channel, "project");
+  const link = path.join(channel, "shortcut");
+  const workspace = { id: "one", path: main };
+  const second = { id: "two", path: main };
+  // Before 0.4 each physical directory had at most one workspace.
+  const registry = {
+    list: () => [workspace],
+    resolveByPath: async (cwd) => cwd === link ? workspace : undefined,
+  };
+  h.ctx.workspaces = registry;
+  await ask("legacy", link);
+  registry.findByMainDirectory = async (cwd) => cwd === link ? [workspace] : [];
+  await ask("current", link);
+  // Never fall back to the single-result lookup for a shared main directory.
+  registry.findByMainDirectory = async () => [workspace, second];
+  await ask("shared", link);
+  registry.list = () => [workspace, second];
+  await ask("same", main);
+  registry.findByMainDirectory = async () => { throw new Error("directory unavailable"); };
+  await ask("gone", link);
+  assert.deepEqual(made, [
+    { workspaceId: "one" }, { workspaceId: "one" },
+    { cwd: link }, { cwd: main }, { cwd: link },
+  ]);
 });
 
 test("a start waits for the controller, and refusals and expiry are written", async (t) => {

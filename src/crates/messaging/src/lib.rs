@@ -1,20 +1,16 @@
-//! Agent messages: an agent session asks Agent HUD, through its MCP server, to
-//! send words into another Claude Code, Codex, Antigravity or DeepSeek Harness
-//! session on this computer, or to start one, in a model the user names or
-//! else the client's own. A call says only whether the words were handed
-//! over: an answer comes back when the other session sends one with
-//! `send_message`, as a turn of its own. A tool group of its own, off until the user turns it on
-//! (`Preferences`). Delivery goes through `agent_hud_platform::delivery`, the
+//! Agent messages share discovery, receipts and a per-session journal.
+//! Replies address the original message and follow its sender’s route.
+//! Delivery goes through `agent_hud_platform::delivery`, the
 //! same way as a message typed into a session from the HUD. A call runs on
 //! the caller's thread and may outlast the relay's wait for it (Open #118):
 //! the relay names each sending call (`call`), asks what became of one whose
 //! answer never came (`call_result`), and a call it gave up on before it
 //! began sends nothing.
 //!
-//! The words are kept only while they are delivered: the journal keeps who sent
-//! what to whom, a fingerprint of the words and where the answer will be, and
-//! an answer is read again from the other session's transcript each time.
+//! The week-long journal stores metadata and fingerprints. Explicit replies
+//! remain readable by their original senders for one hour in memory.
 mod deliver;
+mod discovery;
 mod exchanges;
 mod extra_cache;
 mod extras;
@@ -69,6 +65,7 @@ use agent_hud_platform::delivery::{
     SessionDrivers, SessionStarts, SessionTarget, StartReceipt, StartRequest, Starts, Use,
     CLAUDE_MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF,
 };
+use agent_hud_platform::local_tools::sends_message;
 use agent_hud_platform::repo::Commit;
 use deliver::Prepared;
 use extra_cache::ExtraCache;
@@ -185,6 +182,8 @@ pub struct Messaging {
     told: ToldStore,
     /// Replies kept for senders that take no messages (`pick_up`).
     kept: pick_up::Kept,
+    /// Optional bidirectional custom agent bridge registry for `custom-*` discovery.
+    custom_bridge: Option<Arc<agent_hud_platform::hooks::custom_bridge::BridgeHub>>,
 }
 
 impl Messaging {
@@ -218,7 +217,25 @@ impl Messaging {
             held: HeldStore::load(directory.join("messaging/held")),
             told: ToldStore::load(directory.join("messaging/told.json")),
             kept: Default::default(),
+            custom_bridge: None,
         }
+    }
+
+    pub fn with_custom_bridge(
+        mut self,
+        bridge: Arc<agent_hud_platform::hooks::custom_bridge::BridgeHub>,
+    ) -> Self {
+        self.custom_bridge = Some(bridge);
+        self
+    }
+
+    pub(crate) fn custom_bridge_sendable(&self, client: &str) -> bool {
+        client.starts_with("custom-")
+            && self
+                .custom_bridge
+                .as_ref()
+                .and_then(|hub| hub.agent_info(client))
+                .is_some_and(|info| info.capabilities.send)
     }
 
     /// What acts on a session in its own agent, for the host's one entry to
@@ -232,20 +249,26 @@ impl Messaging {
         let caller = serde_json::from_value::<Caller>(params["caller"].clone()).ok();
         let arguments = &params["arguments"];
         let name = params["name"].as_str().unwrap_or("");
+        if !self.preferences.enabled
+            && name == "list_sessions"
+            && host.snapshot["settings"]["hudTools"] == true
+        {
+            return self
+                .list(caller.as_ref(), arguments, host, &[])
+                .map(Prepared::Answer);
+        }
         if !self.preferences.enabled {
-            let answer = refused_as(
+            let mut answer = refused_as(
                 delivery::undelivered::MESSAGES_OFF,
                 &words::off(language(host.snapshot)),
             );
-            if let Some(caller) =
-                caller.filter(|_| matches!(name, "send_message" | "start_session"))
-            {
-                self.tell_refused(&caller, params, &answer, (host, &[]), now);
+            if let Some(caller) = caller.filter(|_| sends_message(name)) {
+                self.record_refusal(&caller, params, &mut answer, (host, &[]), now);
             }
             return Ok(Prepared::Answer(answer));
         }
         let call = params["call"].as_str().filter(|call| !call.is_empty());
-        // These two read only the journal, so they answer before live extras,
+        // Journal lookups can answer before live extras,
         // whose lookups may wait on the application's data. The journal finds
         // a sender by the same session under any of its id's spellings, so
         // the caller needs no canonical id here.
@@ -254,22 +277,20 @@ impl Messaging {
                 self.call_result(call.ok_or("call is required")?),
             ));
         }
-        if name == "list_sent_messages" {
-            return Ok(Prepared::Answer(self.sent(
-                caller.as_ref(),
-                arguments,
-                host,
-            )));
+        if matches!(name, "get_message" | "list_messages") {
+            let Some(caller) = caller else {
+                return Ok(Prepared::Answer(refused(&words::no_caller(language(
+                    host.snapshot,
+                )))));
+            };
+            return if name == "get_message" {
+                self.get_message(&caller, arguments, host, now)
+            } else {
+                self.list_messages(&caller, arguments, host)
+            }
+            .map(Prepared::Answer);
         }
-        if name == "get_replies" {
-            return Ok(Prepared::Answer(self.get_replies(
-                caller.as_ref(),
-                arguments,
-                host,
-                now,
-            )));
-        }
-        if let Some(call) = call.filter(|_| matches!(name, "send_message" | "start_session")) {
+        if let Some(call) = call.filter(|_| sends_message(name)) {
             if self.given_up.iter().any(|given_up| given_up == call) {
                 return Err(GAVE_UP.into());
             }
@@ -287,26 +308,36 @@ impl Messaging {
         self.sync_targets(host, &extras);
         let caller = caller.map(|caller| self.canonical_caller(host.snapshot, &extras, caller));
         match name {
-            "list_sessions" => Ok(Prepared::Answer(self.list(caller.as_ref(), host, &extras))),
+            "list_sessions" => self
+                .list(caller.as_ref(), arguments, host, &extras)
+                .map(Prepared::Answer),
             "list_models" => self
                 .models(arguments, language(host.snapshot))
                 .map(Prepared::Answer),
-            "send_message" | "start_session" => {
+            name if sends_message(name) => {
                 let Some(caller) = caller else {
                     return Ok(Prepared::Answer(refused(&words::no_caller(language(
                         host.snapshot,
                     )))));
                 };
+                if let Err(why) = send_checks::destination(name, arguments) {
+                    if name == "reply_message" {
+                        let mut answer = refused_as(reason::INVALID, &why);
+                        self.record_refusal(&caller, params, &mut answer, (host, &extras), now);
+                        return Ok(Prepared::Answer(answer));
+                    }
+                    return Err(why);
+                }
                 self.calling = call.map(str::to_owned);
                 let commit = sender_commit::sender_commit(params);
-                let answer = if name == "send_message" {
+                let mut answer = if name != "start_session" {
                     self.send(&caller, commit.as_ref(), arguments, host, &extras, now)
                 } else {
                     self.start(&caller, commit.as_ref(), arguments, host, now, None)
                 };
                 self.calling = None;
-                if let Ok(Prepared::Answer(refusal)) = &answer {
-                    self.tell_refused(&caller, params, refusal, (host, &extras), now);
+                if let Ok(Prepared::Answer(refusal)) = &mut answer {
+                    self.record_refusal(&caller, params, refusal, (host, &extras), now);
                 }
                 answer
             }

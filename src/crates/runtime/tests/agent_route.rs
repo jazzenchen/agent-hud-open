@@ -24,6 +24,32 @@ fn only_settings_turns_a_switch_on_and_every_check_follows_it() {
     let home = tempfile::tempdir().unwrap();
     let data = home.path().join("app-data");
     let mut runtime = Runtime::with_sources(Vec::new(), data.clone()).unwrap();
+    // Only the desktop host starts a daemon. Check the setting and the
+    // persisted opt-out without launching Codex or touching the login environment.
+    let sharing = &agent_hud_platform::delivery::CODEX_SHARING;
+    let enabled = || agent_hud_platform::brand::switched_on(sharing);
+    let brands = agent_hud_runtime::brand_rows(&json!({})).unwrap();
+    let option = brands
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "codex")
+        .and_then(|row| row["switches"].as_array())
+        .and_then(|options| options.iter().find(|entry| entry["id"] == sharing.id));
+    assert_eq!(enabled(), option.is_some());
+    if let Some(option) = option {
+        assert_eq!(option["on"], true);
+    }
+    let off = json!({"id": sharing.id, "on": false});
+    assert!(runtime
+        .local_query("set_agent_switch", off.clone())
+        .is_err());
+    let snapshot = runtime.set_agent_switch(&off).unwrap();
+    assert_eq!(snapshot["settings"]["agentSwitches"][sharing.id], false);
+    assert!(!enabled());
+    drop(runtime);
+    let mut runtime = Runtime::with_sources(Vec::new(), data.clone()).unwrap();
+    assert!(!enabled());
     // Where agy is names the person's folders: no request says it, and
     // Settings on this computer gets the install record's line, with where
     // it was found or every place looked at.

@@ -161,14 +161,11 @@ static CLOSED: [Closed; 7] = [
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
         checked: "2026-12-05",
     },
-    // The terms allow running `agy`, but one that starts resumes
-    // conversations another live one is running in the same data folder:
-    // every `agy` from 1.5.17 to 1.5.22, `/usage` and `models` included,
-    // and from 1.5.24 on its servers alone, `agy acp` among them. No hook
-    // can stop the live one from calling its model again
-    // (`src/tooling/antigravity-takeover` reproduces it without an
-    // account). So `agy` runs on its own route alone, whose notice says so:
-    // the language server's route never starts one.
+    // In 1.5.22 even `/usage` and `models` can disturb a running turn.
+    // 1.5.24 changed command startup. On 1.6.5 the remaining hazard
+    // observed was explicitly opening another process's busy session.
+    // See src/tooling/antigravity-takeover for the per-version checks.
+    // Permission for the local service alone never authorizes a CLI run.
     Closed {
         agent: crate::antigravity::AGENT.id,
         uses: &[Use::CommandLine, Use::QuotaCommand],

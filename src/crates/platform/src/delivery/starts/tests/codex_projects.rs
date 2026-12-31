@@ -18,6 +18,26 @@ pub(super) fn mock_empty_codex_projects(fixture: &StartFixture, starts: &mut Ses
 }
 
 #[test]
+fn remote_picker_puts_saved_codex_roots_before_recent_non_projects() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    fixture.install("ChatGPT.app", false, true);
+    let saved = fixture.home().join("saved");
+    let recent = fixture.home().join("recent");
+    for path in [&saved, &recent] {
+        crate::os::private_directory(path).unwrap();
+    }
+    let project = codex::Project::new("saved".into(), vec![saved]);
+    mock_codex_projects(&fixture, &mut starts, Ok(vec![project]));
+    let offers = starts.remote_offers(&[json!({"source":"codex","cwd":recent})], None);
+    let codex = offers
+        .iter()
+        .find(|o| o.provider == Provider::Codex)
+        .unwrap();
+    assert_eq!(codex.folders, ["~/saved", "~/recent"]);
+}
+
+#[test]
 fn desktop_project_offers_and_lookup_choose_a_unique_deepest_root() {
     let fixture = StartFixture::new();
     let mut starts = fixture.starts();

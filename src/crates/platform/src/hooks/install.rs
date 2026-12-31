@@ -11,9 +11,8 @@ pub struct InstallContext {
     pub home: PathBuf,
     pub environment: HashMap<String, String>,
     pub executable: PathBuf,
-    /// Host packaging policy, never inferred from the current target/debug,
-    /// preview bundle or an arbitrary executable supplied by a hook payload.
-    /// Until a deliberate owner migration supplies a fixed path, use None.
+    /// The native host explicitly delegates the running executable. A host
+    /// without a delegation (including isolated runtimes) cannot add hooks.
     pub canonical_executable: Option<PathBuf>,
 }
 pub struct InstallPlan {
@@ -101,28 +100,20 @@ impl InstallPlan {
         json!({"source":self.source,"flag":self.flag,"enabled":self.enabled,"changed":self.changed,"configuration":self.configuration})
     }
 }
+pub(super) fn owner_unavailable() -> String {
+    tr!("Agent HUD could not determine which executable to use for hooks. No client settings were changed.")
+}
+
 pub(super) fn canonical(context: &InstallContext) -> Result<(), String> {
-    let fixed=context.canonical_executable.as_ref().ok_or_else(|| tr!("This build does not install client hooks: it names no fixed program to run them, so no client settings were changed. The docs' Build from source page says why, and how to name one."))?;
-    let text = fixed.to_string_lossy();
-    if !fixed.is_absolute()
-        || text.starts_with("/Volumes/")
-        || text.contains("/AppTranslocation/")
-        || fixed.components().any(|p| p.as_os_str() == "target")
+    let owner = context
+        .canonical_executable
+        .as_deref()
+        .ok_or_else(owner_unavailable)?;
+    if !owner.is_absolute()
+        || context.executable != owner
+        || !crate::os::hook_program_available(owner)
     {
-        return Err(tr!("Hooks cannot point at target builds, disk images or translocated copies. Use the approved fixed installed executable."));
-    }
-    let resolved = fixed
-        .canonicalize()
-        .map_err(|_| tr!("The approved fixed hook executable is unavailable"))?;
-    let physical = resolved.to_string_lossy();
-    if physical.starts_with("/Volumes/")
-        || physical.contains("/AppTranslocation/")
-        || resolved.components().any(|p| p.as_os_str() == "target")
-    {
-        return Err(tr!("The fixed hook path resolves to a transient target build; client settings were not changed."));
-    }
-    if context.executable != *fixed || !fixed.is_file() {
-        return Err(tr!("This executable is not the approved fixed hook owner; client settings were not changed."));
+        return Err(owner_unavailable());
     }
     Ok(())
 }

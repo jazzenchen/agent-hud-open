@@ -150,7 +150,12 @@ export function HeldRow({
   const t = useT();
   const ground = useGround(light);
   const { id, from, to, text, code, stage, actions } = message;
-  const reason = heldReason(code, clientDisplayName(to.client), t);
+  const reason = heldReason(
+    code,
+    clientDisplayName(to.client),
+    t,
+    message.waitingFor,
+  );
   const hint =
     stage === "queued" || stage === "unsure"
       ? t(

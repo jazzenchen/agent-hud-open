@@ -24,6 +24,7 @@ use std::{
 pub(super) use deepseek::{open_deepseek, registered_deepseek};
 pub(super) use link::open_unregistered as open_unregistered_link;
 pub(super) use link::scheme_registered;
+pub(super) use package::execution_aliases;
 pub(super) use window::allow_foreground;
 pub(crate) use window::{bring_forward as bring_window_forward, is_main_window};
 
@@ -55,12 +56,16 @@ pub(super) fn names_application(bundle_id: &str, path: &Path) -> bool {
     running::named(path, programs(bundle_id))
 }
 
+pub(super) fn desktop_program(bundle_id: &str, path: &Path) -> bool {
+    names_application(bundle_id, path) && running::windowed(path)
+}
+
 /// A Store package can register both the app and background utilities.
 pub(super) fn package_programs(bundle_id: &str, manifest: &str) -> Option<Vec<PathBuf>> {
     Some(
         package::applications(manifest)?
             .into_iter()
-            .filter_map(|(_, entry)| Some(PathBuf::from(entry?.replace('/', "\\"))))
+            .filter_map(|app| Some(PathBuf::from(app.executable?.replace('/', "\\"))))
             .filter(|path| {
                 path.components()
                     .all(|part| matches!(part, std::path::Component::Normal(_)))

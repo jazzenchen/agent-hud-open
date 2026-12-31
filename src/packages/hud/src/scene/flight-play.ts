@@ -8,11 +8,14 @@ import type { Ends } from "./flight-ends";
 import { HELD, type HUDFlight } from "./flight-queue";
 import type { NotchStage } from "./flight-route";
 
+// Scale the whole storyboard, including the sender and receiver cues.
+const FLIGHT_MS = 3000;
 const keep = { fill: "both", easing: "linear" } as const;
 
 type Part<T extends Element> = RefObject<T | null>;
 /** The elements a flight animates. */
 export interface FlightParts {
+  bubbles: Record<"from" | "to", Part<HTMLDivElement>>;
   craft: Part<HTMLDivElement>;
   turn: Part<HTMLDivElement>;
   mirror: Part<HTMLDivElement>;
@@ -38,6 +41,7 @@ export interface FlightPlan {
  * landed; returns what stops it. */
 export function playFlight(
   {
+    bubbles,
     craft,
     turn,
     mirror,
@@ -68,31 +72,66 @@ export function playFlight(
   },
 ): () => void {
   const animations: Animation[] = [];
+  let length = plan.story?.length ?? STORY.still;
   const run = (
     element: Element | null | undefined,
     frames: Keyframe[],
-    options: KeyframeAnimationOptions,
+    options: KeyframeAnimationOptions & { duration: number },
   ) => {
-    if (element)
-      animations.push(element.animate(frames, { ...keep, ...options }));
+    if (element) {
+      const animation = element.animate(frames, { ...keep, ...options });
+      length = Math.max(length, (options.delay ?? 0) + options.duration);
+      animations.push(animation);
+    }
   };
   const { ends } = plan;
   const sender = notch
     ? (flight.fromLeft ? bots.left : bots.right).current
-    : ends.sender;
+    : ends.fromBubble
+      ? bubbles.from.current?.firstElementChild
+      : ends.sender;
   const receiver = notch
     ? (flight.fromLeft ? bots.right : bots.left).current
-    : ends.receiver;
+    : ends.toBubble
+      ? bubbles.to.current?.firstElementChild
+      : ends.receiver;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let length: number = STORY.still;
   if (!plan.story) {
     const still = stillStory(flight.falls || Boolean(flight.held));
     run(craft.current, still.first, { duration: STORY.still });
     run(second.current, still.second, { duration: STORY.still });
   } else {
     const s = plan.story;
-    const delay = notch ? STORY.enter : 0;
-    length = notch ? s.length + STORY.leave : s.length;
+    const hasBubble = Boolean(ends.fromBubble || ends.toBubble);
+    const delay = notch || hasBubble ? STORY.enter : 0;
+    for (const [present, ref] of [
+      [ends.fromBubble, bubbles.from],
+      [ends.toBubble, bubbles.to],
+    ] as const) {
+      if (!present) continue;
+      run(
+        ref.current,
+        [
+          { opacity: 0, scale: "0.45" },
+          { opacity: 1, scale: "1.09", offset: 0.68 },
+          { opacity: 1, scale: "1" },
+        ],
+        { duration: STORY.enter, easing: "ease-out" },
+      );
+      run(
+        ref.current,
+        [
+          { opacity: 1, scale: "1" },
+          { opacity: 0, scale: "0.78" },
+        ],
+        {
+          delay: s.length,
+          duration: STORY.leave,
+          easing: "ease-in",
+          fill: "forwards",
+        },
+      );
+    }
     run(craft.current, s.move, { duration: s.length });
     run(turn.current, s.turn, { duration: s.length });
     run(mirror.current, s.mirror, { duration: s.length });
@@ -185,7 +224,7 @@ export function playFlight(
       ],
       { duration: 380, delay: delay + 40, easing: "ease-out", fill: "none" },
     );
-    if (flight.arrives && !notch)
+    if (flight.arrives && !notch && !ends.toBubble)
       run(
         receiver,
         [
@@ -220,11 +259,6 @@ export function playFlight(
           fill: "none",
         },
       );
-      if (notch)
-        timer = setTimeout(
-          () => setPuzzled({ event: "failed", at: performance.now() / 1000 }),
-          s.landing,
-        );
     } else if (flight.held) {
       // The receiver shakes its head, and the plane turns round.
       if (flight.to !== HELD)
@@ -261,6 +295,13 @@ export function playFlight(
         },
       );
     }
+    const speed = length / FLIGHT_MS;
+    for (const animation of animations) animation.playbackRate = speed;
+    if (notch && flight.falls)
+      timer = setTimeout(
+        () => setPuzzled({ event: "failed", at: performance.now() / 1000 }),
+        s.landing / speed,
+      );
   }
   // Landed when every part finished or was cancelled from outside, or at
   // the latest a moment after its planned length: a window whose page is
@@ -275,7 +316,10 @@ export function playFlight(
   void Promise.allSettled(
     animations.map((animation) => animation.finished),
   ).then(land);
-  const fallback = setTimeout(land, length + 600);
+  const fallback = setTimeout(
+    land,
+    (plan.story ? FLIGHT_MS : STORY.still) + 600,
+  );
   return () => {
     ended = true;
     clearTimeout(fallback);

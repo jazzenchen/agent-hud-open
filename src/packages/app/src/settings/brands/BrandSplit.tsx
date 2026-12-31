@@ -28,6 +28,8 @@ export interface BrandListItem {
   quiet?: boolean;
   /** A short reading at the row's end, where it has no switch. */
   value?: string | null;
+  /** Instructions from the client while it waits for hook approval. */
+  hookReview?: string;
   /** Other ids a link may open this agent's page by. */
   aliases?: string[];
 }

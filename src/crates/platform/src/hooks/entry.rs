@@ -29,8 +29,9 @@ fn transcript_path(source: &str, payload: &Value) -> Option<PathBuf> {
 
 fn unavailable_installer(arguments: &[String]) -> Option<&'static str> {
     arguments.iter().skip(1).find_map(|argument| match argument.as_str() {
-        "--install-completion-hook" => Some("Hook installation is unavailable: this build has no delegated fixed hook-owner executable. No client settings were changed.\n"),
-        "--install-pi-observer" => Some("Observer installation requires the application's delegated fixed hook owner. Use the application's client-hook setting; no extension or client settings were changed by this command.\n"),
+        "--install-completion-hook" | "--install-pi-observer" => Some(
+            "Open Agent HUD and go to Settings > Hooks & Plugins to manage integrations. This command made no changes.\n",
+        ),
         _ => None,
     })
 }

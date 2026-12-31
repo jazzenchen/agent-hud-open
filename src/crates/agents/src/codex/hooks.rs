@@ -48,7 +48,7 @@ pub static SETUP: Setup = Setup {
 
 fn step(name: &str) -> String {
     tr!(
-        "{{name}} runs these hooks once you allow them: click Review hooks above its message box, then Allow all. It asks again whenever they change.",
+        "In {{name}}, open Review hooks or run /hooks in the CLI. Review and approve the Agent HUD hooks.",
         name = name
     )
 }

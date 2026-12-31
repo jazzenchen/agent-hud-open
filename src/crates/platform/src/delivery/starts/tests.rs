@@ -190,6 +190,30 @@ fn manager_starts_are_scoped_to_one_provisioned_folder_and_request() {
 }
 
 #[test]
+fn side_chat_adds_a_trusted_instruction_and_keeps_its_parent_on_retry() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    let request = fixture.request();
+    let start =
+        |id| starts.start_side_chat(request.clone(), &starts.offers, By::default(), id, false);
+    assert_eq!(start(REQUEST).unwrap().state, "started");
+    assert_eq!(start(REQUEST).unwrap().state, "started");
+    assert!(matches!(start(SESSION), Err(Failure::IdentityConflict)));
+    assert!(matches!(
+        starts.start(request.clone()),
+        Err(Failure::IdentityConflict)
+    ));
+    let calls = fixture.fake.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    let args = &calls[0];
+    assert_eq!(args[0], "--append-system-prompt");
+    assert!(args[1].contains(REQUEST) && args[1].contains("read_session"));
+    assert!(!args[1].contains(&request.text));
+    assert_eq!(args.last(), Some(&request.text));
+}
+
+#[test]
 fn a_claude_start_moves_only_where_the_desktop_app_is_installed() {
     let fixture = StartFixture::new();
     let mut starts = fixture.starts();
@@ -889,6 +913,28 @@ fn a_pi_start_runs_pi_with_its_first_message_on_standard_input() {
         .unwrap();
     assert_eq!(again.session_id, receipt.session_id);
     assert_eq!(fixture.fake.launches().len(), 1);
+
+    let parent = format!("pi:{REQUEST}");
+    let side = starts
+        .start_side_chat(
+            StartRequest {
+                provider: Provider::Pi,
+                request_id: SESSION.into(),
+                text: text.into(),
+                ..fixture.request()
+            },
+            &starts.offers,
+            By::default(),
+            &parent,
+            false,
+        )
+        .unwrap();
+    assert_eq!(side.session_id, Some(format!("pi:{SESSION}")));
+    let launches = fixture.fake.launches();
+    let (plan, input) = &launches[1];
+    assert_eq!(plan.arguments[3], "--append-system-prompt");
+    assert!(plan.arguments[4].contains(&parent) && !plan.arguments[4].contains(text));
+    assert_eq!(input, text);
 }
 
 #[test]

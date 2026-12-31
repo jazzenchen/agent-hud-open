@@ -39,7 +39,7 @@ fn a_call_whose_answer_was_lost_is_found_by_its_name_and_sends_once() {
     let sent = world
         .named("call-1", "send_message", message.clone())
         .unwrap();
-    assert_eq!(sent, json!({"delivered": true}));
+    assert_queued(&sent);
     // The relay never read that answer: it asks by the call's name.
     let found = world.result_of("call-1");
     assert_eq!(found, json!({"found": true, "result": sent}));
@@ -51,7 +51,7 @@ fn a_call_whose_answer_was_lost_is_found_by_its_name_and_sends_once() {
     assert_eq!(world.sent(), 1);
     // Another call with the same words is a message of its own.
     let other = world.named("call-2", "send_message", message).unwrap();
-    assert_eq!(other, json!({"delivered": true}));
+    assert_queued(&other);
     assert_eq!(world.sent(), 2);
 }
 
@@ -81,7 +81,9 @@ fn a_start_found_by_its_call_names_the_session_it_started() {
             json!({"client":"claude","text":"Run the whole suite"}),
         )
         .unwrap();
-    assert_eq!(started, json!({"delivered": true, "sessionId": STARTED}));
+    assert_eq!(started["state"], "started");
+    assert!(started["id"].is_string());
+    assert_eq!(started["sessionId"], STARTED);
     let found = world.result_of("call-1");
     assert_eq!(found["result"], started);
 }
@@ -115,10 +117,126 @@ fn call_result_and_sent_messages_answer_without_looking_up_live_extras() {
     let found = world.result_of("call-unknown");
     assert_eq!(found, json!({"found": false}));
     let sent = world
-        .named("call-2", "list_sent_messages", json!({}))
+        .named("call-2", "list_messages", json!({"direction":"sent"}))
         .unwrap();
     assert_eq!(sent["count"], 0, "{sent}");
     assert_eq!(lookups(), 0, "the journal alone answers both");
     let _ = world.named("call-3", "list_sessions", json!({})).unwrap();
     assert_eq!(lookups(), 1, "listing sessions still looks the thread up");
+}
+
+#[test]
+fn a_reply_sent_twice_by_one_call_is_tracked_once_by_both_parties() {
+    let mut world = World::on();
+    let sent = world.send(("claude", CLAUDE), CODEX, "Review");
+    let args = json!({"reply_to":sent["id"],"text":"Ready"});
+    let reply = world
+        .named("reply-1", "reply_message", args.clone())
+        .unwrap();
+    assert_queued(&reply);
+    assert_eq!(
+        world.named("reply-1", "reply_message", args).unwrap(),
+        reply
+    );
+    assert_eq!(world.result_of("reply-1")["result"], reply);
+    assert_eq!(world.sent(), 2);
+    let caller = Some(("claude", CLAUDE));
+    let incoming = world.raw(caller, "list_messages", json!({"direction":"received"}));
+    assert_eq!(incoming["count"], 1);
+    assert_eq!(incoming["messages"][0]["replyTo"], sent["id"]);
+    assert!(!incoming.to_string().contains("Ready"));
+    let status = world.raw(caller, "get_message", json!({"id":sent["id"]}));
+    assert_eq!(status["reply"]["id"], reply["id"]);
+    assert_eq!(status["reply"]["text"], "Ready");
+    assert_eq!(status["reply"]["delivery"], "queued");
+    let received = world.raw(caller, "get_message", json!({"id":reply["id"]}));
+    assert_eq!(received["text"], "Ready");
+    world.messaging.drop_old_replies(4_000_000_000_000);
+    let older = world.raw(caller, "get_message", json!({"id":sent["id"]}));
+    assert!(older["reply"]["text"].is_null());
+    assert_eq!(older["reply"]["id"], reply["id"]);
+    let other = Some(("claude", QUIET));
+    for id in [&sent["id"], &reply["id"]] {
+        assert_eq!(
+            world.raw(other, "get_message", json!({"id":id}))["code"],
+            "unknownMessage"
+        );
+    }
+    let first = world.raw(caller, "list_messages", json!({"limit":1}));
+    let next = world.raw(
+        caller,
+        "list_messages",
+        json!({"offset":first["nextOffset"]}),
+    );
+    assert_eq!(first["messages"][0]["id"], reply["id"]);
+    assert_eq!(next["messages"][0]["id"], sent["id"]);
+    assert_eq!(world.raw(other, "list_messages", json!({}))["count"], 0);
+}
+
+#[test]
+fn a_finished_turn_and_an_explicit_reply_are_separate_facts() {
+    let (mut world, id, sent) = ended_without_reply();
+    world.maintain(sent + 5_000);
+    let status = world.raw(Some(("claude", CLAUDE)), "get_message", json!({"id":id}));
+    assert_eq!(status["reply"]["state"], "endedWithoutReply", "{status}");
+    assert!(status["execution"]["endedAtMs"].is_number(), "{status}");
+    assert!(status["repliedBy"].is_null());
+}
+
+#[test]
+fn remote_reply_is_collected_only_by_its_origin() {
+    let mut world = World::on();
+    let caller = Some(("lan", "lan:mac:codex:origin"));
+    let sent = world.raw(
+        caller,
+        "send_message",
+        json!({"to":CODEX,"text":"Review","require_reply":true}),
+    );
+    assert!(sent["id"].is_string(), "{sent}");
+    let reply = world.raw(
+        Some(("codex", CODEX)),
+        "reply_message",
+        json!({"reply_to":sent["id"],"text":"build done"}),
+    );
+    assert_eq!(reply["state"], "kept", "{reply}");
+    let flights = flown(&world);
+    assert_eq!(flights.len(), 2);
+    assert_eq!(flights[0]["from"], "lan:mac");
+    assert_eq!(flights[1]["to"], "lan:mac");
+    assert!(flights.iter().all(|f| f["fromLeft"] == true));
+    let args = json!({"id":sent["id"]});
+    assert!(!world
+        .raw(
+            Some(("lan", "lan:other:codex:origin")),
+            "get_message",
+            args.clone()
+        )
+        .to_string()
+        .contains("build done"));
+    let result = world.raw(caller, "get_message", args);
+    assert!(result.to_string().contains("build done"), "{result}");
+}
+
+#[test]
+fn remote_start_is_labelled_and_respects_target_folders() {
+    let mut world = World::on();
+    world.snapshot["settings"]["agentMessagesAsUser"] = json!(true);
+    let caller = Some(("lan", "lan:mac:codex:origin"));
+    let refused = world.raw(
+        caller,
+        "start_session",
+        json!({"client":"claude","text":"build","folder":"/not-offered"}),
+    );
+    assert_eq!(refused["state"], "refused");
+    assert!(world.fixture.fake.calls.lock().unwrap().is_empty());
+    let started = world.raw(
+        caller,
+        "start_session",
+        json!({"client":"claude","text":"build","folder":"~/project","require_reply":true}),
+    );
+    assert_eq!(started["state"], "started", "{started}");
+    let call = world.fixture.fake.calls.lock().unwrap()[0].clone();
+    assert!(call
+        .iter()
+        .any(|arg| arg.contains("Agent HUD LAN") && arg.contains("lan:mac:codex:origin")));
 }

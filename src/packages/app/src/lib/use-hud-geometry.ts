@@ -34,6 +34,7 @@ export interface NativeHUDMonitor {
   name: string | null;
   primary: boolean;
   bounds: NativeRect;
+  floatingDrag?: boolean;
   scaleFactor: number;
   notch: NativeRect | null;
 }

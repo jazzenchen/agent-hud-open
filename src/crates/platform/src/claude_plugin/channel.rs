@@ -10,8 +10,25 @@ use std::{
     collections::HashSet,
     fs,
     path::{Path, PathBuf},
-    time::SystemTime,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
+
+/// Keep the whole milliseconds older readers expect. In a burst (for
+/// example, when releasing held messages), keep the fraction too so random
+/// request ids do not decide which prompt starts the next turn.
+fn prompt_body(id: &str, text: &str, as_user: bool, now: SystemTime, lifetime: Duration) -> Value {
+    let at = millis(now);
+    let fraction = now
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos()
+        % 1_000_000;
+    json!({
+        "id": id, "text": text, "asUser": as_user,
+        "at": at, "subMsNanos": fraction,
+        "expiresAt": at.saturating_add(lifetime.as_millis() as u64),
+    })
+}
 
 /// The folder the plugin and the app share.
 #[derive(Clone, Debug)]
@@ -214,8 +231,7 @@ impl ClaudeChannel {
         if file.exists() {
             return Err(Refusal::IdentityConflict);
         }
-        let at = millis(now);
-        let mut prompt = json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(PROMPT_LIFETIME.as_millis() as u64),"asUser":as_user});
+        let mut prompt = prompt_body(id, text, as_user, now, PROMPT_LIFETIME);
         for (field, value) in more {
             prompt[field] = value;
         }
@@ -255,8 +271,8 @@ impl ClaudeChannel {
         if file.exists() {
             return Err(Refusal::IdentityConflict);
         }
-        let at = millis(now);
-        let mut prompt = json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(STEER_LIFETIME.as_millis() as u64),"asUser":as_user,"mode":mode});
+        let mut prompt = prompt_body(id, text, as_user, now, STEER_LIFETIME);
+        prompt["mode"] = json!(mode);
         if let Some(turn) = turn {
             prompt["turn"] = json!(turn);
         }

@@ -2,7 +2,7 @@
 
 use super::View;
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// How far back an agent's recent usage reaches (`View::recent`), as the
 /// hover panel's token chart reaches back 24 hours.
@@ -83,6 +83,25 @@ impl View {
         found
     }
 
+    /// Selected logs with at least one matching call. Check each distinct
+    /// client/model pair once before looking up individual calls for pricing.
+    pub fn logs_matching(&self, since: i64, matches: impl Fn(&str, &str) -> bool) -> HashSet<&str> {
+        let linked: Vec<_> = self
+            .keys
+            .iter()
+            .map(|(source, model)| matches(source, model))
+            .collect();
+        self.parts
+            .iter()
+            .filter(|(_, part)| {
+                part.buckets.iter().any(|(key, at, usage)| {
+                    *at >= since && linked[*key as usize] && usage.total() > 0
+                })
+            })
+            .map(|(path, _)| path.as_str())
+            .collect()
+    }
+
     /// The routes each selected log's calls since `since` went through, by
     /// log: what follows `#` in a recorded model, or None for the calls that
     /// name none (the agent's own sign-in).
@@ -151,7 +170,7 @@ impl View {
             bucket.at >= since
                 && bucket.at <= now
                 && sources.contains(&bucket.source.as_str())
-                && !bucket.model.contains('#')
+                && crate::pricing::counts_toward_plan(&bucket.source, &bucket.model)
                 && keep(&bucket.source, &bucket.model)
         }) {
             let tokens = bucket.usage.total();

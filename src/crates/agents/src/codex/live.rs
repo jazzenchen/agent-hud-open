@@ -2,7 +2,8 @@
 use crate::transcript::live::{
     last_paragraph, newer, timestamp, Activity, Call, LiveLog, Turn, Work,
 };
-use serde_json::Value;
+use crate::transcript::text;
+use serde_json::{json, Value};
 
 impl LiveLog {
     pub fn codex(&mut self, value: &Value) {
@@ -172,6 +173,7 @@ impl LiveLog {
                     }
                 }
                 if event == "item_completed" {
+                    self.codex_questions(payload, at);
                     if payload["item"]["type"] == "AgentMessage"
                         && matches!(
                             payload["item"]["phase"].as_str(),
@@ -192,7 +194,13 @@ impl LiveLog {
                             if let Some(turn) = self.turns.back_mut().filter(|turn| turn.running) {
                                 turn.message = Some(msg.clone());
                             }
-                            self.final_answer = Some(msg);
+                            // A delivered question also has phase final_answer.
+                            if payload["item"]["questions"]
+                                .as_array()
+                                .is_none_or(Vec::is_empty)
+                            {
+                                self.final_answer = Some(msg);
+                            }
                         }
                     }
                     let work = match payload["item"]["type"].as_str() {
@@ -213,6 +221,80 @@ impl LiveLog {
             _ => self.touch_running(at),
         }
     }
+
+    // Codex acknowledges request_user_input_async as soon as it posts the
+    // questions. Only the delivered message and the user's replies identify
+    // individual questions, including when several share a title or call.
+    fn codex_questions(&mut self, payload: &Value, at: i64) {
+        let item = &payload["item"];
+        let (Some(turn), Some(activity)) = (self.turns.back(), self.activity.as_mut()) else {
+            return;
+        };
+        if payload["turn_id"]
+            .as_str()
+            .is_some_and(|id| Some(id) != turn.id.as_deref())
+        {
+            return;
+        }
+        let pending = &mut activity.async_questions;
+        match item["type"].as_str() {
+            Some("AgentMessage") if turn.running => {
+                let (Some(source), Some(questions)) =
+                    (text(&item["id"]), item["questions"].as_array())
+                else {
+                    return;
+                };
+                for (index, question) in questions.iter().enumerate() {
+                    if text(&question["title"]).is_none() {
+                        continue;
+                    }
+                    let id = json!(["request_user_input_async", source, index]).to_string();
+                    if !pending.iter().any(|call| call.id == id) {
+                        pending.push(Call {
+                            id,
+                            work: Some(Work::Question),
+                            at,
+                            request: Some("question".into()),
+                        });
+                    }
+                }
+            }
+            Some("UserMessage") if !pending.is_empty() => {
+                let Some(data) = question_replies(item) else {
+                    return;
+                };
+                let answers = data
+                    .as_array()
+                    .map(Vec::as_slice)
+                    .unwrap_or_else(|| std::slice::from_ref(&data));
+                let before = pending.len();
+                for answer in answers {
+                    if answer["question"].is_string() && text(&answer["answer"]).is_some() {
+                        pending.retain(|call| answer["questionItemId"] != call.id);
+                    }
+                }
+                if pending.len() != before {
+                    newer(&mut self.last_event, at);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn question_replies(item: &Value) -> Option<Value> {
+    let message = item["content"]
+        .as_array()?
+        .iter()
+        .filter(|part| part["type"] == "text")
+        .filter_map(|part| part["text"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let body = message
+        .trim()
+        .strip_prefix("<send_user_message_question_reply>")?
+        .strip_suffix("</send_user_message_question_reply>")?;
+    serde_json::from_str(body).ok()
 }
 
 pub(super) fn completion(error: &Value) -> &'static str {
@@ -238,7 +320,7 @@ fn codex_work(name: &str, namespace: Option<&str>) -> Option<Work> {
         "js" | "js_reset" => Some(Work::Command),
         "apply_patch" => Some(Work::Edit),
         "view_image" => Some(Work::Read),
-        "request_user_input_async" | "request_user_input" => Some(Work::Question),
+        "request_user_input" => Some(Work::Question),
         "spawn_agent" | "wait_agent" | "send_message" | "followup_task" | "list_agents"
         | "wait" | "interrupt_agent" => Some(Work::Agents),
         _ if name.starts_with("mcp__") || namespace.is_some_and(|ns| ns.starts_with("mcp__")) => {
@@ -247,3 +329,7 @@ fn codex_work(name: &str, namespace: Option<&str>) -> Option<Work> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+#[path = "live_tests.rs"]
+mod tests;

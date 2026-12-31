@@ -62,12 +62,12 @@ pub(super) fn cut(child: &mut Child) {
 
 /// No job on macOS and Linux: ending a server kills the process it started,
 /// and nothing tracks that process's own children (a process group would).
-pub(super) struct Job;
+pub(in crate::delivery) struct Job;
 impl Job {
-    pub(super) fn new() -> Result<Self> {
+    pub(in crate::delivery) fn new() -> Result<Self> {
         Ok(Self)
     }
-    pub(super) fn assign(&self, _child: &Child) -> Result<()> {
+    pub(in crate::delivery) fn assign(&self, _child: &Child) -> Result<()> {
         Ok(())
     }
 }

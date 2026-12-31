@@ -100,6 +100,10 @@ pub struct HostContext {
     pub requests: agent_hud_runtime::Requests,
 }
 pub trait ProductExtension: Send + Sync + 'static {
+    /// Attach an optional paired-device transport after the local message owners start.
+    fn device_transport(&self, _local: Query) -> Option<Query> {
+        None
+    }
     /// Register product-owned native plugins during the host's sole setup.
     fn setup_native(&self, _app: &tauri::AppHandle) -> Result<(), String> {
         Ok(())

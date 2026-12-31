@@ -1,4 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  getCustomAgentIconsVersion,
+  subscribeCustomAgentIcons,
+} from "./agent-artwork";
 import { botKey, loadArtwork } from "./bots/artwork";
 import type { MarkState } from "./bots/clawd";
 import { loadClawd } from "./bots/clawd-sheet";
@@ -41,7 +51,11 @@ export function BotMark({
   outline = 0,
 }: BotMarkProps) {
   const key = botKey(source),
-    canvasRef = useRef<HTMLCanvasElement>(null);
+    canvasRef = useRef<HTMLCanvasElement>(null),
+    customIconsVersion = useSyncExternalStore(
+      subscribeCustomAgentIcons,
+      getCustomAgentIconsVersion,
+    );
   const wake = useRef<((aimOnly?: boolean) => void) | null>(null),
     localHover = useRef(false),
     localAim = useRef<readonly [number, number]>([0, 0]);
@@ -134,7 +148,7 @@ export function BotMark({
       wake.current = null;
       releaseCanvas(canvas);
     };
-  }, [actor, key, light]);
+  }, [actor, key, light, customIconsVersion]);
   return (
     <span
       role="img"

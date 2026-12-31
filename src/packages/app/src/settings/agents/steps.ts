@@ -1,6 +1,6 @@
 // What a client asks of the user apart from Agent HUD, and how the clients
 // that read one account are named.
-import type { Account, Snapshot } from "@agent-hud/protocol";
+import type { Account, LaunchCheck, Snapshot } from "@agent-hud/protocol";
 
 /** The step an agent asks for before it runs Agent HUD's hooks (Codex's
  * review, TRAE's global hooks), or that it gets none on this system; and
@@ -24,6 +24,24 @@ export function hookStep(
     (event) => event.charAt(0).toUpperCase() + event.slice(1),
   );
   return { text, waiting: skipped.length > 0, hooks };
+}
+
+/** Paused integrations have no launch row. Only installed hooks reported as
+ * awaiting approval get a prompt, never a stale reading after a removal. */
+export function pendingHookReview(
+  snapshot: Snapshot,
+  check: LaunchCheck | null,
+  agent: string,
+): string | undefined {
+  const installed = check?.rows.some(
+    (one) =>
+      one.brand === agent &&
+      one.fitting === "hooks" &&
+      (one.state === "there" || one.state === "added"),
+  );
+  if (!installed || snapshot.mode === "demo") return;
+  const step = hookStep(snapshot, agent);
+  return step?.waiting ? step.text : undefined;
 }
 
 /** The clients an account was read through, by name in the agent list's

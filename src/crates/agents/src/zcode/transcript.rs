@@ -20,21 +20,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Sessions last active longer ago than this are not listed again: Agent
-/// HUD keeps tokens 30 days and lists sessions 7.
-const KEPT_MS: i64 = 30 * 86_400_000;
-
-/// The sessions new or changed since `cursor`, and the calls after it.
-pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
-    let index = db.path().and_then(|path| index_path(Path::new(path)));
-    read_at(
-        db,
-        cursor,
-        index.as_deref(),
-        chrono::Utc::now().timestamp_millis(),
-    )
-}
-
 /// The desktop app's task list beside the database at `path`.
 fn index_path(path: &Path) -> Option<PathBuf> {
     let db = path.parent()?;
@@ -44,12 +29,9 @@ fn index_path(path: &Path) -> Option<PathBuf> {
         .flatten()
 }
 
-pub(crate) fn read_at(
-    db: &Connection,
-    cursor: &Value,
-    index: Option<&Path>,
-    now_ms: i64,
-) -> rusqlite::Result<Page> {
+/// The sessions new or changed since `cursor`, and the calls after it.
+pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
+    let index = db.path().and_then(|path| index_path(Path::new(path)));
     let usage = sql_columns(db, "model_usage")?;
     if ![
         "id",
@@ -67,7 +49,7 @@ pub(crate) fn read_at(
     // A task list there but not readable now (the desktop app holding it)
     // leaves what it says as it was: no session is read again this time,
     // and calls say nothing of their session's title or archive.
-    let tasks = index.map_or_else(|| Some(HashMap::new()), tasks);
+    let tasks = index.as_deref().map_or_else(|| Some(HashMap::new()), tasks);
     let unsure = tasks.is_none();
     let mut sessions = sessions(db, &tasks.unwrap_or_default())?;
     if unsure {
@@ -87,7 +69,7 @@ pub(crate) fn read_at(
     let mut kept = Map::new();
     let mut records = Vec::new();
     for (id, session) in sessions.iter().filter(|_| !unsure) {
-        let Some(at) = session.at.filter(|at| *at >= now_ms - KEPT_MS) else {
+        let Some(at) = session.at else {
             continue;
         };
         if !session.said {

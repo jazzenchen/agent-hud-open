@@ -116,18 +116,29 @@ impl Clients {
         self.refresh(None);
         Ok(())
     }
-    /// Puts in, or takes out, every found client's hooks and observer. A client that fails is left out and named in
-    /// the notice; the others still go in, so one broken client folder never turns the switch off (Open #16). The
-    /// error is only what stops every client.
     pub fn install(&mut self, enabled: bool) -> Result<(), String> {
-        let context=self.context.as_ref().ok_or_else(|| tr!("This build does not install client hooks: it names no fixed program to run them, so no client settings were changed. The docs' Build from source page says why, and how to name one."))?;
+        self.install_for(enabled, None)
+    }
+    /// Limit a Settings recheck to active clients. Leave a stopped integration off.
+    pub(super) fn recheck(&mut self, active: &[&str]) -> Result<(), String> {
+        if self.on {
+            return self.install_for(true, Some(active));
+        }
+        self.refresh(None);
+        Ok(())
+    }
+    fn install_for(&mut self, enabled: bool, active: Option<&[&str]>) -> Result<(), String> {
+        let context = self
+            .context
+            .as_ref()
+            .ok_or_else(install::owner_unavailable)?;
         if enabled {
             install::canonical(context)?;
         }
         self.on = enabled;
         let mut errors = Vec::new();
         for source in found(context) {
-            if self.paused(&source) {
+            if self.paused(&source) || active.is_some_and(|ids| !ids.contains(&source.as_str())) {
                 continue;
             }
             errors.extend(self.apply_source(context, &source, enabled));
@@ -145,18 +156,11 @@ impl Clients {
                 errors.push(format!("{source}: {error}"));
             }
         }
-        // Removing ours stays possible everywhere, the hooks that wait
-        // for the user included; adding only where the hooks can launch,
-        // and an opt-in hook only once the user turned it on.
+        // Only add supported hooks and respect opt-in approvals.
         let hooked = !enabled || launches(source, crate::os::OS);
         let opted_in = self.opted_in.iter().any(|s| s == source);
-        // Ours always name this copy: one another copy put in, or one
-        // older than this copy, is brought up to it, in a client that
-        // asks to review changed hooks again too (Codex). Hooks already
-        // as this copy writes them are left untouched, so a launch that
-        // changes nothing triggers no review (owner, 2026-12-11).
-        // Every settings file, one per profile where the client keeps
-        // them: a file that cannot be changed leaves the others to go in.
+        // Repair only changed commands, so a recheck never invalidates an
+        // existing Codex approval. One bad file must not block another.
         for (flag, wanted) in flags(source, opted_in).into_iter().filter(|_| hooked) {
             for plan in install::install_plans(context, source, flag, enabled && wanted) {
                 if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
@@ -166,13 +170,12 @@ impl Clients {
         }
         errors
     }
-    /// Brings `source`'s hooks up to this copy, the ones a client keeps
-    /// until the user reviews them included: only when the user asks.
+    /// An explicit repair of one client's hooks.
     pub fn update(&mut self, source: &str) -> Result<(), String> {
         if self.paused(source) {
             return Err("Resume this agent in Hooks & Plugins first".into());
         }
-        let context = self.context.as_ref().ok_or_else(|| tr!("This build does not install client hooks: it names no fixed program to run them, so no client settings were changed. The docs' Build from source page says why, and how to name one."))?;
+        let context = self.context().ok_or_else(install::owner_unavailable)?;
         install::canonical(context)?;
         if !launches(source, crate::os::OS) {
             return Err(unsupported_notice(source));
@@ -181,7 +184,7 @@ impl Clients {
     }
 
     pub(super) fn configure_source(&mut self, source: &str, enabled: bool) -> Result<(), String> {
-        let context = self.context().ok_or("No fixed hook owner")?;
+        let context = self.context().ok_or_else(install::owner_unavailable)?;
         install::canonical(context)?;
         let errors = self.apply_source(context, source, enabled);
         let notice = self.notice.take();
@@ -329,17 +332,10 @@ impl Clients {
     }
     pub fn status(&self, enabled: bool, desired: bool) -> Value {
         let installed = self.rows.iter().any(|row| row["installed"] == true);
-        let notice = self.notice.clone().or_else(|| {
-            self.context.is_none().then(|| {
-                let copy = crate::launched_executable()
-                    .map(|path| path.display().to_string())
-                    .unwrap_or_default();
-                tr!(
-                    "Only the installed Agent HUD can install client hooks; this copy is at {{copy}}. Client settings are unchanged.",
-                    copy = copy
-                )
-            })
-        });
+        let notice = self
+            .notice
+            .clone()
+            .or_else(|| self.context.is_none().then(install::owner_unavailable));
         json!({"supported":true,"enabled":enabled,"desired":desired,"installed":installed,"installable":self.context.is_some(),"notice":notice,"clients":self.rows})
     }
 }

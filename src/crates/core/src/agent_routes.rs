@@ -26,7 +26,7 @@ impl crate::AgentHudCore {
     }
 
     /// The switches the person turned on (agents `brand::SWITCHES`): an
-    /// object from a switch's id to `true`.
+    /// object from a switch's id to the person's explicit choice.
     pub fn agent_switches(&self) -> &Value {
         &self.settings[agent_hud_agents::brand::SWITCHES]
     }

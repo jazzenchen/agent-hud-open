@@ -337,7 +337,11 @@ fn an_agent_is_offered_no_start_and_gets_none() {
     // Off until the person turns on Kimi Code's KAP route.
     let rule = words::closed(Language::En, delivery::Why::Off, Use::Starts, "kimi");
     assert_eq!(refused["reason"], rule);
-    assert_eq!(world.messaging.journal.messages().count(), 0);
+    assert!(world
+        .messaging
+        .journal
+        .messages()
+        .all(|m| m.state == "refused"));
     assert!(fake.log().is_empty(), "{:?}", fake.log());
     world.clients.stop();
 

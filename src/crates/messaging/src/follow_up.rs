@@ -51,7 +51,10 @@ impl Messaging {
                     || self.takes_replies(&message.from.client, &message.from.session_id));
             if message.follow_up_due() {
                 let waited = now - message.ended_at_ms.unwrap_or(now);
-                if !owed || waited > FOLLOW_UP_LATEST_MS {
+                if !owed
+                    || waited > FOLLOW_UP_LATEST_MS
+                    || self.codex_interrupted(host, message, waited > ANSWER_WAIT_MS)
+                {
                     let_go.push((message.id.clone(), owed));
                 } else if waited > ANSWER_WAIT_MS {
                     due.push((message.id.clone(), false));
@@ -99,6 +102,32 @@ impl Messaging {
             changed = true;
         }
         changed
+    }
+
+    /// A stop must not wake the recipient again a minute later. Remember a
+    /// matching live outcome immediately. Before sending, also check the
+    /// request's receipt in case the snapshot has moved on to another turn.
+    fn codex_interrupted(&self, host: &Host<'_>, message: &Message, due: bool) -> bool {
+        if message.to.client != "codex" {
+            return false;
+        }
+        let Some(id) = message
+            .turn
+            .as_ref()
+            .and_then(|t| t.id.as_deref())
+            .filter(|id| !id.is_empty())
+        else {
+            return false;
+        };
+        let stopped = find_in(host.snapshot, "codex", &message.to.session_id).is_some_and(|s| {
+            let live = &s["liveFacts"];
+            live["turnId"] == id && live["outcome"] == "interrupted"
+        });
+        stopped
+            || (due
+                && self
+                    .message_progress(message)
+                    .is_some_and(|p| p["turnId"] == id && p["state"] == "interrupted"))
     }
 
     /// Whether messages go into this client's sessions: the user lets them,

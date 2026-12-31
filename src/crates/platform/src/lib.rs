@@ -54,6 +54,18 @@ pub fn app_ancestors(pid: u32) -> Vec<u32> {
 pub fn launched_executable() -> std::io::Result<std::path::PathBuf> {
     os::launched_executable()
 }
+
+/// Both desktop editions use the running program for hooks and HUD tools,
+/// wherever it lives. Linux packages choose their own stable launcher.
+pub fn desktop_integration_executable() -> Option<std::path::PathBuf> {
+    if !os::INTEGRATIONS_FOLLOW_EXECUTABLE {
+        return None;
+    }
+    launched_executable()
+        .ok()
+        .filter(|path| path.is_absolute() && path.is_file())
+}
+
 /// A web page in one of `browsers` (bundle identifiers, the preferred first),
 /// for a page that only works there, such as a Chrome Web Store listing: the
 /// system's browser when it is one of them, else the first one installed,

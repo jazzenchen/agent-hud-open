@@ -353,6 +353,26 @@ fn copilot_chat_spans_keep_their_own_time() {
 }
 
 #[test]
+fn older_session_headers_are_backfilled_once_even_if_the_database_has_not_changed() {
+    for (source, path, old_version) in [("cursor", "state.vscdb", 1), ("zcode", "db.sqlite", 2)] {
+        let mut log = crate::Log::new(path.into(), source);
+        log.reader_version = old_version;
+        log.length = 4096;
+        log.offset = log.length;
+        let stamp = crate::FileStamp {
+            source,
+            length: log.length,
+            modified: log.modified,
+        };
+        assert!(crate::needs_read(Some(&LogHead::from_log(&log)), &stamp));
+        log.reader_version = reader_version(&log.path, source);
+        assert!(!crate::needs_read(Some(&LogHead::from_log(&log)), &stamp));
+    }
+    let turns = Path::new("clients/cursor/turns-2026-09.jsonl");
+    assert_eq!(reader_version(turns, "cursor"), 1);
+}
+
+#[test]
 fn cursor_sessions_come_from_its_database_and_their_tokens_from_the_turn_log() {
     use agent_hud_agents::hooks::turn_log;
     use std::fs;

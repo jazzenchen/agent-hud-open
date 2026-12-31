@@ -1,8 +1,5 @@
-//! HUD tools in each agent client, only after an explicit Settings action:
-//! Agent HUD's MCP server, added with the client's own command where it has
-//! one and in its settings file where it does not, and the skill that
-//! teaches the agent to use it. At launch, every client that has the server
-//! is pointed at this copy again and its skill brought up to date.
+//! At launch, check each enabled client's MCP registration and its skill.
+//! The same code runs when the user checks again in Settings.
 use crate::client_cli::{executable, run_client};
 use agent_hud_runtime::hud_tools::{self, Client, Places, SkillState, CLIENTS};
 use agent_hud_runtime::l10n::tr;
@@ -18,7 +15,9 @@ mod entry;
 #[path = "mcp_clients/turned_off.rs"]
 mod turned_off;
 use turned_off::off;
-pub(crate) use turned_off::{listed, turn_on, turned_off};
+pub(crate) use turned_off::turn_on;
+mod ensure;
+pub(crate) use ensure::{ensure, Registration};
 #[derive(Default)]
 pub struct Clients(Mutex<()>);
 fn client(id: &str) -> Result<Client, String> {
@@ -105,20 +104,13 @@ fn status(app: &tauri::AppHandle) -> Result<Value, String> {
     let home = agent_hud_runtime::home_directory()?;
     let places = Places::current(&home);
     let options = app.state::<super::HostOptions>();
-    let path = options.canonical_executable.as_ref();
-    let running = launched_executable().ok();
-    let installed_copy = path.is_some_and(|path| running.as_ref() == Some(path));
+    let executable = setup_path(&options);
+    let path = executable.as_ref().ok().copied();
     let complete = super::cli::resource("agent-hud-mcp").is_some()
         && super::cli::resource("agent-hud-engine").is_some();
-    let ready = installed_copy && complete;
-    let notice = if !installed_copy {
-        let copy = running
-            .map(|path| path.display().to_string())
-            .unwrap_or_default();
-        Some(tr!(
-            "Only the installed Agent HUD can add HUD tools; this copy is at {{copy}}.",
-            copy = copy
-        ))
+    let ready = path.is_some() && complete;
+    let notice = if let Err(error) = executable {
+        Some(error)
     } else if !complete {
         Some(tr!("This copy of Agent HUD is missing its MCP components."))
     } else {
@@ -151,14 +143,12 @@ fn status(app: &tauri::AppHandle) -> Result<Value, String> {
     }))
 }
 fn setup_path(options: &super::HostOptions) -> Result<&std::path::Path, String> {
-    let path = options
+    let running = launched_executable().ok();
+    options
         .canonical_executable
         .as_deref()
-        .ok_or("No fixed application executable is delegated")?;
-    if launched_executable().map_err(|e| e.to_string())? != path {
-        return Err("MCP setup is only available in the fixed installed app".into());
-    }
-    Ok(path)
+        .filter(|path| Some(*path) == running.as_deref())
+        .ok_or_else(|| tr!("Agent HUD could not determine which executable to use for HUD tools."))
 }
 fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String> {
     crate::demo::leaves_clients_alone(app)?;
@@ -203,8 +193,7 @@ fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String>
     }
     status(app)
 }
-/// For the check at launch: the HUD tools in the brand `agent`'s client,
-/// added where they are missing. Returns whether they went in now.
+/// The MCP client that holds a brand’s HUD tools.
 fn of_agent(agent: &str) -> Result<Client, String> {
     match agent {
         "claude" => Ok(Client::ClaudeCode),
@@ -213,90 +202,6 @@ fn of_agent(agent: &str) -> Result<Client, String> {
     }
 }
 
-pub(crate) fn ensure(app: &tauri::AppHandle, agent: &str) -> Result<bool, String> {
-    let client = of_agent(agent)?;
-    let owner = app.state::<Clients>();
-    let _guard = owner.0.lock().unwrap_or_else(PoisonError::into_inner);
-    let home = agent_hud_runtime::home_directory()?;
-    if installed(client, &Places::current(&home)) {
-        return Ok(false);
-    }
-    run(app, client.id(), true).map(|_| true)
-}
-
-/// At launch, in every client that lists Agent HUD's server: points the
-/// server at this copy when it names another (a copy that moved, Open #100)
-/// or, in Codex, starts it without naming its client, and brings the skill up to date,
-/// adding it where an older version added only the server. Never adds a
-/// server, and only logs a failure.
-pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
-    // The demo leaves the user's clients alone.
-    if crate::demo::leaves_clients_alone(app).is_err() {
-        return;
-    }
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let owner = app.state::<Clients>();
-        let _guard = owner.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let Ok(home) = agent_hud_runtime::home_directory() else {
-            return;
-        };
-        let canonical = app
-            .state::<super::HostOptions>()
-            .canonical_executable
-            .clone();
-        let places = Places::current(&home);
-        for client in CLIENTS {
-            let id = match client {
-                Client::ClaudeCode => "claude",
-                Client::TraeCn => "trae-cn",
-                _ => client.id(),
-            };
-            if super::launch_check::paused(id) {
-                continue;
-            }
-            // One the person turned off stays off.
-            if !installed_somewhere(client, &places) || off(client, &places) {
-                continue;
-            }
-            if !matches!(entry::Entry::inspect(client,&places),Ok(Some(ref e)) if e.managed(client))
-                && client != Client::DeepSeek
-            {
-                continue;
-            }
-            if let Some(path) = canonical.as_deref() {
-                if client.command().is_none() {
-                    if let Err(error) = client.set_server(&places, Some(path)) {
-                        eprintln!(
-                            "Agent HUD's MCP server in {} could not be brought up to date: {error}",
-                            client.name()
-                        );
-                    }
-                } else if let Some(entry) =
-                    entry::listed(client, &places).filter(|entry| !entry.current(client, path))
-                {
-                    if let Err(error) = repair(client, &places, path, &entry) {
-                        eprintln!(
-                            "Agent HUD's MCP server in {} still starts another copy: {error}",
-                            client.name()
-                        );
-                    }
-                }
-            }
-            match client.skill_state(&places) {
-                SkillState::Current | SkillState::Foreign => {}
-                SkillState::Missing | SkillState::Older => {
-                    if let Err(error) = client.add_skill(&places) {
-                        eprintln!(
-                            "The HUD tools skill for {} could not be written: {error}",
-                            client.name()
-                        );
-                    }
-                }
-            }
-        }
-    });
-}
 #[tauri::command]
 pub async fn native_mcp_clients(
     window: tauri::WebviewWindow,
@@ -413,6 +318,20 @@ pub(crate) fn configuration(
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests_linux;
+
+#[cfg(all(test, any(target_os = "macos", windows)))]
+mod desktop_tests {
+    use super::*;
+
+    #[test]
+    fn desktop_hooks_and_mcp_use_the_running_program_even_in_a_build_directory() {
+        let options = crate::HostOptions::desktop();
+        let running = std::env::current_exe().unwrap();
+        assert_eq!(options.canonical_executable.as_ref(), Some(&running));
+        assert_eq!(setup_path(&options).unwrap(), running);
+        assert!(setup_path(&crate::HostOptions::default()).is_err());
+    }
+}
 
 #[cfg(test)]
 mod configuration_tests {

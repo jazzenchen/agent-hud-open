@@ -24,6 +24,8 @@ mod watch;
 
 pub(crate) use browser::relay;
 pub(crate) use commands::*;
+#[cfg(not(target_os = "windows"))]
+pub(crate) use hosts::host_folders;
 pub(crate) use shortcut::Shortcut;
 // The shortcut's callback, on the systems that hold one (`shell::CLIP_SHORTCUT`).
 #[allow(unused_imports)]

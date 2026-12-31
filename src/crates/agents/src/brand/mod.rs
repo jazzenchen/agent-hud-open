@@ -214,6 +214,11 @@ impl Brand {
     /// Every switch its ways stand behind, each once.
     pub fn switches(&self) -> Vec<&'static Switch> {
         let mut all: Vec<&'static Switch> = Vec::new();
+        // Sharing changes the app-server connection, not the permissions
+        // granted to every thread or the agents allowed to message it.
+        if self.id == crate::codex::brand::BRAND.id {
+            all.push(&crate::codex::brand::SHARING);
+        }
         let ways = self.engines.iter().flat_map(|engine| engine.ways.iter());
         for switch in ways.filter_map(|way| way.switch).chain(self.agents) {
             {

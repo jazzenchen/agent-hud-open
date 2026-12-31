@@ -36,6 +36,7 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
  import {sidebarPages} from "../src/settings/pages";
  window.pages=sidebarPages([],x=>x,"en").map(p=>p.id);
  const rows=["Claude","Codex"].map((name,i)=>({name,id:name.toLowerCase(),here:true,active:true,paused:false,items:[{kind:"hooks",label:"Stop",present:!i,path:"/fixture/settings.json",content:"sample command"}]}));
+ rows.push({name:"WorkBuddy",id:"workbuddy",here:false,active:true,paused:false,items:[{kind:"hooks",present:true}]});
  window.calls=[];
  window.__TAURI_INTERNALS__={invoke:async(_,params)=>{
  window.calls.push(params.action);
@@ -78,6 +79,13 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
   await expect(page.getByText("Custom plugins")).toHaveCount(0);
   await expect(button("Repair")).toHaveCount(1);
   await expect(button("Remove integration")).toHaveCount(0);
+  // The inventory can miss an app whose integration files are still present.
+  const missing = page.getByRole("button", { name: /WorkBuddy/ });
+  await expect(missing).toContainText("Client not detected");
+  await missing.click();
+  await expect(page.getByText("Installed", { exact: true })).toBeVisible();
+  await expect(button("Repair")).toHaveCount(1);
+  await missing.click();
   await claude.click();
   await expect(claude).toHaveAttribute("aria-expanded", "true");
   await page.getByText("View contents").click();
@@ -87,11 +95,8 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
   ).toBe("hooks-settings");
   await button("Remove integration").first().click();
   await button("Cancel").click();
-  expect(await page.evaluate(() => window.calls)).toEqual([
-    "inventory",
-    "inspect",
-    "inspect",
-  ]);
+  const check = ["inventory", "inspect", "inspect", "inspect"];
+  expect(await page.evaluate(() => window.calls)).toEqual(check);
   await button("Remove integration").first().click();
   await page
     .getByRole("status")
@@ -119,20 +124,12 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
   await expect(claude).toContainText("Healthy");
   await expect(button("Repair")).toHaveCount(0);
   expect(await page.evaluate(() => window.calls)).toEqual([
-    "inventory",
-    "inspect",
-    "inspect",
+    ...check,
     "restore",
-    "inventory",
-    "inspect",
-    "inspect",
+    ...check,
     "repair",
-    "inventory",
-    "inspect",
-    "inspect",
+    ...check,
     "repair",
-    "inventory",
-    "inspect",
-    "inspect",
+    ...check,
   ]);
 });

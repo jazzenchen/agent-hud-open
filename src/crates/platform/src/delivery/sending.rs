@@ -235,12 +235,20 @@ impl LocalClients {
         // A session Agent HUD started with the client's own server is
         // that server's; a way behind a switch is on as the rules in use
         // say (the saved switches, outside tests).
+        let codex_turn = if request.provider == Provider::Codex
+            && matches!(request.operation, Operation::Steer | Operation::Interrupt)
+        {
+            self.codex_turn(&request.session_id)
+        } else {
+            None
+        };
         let ours = if let Some(route) = required {
             // Ownership can have changed since the attempt was recorded.
             self.managed_way(request) == Ok(route)
         } else {
-            (request.provider == Provider::Codex
-                && self.taken_over(Provider::Codex, &request.session_id))
+            codex_turn.is_some()
+                || (request.provider == Provider::Codex
+                    && self.taken_over(Provider::Codex, &request.session_id))
                 || (request.provider == Provider::Claude
                     && self.claude_sessions.owns(&request.session_id))
                 || self.to_server(request.provider, &request.session_id)
@@ -254,7 +262,7 @@ impl LocalClients {
                 crate::brand::switched_on(switch)
             }
         };
-        let way = way_of(request, ours, &on);
+        let way = way_of(request, ours, asked.by, codex_turn.as_deref(), &on);
         let sent = match request.provider {
             _ if required.is_some_and(|route| !ours || way != Some(Ok(route))) => {
                 Err(Failure::Unavailable("Managed route is unavailable".into()))
@@ -352,7 +360,7 @@ impl LocalClients {
                 }
             }
             Provider::Antigravity => match way {
-                Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt),
+                Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt, asked),
                 Some(Ok(Means::LanguageServer)) => {
                     self.antigravity.deliver(target, request, self.timeout)
                 }

@@ -13,6 +13,7 @@ mod claude_plugin;
 mod cli;
 mod client_cli;
 mod coordinator;
+mod custom_bridge_host;
 mod deepseek_plugin;
 mod demo;
 pub mod extension;
@@ -63,13 +64,23 @@ fn startup_mode(state: tauri::State<'_, AppState>) -> AppState {
 
 #[derive(Clone, Default)]
 pub struct HostOptions {
+    /// The program client integrations call back into for this launch.
     pub canonical_executable: Option<std::path::PathBuf>,
 }
+
+impl HostOptions {
+    fn desktop() -> Self {
+        Self {
+            canonical_executable: agent_hud_runtime::desktop_integration_executable(),
+        }
+    }
+}
+
 pub fn run_with_context(
     context: tauri::Context<tauri::Wry>,
     extension: Option<Arc<dyn extension::ProductExtension>>,
 ) {
-    run_with_options(context, extension, HostOptions::default())
+    run_with_options(context, extension, HostOptions::desktop())
 }
 pub fn run_with_options(
     mut context: tauri::Context<tauri::Wry>,
@@ -201,7 +212,6 @@ pub fn run_with_options(
             app.manage(deepseek_plugin::DeepSeekPlugin::new()?);
             claude_plugin::repair_on_launch(app.handle());
             deepseek_plugin::repair_on_launch(app.handle());
-            mcp_clients::repair_on_launch(app.handle());
             app.manage(picture::Pictures::default());
             let directory = agent_hud_runtime::local_tools_directory()?;
             let demo_data = directory.join("demo-run");
@@ -269,7 +279,7 @@ pub fn run_with_options(
             }
             // Once the hooks are in and the service answers: what is in each
             // agent, adding what is missing.
-            launch_check::run(app.handle());
+            launch_check::at_startup(app.handle());
             inspect::install(app.handle(), app.state::<AppState>().demo)?;
             app.manage(hud::HudWindows::default());
             app.manage(auxiliary::AuxiliaryWindows::default());
@@ -298,6 +308,7 @@ pub fn run_with_options(
                 api.prevent_exit();
             }
             if matches!(event, tauri::RunEvent::Exit) {
+                agent_hud_runtime::stop_codex_sharing();
                 coordinator::stop(app);
                 screens::shutdown(app);
                 inspect::shutdown(app);

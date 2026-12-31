@@ -71,6 +71,8 @@ export interface BrandEngine {
   command: string | null;
 }
 export interface BrandSwitch {
+  /** Offered only where the desktop must be launched with a private address. */
+  launchLabel?: string;
   id: string;
   name: string;
   /** What the vendor asks, in a line. */
@@ -131,7 +133,7 @@ export interface LaunchCheckRow {
    * person turned it off, it could not go in, or it is in place but
    * running sessions cannot use it; `note` says why, in a sentence, for
    * the last four. */
-  state: "there" | "added" | "older" | "off" | "removed" | "failed" | "cut";
+  state: "there" | "added" | "older" | "off" | "failed" | "cut";
   note: string | null;
   /** The one thing that sets it right; null where nothing does. */
   fix: LaunchFix | null;

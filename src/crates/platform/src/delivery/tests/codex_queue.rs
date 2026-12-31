@@ -7,6 +7,12 @@ use serde_json::Value;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
+/// Both stand-in app-servers use /usr/bin/env python3. The Linux Python
+/// image installs it in /usr/local/bin. Keep the user's PATH out of tests.
+pub(super) fn codex_stub_environment() -> std::collections::BTreeMap<String, String> {
+    [("PATH".into(), "/usr/bin:/bin:/usr/local/bin".into())].into()
+}
+
 fn copy(path: &str, source: Source) -> Program {
     Program {
         path: PathBuf::from(path),
@@ -75,6 +81,30 @@ const NO_QUEUE: &str = r#"{"error": {"code": -32600, "message": "Invalid request
 const QUEUED: &str = r#"{"result": {"queuedSubmission": {"id": "q1"}}}"#;
 
 #[test]
+fn another_messages_receipt_never_confirms_or_requeues_this_message() {
+    let temp = tempfile::tempdir().unwrap();
+    let bin = temp.path().join("bin");
+    crate::os::private_directory(&bin).unwrap();
+    let log = bin.join("calls.log");
+    let other = stand_in(
+        &bin,
+        "other",
+        r#"{"result": {"queuedSubmission": {"id": "q1", "clientUserMessageId": "agent-hud:other"}}}"#,
+        &log,
+    );
+    let next = stand_in(&bin, "next", QUEUED, &log);
+    let result = codex::enqueue_through(
+        &[other, next],
+        &codex_stub_environment(),
+        &temp.path().join("data"),
+        json!({"threadId": THREAD, "clientUserMessageId":"agent-hud:mine", "input":[]}),
+        Duration::from_secs(10),
+    );
+    assert_eq!(result, Err(Failure::AcceptanceUncertain));
+    assert_eq!(fs::read_to_string(&log).unwrap(), "other\n");
+}
+
+#[test]
 fn a_codex_without_a_queue_gives_way_to_the_next_copy() {
     let temp = tempfile::tempdir().unwrap();
     let bin = temp.path().join("bin");
@@ -83,7 +113,7 @@ fn a_codex_without_a_queue_gives_way_to_the_next_copy() {
     let old = stand_in(&bin, "old", NO_QUEUE, &log);
     let new = stand_in(&bin, "new", QUEUED, &log);
     let data = temp.path().join("data");
-    let environment = [("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into();
+    let environment = codex_stub_environment();
     let params = json!({"threadId": "t", "input": []});
     let queue = |programs: &[PathBuf]| {
         codex::enqueue_through(
@@ -125,7 +155,7 @@ fn a_codex_that_does_not_start_gives_way_to_the_next_copy() {
     let gone = temp.path().join("OpenAI.Codex_26.1201/resources/codex");
     let here = stand_in(&bin, "here", QUEUED, &log);
     let data = temp.path().join("data");
-    let environment = [("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into();
+    let environment = codex_stub_environment();
     let queue = |programs: &[PathBuf]| {
         codex::enqueue_through(
             programs,
@@ -200,7 +230,7 @@ fn a_message_goes_into_codex_queue_and_the_app_is_woken_where_nobody_holds_it() 
     fs::create_dir_all(applications.join("ChatGPT.app")).unwrap(); // plain directory
     let route = |app: bool| QueueRoute {
         executable: Some(queueing_codex(&bin, &log)),
-        environment: [("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into(),
+        environment: codex_stub_environment(),
         applications: if app {
             vec![applications.clone()]
         } else {
@@ -310,7 +340,7 @@ for line in sys.stdin:
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     let queue = Some(QueueRoute {
         executable: Some(script),
-        environment: [("PATH".into(), "/usr/bin:/bin".into())].into(),
+        environment: codex_stub_environment(),
         applications: Vec::new(),
     });
     let mut thread = target(Provider::Codex);
@@ -409,18 +439,39 @@ for line in sys.stdin:
     let controls = clients.turn_controls(Provider::Codex, SESSION);
     assert!(controls.steer && controls.stop);
     let mut control = request(Provider::Codex);
+    control.form = PromptForm::Own;
     control.operation = Operation::Steer;
-    control.expected_turn_id = Some("one".into());
+    let person = |by| Asked {
+        by,
+        agent: Some("codex"),
+    };
+    control.expected_turn_id = Some("initial".into());
+    control.request_id = "stale".into();
+    let stale = clients
+        .send_as(control.clone(), person(By::Here), now)
+        .unwrap();
+    assert_eq!(stale.state, DeliveryState::Failed);
+    assert_eq!(
+        stale.reason,
+        Some(Failure::Rejected("staleTurn".into()).to_string())
+    );
+    control.expected_turn_id = clients.codex_turn(SESSION);
     control.request_id = "steer".into();
     assert_eq!(
-        clients.send_at(control.clone(), now).unwrap().state,
+        clients
+            .send_as(control.clone(), person(By::Here), now)
+            .unwrap()
+            .state,
         DeliveryState::Steered
     );
     control.request_id = "stop".into();
     control.operation = Operation::Interrupt;
     control.text.clear();
     assert_eq!(
-        clients.send_at(control, now).unwrap().state,
+        clients
+            .send_as(control, person(By::Remote), now)
+            .unwrap()
+            .state,
         DeliveryState::Interrupted
     );
     assert!(clients.codex_turn(SESSION).is_none());

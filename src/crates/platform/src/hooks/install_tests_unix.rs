@@ -13,6 +13,22 @@ fn context(home: &Path) -> InstallContext {
     }
 }
 
+#[test]
+fn a_link_to_a_build_keeps_its_delegated_path_except_on_linux() {
+    let temp = tempfile::tempdir().unwrap();
+    let build = temp.path().join("target");
+    fs::create_dir(&build).unwrap();
+    let mut context = context(&build);
+    let link = temp.path().join("Agent HUD");
+    std::os::unix::fs::symlink(&context.executable, &link).unwrap();
+    context.executable = link.clone();
+    context.canonical_executable = Some(link);
+    assert_eq!(
+        canonical(&context).is_ok(),
+        crate::os::INTEGRATIONS_FOLLOW_EXECUTABLE
+    );
+}
+
 /// The client whose hook settings are text (Hermes's YAML today).
 fn text_client() -> &'static str {
     agent_hud_agents::ALL

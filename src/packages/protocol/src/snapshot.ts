@@ -98,6 +98,8 @@ export interface Snapshot {
   language?: string;
   status?: { paused?: boolean };
   sourcePreferences?: Record<string, SourcePreferences>;
+  /** Registered custom agent icons (custom-<slug> -> validated PNG/WebP data URL). */
+  customAgentIcons?: Record<string, string>;
   islandEvents?: { revision: number; items: IslandEvent[] };
   schemaVersion: 1;
   generatedAt: string;
@@ -184,8 +186,10 @@ export type NativeMethod =
   | "client_installs"
   | "agent_rows"
   | "custom_agents"
+  | "custom_bridge"
   | "standard_plugins"
   | "brand_rows"
+  | "open_shared_codex"
   | "set_agent_switch"
   | "set_agent_engine"
   | "set_api_profile"

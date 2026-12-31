@@ -74,6 +74,15 @@ impl ProjectCatalog {
         cached.map_or_else(|| Ok(Vec::new()), |(_, result)| result)
     }
 
+    pub(super) fn roots(&self, starts: &SessionStarts) -> Vec<String> {
+        self.cached(&starts.config)
+            .unwrap_or_default()
+            .iter()
+            .flat_map(codex::Project::roots)
+            .map(|path| starts.written(path))
+            .collect()
+    }
+
     /// The client's recent folders, then each Codex Desktop project's root
     /// that is not one of them. A recent folder no project covers is offered
     /// too: Codex starts there with no project (#237). Only a folder two

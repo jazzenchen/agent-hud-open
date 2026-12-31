@@ -2,10 +2,6 @@ use super::*;
 use crate::sessions::There;
 use crate::zcode::fixtures::{database, index, session, NOW};
 
-fn page(db: &Connection, cursor: &Value, index: Option<&Path>) -> Page {
-    read_at(db, cursor, index, NOW).unwrap()
-}
-
 fn by_key<'a>(page: &'a Page, id: &str, key: &str) -> &'a Record {
     page.records
         .iter()
@@ -26,7 +22,7 @@ fn a_session_is_listed_before_any_call() {
     // Nothing was ever said in this one.
     session(&db, "sess_empty", "Untitled session", None, "interactive");
 
-    let page = page(&db, &Value::Null, None);
+    let page = read(&db, &Value::Null).unwrap();
     assert_eq!(page.records.len(), 1);
     let header = by_key(&page, "zcode:sess_a", "session");
     assert_eq!(header.title.as_deref(), Some("Fix the build"));
@@ -54,10 +50,10 @@ fn a_renamed_session_is_read_again() {
         [NOW - 1000],
     )
     .unwrap();
-    let first = page(&db, &Value::Null, None);
+    let first = read(&db, &Value::Null).unwrap();
     let watermark = first.watermark.unwrap();
 
-    let again = page(&db, &watermark, None);
+    let again = read(&db, &watermark).unwrap();
     assert!(
         again.records.is_empty(),
         "an unchanged session is not read again"
@@ -68,7 +64,7 @@ fn a_renamed_session_is_read_again() {
         [],
     )
     .unwrap();
-    let renamed = page(&db, &watermark, None);
+    let renamed = read(&db, &watermark).unwrap();
     assert_eq!(renamed.records.len(), 1);
     assert_eq!(renamed.records[0].title.as_deref(), Some("Check the quota"));
 }
@@ -113,7 +109,7 @@ fn archive_deletion_and_names_follow_the_desktop_app_and_the_cli() {
             .unwrap();
     }
 
-    let page = page(&db, &Value::Null, Some(&tasks));
+    let page = read(&db, &Value::Null).unwrap();
     let a = by_key(&page, "zcode:sess_a", "session");
     assert_eq!(a.title.as_deref(), Some("Quota check"));
     assert_eq!(a.there, Some(There::Archived(None)));
@@ -154,7 +150,7 @@ fn sub_agents_and_workflow_steps_have_their_parent_and_forks_none() {
         )
         .unwrap();
     }
-    let page = page(&db, &Value::Null, None);
+    let page = read(&db, &Value::Null).unwrap();
     let parent = |id: &str| by_key(&page, id, "session").parent.clone();
     assert_eq!(parent("zcode:sess_main"), None);
     assert_eq!(
@@ -186,7 +182,7 @@ fn calls_carry_their_session_and_count_as_before() {
         [NOW - 2000, NOW - 1000],
     )
     .unwrap();
-    let page = page(&db, &json!({"after": 0}), None);
+    let page = read(&db, &json!({"after": 0})).unwrap();
     let call = by_key(&page, "zcode:sess_agent", "u1");
     assert_eq!(call.model, "GLM-5.3");
     assert_eq!(call.at, NOW - 1000);
@@ -205,7 +201,7 @@ fn calls_carry_their_session_and_count_as_before() {
     let watermark = page.watermark.unwrap();
     assert_eq!(watermark["after"], 1);
     // The watermark of an older reader, a bare row id, is read too.
-    assert!(read_at(&db, &json!(1), None, NOW)
+    assert!(read(&db, &json!(1))
         .unwrap()
         .records
         .iter()
@@ -213,13 +209,14 @@ fn calls_carry_their_session_and_count_as_before() {
 }
 
 #[test]
-fn a_session_long_inactive_is_not_listed_again() {
+fn an_old_session_without_calls_is_indexed_once_and_tracks_archive_changes() {
     let (_dir, path) = database();
     let db = Connection::open(&path).unwrap();
     session(&db, "sess_old", "Old", None, "interactive");
+    let at = NOW - 365 * 86_400_000;
     db.execute(
         "UPDATE session SET time_created=?1, time_updated=?1 WHERE id='sess_old'",
-        [NOW - KEPT_MS - 1],
+        [at],
     )
     .unwrap();
     db.execute(
@@ -227,7 +224,18 @@ fn a_session_long_inactive_is_not_listed_again() {
         [],
     )
     .unwrap();
-    assert!(page(&db, &Value::Null, None).records.is_empty());
+    let first = read(&db, &Value::Null).unwrap();
+    let old = by_key(&first, "zcode:sess_old", "session");
+    assert_eq!(old.at, at);
+    assert_eq!(old.there, Some(There::Listed));
+    let watermark = first.watermark.unwrap();
+    assert!(read(&db, &watermark).unwrap().records.is_empty());
+
+    db.execute("UPDATE session SET time_archived=?1", [NOW])
+        .unwrap();
+    let changed = read(&db, &watermark).unwrap();
+    assert_eq!(changed.records.len(), 1);
+    assert_eq!(changed.records[0].there, Some(There::Archived(Some(NOW))));
 }
 
 #[test]
@@ -264,7 +272,7 @@ fn a_task_list_held_by_the_desktop_app_changes_nothing() {
             [],
         )
         .unwrap();
-    let first = page(&db, &Value::Null, Some(&tasks));
+    let first = read(&db, &Value::Null).unwrap();
     assert_eq!(
         by_key(&first, "zcode:sess_a", "session").there,
         Some(There::Archived(None))
@@ -273,11 +281,7 @@ fn a_task_list_held_by_the_desktop_app_changes_nothing() {
 
     // The desktop app writes its list, which waits a reader out.
     desktop.execute_batch("BEGIN EXCLUSIVE").unwrap();
-    let held = page(
-        &db,
-        &json!({"after": 0, "seen": watermark["seen"]}),
-        Some(&tasks),
-    );
+    let held = read(&db, &json!({"after": 0, "seen": watermark["seen"]})).unwrap();
     desktop.execute_batch("COMMIT").unwrap();
     assert!(held.records.iter().all(|r| r.key != "session"));
     let call = by_key(&held, "zcode:sess_a", "u1");

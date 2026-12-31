@@ -19,7 +19,7 @@ fn reported() -> FakeHost {
             "other@example.com",
             &Utc::now().to_rfc3339(),
             0.75,
-            "2026-12-30T00:00:00Z",
+            "2099-12-30T00:00:00Z",
         )],
     );
     host
@@ -119,7 +119,7 @@ fn smart_keeps_server_diagnostics_through_fallback_and_failed_refresh() {
     assert_eq!(host.started.borrow().len(), 1);
 
     host.engine_output.insert(
-        "-p".into(),
+        "usage".into(),
         vec![json!({"status":"ERROR","error":"Not eligible."})],
     );
     let failed = read(&host).unwrap();

@@ -8,3 +8,11 @@ pub(super) fn serve(mut command: Command) -> i32 {
     eprintln!("The MCP relay could not start: {error}");
     1
 }
+
+// Unix clients address the daemon directly. They have no Windows relay.
+pub(super) fn desktop_bridge() -> i32 {
+    2
+}
+pub(crate) fn launch_shared_desktop() -> Result<(), String> {
+    Err("This platform does not use a separate Codex Desktop launcher".into())
+}

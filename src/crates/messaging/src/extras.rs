@@ -87,7 +87,7 @@ impl Messaging {
         }))
     }
 
-    /// A main session the app's index knows (`hud_sessions` with `scope:
+    /// A main session the app's index knows (`list_sessions` with `scope:
     /// "all"`) though neither the 24-hour snapshot nor the live extras list
     /// it (Open #232): an idle "contact window" a send names by its exact id.
     /// Of `client` where one is named; never a sub-agent, an archived
@@ -189,7 +189,7 @@ pub(crate) fn sessions_targets_with(snapshot: &Value, extras: &[Value]) -> Vec<S
 /// Checked-in DeepSeek Harness root sessions missing from `host.snapshot`:
 /// enriched from `session_detail` (cached per `sessionsRevision`/TTL) when
 /// already indexed, otherwise represented from their live plugin check-in so
-/// `list_sessions` and `send_message` can address and reply to them immediately.
+/// `list_sessions` can find them and sends and replies can reach them.
 fn deepseek_extras(
     channel: Option<&delivery::DeepSeekChannel>,
     host: &Host<'_>,

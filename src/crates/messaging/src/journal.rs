@@ -70,7 +70,7 @@ pub struct Message {
     /// its turn ended with nothing to read).
     #[serde(default)]
     pub answered: bool,
-    /// The message its recipient answered it with (send_message reply_to):
+    /// The message its recipient answered it with (reply_message reply_to):
     /// that message's id, never its words.
     #[serde(default)]
     pub replied_by: Option<String>,
@@ -107,7 +107,7 @@ pub struct Message {
     pub follows: Option<String>,
     /// It asked for a reply, and its sender's client takes no messages from
     /// Agent HUD: a reply to it is kept for the sender to pick up with
-    /// `get_replies` (`pick_up`), not delivered.
+    /// `get_message` (`pick_up`), not delivered.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pick_up: bool,
 }
@@ -188,9 +188,6 @@ impl Journal {
         self.teller = teller;
         self.teller.tell(&self.messages, None);
     }
-    pub(crate) fn teller(&self) -> &Teller {
-        &self.teller
-    }
     pub fn save(&mut self) {
         self.file.save(&mut self.messages);
         self.starters.note(&self.messages);
@@ -245,7 +242,7 @@ impl Journal {
         })
     }
     /// The ids of replies: messages that went back to the sender of the
-    /// message they answer (send_message with reply_to).
+    /// message they answer (reply_message with reply_to).
     pub fn replies(&self) -> std::collections::BTreeSet<String> {
         self.messages
             .iter()

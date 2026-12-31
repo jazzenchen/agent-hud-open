@@ -11,17 +11,14 @@ const KEY: &str = "senderCommit";
 const WAIT: Duration = Duration::from_secs(1);
 
 /// `params` with the commit its caller's folder is at, for a call that sends
-/// (`send_message`, `start_session`) from a folder in a git work tree. One
+/// (`send_message`, `reply_message`, `start_session`) from a folder in a git work tree. One
 /// the relay sent is dropped: only the host reads it.
 pub fn with_sender_commit(params: &Value, snapshot: &Value) -> Value {
     let mut params = params.clone();
     if let Some(params) = params.as_object_mut() {
         params.remove(KEY);
     }
-    if !matches!(
-        params["name"].as_str(),
-        Some("send_message" | "start_session")
-    ) {
+    if !params["name"].as_str().is_some_and(sends_message) {
         return params;
     }
     let caller = &params["caller"];

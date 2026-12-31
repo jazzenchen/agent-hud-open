@@ -61,6 +61,11 @@ fn manifest(executable: &Path) -> Value {
     })
 }
 
+/// Installed Chromium browsers' `NativeMessagingHosts` directories.
+pub(crate) fn host_folders(home: &Path) -> Vec<PathBuf> {
+    host::folders(home)
+}
+
 pub(super) fn apply(allow: bool) {
     let Ok(executable) = allow
         .then(agent_hud_runtime::launched_executable)
@@ -71,7 +76,7 @@ pub(super) fn apply(allow: bool) {
     let Ok(home) = agent_hud_runtime::home_directory() else {
         return;
     };
-    for folder in host::folders(&home) {
+    for folder in host_folders(&home) {
         if let Err(error) = reconcile(&folder, executable.as_deref()) {
             eprintln!("Agent HUD browser integration: {error}");
         }

@@ -2,10 +2,17 @@
 //! ledger. A familiar model name or today's login does not bind historical use.
 use super::*;
 use crate::l10n::tr;
+
+const OFFICIAL: &str = "deepseek-official";
+
 #[derive(Default)]
 pub(super) struct Cache {
-    revision: Option<u64>,
-    events: Vec<Event>,
+    /// Recorded route to the balance it spends, independent of where the
+    /// card is displayed. Links can change without a single new log line.
+    routes: BTreeMap<String, String>,
+    /// Selected log → balance → priced calls. A changed log replaces just
+    /// its own calls. Removing a log removes its charges from every balance.
+    by_log: HashMap<String, HashMap<String, Vec<Event>>>,
 }
 struct Event {
     at: i64,
@@ -18,25 +25,72 @@ impl Cache {
     pub(super) fn prepare(
         &mut self,
         db: &Connection,
-        revision: u64,
-        paths: &[String],
+        view: &metering::View,
+        changed: &HashSet<String>,
+        balances: &[Value],
         now: i64,
     ) -> Result<(), String> {
-        if self.revision == Some(revision) {
+        let mut routes = BTreeMap::new();
+        for row in balances {
+            if let Some(host) = row["relay"].as_str() {
+                for route in row["consumerRoutes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                {
+                    if !route.is_empty() && route != OFFICIAL {
+                        routes.insert(route.to_owned(), host.to_owned());
+                    }
+                }
+            } else if row["vendor"] == "deepseek" {
+                routes.insert(OFFICIAL.to_owned(), OFFICIAL.to_owned());
+            }
+        }
+        if self.routes != routes {
+            self.by_log.clear();
+        } else if changed.is_empty() {
             return Ok(());
         }
-        let rows = metering::query_deepseek_billing_events(db, paths, now - 31 * 86_400_000)
+        if !routes.is_empty() {
+            let since = now - 31 * 86_400_000;
+            let paths = view.logs_matching(since, |source, model| {
+                owner(&routes, source, model).is_some()
+            });
+            self.by_log
+                .retain(|path, _| paths.contains(path.as_str()) && !changed.contains(path));
+            for path in paths {
+                if !self.by_log.contains_key(path) {
+                    let calls = Self::read_log(db, path, &routes, since)?;
+                    self.by_log.insert(path.to_owned(), calls);
+                }
+            }
+        }
+        self.routes = routes;
+        Ok(())
+    }
+
+    fn read_log(
+        db: &Connection,
+        path: &str,
+        routes: &BTreeMap<String, String>,
+        since: i64,
+    ) -> Result<HashMap<String, Vec<Event>>, String> {
+        let rows = metering::query_billing_events(db, path, since)
             .map_err(|_| "Could not read billing usage")?;
-        let mut events = Vec::with_capacity(rows.len());
+        let mut events = HashMap::<String, Vec<Event>>::new();
         for row in rows {
+            let Some(host) = owner(routes, &row.source, &row.model) else {
+                continue;
+            };
             let usage = row.usage;
             let tokens = metering::price_tokens(usage);
             let prices = [pricing::Region::International, pricing::Region::China].map(|region| {
-                pricing::cost_at("deepseek", &row.model, &tokens, true, region, Some(row.at))
+                pricing::cost_at(&row.source, &row.model, &tokens, true, region, Some(row.at))
                     .filter(|p| p.currency == region.currency())
                     .map(|p| p.amount_pico)
             });
-            events.push(Event {
+            events.entry(host.to_owned()).or_default().push(Event {
                 at: row.at,
                 usage,
                 gap: row.gap,
@@ -44,10 +98,9 @@ impl Cache {
                 prices,
             });
         }
-        self.events = events;
-        self.revision = Some(revision);
-        Ok(())
+        Ok(events)
     }
+
     pub(super) fn metrics(
         &self,
         row: &Value,
@@ -55,7 +108,33 @@ impl Cache {
         roots: &[(PathBuf, &'static str)],
         pending: &HashMap<&str, Option<i64>>,
     ) -> Value {
-        let bound = bound(row, roots);
+        let relay = row["relay"].as_str();
+        let account = match relay {
+            Some(host) => self
+                .routes
+                .get(host)
+                .filter(|owner| *owner == host)
+                .map(String::as_str),
+            None => bound(row, roots).then_some(OFFICIAL),
+        };
+        let bound = account.is_some();
+        let events = || {
+            account.into_iter().flat_map(|key| {
+                self.by_log
+                    .values()
+                    .filter_map(move |calls| calls.get(key))
+                    .flatten()
+            })
+        };
+        let complete_since = |from: i64| {
+            let read = |last: &Option<i64>| last.is_some_and(|t| t < from);
+            bound
+                && if relay.is_some() {
+                    pending.values().all(read)
+                } else {
+                    pending.get("deepseek").is_none_or(read)
+                }
+        };
         let currency = row["currency"].as_str().unwrap_or("");
         let index = match currency {
             "USD" => Some(0),
@@ -66,7 +145,7 @@ impl Cache {
             let mut result = Value::Null;
             for cutoff in [now - 3_600_000, now - 7 * 86_400_000] {
                 let mut sums = [(0u64, 0u64, 0u64); 2];
-                for e in &self.events {
+                for e in events() {
                     let tokens = e.usage.output + e.usage.reasoning;
                     let Some((span, timed)) = metering::reply_span(tokens, e.duration, e.gap)
                     else {
@@ -86,10 +165,7 @@ impl Cache {
             }
             result
         };
-        let reply_complete = bound
-            && pending
-                .get("deepseek")
-                .is_none_or(|last| last.is_some_and(|t| t < now - 7 * 86_400_000));
+        let reply_complete = complete_since(now - 7 * 86_400_000);
         let mut periods = serde_json::Map::new();
         for (name, days, step) in [
             ("day", 1, 3_600_000i64),
@@ -97,19 +173,14 @@ impl Cache {
             ("month", 30, 86_400_000),
         ] {
             let from = now - days * 86_400_000;
-            let complete = bound
-                && pending
-                    .get("deepseek")
-                    .is_none_or(|last| last.is_some_and(|t| t < from));
+            let complete = complete_since(from);
             let mut total = 0u64;
             let mut count = 0;
             let mut cost = 0i128;
             let mut unknown = false;
             let mut buckets = BTreeMap::<i64, (i128, bool)>::new();
             if bound {
-                for e in self
-                    .events
-                    .iter()
+                for e in events()
                     .filter(|e| e.at.div_euclid(900_000) * 900_000 + 900_000 > from && e.at < now)
                 {
                     total += e.usage.total();
@@ -146,6 +217,20 @@ impl Cache {
     }
 }
 
+/// A provider id in Codex can be an unrelated route in another client.
+/// Only a host or OpenRouter's own name links calls across clients.
+fn owner<'a>(routes: &'a BTreeMap<String, String>, source: &str, model: &str) -> Option<&'a str> {
+    let (_, route) = model.split_once('#')?;
+    let host = routes.get(route)?;
+    match route {
+        OFFICIAL if source == "deepseek" => Some(host),
+        OFFICIAL => None,
+        "openrouter" if host == "openrouter.ai" => Some(host),
+        _ if route == host || source == "codex" => Some(host),
+        _ => None,
+    }
+}
+
 /// Whether a balance is DeepSeek's own API account and its local Harness
 /// home is one this Mac reads, so its recorded calls are billed to it.
 pub(super) fn bound(row: &Value, roots: &[(PathBuf, &'static str)]) -> bool {
@@ -153,7 +238,7 @@ pub(super) fn bound(row: &Value, roots: &[(PathBuf, &'static str)]) -> bool {
     row["vendor"] == "deepseek"
         && row["consumerRoutes"]
             .as_array()
-            .is_some_and(|a| a.iter().any(|v| v == "deepseek-official"))
+            .is_some_and(|a| a.iter().any(|v| v == OFFICIAL))
         && home.is_some_and(|h| {
             roots.iter().any(|(root, source)| {
                 *source == "deepseek"

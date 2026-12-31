@@ -175,7 +175,7 @@ The same style name can mean the resting HUD or the panel. When the person talks
 
 ## Other tools
 
-`hud_snapshot`, `hud_refresh`, `hud_sessions`, `hud_session` and `hud_statistics` answer questions about usage and sessions without changing anything. `hud_capabilities` lists which product features are built. You do not need it for editing, because `get_hud` lists what can be set.
+`hud_snapshot`, `list_sessions`, `read_session` and `hud_statistics` answer questions about usage and sessions without changing anything. `hud_capabilities` lists which product features are built. You do not need it for editing, because `get_hud` lists what can be set.
 
 ## With the person
 

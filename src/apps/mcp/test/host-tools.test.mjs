@@ -34,7 +34,8 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   const reply = request.method === 'host_tools'
     ? (tools ? { result: { tools } } : { error: { message: 'The app is not running' } })
     : request.method === 'host_tool' ? { result: { echoed: request.params.name } }
-    : request.method === 'session_detail' ? { result: { messages: [] } }
+    : request.method === 'session_detail' ? { result: { session: { id: "example", source: "codex", usage: {} }, messages: [], calls: [{}], children: [{}], nextMessageCursor: 42 } }
+    : ['snapshot','refresh'].includes(request.method) ? {result:{method:request.method}}
     : { error: { message: 'not here' } };
   process.stdout.write(JSON.stringify({ id: request.id, ...reply }) + '\\n');
 });
@@ -97,39 +98,142 @@ const unnamed = ({ call, ...params }) => {
   return params;
 };
 
-test("hud_session reads the latest page separately from forward pagination", async () => {
+test("the collaboration tools preserve reply routing and query identity", async () => {
+  const reads = [
+    "list_devices",
+    "list_sessions",
+    "list_models",
+    "get_message",
+    "list_messages",
+  ];
+  const writes = [
+    "start_session",
+    "send_message",
+    "reply_message",
+    "archive_sessions",
+  ];
+  const fake = engine("collaboration", [
+    ...reads.map((name) => ({ ...reader, name })),
+    ...writes.map((name) => ({ ...tool, name })),
+  ]);
+  const client = await connect(fake.file);
+  try {
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const name of [...reads, ...writes, "read_session"]) {
+      assert.equal(names.filter((n) => n === name).length, 1, name);
+    }
+    for (const old of [
+      "hud_session",
+      "hud_sessions",
+      "get_session",
+      "hud_refresh",
+      "get_replies",
+      "list_sent_messages",
+    ]) {
+      assert.ok(!names.includes(old));
+    }
+    const calls = [
+      ["list_devices", {}],
+      ["list_sessions", { device: "windows", client: "codex" }],
+      [
+        "start_session",
+        {
+          device: "windows",
+          client: "codex",
+          requestId: "run-1",
+          text: "Build",
+        },
+      ],
+      ["get_message", { device: "windows", id: "m-1" }],
+      [
+        "list_sessions",
+        { client: "antigravity", search: "清理硬盘", scope: "all" },
+      ],
+      ["send_message", { to: "antigravity:test", text: "Progress?" }],
+      ["reply_message", { reply_to: "m-123", text: "Done" }],
+      ["get_message", { id: "m-123" }],
+      ["list_messages", { direction: "received" }],
+    ];
+    for (const [name, args] of calls) {
+      const result = await client.callTool({
+        name,
+        arguments: args,
+        _meta: { "antigravity.google/conversation_id": "cascade-99" },
+      });
+      assert.equal(result.structuredContent.echoed, name);
+    }
+    const records = fake
+      .requests()
+      .filter((request) => request.method === "host_tool");
+    assert.equal(records.length, calls.length);
+    for (const [i, { params }] of records.entries()) {
+      const [name, args] = calls[i];
+      assert.deepEqual(params.arguments, args);
+      assert.equal(params.caller.sessionId, "cascade-99");
+      if (writes.includes(name)) unnamed(params);
+      else assert.equal(params.call, undefined);
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test("read_session reads the latest page separately from forward pagination", async () => {
   const fake = engine("session-pages", []);
   const client = await connect(fake.file);
   try {
     assert.match(
       client.getInstructions(),
-      /Antigravity.*start_session.*send_message.*get_replies/,
+      /Antigravity.*start_session.*send_message.*reply_message.*get_message/,
     );
     const { tools } = await client.listTools();
-    const session = tools.find(({ name }) => name === "hud_session");
+    const session = tools.find(({ name }) => name === "read_session");
     assert.equal(session.annotations.readOnlyHint, true);
-    assert.equal(session.inputSchema.properties.messageTail.type, "boolean");
     assert.deepEqual(session.inputSchema.required, ["id"]);
-    const read = (args) =>
-      client.callTool({ name: "hud_session", arguments: args });
-    const id = "example";
-    const pages = [
-      { id },
-      { id, messageCursor: 42, messageLimit: 10 },
-      { id, messageTail: true, messageLimit: 4 },
-    ];
-    for (const page of pages) {
-      assert.deepEqual((await read(page)).structuredContent, { messages: [] });
+    for (const wait of [false, true]) {
+      const result = await client.callTool({
+        name: "hud_snapshot",
+        arguments: { wait },
+      });
+      assert.equal(
+        result.structuredContent.method,
+        wait ? "refresh" : "snapshot",
+      );
     }
-    const mixed = await read({ id, messageTail: true, messageCursor: 0 });
-    assert.equal(mixed.isError, true);
-    assert.match(mixed.content[0].text, /messageCursor/);
+    const id = "example";
+    const read = (args) =>
+      client.callTool({ name: "read_session", arguments: { id, ...args } });
+    for (const page of [{}, { cursor: 0, limit: 4 }, { cursor: 42 }]) {
+      assert.deepEqual((await read(page)).structuredContent, {
+        session: { id, client: "codex" },
+        messages: [],
+        nextMessageCursor: 42,
+      });
+    }
+    await read({ device: "windows" });
+    const full = (await read({ details: true })).structuredContent;
+    assert.deepEqual(full.calls, [{}]);
+    assert.deepEqual(full.children, [{}]);
+    assert.deepEqual(full.session.usage, {});
+    assert.equal((await read({ limit: 0 })).isError, true);
     assert.deepEqual(
       fake
         .requests()
         .filter(({ method }) => method === "session_detail")
         .map(({ params }) => params),
-      pages,
+      [
+        { id, messageLimit: 10, messageTail: true, callLimit: 1 },
+        { id, messageLimit: 4, messageCursor: 0, callLimit: 1 },
+        { id, messageLimit: 10, messageCursor: 42, callLimit: 1 },
+        {
+          id,
+          device: "windows",
+          messageLimit: 10,
+          messageTail: true,
+          callLimit: 1,
+        },
+        { id, messageLimit: 10, messageTail: true },
+      ],
     );
   } finally {
     await client.close();
@@ -484,7 +588,7 @@ test("Gemini Local MCP verifies origin on the host and never forwards the task h
   const fake = engine("gemini", [
     tool,
     { ...reader, name: "list_sessions" },
-    { ...reader, name: "get_replies" },
+    { ...reader, name: "get_message" },
     { ...tool, name: "send_message" },
     { ...tool, name: "start_session" },
   ]);

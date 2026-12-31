@@ -106,36 +106,42 @@ impl AgentHudCore {
     }
 
     /// Every client, in the agents' order: its agent, its vendor's group,
-    /// whether it was found here and whether it is on. An agent of one client
-    /// is found as its row in `providers` says; a client split off an agent is
-    /// found by its own evidence or by a session of its own.
+    /// whether it was found here and whether it is on. A session client needs
+    /// evidence of its own. A provider's quota can come from another client.
     pub(super) fn client_rows(&self, providers: &[Value], at: i64) -> Vec<Value> {
         let spends = self.client_spends(at);
         let observed = self
             .usage_projection
             .as_ref()
             .map(|projection| &projection.observed_clients);
+        let local = |id: &str, discovery: &[ProviderDiscovery]| {
+            observed.is_some_and(|ids| ids.contains(id))
+                || discovery
+                    .iter()
+                    .any(|found| found.id == id && found.local_client())
+        };
         let mut rows = Vec::new();
         for agent in agent_hud_agents::ALL {
             let (group, group_name) = split::vendor(agent.id);
             let row = |id: &str, name: &str, detected: bool| json!({"id":id,"agent":agent.id,"name":name,"group":group,"groupName":group_name,"detected":detected,"enabled":self.client_on(id),"features":self.client_features.get(id).cloned().unwrap_or_default(),"closedFeatures":self.closed_feature_reasons(id),"spends":spends.get(id).map(|spends| spends.json())});
             let family = split::family(agent.id);
             if family.is_empty() {
-                let detected = providers
-                    .iter()
-                    .find(|provider| provider["id"] == agent.id)
-                    .is_some_and(|provider| provider["detected"] == true);
+                let detected = if agent.sessions.is_some() {
+                    local(agent.id, &self.discovery)
+                } else {
+                    providers
+                        .iter()
+                        .any(|provider| provider["id"] == agent.id && provider["detected"] == true)
+                };
                 rows.push(row(agent.id, agent.name, detected));
                 continue;
             }
             for client in family {
-                let found = self
-                    .client_discovery
-                    .iter()
-                    .find(|found| found.id == client.id)
-                    .is_some_and(|found| found.installed || found.configured || found.usage);
-                let used = observed.is_some_and(|ids| ids.contains(client.id));
-                rows.push(row(client.id, client.name, found || used));
+                rows.push(row(
+                    client.id,
+                    client.name,
+                    local(client.id, &self.client_discovery),
+                ));
             }
         }
         rows

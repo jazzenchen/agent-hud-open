@@ -10,7 +10,11 @@ pub fn held(command: &AgentCommand) -> Result<Option<std::fs::File>, AcpError> {
     let Some(path) = &command.lock else {
         return Ok(None);
     };
+    let existing = command.grace_ms == Some(0);
     let taken = || {
+        if existing {
+            return AcpError::InUse("The terminal conversation is already in use".into());
+        }
         AcpError::Unsupported(format!(
             "another copy of Agent HUD on this computer is using {} now",
             command.client
@@ -18,15 +22,15 @@ pub fn held(command: &AgentCommand) -> Result<Option<std::fs::File>, AcpError> {
     };
     let failed = |error: std::io::Error| {
         AcpError::Unsupported(format!(
-            "{}'s lock could not be made: {error}",
+            "{}'s lock could not be opened: {error}",
             command.client
         ))
     };
-    if let Some(folder) = path.parent() {
+    if let Some(folder) = path.parent().filter(|_| !existing) {
         std::fs::create_dir_all(folder).map_err(failed)?;
     }
     let file = std::fs::OpenOptions::new()
-        .create(true)
+        .create(!existing)
         .truncate(false)
         .write(true)
         .open(path)

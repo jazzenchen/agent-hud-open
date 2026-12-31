@@ -16,3 +16,17 @@ pub struct ProviderDiscovery {
     #[serde(skip)]
     pub navigation_target: Option<serde_json::Value>,
 }
+
+impl ProviderDiscovery {
+    /// The client's own settings, as distinct from an API key in another client.
+    pub const CLIENT_SETTINGS: &'static str = "configuration-file";
+
+    pub(crate) fn local_client(&self) -> bool {
+        self.installed
+            || self.usage
+            || self
+                .evidence
+                .iter()
+                .any(|item| item == Self::CLIENT_SETTINGS)
+    }
+}

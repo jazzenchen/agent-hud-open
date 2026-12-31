@@ -6,8 +6,8 @@
 //! on a timer, and calls running it when the person presses Refresh
 //! reasonable
 //! (<https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602>).
-//! And any `agy` that starts can disturb one at work (`routes::AGY`). The
-//! person may still give it a step of its own (`pace::ANTIGRAVITY_USAGE`,
+//! Older CLIs only have interactive print mode, so they still wait for
+//! Refresh. Newer ones can use a step of their own (`pace::ANTIGRAVITY_USAGE`,
 //! owner 2026-12-09), Settings saying why it is off by default. While it is
 //! the way Antigravity is read, the provider's schedule follows that step
 //! and its spread (`pace::clock_of_reading`); the command runs at a reading
@@ -40,8 +40,10 @@ fn read_at(
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({}));
-    if host.occasion() == Occasion::Asked || due(&memo, host.pace(pace::ANTIGRAVITY_USAGE), now) {
-        match super::cli::read(host, executable) {
+    let wanted =
+        host.occasion() == Occasion::Asked || due(&memo, host.pace(pace::ANTIGRAVITY_USAGE), now);
+    if let Some(result) = wanted.then(|| super::cli::read(host, executable)).flatten() {
+        match result {
             Ok(reading) => {
                 memo = json!({
                     "at": now.to_rfc3339(),

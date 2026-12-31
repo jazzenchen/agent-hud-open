@@ -118,29 +118,40 @@ impl AcpDriver {
     /// our isolated store can supply a missing note. Never probe another
     /// client's store or ask a running ACP server to enumerate sessions.
     fn managed_folder(&self, provider: Provider, session: &str) -> Option<PathBuf> {
-        use agent_hud_agents::antigravity::{acp::OWN_FOLDER, proto};
-        use rusqlite::{Connection, OpenFlags};
+        use agent_hud_agents::antigravity::acp::OWN_FOLDER;
         if provider != Provider::Antigravity || !crate::delivery::valid_uuid(session) {
             return None;
         }
-        let home = self
-            .config
+        self.root_folder(OWN_FOLDER, session)
+    }
+
+    pub(super) fn gemini_home(&self) -> PathBuf {
+        self.config
             .environment
             .get("GEMINI_CLI_HOME")
             .filter(|s| !s.is_empty())
             .map(PathBuf::from)
-            .unwrap_or_else(|| self.config.home.join(".gemini"));
-        let path = home
-            .join(OWN_FOLDER)
+            .unwrap_or_else(|| self.config.home.join(".gemini"))
+    }
+
+    pub(super) fn root_folder(&self, store: &str, session: &str) -> Option<PathBuf> {
+        use agent_hud_agents::antigravity::{acp::CLI_FOLDER, proto};
+        use rusqlite::{Connection, OpenFlags};
+        let path = self
+            .gemini_home()
+            .join(store)
             .join("conversations")
             .join(format!("{session}.db"));
         if !path.is_file() || path.is_symlink() {
             return None;
         }
-        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+        let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
         db.busy_timeout(std::time::Duration::ZERO).ok()?;
+        if store == CLI_FOLDER && !super::terminal::finished(&db, &path, session) {
+            return None;
+        }
         let meta = proto::trajectory_metadata(&db);
-        if meta.parent_id.is_some() {
+        if meta.parent_id.is_some() || meta.root_id.as_deref().is_some_and(|root| root != session) {
             return None;
         }
         let cwd = PathBuf::from(meta.cwd?);

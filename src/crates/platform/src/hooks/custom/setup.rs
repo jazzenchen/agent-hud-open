@@ -49,6 +49,21 @@ pub(super) fn prepare(
     {
         return Err("Choose a separate configuration directory for this agent".into());
     }
+    let icon = match change.get("icon") {
+        None | Some(Value::Null) => None,
+        Some(v) => {
+            let s = v.as_str().map(str::trim).unwrap_or("");
+            if s.is_empty() {
+                None
+            } else if super::valid_icon(s) {
+                Some(s.to_owned())
+            } else {
+                return Err(
+                    "Invalid agent icon (expected PNG or WebP data URL up to 64 KiB)".into(),
+                );
+            }
+        }
+    };
     let hud = context
         .executable
         .to_str()
@@ -59,6 +74,7 @@ pub(super) fn prepare(
         executable,
         directory,
         command,
+        icon,
     })
 }
 
@@ -266,6 +282,7 @@ mod tests {
             directory: directory.clone(),
             command: "hud hook custom-test".into(),
             executable: "/bin/sh".into(),
+            icon: None,
         };
         assert!(save(Some(&c), true, || Err("read-only".into())).is_err());
         assert!(!file.exists());

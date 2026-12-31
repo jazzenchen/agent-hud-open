@@ -77,8 +77,16 @@ impl World {
         let list = self.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
         let rows = list["sessions"].as_array().unwrap();
         let row = rows.iter().find(|row| row["id"] == session).unwrap();
-        let reason = row["reason"].as_str().unwrap().to_owned();
-        (row["reachable"].clone(), reason)
+        let reason = row["delivery"]["message"].as_str().unwrap().to_owned();
+        (
+            match row["delivery"]["status"].as_str() {
+                Some("available") => json!(true),
+                Some("unavailable") => json!(false),
+                Some("unknown") => Value::Null,
+                _ => panic!("{row}"),
+            },
+            reason,
+        )
     }
     /// What a look at `now` plans.
     fn plan(&mut self, now: i64) -> Vec<Pending> {
@@ -136,12 +144,15 @@ fn a_message_to_an_idle_kimi_session_goes_in_over_its_acp_server() {
         .iter()
         .find(|row| row["id"] == KIMI)
         .unwrap();
-    assert_eq!(row["reachable"], true, "{row}");
-    assert!(row["reason"].as_str().unwrap().contains("over ACP"));
+    assert_eq!(row["delivery"]["status"], "available", "{row}");
+    assert!(row["delivery"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("over ACP"));
     let sent = world.send(("claude", CLAUDE), KIMI, "Look at the tests");
     assert_eq!(
         (sent["delivered"].clone(), sent["state"].clone()),
-        (json!(true), json!("queued"))
+        (json!(false), json!("queued"))
     );
     world.maintain(1_792_600_005_000);
     let id = sent["id"].as_str().unwrap();
@@ -551,8 +562,8 @@ fn without_the_acp_helper_an_idle_kimi_session_waits_and_says_why() {
     let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
     let rows = list["sessions"].as_array().unwrap();
     let row = rows.iter().find(|row| row["id"] == KIMI).unwrap();
-    assert_eq!(row["reachable"], Value::Null, "{row}");
-    let reason = row["reason"].as_str().unwrap();
+    assert_eq!(row["delivery"]["status"], "unknown", "{row}");
+    let reason = row["delivery"]["message"].as_str().unwrap();
     assert!(reason.contains("helper is missing"), "{reason}");
     assert!(reason.contains("stop hook"), "{reason}");
     let sent = world.send(("claude", CLAUDE), KIMI, "Look at the tests");

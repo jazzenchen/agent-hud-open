@@ -9,7 +9,7 @@ import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
 import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
-import { Menu, Segments, ToggleRow } from "../SettingsControls";
+import { Menu, Segments, SmallButton, ToggleRow } from "../SettingsControls";
 import { Notice, Row, Section } from "../SettingsPrimitives";
 import { choiceName, SWITCHES } from "./BrandAbilities";
 
@@ -133,6 +133,22 @@ export function BrandMessages({
               subtitle={one.line}
               checked={one.on}
               disabled={pending}
+              below={
+                one.on &&
+                one.launchLabel && (
+                  <SmallButton
+                    disabled={pending}
+                    onClick={() =>
+                      void perform(async () => {
+                        await action("open_shared_codex");
+                        await reload();
+                      })
+                    }
+                  >
+                    {one.launchLabel}
+                  </SmallButton>
+                )
+              }
               change={(on) =>
                 void perform(async () => {
                   await action("set_agent_switch", { id: one.id, on });

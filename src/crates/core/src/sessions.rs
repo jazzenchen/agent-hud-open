@@ -82,7 +82,11 @@ impl AgentHudCore {
         }
         self.sessions_checked = Some((inputs, now));
         self.review_archive(now);
+        self.agent_projects.refresh(&self.provider_roots);
         let presentation = self.presentation(now);
+        let mut roots = self
+            .agent_projects
+            .saved(&self.own_lists.claude.project_roots);
         // The projection holds this pass's selection; both lists below sort it.
         let projection = self
             .usage_projection
@@ -116,6 +120,14 @@ impl AgentHudCore {
         // the logs need no sorting first.
         let mut listed = 0u64;
         for log in &logs {
+            if log.source == "antigravity"
+                && log.live.parent_id.is_none()
+                && presentation.kept_by(log).tag() == "desktop:antigravity"
+            {
+                if let Some(folder) = log.listed_folder() {
+                    roots.insert(PathBuf::from(folder));
+                }
+            }
             let child = children
                 .get(&(log.source.as_str(), log.id.as_str()))
                 .copied();
@@ -139,6 +151,9 @@ impl AgentHudCore {
         crate::starters::revision().hash(&mut hash);
         unlisted.hash(&mut hash);
         (logs.len(), listed).hash(&mut hash);
+        projects::AgentProjects::exclude_tasks(&mut roots);
+        roots.hash(&mut hash);
+        self.agent_projects.roots = roots;
         let fingerprint = hash.finish();
         if self.sessions_fingerprint != Some(fingerprint) {
             self.sessions_fingerprint = Some(fingerprint);

@@ -7,31 +7,6 @@ impl crate::AgentHudCore {
     /// Brings the meter view, the quota samples and the balance metrics up to
     /// date with the ledger, and returns the time the snapshot is read at.
     pub(crate) fn prepare_meters(&mut self) -> Result<i64, String> {
-        if !self.accounts.billing.is_empty() {
-            if let Some(db) = &self.database {
-                // Billed events are DeepSeek's (metering writes each event with
-                // its log's source), so only DeepSeek logs are looked up.
-                let deepseek = self
-                    .usage_projection
-                    .as_ref()
-                    .unwrap()
-                    .selected
-                    .iter()
-                    .filter(|path| {
-                        self.logs
-                            .get(*path)
-                            .is_some_and(|log| log.source == "deepseek")
-                    })
-                    .map(|path| path.to_string_lossy().into_owned())
-                    .collect::<Vec<_>>();
-                self.meters.billing.prepare(
-                    db,
-                    self.statistics.revision,
-                    &deepseek,
-                    wall_clock_ms(),
-                )?;
-            }
-        }
         let now = wall_clock_ms();
         self.statistics.observed_at = Some(now);
         if let Some(database) = &self.database {
@@ -53,6 +28,7 @@ impl crate::AgentHudCore {
                         &self.price_regions,
                     )
                 } else {
+                    self.meters.billing = Default::default();
                     metering::View::load(database, &paths, now, &self.price_regions)
                         .map(|view| self.meters.view = Some(view))
                 };
@@ -60,7 +36,6 @@ impl crate::AgentHudCore {
                     self.meters.view = None;
                     self.storage_issue = Some(tr!("Usage metrics could not be read from SQLite"))
                 }
-                self.meters.changes.clear();
             }
         }
         if let Some(view) = &mut self.meters.view {
@@ -68,6 +43,18 @@ impl crate::AgentHudCore {
                 view.refresh_clock(now);
             }
         }
+        if let (Some(db), Some(view)) = (&self.database, &self.meters.view) {
+            self.meters.billing.prepare(
+                db,
+                view,
+                &self.meters.changes,
+                &self.accounts.billing,
+                now,
+            )?;
+        } else {
+            self.meters.billing = Default::default();
+        }
+        self.meters.changes.clear();
         if self.meters.samples.is_none() {
             if let Some(database) = &self.database {
                 match metering::samples(database, now) {

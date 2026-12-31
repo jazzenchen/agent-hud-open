@@ -8,6 +8,10 @@ mod asked;
 mod choices;
 mod claude;
 mod codex;
+pub use agent_hud_agents::codex::brand::SHARING as CODEX_SHARING;
+pub use codex::shared::{configure_codex_sharing, restore_codex_sharing, stop_codex_sharing};
+#[cfg(windows)]
+pub use codex::shared::{desktop_bridge, launch_shared_desktop};
 mod controls;
 pub use controls::{Holding, TurnControls};
 /// The kind of engine the person chose alone for Codex, where one is (agents
@@ -136,13 +140,12 @@ impl From<std::io::Error> for Failure {
     }
 }
 
-/// Why a message does not go into a Claude Code session: the "Send
-/// messages" switch on its Agent HUD plugin's row is off.
-pub const CLAUDE_MESSAGES_OFF: &str =
-    "Sending messages to Claude Code is off (Settings → Messages)";
+/// Why a message does not go into a Claude Code session: the agent's
+/// incoming message switch is off.
+pub const CLAUDE_MESSAGES_OFF: &str = "Sending messages to Claude Code is off (Settings → Agents)";
 /// The same, for a DeepSeek Harness session.
 pub const DEEPSEEK_MESSAGES_OFF: &str =
-    "Sending messages to DeepSeek Harness is off (Settings → Messages)";
+    "Sending messages to DeepSeek Harness is off (Settings → Agents)";
 
 /// Why a steer that names no turn was refused: the session has no turn in
 /// progress, so nothing was sent.

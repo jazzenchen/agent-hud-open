@@ -251,6 +251,15 @@ impl Host for AccountContext {
     fn executables(&self, name: &str) -> Vec<PathBuf> {
         crate::os::find_engines(&self.home, &self.env, name)
     }
+    fn executable_version(&self, program: &Path) -> Option<String> {
+        crate::installs::version(program)
+    }
+    fn report_hook_review(&self, home: &Path, events: &[String]) {
+        self.hook_reviews
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .record(home, events);
+    }
     fn start_engine(&self, start: &EngineStart) -> Result<Box<dyn Engine>, String> {
         Ok(Box::new(engine::Engine::start(
             self,

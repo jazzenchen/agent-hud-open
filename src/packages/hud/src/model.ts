@@ -62,6 +62,7 @@ export interface HUDConfig {
   glowGridDensity: number;
   edge: HUDEdge;
   offset: number;
+  floatingPosition?: { x: number; y: number } | null;
   /** Native runtime display index; this is not a persistent hardware identity. */
   monitorIndex: number;
   /** This screen has no HUD: no strip, no panel and no cards. */

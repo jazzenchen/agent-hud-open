@@ -23,6 +23,8 @@ pub(crate) async fn native_request(
     let backend = Arc::clone(&service.backend);
     let latest_snapshot = Arc::clone(&service.latest_snapshot);
     let hooks = Arc::clone(&service.hooks);
+    let custom_bridge = Arc::clone(&service.custom_bridge);
+    let local_agents = Arc::clone(&service.local_agents);
     let hook_actions = Arc::clone(&service.hook_actions);
     let stopped = Arc::clone(&service.stopped);
     let extension = service.extension.clone();
@@ -38,10 +40,152 @@ pub(crate) async fn native_request(
                 .clone().ok_or("No snapshot")?;
             return agent_hud_runtime::gemini_chat(&snapshot, &params);
         }
+        if method == "custom_bridge" {
+            let status_payload = |data: &std::path::Path| {
+                serde_json::json!({
+                    "bridges": custom_bridge.bridges(),
+                    "localAgents": local_agents.statuses(&custom_bridge),
+                    "allowedExtensionIds": crate::custom_bridge_host::user_extension_ids(data),
+                    "officialExtensionIds": crate::custom_bridge_host::OFFICIAL_EXTENSION_IDS,
+                    "quotas": custom_bridge.quotas(),
+                })
+            };
+            let action = params["action"].as_str().unwrap_or("status");
+            if matches!(action, "status" | "refresh") {
+                if action == "refresh" && !app.state::<AppState>().demo {
+                    local_agents.reconcile();
+                }
+                let data = hooks
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .data_dir()
+                    .to_path_buf();
+                return Ok(status_payload(&data));
+            }
+            if matches!(action, "allow_extension_id" | "remove_extension_id") {
+                if !in_settings {
+                    return Err("Extension IDs are managed in Settings".into());
+                }
+                crate::demo::leaves_clients_alone(&app)?;
+                let extension_id = params["extensionId"]
+                    .as_str()
+                    .or_else(|| params["extension_id"].as_str())
+                    .ok_or("extensionId is required")?;
+                let data = hooks
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .data_dir()
+                    .to_path_buf();
+                if action == "allow_extension_id" {
+                    crate::custom_bridge_host::allow_extension_id(&data, extension_id)?;
+                } else {
+                    crate::custom_bridge_host::remove_extension_id(&data, extension_id)?;
+                }
+                return Ok(status_payload(&data));
+            }
+            if matches!(action, "add_local_agent" | "remove_local_agent") {
+                if !in_settings {
+                    return Err("Local agents are managed in Settings".into());
+                }
+                crate::demo::leaves_clients_alone(&app)?;
+                let data = hooks
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .data_dir()
+                    .to_path_buf();
+                if action == "add_local_agent" {
+                    let directory = params["directory"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .ok_or("directory is required")?;
+                    let name = params["name"].as_str();
+                    let icon = params["icon"].as_str();
+                    let id = local_agents.add_local_agent(
+                        std::path::Path::new(directory),
+                        name,
+                        icon,
+                    )?;
+                    custom_bridge.notify_registration_changed(Some(&id));
+                } else {
+                    let agent_id = params["agentId"]
+                        .as_str()
+                        .or_else(|| params["agent_id"].as_str())
+                        .ok_or("agentId is required")?;
+                    local_agents.remove_local_agent(agent_id)?;
+                    custom_bridge.notify_registration_changed(Some(agent_id));
+                }
+                wake_collector(&wake, DATA);
+                return Ok(status_payload(&data));
+            }
+            let raw_session = params["session_id"].as_str();
+            let (agent_id, native_session_id) = if let Some(id) = params["agent_id"].as_str() {
+                (
+                    id.to_owned(),
+                    raw_session.map(|s| {
+                        s.strip_prefix(&format!("{id}:"))
+                            .unwrap_or(s)
+                            .to_owned()
+                    }),
+                )
+            } else if let Some((id, native)) =
+                raw_session.and_then(crate::messages::split_custom_session)
+            {
+                (id.to_owned(), Some(native.to_owned()))
+            } else {
+                return Err("agent_id or custom session_id is required".into());
+            };
+            let attachments = crate::messages::parse_attachment_paths(&params)
+                .and_then(|p| agent_hud_runtime::hooks::custom_bridge::load_attachments(&p))?;
+            let require_reply = params["require_reply"].as_bool().unwrap_or(false);
+            let timeout_ms = params["timeout_ms"].as_u64().or_else(|| {
+                require_reply
+                    .then_some(agent_hud_runtime::hooks::custom_bridge::REPLY_TIMEOUT_MS)
+            });
+            let wait = if require_reply {
+                agent_hud_runtime::hooks::custom_bridge::REPLY_COMMAND_TIMEOUT
+            } else {
+                agent_hud_runtime::hooks::custom_bridge::DEFAULT_COMMAND_TIMEOUT
+            };
+            let result = custom_bridge.send_command(
+                &agent_id,
+                agent_hud_runtime::hooks::custom_bridge::BridgeCommand {
+                    action: action.to_owned(),
+                    session_id: native_session_id,
+                    text: params["text"].as_str().map(str::to_owned),
+                    title: params["title"].as_str().map(str::to_owned),
+                    require_reply,
+                    timeout_ms,
+                    attachments,
+                },
+                wait,
+            )?;
+            return serde_json::to_value(result).map_err(|e| e.to_string());
+        }
         // A session the HUD shows opens from the published snapshot, never
         // behind a collection pass. When its client could not open it, only
         // its log takes the lock: the client is not asked a second time.
         if method == "open_session" {
+            if let Some((agent_id, native_id)) = params["id"]
+                .as_str()
+                .and_then(crate::messages::split_custom_session)
+            {
+                if custom_bridge
+                    .agent_info(agent_id)
+                    .is_some_and(|info| info.capabilities.focus)
+                {
+                    let res = custom_bridge.send_command(
+                        agent_id,
+                        agent_hud_runtime::hooks::custom_bridge::BridgeCommand {
+                            action: "focus".into(),
+                            session_id: Some(native_id.to_owned()),
+                            ..Default::default()
+                        },
+                        agent_hud_runtime::hooks::custom_bridge::DEFAULT_COMMAND_TIMEOUT,
+                    )?;
+                    return Ok(serde_json::json!({"opened": res.ok, "error": res.error}));
+                }
+            }
             let snapshot = latest_snapshot
                 .read()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -86,8 +230,16 @@ pub(crate) async fn native_request(
             if let Some(pick) = params["pick"].as_str() {
                 return system::pick_agent_path(&app, pick);
             }
-            let hooks = hooks.lock().unwrap_or_else(PoisonError::into_inner);
-            return hooks.custom_agents(&params);
+            let result = {
+                let hooks = hooks.lock().unwrap_or_else(PoisonError::into_inner);
+                hooks.custom_agents(&params)
+            };
+            if result.is_ok() && params.get("change").is_some() {
+                local_agents.reconcile();
+                custom_bridge.notify_registration_changed(params["change"]["id"].as_str());
+                wake_collector(&wake, DATA);
+            }
+            return result;
         }
         if method == "standard_plugins" {
             if !in_settings {
@@ -96,6 +248,15 @@ pub(crate) async fn native_request(
             crate::demo::leaves_clients_alone(&app)?;
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.runtime.standard_plugin_settings(&params);
+        }
+        // Waiting for Desktop to open must never hold the snapshot lock.
+        if method == "open_shared_codex" {
+            if !in_settings {
+                return Err("Open Codex Desktop from Settings".into());
+            }
+            crate::demo::leaves_clients_alone(&app)?;
+            crate::cli::launch_shared_desktop()?;
+            return Ok(Value::Null);
         }
         if method == "set_agent_switch" {
             if !in_settings {

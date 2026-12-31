@@ -10,17 +10,9 @@ use crate::Usage;
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
-/// Sessions last active longer ago than this are left out: Agent HUD keeps
-/// tokens 30 days and lists sessions 7.
-const KEPT_MS: i64 = 30 * 86_400_000;
-
 /// The sessions new or changed since `cursor`, the watermark of the last
-/// read, which remembers each kept session as it was.
+/// read, which remembers each session regardless of age.
 pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
-    read_at(db, cursor, chrono::Utc::now().timestamp_millis())
-}
-
-pub(crate) fn read_at(db: &Connection, cursor: &Value, now_ms: i64) -> rusqlite::Result<Page> {
     let mut statement = db.prepare(
         "SELECT composerId, CASE WHEN json_valid(value) THEN json_extract(value,
             '$.name', '$.createdAt', '$.lastUpdatedAt',
@@ -59,9 +51,6 @@ pub(crate) fn read_at(db: &Connection, cursor: &Value, now_ms: i64) -> rusqlite:
         else {
             continue;
         };
-        if at < now_ms - KEPT_MS {
-            continue;
-        }
         let archived = truthy(&fields[4]);
         let cwd = fields[6].as_str().filter(|s| !s.is_empty());
         let parent = fields[7].as_str().filter(|p| agent_id(p) && *p != id);
@@ -135,9 +124,9 @@ mod tests {
 
     #[test]
     fn sessions_carry_their_name_folder_archive_and_parent() {
-        let mut archived = header(Some("Old idea"), NOW - 60_000);
+        let mut archived = header(Some("Old idea"), NOW - 365 * 86_400_000);
         archived["isArchived"] = json!(true);
-        let mut child = header(Some("Verify CPU"), NOW - 30_000);
+        let mut child = header(Some("Verify CPU"), NOW - 90 * 86_400_000);
         child["subagentInfo"] = json!({"parentComposerId": "parent-1"});
         let mut draft = header(None, NOW);
         draft["isDraft"] = json!(true);
@@ -147,16 +136,24 @@ mod tests {
             ("child-1", child),
             ("draft-1", draft),
             ("empty-1", json!({"createdAt": NOW})),
-            ("stale-1", header(Some("Last month"), NOW - 31 * 86_400_000)),
+            ("past-1", header(Some("Last month"), NOW - 31 * 86_400_000)),
         ]);
-        let page = read_at(&db, &Value::Null, NOW).unwrap();
+        let page = read(&db, &Value::Null).unwrap();
         let mut ids = page
             .records
             .iter()
             .map(|r| r.id.as_str())
             .collect::<Vec<_>>();
         ids.sort();
-        assert_eq!(ids, ["cursor:child-1", "cursor:old-1", "cursor:parent-1"]);
+        assert_eq!(
+            ids,
+            [
+                "cursor:child-1",
+                "cursor:old-1",
+                "cursor:parent-1",
+                "cursor:past-1"
+            ]
+        );
         let parent = page
             .records
             .iter()
@@ -183,25 +180,26 @@ mod tests {
 
     #[test]
     fn a_later_read_passes_on_only_the_sessions_that_changed() {
+        let old = NOW - 365 * 86_400_000;
         let db = database(&[
-            ("a", header(Some("First"), NOW - 10_000)),
+            ("a", header(Some("First"), old)),
             ("b", header(Some("Second"), NOW - 20_000)),
         ]);
-        let first = read_at(&db, &Value::Null, NOW).unwrap();
+        let first = read(&db, &Value::Null).unwrap();
         assert_eq!(first.records.len(), 2);
         let watermark = first.watermark.unwrap();
 
-        let again = read_at(&db, &watermark, NOW).unwrap();
+        let again = read(&db, &watermark).unwrap();
         assert!(again.records.is_empty());
 
-        let mut renamed = header(Some("First, renamed"), NOW - 10_000);
+        let mut renamed = header(Some("First, renamed"), old);
         renamed["isArchived"] = json!(1);
         db.execute(
             "UPDATE composerHeaders SET value=?1 WHERE composerId='a'",
             [renamed.to_string()],
         )
         .unwrap();
-        let changed = read_at(&db, &again.watermark.unwrap(), NOW).unwrap();
+        let changed = read(&db, &again.watermark.unwrap()).unwrap();
         assert_eq!(changed.records.len(), 1);
         assert_eq!(changed.records[0].title.as_deref(), Some("First, renamed"));
         assert_eq!(changed.records[0].there, Some(There::Archived(None)));

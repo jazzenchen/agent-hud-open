@@ -1,8 +1,8 @@
 // Where the HUD's parts sit on its screen: the resting strip, the surface a
 // drag grabs it by, and the card that opens from it.
-import type { HUDConfig, HUDEdge } from "./model";
-import { clamp, type HUDRect, type StripMetrics } from "./geometry";
-import { notchTabRadius } from "./scene/rest-style";
+import type { HUDConfig, HUDEdge } from "./model.ts";
+import { clamp, type HUDRect, type StripMetrics } from "./geometry.ts";
+import { notchTabRadius } from "./scene/rest-style.ts";
 
 /** ScreenHUD.dragSurfaceFrame / dragOutline and HUDDragView.updateOutline. */
 export function dragSurfaceGeometry(
@@ -82,12 +82,21 @@ export function dragSurfaceGeometry(
 
 export function parkedRect(
   screen: { width: number; height: number },
-  strip: StripMetrics,
+  strip: Pick<StripMetrics, "width" | "height">,
   config: HUDConfig,
 ): HUDRect {
   const edge = config.mode === "notch" ? "top" : config.edge;
   const width = Math.min(screen.width, strip.width),
     height = Math.min(screen.height, strip.height);
+  if (config.floatingPosition) {
+    const { x, y } = config.floatingPosition;
+    return {
+      x: (screen.width - width) * clamp(x, 0, 1),
+      y: (screen.height - height) * clamp(y, 0, 1),
+      width,
+      height,
+    };
+  }
   const offset = config.mode === "notch" ? 0.5 : clamp(config.offset, 0, 1);
   return {
     x:

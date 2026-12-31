@@ -18,6 +18,7 @@ pub struct ClaudeDesktopIndex {
     /// `spawnedFrom`) or opened beside (the same with `btw`). One it started
     /// is a session its owner talks to like any other, not a sub-agent.
     pub list: OwnList,
+    pub project_roots: HashSet<String>,
     pub targets: HashMap<String, Value>,
     /// Active Code Project child workers keyed by the CLI session UUID. An
     /// Unknown value deliberately blocks falling back to the Local tab.
@@ -54,6 +55,7 @@ struct DesktopTab {
     kind: &'static str,
     stem: String,
     cli_id: String,
+    root: Option<String>,
     archived: bool,
     archived_at: Option<i64>,
     project_worker: Option<ClaudeDesktopProjectWorker>,
@@ -82,31 +84,28 @@ impl ClaudeDesktopIndex {
     /// Reads the desktop app's session metadata again, every collection pass
     /// as Open does, and says whether the archive or the tabs changed.
     pub fn refresh(&mut self, provider_roots: &[(PathBuf, &'static str)]) -> bool {
-        let mut homes = Vec::new();
-        for (root, source) in provider_roots {
-            if *source == "claude" {
-                if let Some(home) = root.parent().and_then(Path::parent) {
-                    if !homes.contains(&home.to_path_buf()) {
-                        homes.push(home.to_path_buf());
-                    }
-                }
-            }
-        }
-        if let Some(env_home) = std::env::var_os("HOME").map(PathBuf::from) {
-            if !homes.contains(&env_home) {
-                homes.push(env_home);
-            }
-        }
-        let mut bases: Vec<PathBuf> = homes
+        // The platform supplies this computer's own base, even with a custom
+        // CLAUDE_CONFIG_DIR. Consulting process HOME here would also read the
+        // developer's real tabs in every isolated index, including tests.
+        let mac_base = Path::new("Library/Application Support/Claude");
+        let inferred = provider_roots
             .iter()
-            .flat_map(|home| {
-                let support = home.join("Library/Application Support");
-                ["Claude", "Claude-3p"].map(|name| support.join(name))
-            })
-            .collect();
-        for base in &self.bases {
-            if !bases.contains(base) {
-                bases.push(base.clone());
+            .filter(|(_, source)| *source == "claude")
+            .filter_map(|(root, _)| root.parent()?.parent())
+            .map(|home| home.join(mac_base));
+        let mut bases = Vec::new();
+        for base in inferred.chain(self.bases.iter().cloned()) {
+            if bases.contains(&base) {
+                continue;
+            }
+            let third_party = base
+                .ends_with(mac_base)
+                .then(|| base.with_file_name("Claude-3p"));
+            bases.push(base);
+            if let Some(other) = third_party {
+                if !bases.contains(&other) {
+                    bases.push(other);
+                }
             }
         }
         self.worktrees.refresh(&bases);
@@ -133,6 +132,7 @@ impl ClaudeDesktopIndex {
             }
         }
         self.files = files;
+        let mut project_roots = HashSet::new();
         let mut open: HashSet<&str> = HashSet::new();
         let mut targets: HashMap<String, Value> = HashMap::new();
         let mut ambiguous: HashSet<String> = HashSet::new();
@@ -155,6 +155,9 @@ impl ClaudeDesktopIndex {
                 }
                 targets.insert(tab.cli_id.clone(), target);
                 if tab.kind == "claude-desktop" {
+                    if let Some(root) = &tab.root {
+                        project_roots.insert(root.clone());
+                    }
                     if let Some(worker) = &tab.project_worker {
                         match project_workers.get(&tab.cli_id) {
                             Some(existing) if existing != worker => {
@@ -249,10 +252,12 @@ impl ClaudeDesktopIndex {
         for id in ambiguous_project_workers {
             project_workers.insert(id, ClaudeDesktopProjectWorker::Unknown);
         }
-        let changed = named != self.list.named
+        let changed = project_roots != self.project_roots
+            || named != self.list.named
             || targets != self.targets
             || project_workers != self.project_workers
             || answer_boxes != self.answer_boxes;
+        self.project_roots = project_roots;
         self.list.named = named;
         self.targets = targets;
         self.project_workers = project_workers;
@@ -323,6 +328,16 @@ fn desktop_tab(path: &Path, kind: &'static str, bytes: &[u8]) -> Option<DesktopT
         kind,
         stem,
         cli_id,
+        root: value["originCwd"]
+            .as_str()
+            .or_else(|| value["cwd"].as_str())
+            .filter(|root| {
+                // The app creates scratch-workspaces alongside claude-code-sessions.
+                !path.ancestors().nth(4).is_some_and(|base| {
+                    Path::new(root).starts_with(base.join("scratch-workspaces"))
+                })
+            })
+            .map(str::to_owned),
         archived: value["isArchived"] == true,
         archived_at: value["archiveSetAtMs"].as_i64(),
         project_worker,

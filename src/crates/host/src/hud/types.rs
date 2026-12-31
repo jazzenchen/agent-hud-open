@@ -126,6 +126,7 @@ pub struct HudPlacement {
     pub(super) mode: Mode,
     pub(super) edge: Edge,
     pub(super) offset: f64,
+    pub(super) floating_position: Option<Point>,
     pub(super) monitor_index: usize,
 }
 
@@ -216,6 +217,7 @@ pub struct HudMonitor {
     pub(super) primary: bool,
     pub(super) bounds: Rect,
     pub(super) work_area: Rect,
+    pub(super) floating_drag: bool,
     pub(super) scale_factor: f64,
     /// Global logical points, top-left origin; bounds/workArea remain native physical coordinates.
     pub(super) notch: Option<LogicalRect>,

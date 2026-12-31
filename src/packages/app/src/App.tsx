@@ -11,7 +11,11 @@ import {
 import { useHUD } from "./lib/use-hud";
 import { useWindowActivity } from "./lib/use-window-activity";
 import { useBotDirections } from "./lib/use-bot-directions";
-import { effectiveHudVisible, hudScreenContext } from "./lib/hud-config-store";
+import {
+  effectiveHudVisible,
+  hasHUDStyleOverrides,
+  hudScreenContext,
+} from "./lib/hud-config-store";
 import { useHUDConfig } from "./lib/use-hud-config";
 import { useHUDGeometry } from "./lib/use-hud-geometry";
 import { useSelectedScreen } from "./lib/use-selected-screen";
@@ -301,21 +305,9 @@ function AppContent({
         active: windowActive,
       }
     : null;
-  const physicalHudKeys = new Set([
-    "mode",
-    "edge",
-    "offset",
-    "notchOut",
-    "hidden",
-    "hidesInFullScreen",
-  ]);
   const hasHudOverrides =
     selectedId !== "all" &&
-    Object.keys(store.screens[selectedId] ?? {}).some(
-      (key) =>
-        !physicalHudKeys.has(key) &&
-        (config.hasNotch || (key !== "notchLogos" && key !== "mergesBubbles")),
-    );
+    hasHUDStyleOverrides(store.screens[selectedId], config.hasNotch);
   const ownPanelSurface =
     selectedId === "all"
       ? store.sharedPanelSurface

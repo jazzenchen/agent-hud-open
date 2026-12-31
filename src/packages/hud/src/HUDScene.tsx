@@ -1,23 +1,15 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import type { Snapshot } from "@agent-hud/protocol";
 export { HUDArtwork as HUDLogo } from "./HUDArtwork";
-import { DockMemory, type Direction } from "./bots/mark-director";
+import { setCustomAgentIcons } from "./agent-artwork";
+import { DockMemory } from "./bots/mark-director";
 import { HUDExpandedSurface } from "./scene/HUDExpandedSurface";
 import { HUDInstructions } from "./scene/HUDInstructions";
 import { HUDMarkStrip } from "./scene/HUDMarkStrip";
-import { FlightLayer } from "./scene/FlightLayer";
-import type { HUDFlightCommand } from "./scene/flight-queue";
+import { FlightLayer, useFlightQueue } from "./scene/FlightLayer";
 import { SceneGlow } from "./scene/DockGlow";
-import {
-  useHUDDrag,
-  type HUDDragPreview,
-  type HUDDragStartArgs,
-} from "./scene/useHUDDrag";
-import {
-  useHUDInteraction,
-  type HUDNativePointer,
-} from "./scene/useHUDInteraction";
+import { useHUDDrag, type HUDDragStartArgs } from "./scene/useHUDDrag";
+import { useHUDInteraction } from "./scene/useHUDInteraction";
 import { useHUDLayout } from "./scene/useHUDLayout";
 import { useSceneConfig } from "./scene/useSceneConfig";
 import { usePanelCommand } from "./scene/usePanelCommand";
@@ -38,20 +30,11 @@ import { useSceneAlerts } from "./scene/useSceneAlerts";
 import { useGlowColors } from "./scene/useGlowColors";
 import { useStripMetrics } from "./scene/useStripMetrics";
 import { useSceneWidth, useSystemLight } from "./scene/useSceneMeasures";
-import { GuideDock, type HUDGuide } from "./GuideDock";
+import { GuideDock } from "./GuideDock";
 import { usePanelServices } from "./PanelContext";
-import type { HUDRect } from "./geometry";
 import { useHoverMachine } from "./hover";
-import {
-  HUD_METRICS,
-  type HUDConfig,
-  type HUDDecision,
-  type HUDUpdateNotice,
-} from "./model";
-import {
-  ListedSessionsContext,
-  type StatsTarget,
-} from "./panel/listed-sessions";
+import { HUD_METRICS } from "./model";
+import { ListedSessionsContext } from "./panel/listed-sessions";
 import { HUDGroundProvider } from "./ground";
 
 export type {
@@ -66,47 +49,8 @@ export type { HUDDragPreview, HUDDragStartArgs } from "./scene/useHUDDrag";
 export type { HUDNativePointer } from "./scene/useHUDInteraction";
 export type { HUDFlight, HUDFlightCommand } from "./scene/flight-queue";
 
-export interface HUDSceneProps {
-  snapshot: Snapshot;
-  config: HUDConfig;
-  onConfigure?: () => void;
-  onStats?: (target?: StatsTarget) => void;
-  /** The product's newer version, and the way to it (the panel footer's arrow). */
-  update?: HUDUpdateNotice | null;
-  onUpdate?: () => void;
-  /** The native host owns movement, edge snapping and configuration commits. */
-  onDragStart?: (args: HUDDragStartArgs) => void | Promise<void>;
-  /** Incremented by the host after its global mouse-button owner ends a drag. */
-  dragEndSequence?: number;
-  /** Transient native placement; it never changes the saved source configuration. */
-  dragPreview?: HUDDragPreview | null;
-  nativePointer?: HUDNativePointer;
-  /** Whether the global pointer currently resides on this HUD's screen. */
-  underPointer?: boolean;
-  /** Whether an editable text field inside this HUD holds keyboard focus. */
-  textFocused?: boolean;
-  botDirections?: Record<string, Direction>;
-  onBotLooked?: (keys: string[] | null) => void;
-  glowHidden?: boolean;
-  /** Host-measured camera housing in this viewport's logical coordinates. */
-  notchFrame?: HUDRect;
-  onRequestDecision?: (
-    id: string,
-    decision: HUDDecision,
-  ) => void | Promise<void>;
-  className?: string;
-  height?: number;
-  /** Parent-owned scenery, such as a desktop wallpaper. It never receives pointer events. */
-  renderBackdrop?: ReactNode;
-  /** A host's order to open or close the usage panel, as a demo script's
-   * panel step gives (Open DemoScriptRunner: island forceOpen/forceCollapse).
-   * Each new `sequence` is one order. */
-  panelCommand?: { open: boolean; sequence: number };
-  /** Recent flights between two agents' marks or from the person's bubble, oldest first. */
-  flights?: readonly HUDFlightCommand[];
-  /** The guide's small window beside the resting HUD (GuideDock). */
-  guide?: HUDGuide | null;
-}
+import type { HUDSceneProps } from "./HUDSceneProps";
+export type { HUDSceneProps } from "./HUDSceneProps";
 
 /**
  * A DOM renderer of one screen's HUD. The host owns native windows and their screen coordinates.
@@ -144,6 +88,9 @@ export function HUDScene({
     dragPreview,
     onDragStart,
   );
+  useLayoutEffect(() => {
+    setCustomAgentIcons(snapshot.customAgentIcons);
+  }, [snapshot.customAgentIcons]);
   const reduceMotion = Boolean(
     useReducedMotion() || !config.animations || !snapshot.settings.animations,
   );
@@ -299,6 +246,7 @@ export function HUDScene({
     ends: { view: endView, counts },
   });
 
+  const flight = useFlightQueue(panels.flight);
   const rest = useRest({
     config,
     strip,
@@ -315,6 +263,7 @@ export function HUDScene({
       alert:
         Boolean(request || event || requests.length) ||
         vendors.some((vendor) => vendor.waiting > 0),
+      flying: flight.queue.busy,
       ends:
         Boolean(endView) ||
         ends.flights.length > 0 ||
@@ -570,7 +519,8 @@ export function HUDScene({
             />
           </HUDGroundProvider>
           <FlightLayer
-            {...panels.flight}
+            {...flight}
+            folded={rest?.folded ?? false}
             mode={config.mode}
             edge={edge}
             strip={strip}

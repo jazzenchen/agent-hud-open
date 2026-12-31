@@ -19,8 +19,8 @@ fn a_closed_client_says_why_and_takes_nothing_from_agents() {
         .iter()
         .find(|row| row["id"] == ANTIGRAVITY)
         .unwrap();
-    assert_eq!(row["reachable"], false);
-    assert_eq!(row["reason"], REASON);
+    assert_eq!(row["delivery"]["status"], "unavailable");
+    assert_eq!(row["delivery"]["message"], REASON);
     assert!(listed["startFolders"]["antigravity"].is_null());
 
     let sent = world.raw(
@@ -34,11 +34,22 @@ fn a_closed_client_says_why_and_takes_nothing_from_agents() {
         "start_session",
         json!({"client":"antigravity","text":"Plan it"}),
     );
-    assert_eq!(started, json!({"delivered": false, "reason": REASON}));
+    assert_eq!(
+        started,
+        json!({"id":started["id"],"state":"refused","code":"closed","delivered": false, "reason": REASON})
+    );
     let models = world.raw(claude, "list_models", json!({"client":"antigravity"}));
     assert_eq!(models["clients"][0]["reason"], REASON);
     assert_eq!(models["clients"][0]["perMessage"], false);
-    assert_eq!(world.messaging.journal.messages().count(), 1);
+    assert_eq!(
+        world
+            .messaging
+            .journal
+            .messages()
+            .map(|m| m.state.as_str())
+            .collect::<Vec<_>>(),
+        ["held", "refused"]
+    );
     let row = &world.messaging.held.rows()[0];
     let receipt = world
         .clients
@@ -77,23 +88,23 @@ impl World {
     }
 }
 
-/// On the `agy` route a message goes to the command line's ACP server
-/// alone, which takes it for a session it started; the row says so. A
-/// message names no model there. Here no server is driven, so a message
-/// fails without the language server being asked.
+/// A desktop session cannot use a managed CLI's route.
 #[test]
-fn the_agy_route_takes_messages_for_what_its_server_started() {
+fn the_agy_route_explains_why_a_desktop_session_cannot_take_messages() {
     let mut world = World::on_route("agy");
     let row = world.antigravity_row();
-    let how = words::antigravity_started(Language::En);
-    assert_eq!(
-        (&row["reachable"], &row["reason"]),
-        (&Value::Null, &json!(how))
-    );
+    assert_eq!(row["delivery"]["status"], "unavailable");
+    assert_eq!(row["delivery"]["reason"], "languageServerOff");
+    let absent = row["delivery"]["message"].as_str().unwrap();
+    assert!(absent.contains("Language Server"));
     let claude = Some(("claude", CLAUDE));
-    let plain = json!({"to":ANTIGRAVITY,"text":"Plan it"});
-    let absent = "Agent HUD does not drive Antigravity CLI here";
-    waits(&world.raw(claude, "send_message", plain), absent);
+    let sent = world.raw(
+        claude,
+        "send_message",
+        json!({"to":ANTIGRAVITY,"text":"Plan it"}),
+    );
+    waits(&sent, absent);
+    assert_eq!(sent["code"], "languageServerOff");
     let answer = world.user_send(
         json!({"kind":"session","client":"antigravity","sessionId":ANTIGRAVITY}),
         "Plan it",
@@ -159,6 +170,48 @@ fn a_waiting_message_follows_the_route_the_person_turns_on() {
     assert_eq!(actions, json!(["queue", "newSession", "open", "cancel"]));
 }
 
+#[test]
+fn an_explicit_wait_for_the_language_server_plans_one_try_when_it_opens() {
+    let mut world = World::on_route("agy");
+    let sent = world.send(("claude", CLAUDE), ANTIGRAVITY, "Plan it");
+    let id = sent["id"].as_str().unwrap();
+    let held = world.messaging.held.get(id).unwrap();
+    let (sent_at, tries) = (held.sent_at_ms, held.tries);
+    world.act(id, "queue", sent_at + 1_000).unwrap();
+    let waiting = world.shown();
+    assert_eq!(waiting[0]["code"], "waiting");
+    assert_eq!(waiting[0]["waitingFor"], "languageServerOff");
+    world.maintain(sent_at + 5_000);
+    assert_eq!(world.messaging.held.get(id).unwrap().tries, tries);
+
+    let route = route::find("antigravity", "languageServer");
+    (world.clients, world.messaging) = World::run(
+        &world.fixture,
+        (false, &[], Access::with_route(route), None),
+        &world.codex,
+        (&world.followed, &world.flights),
+    );
+    // A plan is enough. This test never contacts a real language server.
+    assert_eq!(world.antigravity_row()["delivery"]["status"], "unknown");
+    assert!(world.shown()[0]["waitingFor"].is_null());
+    let query = world.transcripts.query();
+    let host = Host {
+        snapshot: &world.snapshot,
+        query: &query,
+        conversations: None,
+    };
+    let now = sent_at + 26 * 3_600_000;
+    let planned = world.messaging.plan_maintenance(&host, now);
+    assert_eq!(planned.len(), 1);
+    let held = world.messaging.held.get(id).unwrap();
+    assert_eq!(held.message.to.session_id, ANTIGRAVITY);
+    assert_eq!(held.tries, tries + 1);
+    assert!(world
+        .messaging
+        .plan_maintenance(&host, now + 1_000)
+        .is_empty());
+}
+
 /// The language server's own gate refuses every call in a test, so nothing
 /// here reaches one.
 #[test]
@@ -166,8 +219,11 @@ fn the_language_servers_route_takes_messages_and_replies() {
     let mut world = World::on_route("languageServer");
     let row = world.antigravity_row();
     assert_eq!(
-        (&row["reachable"], &row["reason"]),
-        (&Value::Null, &json!(words::antigravity_waits(Language::En)))
+        (&row["delivery"]["status"], &row["delivery"]["message"]),
+        (
+            &json!("unknown"),
+            &json!(words::antigravity_waits(Language::En))
+        )
     );
     assert!(world.messaging.takes_replies("antigravity", ANTIGRAVITY));
     let models = world.raw(
@@ -266,7 +322,7 @@ fn an_agent_starts_no_kimi_session_and_still_sends_to_one() {
     );
     assert_eq!(
         started,
-        json!({"delivered": false, "reason": "Agent HUD starts Kimi Code sessions only once the user turns on Kimi Code's KAP server in Agent HUD (Settings → Agents → Kimi Code), which explains its risks first."})
+        json!({"id":started["id"],"state":"refused","code":"closed","delivered": false, "reason": "Agent HUD starts Kimi Code sessions only once the user turns on Kimi Code's KAP server in Agent HUD (Settings → Agents → Kimi Code), which explains its risks first."})
     );
     let waking = world
         .messaging
@@ -297,7 +353,7 @@ fn an_agent_starts_no_kimi_session_and_still_sends_to_one() {
         "send_message",
         json!({"to":session,"text":"Plan it"}),
     );
-    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_queued(&sent);
     assert_eq!(world.asked_by(Provider::Kimi, session), By::Agent);
 }
 
@@ -315,4 +371,95 @@ fn the_persons_message_says_the_person_asked() {
     );
     assert_ne!(sent["state"], "refused", "{sent}");
     assert_eq!(world.asked_by(Provider::Pi, "pi:open"), By::Here);
+}
+
+#[test]
+fn search_the_index_and_explain_why_the_desktop_is_unavailable() {
+    let mut world = World::on_route("agy");
+    world.snapshot["settings"]["hudTools"] = true.into();
+    world.snapshot["language"] = json!("zh-Hans");
+    let query = |method: &str, args: Value| {
+        assert_eq!(method, "sessions");
+        assert_eq!(
+            args,
+            json!({"source":"antigravity","scope":"all","search":"清理硬盘","limit":1,"agentPrioritized":true})
+        );
+        Ok(
+            json!({"items":[{"id":ANTIGRAVITY,"source":"antigravity","clientId":"antigravity","title":"清理硬盘方法指南","state":"idle"}],"nextOffset":1}),
+        )
+    };
+    let host = Host {
+        snapshot: &world.snapshot,
+        query: &query,
+        conversations: None,
+    };
+    let mut request = json!({"name":"list_sessions","arguments":{"client":"antigravity","scope":"all","search":"清理硬盘","limit":1}});
+    let result = world.messaging.call(&request, &host, 0).unwrap();
+    let row = &result["sessions"][0];
+    assert_eq!(row["app"], "desktop");
+    assert_eq!(row["state"], "idle");
+    assert_eq!(row["delivery"]["status"], "unavailable");
+    assert_eq!(row["delivery"]["reason"], "languageServerOff");
+    assert!(row["delivery"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("语言服务"));
+    request["arguments"]["deliverable"] = true.into();
+    let result = world.messaging.call(&request, &host, 0).unwrap();
+    assert_eq!(result["sessions"], json!([]));
+    assert_eq!(result["nextOffset"], 1);
+    world.snapshot["settings"]["hudTools"] = false.into();
+    let host = Host {
+        snapshot: &world.snapshot,
+        query: &|_, _| panic!("no index read"),
+        conversations: None,
+    };
+    assert!(world
+        .messaging
+        .call(&request, &host, 0)
+        .unwrap_err()
+        .contains("HUD tools"));
+}
+
+#[test]
+fn agent_projects_precede_newer_sessions_before_paging_unless_disabled() {
+    let mut world = World::on();
+    world.snapshot["sessions"] = json!([
+        {"id":CODEX,"source":"codex","updatedAt":"2026-02-02","agentProject":false},
+        {"id":CLAUDE,"source":"claude","updatedAt":"2026-01-01","agentProject":true}
+    ]);
+    for (args, id) in [
+        (json!({"limit":1}), CLAUDE),
+        (json!({"limit":1,"offset":1}), CODEX),
+        (json!({"limit":1,"agentPrioritized":false}), CODEX),
+    ] {
+        let page = world.raw(None, "list_sessions", args);
+        assert_eq!(page["sessions"][0]["id"], id);
+    }
+}
+
+#[test]
+fn search_live_targets_filters_before_paging_and_excludes_the_caller() {
+    let mut world = World::on();
+    let caller = Some(("codex", CODEX));
+    let found = world.raw(
+        caller,
+        "list_sessions",
+        json!({"deliverable":true,"client":"claude","search":"LOGIN","limit":1}),
+    );
+    assert_eq!(found["sessions"][0]["id"], CLAUDE);
+    assert_eq!(found["sessions"][0]["delivery"]["status"], "available");
+    assert!(found["nextOffset"].is_null());
+    let own = world.raw(
+        caller,
+        "list_sessions",
+        json!({"client":"codex","deliverable":true}),
+    );
+    assert_eq!(own["sessions"], json!([]));
+    let unknown = World::on_route("languageServer").raw(
+        caller,
+        "list_sessions",
+        json!({"client":"antigravity","deliverable":true}),
+    );
+    assert_eq!(unknown["sessions"], json!([]));
 }

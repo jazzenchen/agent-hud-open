@@ -10,18 +10,17 @@ pub(crate) fn language(snapshot: &Value) -> Language {
 pub(crate) fn all_sessions(snapshot: &Value) -> Vec<Value> {
     snapshot["sessions"].as_array().cloned().unwrap_or_default()
 }
-/// The main Claude Code, Codex, Antigravity and DeepSeek Harness sessions the
-/// snapshot shows.
+/// The main Claude Code, Codex, Antigravity, DeepSeek Harness and custom
+/// bridge sessions the snapshot shows.
 pub(crate) fn sessions(snapshot: &Value) -> impl Iterator<Item = &Value> {
     snapshot["sessions"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|session| {
-            session["source"]
-                .as_str()
-                .and_then(Provider::parse)
-                .is_some()
+            session["source"].as_str().is_some_and(|source| {
+                Provider::parse(source).is_some() || source.starts_with("custom-")
+            })
         })
         .filter(|session| session["parentId"].is_null())
 }

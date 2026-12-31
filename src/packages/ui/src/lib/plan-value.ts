@@ -12,23 +12,42 @@ export function planValueRevision({
   ]);
 }
 
+/** Older snapshots have only the catalog tier. New snapshots carry the
+ * price the owner chose, including an explicit zero. */
+type Priced = Pick<PlanValueAccount, "plan" | "monthlyPrice">;
+
+export function planMonthlyPrice({ monthlyPrice, plan }: Priced) {
+  return (
+    monthlyPrice ??
+    (plan
+      ? {
+          currency: "USD" as const,
+          amount: plan.monthlyUSD,
+          origin: "catalog" as const,
+        }
+      : null)
+  );
+}
+
 /** A reading like agy /usage names no tier. A reported tier may itself
  * have no published price, and only a known free tier is free. */
 export function planValueLabels(
-  account: Pick<PlanValueAccount, "name" | "plan" | "planLabel" | "free">,
+  account: Priced & Pick<PlanValueAccount, "name" | "planLabel" | "free">,
   language: Language,
 ) {
   const t = translator(language);
   const tier = account.plan?.name ?? account.planLabel;
-  const price = account.plan
-    ? t("{{price}}/mo", {
-        price: listPrice(account.plan.monthlyUSD, "USD", language),
-      })
-    : account.free
+  const monthly = planMonthlyPrice(account);
+  const price =
+    monthly?.amount === 0 || (!monthly && account.free)
       ? t("Free")
-      : tier
-        ? t("No monthly list price")
-        : t("Plan not reported");
+      : monthly
+        ? t("{{price}}/mo", {
+            price: listPrice(monthly.amount, monthly.currency, language),
+          })
+        : tier
+          ? t("No monthly list price")
+          : t("Plan not reported");
   return {
     title: tier ?? account.name,
     subtitle: tier ? account.name : null,

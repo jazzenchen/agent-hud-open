@@ -31,13 +31,26 @@ export const HELD_CODES = [
 ] as const;
 
 /** The words for `code`; `client` is the recipient's name as people know it. */
-export function heldReason(code: string, client: string, t: Translate): string {
+export function heldReason(
+  code: string,
+  client: string,
+  t: Translate,
+  waitingFor?: string | null,
+): string {
   const named = { client };
   switch (code) {
-    case "waiting":
-      return t(
+    case "waiting": {
+      const waiting = t(
         "Waiting for this session. Agent HUD will send the message once it is available.",
       );
+      if (
+        waitingFor === "languageServerOff" ||
+        waitingFor === "notStartedHere"
+      ) {
+        return `${waiting} ${heldReason(waitingFor, client, t)}`;
+      }
+      return waiting;
+    }
     case "cannotStart":
       return t(
         "A new session could not be started. The original message is still here.",

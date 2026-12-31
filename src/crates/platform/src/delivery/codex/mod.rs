@@ -5,7 +5,8 @@
 //! desktop app, a terminal's Codex, another app's. A thread nobody holds is
 //! woken in the desktop app. On a computer without the desktop app nothing
 //! would ever run it, so a thread nobody holds runs the message in
-//! `codex exec resume` instead (`exec.rs`). Only a live owner in managed.rs controls a turn.
+//! `codex exec resume` instead (`exec.rs`). A managed connection or the
+//! opt-in local daemon can control the exact turn it is running.
 use super::*;
 use agent_hud_agents::brand::Kind;
 use std::path::Path;
@@ -14,6 +15,7 @@ pub(super) mod approvals;
 mod archive;
 mod exec;
 pub(super) mod managed;
+pub(crate) mod shared;
 pub(super) use exec::running;
 mod session;
 
@@ -44,7 +46,8 @@ pub(crate) const SUPPORTED: bool = true;
 pub(crate) const OPERATIONS: &[Operation] =
     &[Operation::Automatic, Operation::Start, Operation::Enqueue];
 /// Why a steer or a stop does not go to Codex.
-pub(crate) const QUEUE_ONLY: &str = "Codex takes messages only through its queue: they run after the current turn, and a turn can't be stopped from Agent HUD";
+pub(crate) const QUEUE_ONLY: &str =
+    "Codex's queue runs messages after the current turn. It cannot steer or stop that turn.";
 /// Why a message naming a model, thinking or permission level does not go.
 pub(crate) const NO_CHOICES: &str = "A message to a Codex session runs in the session's own model, thinking and permission level, and can't name others";
 
@@ -346,7 +349,7 @@ fn deliver_own_in(
         .ok_or_else(|| Failure::InvalidInput("Codex thread identity".into()))?;
     let route = queue
         .ok_or_else(|| Failure::Unavailable("No Codex command line to run the message".into()))?;
-    if thread_open(data, thread) {
+    if thread_open(data, thread) && !shared::loaded(data, thread) {
         return Err(Failure::Unavailable(undelivered::REOPENED.into()));
     }
     let mut server = process::StdioServer::for_turn(

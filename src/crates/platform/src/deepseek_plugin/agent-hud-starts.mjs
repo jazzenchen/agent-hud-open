@@ -5,7 +5,7 @@ function sessionStarts({
 }) {
   // ---- New sessions the app asks this host for ----
   /** The Workspace whose folder is `cwd`, so the session joins its group. */
-  const workspaceAt = (cwd) => {
+  const workspaceAt = async (cwd) => {
     try {
       const registry = service("workspaceRegistry");
       const list = registry?.list?.();
@@ -21,7 +21,17 @@ function sessionStarts({
           return false;
         }
       };
-      const found = (Array.isArray(list) ? list : []).find(isHere);
+      let matches = Array.isArray(list) ? list.filter(isHere) : [];
+      if (matches.length === 0) {
+        // Harness stores physical paths. Let it resolve just the requested
+        // link or junction. In 0.4 several workspaces may share a directory,
+        // so its older first-result lookup would silently choose one.
+        if (typeof registry?.findByMainDirectory === "function")
+          matches = await registry.findByMainDirectory(target);
+        else if (typeof registry?.resolveByPath === "function")
+          matches = [await registry.resolveByPath(target)];
+      }
+      const found = Array.isArray(matches) && matches.length === 1 ? matches[0] : undefined;
       return typeof found?.id === "string" ? found.id : undefined;
     } catch {
       return undefined;
@@ -70,7 +80,7 @@ function sessionStarts({
     }
     let sessionId;
     try {
-      const workspaceId = workspaceAt(request.cwd);
+      const workspaceId = await workspaceAt(request.cwd);
       const created = await controller.create(
         workspaceId === undefined ? { cwd: request.cwd } : { workspaceId },
       );

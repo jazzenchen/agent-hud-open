@@ -39,6 +39,7 @@ pub(crate) use apps::{
     activate_app, antigravity_desktops, app_running, bring_window_forward, codex_applications,
     desktop_for, is_main_window, launch_app, registered_bundle, start_program,
 };
+pub(crate) use codex::launch_shared_codex_desktop;
 pub(crate) use engines::{
     application_installed, application_places, bundle_path, claude_desktop_bases,
     discovered_executable, engine_executable, engine_path, engine_places, executable_dirs,
@@ -46,7 +47,7 @@ pub(crate) use engines::{
 pub(crate) use process::{
     codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start, terminal_io,
 };
-pub(crate) use shell_path::{same_path, shell_reading};
+pub(crate) use shell_path::{path_key, shell_reading};
 pub(crate) use shims::engine_command;
 /// No application bundles here: an MCP call is matched by its own parent.
 pub(crate) fn app_ancestors(_pid: u32) -> Vec<u32> {
@@ -87,6 +88,10 @@ pub(crate) const PORTABLE_VALIDATION: &str = "unverified";
 /// The operating system whose facts the agents' descriptors give here.
 pub(crate) const OS: agent_hud_agents::Os = agent_hud_agents::Os::Windows;
 pub(crate) const LEGACY_MAC_HISTORY: bool = false;
+pub(crate) const INTEGRATIONS_FOLLOW_EXECUTABLE: bool = true;
+pub(crate) fn hook_program_available(path: &Path) -> bool {
+    path.is_file()
+}
 pub(crate) fn launched_executable() -> std::io::Result<PathBuf> {
     std::env::current_exe()
 }
@@ -320,25 +325,6 @@ fn open_link(url: &str) -> Result<(), String> {
 /// Swift UserDefaults has no native source on this host.
 pub(crate) fn legacy_preferences() -> Option<serde_json::Value> {
     None
-}
-
-/// Whether Codex's server runs and none of Codex's tool servers does
-/// (`hud_tools::codex_tools_cut`). Only codex.exe and Agent HUD.exe are read.
-pub(crate) fn codex_tools_cut() -> bool {
-    let Ok(processes) = processes_named(&["codex.exe", "agent hud.exe"]) else {
-        return false;
-    };
-    let codex = processes.iter().any(|process| {
-        process
-            .executable
-            .to_ascii_lowercase()
-            .ends_with("codex.exe")
-            && process.command.contains("app-server")
-    });
-    let relay = processes.iter().any(|process| {
-        process.command.contains("--mcp") && process.command.contains("--client=codex")
-    });
-    codex && !relay
 }
 
 /// What installs Claude Code's command line here, as its own page gives it.

@@ -1,9 +1,7 @@
 //! The Windows HUD host: a WebView2 window positioned in physical desktop
 //! pixels, with Win32 button and modifier state. Geometry, hover and drag state
 //! stay in the shared owner.
-pub(super) use super::generic::{
-    global_pointer, panel_builder, set_drag_cursor, set_ignore_cursor, shown,
-};
+pub(super) use super::generic::{global_pointer, panel_builder, set_drag_cursor, shown};
 use super::{HudMonitor, PointerKeys};
 use crate::shell::hud_log;
 #[path = "windows/backdrop.rs"]
@@ -31,6 +29,22 @@ pub(super) fn dock_in_work_area() -> bool {
 /// aside as its panel began to open and blinked once it had closed (Open
 /// #129). A transparent window hides nothing of the windows under it here.
 pub(super) const WINDOW_FOLLOWS_DEPTH: bool = false;
+
+/// Ignoring the cursor passes the whole window through. The pointer poll
+/// hit-tests the interactive regions.
+pub(super) fn set_ignore_cursor(
+    window: &tauri::WebviewWindow,
+    ignored: bool,
+    _regions: &[super::InteractiveRegion],
+) -> Result<(), String> {
+    window
+        .set_ignore_cursor_events(ignored)
+        .map_err(|error| error.to_string())
+}
+
+pub(super) fn floating_drag() -> bool {
+    false
+}
 
 pub(super) fn native_drag() -> bool {
     true

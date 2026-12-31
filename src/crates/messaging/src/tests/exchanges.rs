@@ -36,7 +36,7 @@ fn a_message_is_told_with_its_words_once_and_again_as_it_is_answered() {
 
     world.call(
         Some(("claude", CLAUDE)),
-        "send_message",
+        "reply_message",
         json!({"reply_to": sent.id, "text": "Fixed"}),
     );
     let told = store.take();
@@ -60,7 +60,7 @@ fn a_message_is_told_with_its_words_once_and_again_as_it_is_answered() {
 }
 
 #[test]
-fn one_refused_before_it_had_a_record_is_told_with_its_code() {
+fn a_refusal_has_one_trackable_receipt_and_is_told_once() {
     let mut world = World::on();
     let store = kept(&mut world);
     let arguments = json!({"to":"nobody","text":"Are you there?"});
@@ -77,11 +77,11 @@ fn one_refused_before_it_had_a_record_is_told_with_its_code() {
     };
     let answer = call(&mut world).unwrap();
     assert_eq!(answer["delivered"], false);
-    assert!(answer["code"].is_null(), "the agent is told no code");
-    call(&mut world).unwrap();
+    assert_eq!(answer["code"], reason::UNKNOWN);
+    assert_eq!(call(&mut world).unwrap(), answer);
     let told = store.take();
-    assert_eq!(told.len(), 2);
-    assert_eq!(told[0].0.id, told[1].0.id, "the same call is one message");
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].0.id, answer["id"]);
     let (refused, words) = &told[0];
     assert_eq!(words.as_deref(), Some("Are you there?"));
     assert_eq!(refused.reason.as_deref(), Some(reason::UNKNOWN));
@@ -156,7 +156,7 @@ fn a_held_message_is_told_once_as_held_and_again_as_it_goes_on() {
     let store = kept(&mut world);
     let answer = world.send(("codex", CODEX), QUIET, "Are you there?");
     waits(&answer, "/reload-plugins");
-    assert!(answer["code"].is_null(), "the agent is told no code");
+    assert_eq!(answer["code"], reason::UNREACHABLE);
     let told = store.take();
     assert_eq!(told.len(), 1, "{told:?}");
     let (held, words) = &told[0];

@@ -52,7 +52,7 @@ impl LocalClients {
                 // Its ACP server takes words alone, into what it started.
                 capability.supported = self.sends_to_started(capability.provider);
                 capability.operations = vec![Operation::Automatic];
-                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a second prompt goes into a turn it runs.".into();
+                capability.notice = "ACP serves sessions started here. Your message can also resume a closed terminal session.".into();
             }
             // Stopping and steering a turn are offered as the agent's brand
             // says for this system and the switches that are on.
@@ -87,7 +87,7 @@ impl LocalClients {
                 operations: codex::OPERATIONS.to_vec(),
                 plugin_preparation: false,
                 automatic_installation: false,
-                notice: "Messages go into Codex's queue, which the Codex holding the thread runs after its current turn; without the desktop app, a thread nothing holds runs it in codex exec. Steering and stopping a turn are unsupported; uncertain submissions are never resent.".into(),
+                notice: "The Codex instance holding the thread runs queued messages after the current turn. Without the desktop app, an idle thread with no owner runs in codex exec. The queue cannot steer or stop a turn. Uncertain submissions are never resent.".into(),
             },
             Capability {
                 provider: Provider::Gemini,
@@ -249,7 +249,7 @@ impl LocalClients {
                         if self.to_server(target.provider, &target.session_id) =>
                     {
                         Cow::Borrowed(
-                            "Its ACP server says at submission whether it started this session",
+                            "The ACP server checks session ownership at submission",
                         )
                     }
                     Provider::Antigravity => Cow::Borrowed(

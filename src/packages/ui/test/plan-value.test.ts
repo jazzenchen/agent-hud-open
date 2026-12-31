@@ -71,4 +71,20 @@ test("an anonymous CLI reading, an unpriced tier, a free tier and a priced plan 
     subtitle: account.name,
     price: "$199.99/mo",
   });
+  const monthlyPrice = {
+    origin: "custom",
+    currency: "CNY",
+    amount: 148,
+  } as const;
+  assert.equal(
+    planValueLabels({ ...account, plan, monthlyPrice }, "en").price,
+    `${listPrice(148, "CNY", "en")}/mo`,
+  );
+  assert.equal(
+    planValueLabels(
+      { ...cli, monthlyPrice: { ...monthlyPrice, amount: 0 } },
+      "en",
+    ).price,
+    "Free",
+  );
 });

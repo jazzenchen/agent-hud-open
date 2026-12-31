@@ -46,7 +46,7 @@ fn a_message_to_an_idle_kimi_session_goes_in_over_kap() {
     assert_eq!(reachable, true, "{reason}");
     assert!(reason.contains("Kimi Code app or kimi web"), "{reason}");
     let sent = world.send(("claude", CLAUDE), KIMI, "Look at the tests");
-    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_queued(&sent);
     world.maintain(LOOK);
     let id = sent["id"].as_str().unwrap();
     assert_eq!(world.message(id).state, "started");

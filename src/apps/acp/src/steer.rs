@@ -85,7 +85,7 @@ impl crate::agents::Agents {
         reply: Reply,
     ) {
         let mut state = self.lock();
-        let process = state.agents.get_mut(&command.client);
+        let process = state.active(&command.client, &session);
         // Not into a turn that ended, while its session is closed.
         let runs = |process: &&mut crate::agents::Process| {
             process.turns.get(&session) == Some(&true) && !process.closing.contains(&session)

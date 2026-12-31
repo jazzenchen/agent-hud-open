@@ -203,6 +203,31 @@ fn powershell_literal(value: &str) -> String {
     escaped
 }
 
+const RUN: &str = "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand ";
+const OUTPUT: &str = "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); ";
+
+/// Windows Codex reports the effective command to hooks/list. Only unwrap
+/// the form we emit, for display. Never run it or change a hook's trust.
+pub(super) fn powershell_script(command: &str) -> Option<String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(command.strip_prefix(RUN)?)
+        .ok()?;
+    let (words, tail) = bytes.as_chunks::<2>();
+    if !tail.is_empty() {
+        return None;
+    }
+    let script = String::from_utf16(
+        &words
+            .iter()
+            .copied()
+            .map(u16::from_le_bytes)
+            .collect::<Vec<_>>(),
+    )
+    .ok()?;
+    script.starts_with(OUTPUT).then_some(script)
+}
+
 fn powershell(
     executable: &str,
     flag: &str,
@@ -222,7 +247,7 @@ fn powershell(
         None => String::new(),
     };
     let script = format!(
-        "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); {env_prefix}& '{}' {flag} {source}",
+        "{OUTPUT}{env_prefix}& '{}' {flag} {source}",
         powershell_literal(executable)
     );
     let bytes = script
@@ -230,7 +255,7 @@ fn powershell(
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
     Ok(format!(
-        "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand {}",
+        "{RUN}{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
     ))
 }
@@ -238,7 +263,6 @@ fn powershell(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base64::Engine;
 
     #[test]
     fn cursor_flat_hooks_round_trip_without_touching_other_handlers() {
@@ -284,25 +308,7 @@ mod tests {
     }
 
     fn decoded_script(handler: &Value) -> String {
-        let encoded = handler["commandWindows"]
-            .as_str()
-            .unwrap()
-            .split_whitespace()
-            .next_back()
-            .unwrap();
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(encoded)
-            .unwrap();
-        let (words, tail) = bytes.as_chunks::<2>();
-        assert!(tail.is_empty());
-        String::from_utf16(
-            &words
-                .iter()
-                .copied()
-                .map(u16::from_le_bytes)
-                .collect::<Vec<_>>(),
-        )
-        .unwrap()
+        powershell_script(handler["commandWindows"].as_str().unwrap()).unwrap()
     }
 
     #[test]

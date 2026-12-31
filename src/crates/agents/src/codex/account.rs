@@ -63,7 +63,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             pi
         })
     });
-    match (native, pi) {
+    let result = match (native, pi) {
         (Ok(mut native), Ok(Some(pi))) => {
             // Pi signed in to the same ChatGPT account spends the same windows.
             for row in &mut native.quotas {
@@ -95,6 +95,24 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         }
         (Err(native), Err(pi)) => Err(Unread::combined(vec![native, pi]).expect("two failures")),
         (Err(error), _) => Err(error),
+    };
+    result.map(|mut reading| {
+        attach_subscription_routes(host, &mut reading);
+        reading
+    })
+}
+
+/// Records custom `[model_providers.<id>]` routes in Codex's `config.toml`
+/// that still target OpenAI's official ChatGPT subscription backend so plan
+/// valuation and catalog pricing count their calls toward the Codex plan.
+pub(super) fn attach_subscription_routes(host: &dyn Host, reading: &mut Reading) {
+    for route in super::providers::subscription_routes(host).unwrap_or_default() {
+        reading.services.push(json!({
+            "client": "codex",
+            "provider": "OpenAI",
+            "product": "subscription-route",
+            "route": route,
+        }));
     }
 }
 
@@ -165,11 +183,11 @@ pub(super) fn over_homes(
     }
 }
 
-pub(super) fn read_home(
+fn start_server(
     host: &dyn Host,
     executable: &Path,
     home: &Path,
-) -> Result<Reading, Unread> {
+) -> Result<Box<dyn crate::account::Engine>, String> {
     let mut process = host.start_engine(&EngineStart {
         executable,
         args: &["app-server", "--listen", "stdio://"],
@@ -177,6 +195,52 @@ pub(super) fn read_home(
         env: &[("CODEX_HOME", home.to_string_lossy().into_owned())],
     })?;
     process.send(&json!({"id":1,"method":"initialize","params":{"clientInfo":{"name":"agent_hud","title":"Agent HUD","version":"0.1.0"}}}))?;
+    Ok(process)
+}
+
+/// Read only the client's hook decisions when an account query did not
+/// already supply them. Never request a login, account or rate limits here.
+pub fn check_hooks(host: &dyn Host, already_read: &HashSet<PathBuf>) -> Option<()> {
+    let executable = host.executable("codex")?;
+    let mut answered = false;
+    for home in homes(host) {
+        if host.cancelled() {
+            break;
+        }
+        if !already_read.contains(&home) {
+            answered |= check_home_hooks(host, &executable, &home).is_some();
+        }
+    }
+    answered.then_some(())
+}
+
+fn check_home_hooks(host: &dyn Host, executable: &Path, home: &Path) -> Option<()> {
+    let mut process = start_server(host, executable, home).ok()?;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while let Some(message) = process.next(deadline) {
+        match message["id"].as_u64() {
+            Some(1) if message["result"].is_object() => {
+                process.send(&json!({"method":"initialized"})).ok()?;
+                process.send(&hook_review::request(4, host.home())).ok()?;
+            }
+            Some(4) if message["result"]["data"].is_array() => {
+                let events = hook_review::unreviewed(&message["result"]);
+                host.report_hook_review(home, &events);
+                return Some(());
+            }
+            Some(_) => break,
+            None => {}
+        }
+    }
+    None
+}
+
+pub(super) fn read_home(
+    host: &dyn Host,
+    executable: &Path,
+    home: &Path,
+) -> Result<Reading, Unread> {
+    let mut process = start_server(host, executable, home)?;
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut grace = deadline;
     let mut limits = None;
@@ -233,7 +297,13 @@ pub(super) fn read_home(
                     requires_openai_auth = result["requiresOpenaiAuth"].as_bool();
                     answered = true;
                 }
-                4 => hooks = Some(hook_review::unreviewed(result)),
+                4 => {
+                    let events = hook_review::unreviewed(result);
+                    if result["data"].is_array() {
+                        host.report_hook_review(home, &events);
+                    }
+                    hooks = Some(events);
+                }
                 _ => {}
             }
         }

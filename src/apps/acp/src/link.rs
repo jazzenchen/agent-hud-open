@@ -56,15 +56,17 @@ pub struct Link {
     agents: Arc<Agents>,
     command: Arc<AgentCommand>,
     pub client: Arc<str>,
+    key: Arc<str>,
     id: u64,
 }
 
 impl Link {
-    pub fn new(agents: &Arc<Agents>, command: &AgentCommand, id: u64) -> Self {
+    pub fn new(agents: &Arc<Agents>, command: &AgentCommand, key: String, id: u64) -> Self {
         Self {
             agents: agents.clone(),
             command: Arc::new(command.clone()),
             client: command.client.as_str().into(),
+            key: key.into(),
             id,
         }
     }
@@ -76,7 +78,7 @@ impl Link {
     /// Changes the process's record, while it is still the agent's process.
     fn with<T>(&self, change: impl FnOnce(&mut Process) -> T) -> Option<T> {
         let mut state = self.agents.lock();
-        let process = state.agents.get_mut(&*self.client);
+        let process = state.agents.get_mut(&*self.key);
         process.filter(|p| p.id == self.id).map(change)
     }
 
@@ -84,9 +86,9 @@ impl Link {
     /// channel, which ends its connection.
     pub fn end(&self, idle: impl FnOnce(&Process) -> bool) {
         let mut state = self.agents.lock();
-        let process = state.agents.get(&*self.client);
+        let process = state.agents.get(&*self.key);
         if process.filter(|p| p.id == self.id).is_some_and(idle) {
-            let forgotten = state.agents.remove(&*self.client);
+            let forgotten = state.agents.remove(&*self.key);
             for (session, running) in forgotten.iter().flat_map(|p| &p.turns) {
                 if *running {
                     self.agents.tell(&self.client, session, false);
@@ -156,6 +158,12 @@ impl Link {
     /// The order for `session` is done with, and the session closed.
     pub fn over(&self, session: &str) {
         self.with(|process| {
+            if self.key != self.client {
+                // Let run() drop the connection and its lock before end()
+                // wakes the queue. Never reuse the process even briefly.
+                process.jobs.close_channel();
+                return;
+            }
             process.closing.remove(session);
             if process.turns.remove(session) == Some(true) {
                 self.agents.tell(&self.client, session, false);
@@ -167,6 +175,9 @@ impl Link {
     /// own where it names one, and ends it when none is under way then and
     /// none was done with meanwhile.
     pub async fn rest(&self) {
+        if self.key != self.client {
+            return;
+        }
         let rests = self.with(|process| {
             process.rests += 1;
             process.rests

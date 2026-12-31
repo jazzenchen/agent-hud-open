@@ -91,10 +91,11 @@ pub(crate) fn private_output(options: &mut std::fs::OpenOptions) {
 /// without holding the hook owner or backend locks while the user chooses.
 pub(crate) fn pick_agent_path(app: &tauri::AppHandle, pick: &str) -> Result<Value, String> {
     let directory = match pick {
-        "directory" => true,
-        "executable" => false,
+        "directory" | "agent_dir" => true,
+        "executable" | "icon" => false,
         _ => return Err("Unknown agent path".into()),
     };
+    let show_hidden = pick != "icon";
     let (send, receive) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
         use objc2::MainThreadMarker;
@@ -103,14 +104,30 @@ pub(crate) fn pick_agent_path(app: &tauri::AppHandle, pick: &str) -> Result<Valu
         panel.setCanChooseFiles(!directory);
         panel.setCanChooseDirectories(directory);
         panel.setCanCreateDirectories(directory);
-        panel.setShowsHiddenFiles(true);
+        panel.setShowsHiddenFiles(show_hidden);
         panel.setTreatsFilePackagesAsDirectories(!directory);
         panel.setAllowsMultipleSelection(false);
         let path = (panel.runModal() == NSModalResponseOK)
-            .then(|| panel.URL()?.path().map(|s| Value::String(s.to_string())))
+            .then(|| panel.URL()?.path().map(|s| s.to_string()))
             .flatten();
-        let _ = send.send(path.unwrap_or(Value::Null));
+        let _ = send.send(path);
     })
     .map_err(|e| e.to_string())?;
-    receive.recv().map_err(|e| e.to_string())
+    let Some(selected) = receive.recv().map_err(|e| e.to_string())? else {
+        return Ok(Value::Null);
+    };
+    match pick {
+        "icon" => {
+            let data_url =
+                agent_hud_runtime::hooks::custom::load_icon_file(std::path::Path::new(&selected))?;
+            Ok(Value::String(data_url))
+        }
+        "agent_dir" => {
+            let info = agent_hud_runtime::hooks::custom_bridge::plugins::inspect_directory(
+                std::path::Path::new(&selected),
+            )?;
+            serde_json::to_value(info).map_err(|e| e.to_string())
+        }
+        _ => Ok(Value::String(selected)),
+    }
 }

@@ -1,40 +1,64 @@
 //! Several readings of Antigravity's accounts as one: the newest of each
 //! quota window, each account once with every client it was read through,
 //! and a stale CLI report giving way to a current one.
-use crate::account::ways::{self, Way};
+use crate::account::ways;
 use crate::account::{add_readers, Reading};
 use serde_json::{json, Value};
 
-/// Takes out of `reading` the stale CLI report (`stale`: account id and
-/// lowercased email) of the account `next` reads now with windows of its
-/// own: by its id, or by its email, as the CLI names an account without its
-/// team. The CLI is named among the account's readers again while its saved
-/// sign-in names the account (`cli_email`).
-pub(super) fn drop_stale(reading: &mut Reading, stale: &[(String, String)], next: &Reading) {
-    let Some(account) = next.account.as_ref().filter(|_| !next.quotas.is_empty()) else {
+/// The CLI identifies an account by email, without the server's team.
+/// Only current CLI windows take precedence. A recently reported account
+/// can already be past its reset, or have no percentages at all.
+pub(super) fn merge_server(reading: &mut Reading, mut next: Reading) {
+    let Some(server) = next.account.as_mut() else {
         return;
     };
-    let email = account["label"].as_str().map(str::to_lowercase);
-    for (id, label) in stale {
-        if account["id"] != id.as_str() && email.as_deref() != Some(label.as_str()) {
-            continue;
-        }
-        reading
+    let email = server["label"].as_str().map(str::to_lowercase);
+    let cli = reading
+        .account
+        .iter_mut()
+        .chain(&mut reading.additional_accounts)
+        .find(|row| {
+            row["readFrom"]["id"] == super::quota_ways::STATUS_LINE.id
+                && (row["id"] == server["id"] || row["label"].as_str() == email.as_deref())
+        });
+    let Some(cli) = cli else {
+        return merge(reading, next);
+    };
+
+    let now = chrono::Utc::now();
+    let live = |quota: &Value| timestamp(quota, "resetAt").is_none_or(|reset| reset > now);
+    let current = reading
+        .quotas
+        .iter()
+        .any(|q| q["accountId"] == cli["id"] && q["status"] != "stale");
+    if current || !next.quotas.iter().any(live) {
+        add_readers(cli, server);
+        ways::also_read_from(cli, server);
+        // A family total of unknown duration cannot stand in for a CLI
+        // window. Only a server summary with the same account and bucket can.
+        for old in reading
             .quotas
-            .retain(|quota| quota["accountId"] != id.as_str());
-        if reading
-            .account
-            .as_ref()
-            .is_some_and(|row| row["id"] == id.as_str())
+            .iter_mut()
+            .filter(|q| q["accountId"] == cli["id"] && q["status"] == "stale")
         {
-            reading.account = (!reading.additional_accounts.is_empty())
-                .then(|| reading.additional_accounts.remove(0));
-        } else {
-            reading
-                .additional_accounts
-                .retain(|row| row["id"] != id.as_str());
+            if let Some(fresh) = next.quotas.iter().find(|q| q["id"] == old["id"] && live(q)) {
+                *old = fresh.clone();
+            }
         }
+        return;
     }
+
+    // Preserve this account's place and readers even when the server adds
+    // a team to its identity. Another server will now merge by the team id.
+    if cli["stale"] != true {
+        add_readers(server, cli);
+        ways::also_read_from(server, cli);
+    }
+    reading
+        .quotas
+        .retain(|quota| quota["accountId"] != cli["id"]);
+    *cli = server.take();
+    reading.quotas.extend(next.quotas);
 }
 
 pub(super) fn merge(reading: &mut Reading, next: Reading) {
@@ -88,29 +112,6 @@ pub(super) fn merge(reading: &mut Reading, next: Reading) {
         } else {
             reading.additional_accounts.push(account);
         }
-    }
-}
-
-/// `client` among the readers of the accounts in `reading` that `which`
-/// picks, and `way`, where it read them, among the ways they were read by.
-pub(super) fn add_reader(
-    reading: &mut Reading,
-    client: &str,
-    way: Option<&Way>,
-    which: impl Fn(&Value) -> bool,
-) {
-    let mut reader = json!({ "readBy": [client] });
-    if let Some(way) = way {
-        reader["readFrom"] = ways::origin(way);
-    }
-    for row in reading
-        .account
-        .iter_mut()
-        .chain(reading.additional_accounts.iter_mut())
-        .filter(|row| which(row))
-    {
-        add_readers(row, &reader);
-        ways::also_read_from(row, &reader);
     }
 }
 

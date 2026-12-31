@@ -120,15 +120,10 @@ fn clients() -> Vec<(&'static str, &'static Discovery)> {
 /// (`--version`, a few seconds at most) where its version is not kept yet.
 pub fn record(home: &Path, env: &Environment, versions: bool) -> Vec<Install> {
     let mut record = Vec::new();
+    let mut inventory = Inventory::new(home, env);
     for (client, discovery) in clients() {
         if !discovery.commands.is_empty() {
-            record.push(command_line(
-                home,
-                env,
-                client,
-                discovery.commands,
-                versions,
-            ));
+            record.push(inventory.command_line(client, discovery.commands, versions));
         }
         if !discovery.apps.is_empty() || !discovery.bundles.is_empty() {
             let app = client_application(home, env, client, discovery.apps, discovery.bundles);
@@ -160,9 +155,27 @@ pub fn record(home: &Path, env: &Environment, versions: bool) -> Vec<Install> {
     record
 }
 
-/// For discovery only. Never use a previous inventory to choose what to run.
-pub(crate) fn inventory_programs(home: &Path, env: &Environment, name: &str) -> Programs {
-    program_cache::get_or_lookup(home, env, name, || programs(home, env, name))
+/// One passive scan. Launch and version checks always resolve a fresh path.
+pub(crate) struct Inventory<'a> {
+    pub(crate) home: &'a Path,
+    pub(crate) env: &'a Environment,
+    checks: program_cache::Checks,
+}
+
+impl<'a> Inventory<'a> {
+    pub(crate) fn new(home: &'a Path, env: &'a Environment) -> Self {
+        Self {
+            home,
+            env,
+            checks: Default::default(),
+        }
+    }
+
+    pub(crate) fn programs(&mut self, name: &str) -> Programs {
+        program_cache::get_or_lookup(&mut self.checks, self.home, self.env, name, || {
+            programs(self.home, self.env, name)
+        })
+    }
 }
 
 /// The command-line end of a client: the first of its command lines found.
@@ -173,51 +186,57 @@ pub fn command_line(
     commands: &[&str],
     with_version: bool,
 ) -> Install {
-    let mut install = Install {
-        client: client.into(),
-        surface: Surface::Cli,
-        found: false,
-        path: None,
-        source: None,
-        version: None,
-        looked: Vec::new(),
-        problem: None,
-        problem_kind: None,
-        needs: None,
-        written: None,
-        elsewhere: None,
-        elsewhere_source: None,
-        also: Vec::new(),
-    };
-    for name in commands {
-        let look = if with_version {
-            programs(home, env, name)
-        } else {
-            inventory_programs(home, env, name)
+    Inventory::new(home, env).command_line(client, commands, with_version)
+}
+
+impl Inventory<'_> {
+    fn command_line(&mut self, client: &str, commands: &[&str], with_version: bool) -> Install {
+        let mut install = Install {
+            client: client.into(),
+            surface: Surface::Cli,
+            found: false,
+            path: None,
+            source: None,
+            version: None,
+            looked: Vec::new(),
+            problem: None,
+            problem_kind: None,
+            needs: None,
+            written: None,
+            elsewhere: None,
+            elsewhere_source: None,
+            also: Vec::new(),
         };
-        install.looked.extend(look.looked);
-        install.written = install.written.or(look.written);
-        if let (None, Some((kind, text))) = (&install.problem, look.problem) {
-            install.problem = Some(text);
-            install.problem_kind = Some(kind);
+        for name in commands {
+            let look = if with_version {
+                programs(self.home, self.env, name)
+            } else {
+                self.programs(name)
+            };
+            install.looked.extend(look.looked);
+            install.written = install.written.or(look.written);
+            if let (None, Some((kind, text))) = (&install.problem, look.problem) {
+                install.problem = Some(text);
+                install.problem_kind = Some(kind);
+            }
+            if let (None, Some(other)) = (&install.elsewhere, look.elsewhere.into_iter().next()) {
+                install.elsewhere = Some(other.path);
+                install.elsewhere_source = Some(other.source);
+            }
+            let mut found = look.found.into_iter();
+            if let Some(found_first) = found.next() {
+                install.also = found.map(|other| other.path).collect();
+                let found = found_first;
+                install.found = true;
+                install.version = with_version.then(|| version(&found.path)).flatten();
+                install.path = Some(found.path);
+                install.source = Some(found.source);
+                reminders::remind(&mut install, name, with_version);
+                break;
+            }
         }
-        if let (None, Some(other)) = (&install.elsewhere, look.elsewhere.into_iter().next()) {
-            install.elsewhere = Some(other.path);
-            install.elsewhere_source = Some(other.source);
-        }
-        let mut found = look.found.into_iter();
-        if let Some(found_first) = found.next() {
-            install.also = found.map(|other| other.path).collect();
-            let found = found_first;
-            install.found = true;
-            install.version = with_version.then(|| version(&found.path)).flatten();
-            install.path = Some(found.path);
-            install.source = Some(found.source);
-            reminders::remind(&mut install, name, with_version);
-            break;
-        }
+        install
     }
-    install
 }
 
 /// The record's line for one client's command line, with its version.

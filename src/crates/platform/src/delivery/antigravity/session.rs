@@ -15,15 +15,7 @@
 use super::super::driver::{Along, Came, Cannot, Hold, Holder, SessionRef, WayIn, Why};
 use super::*;
 use crate::clients::antigravity::service::{Conversations, Outcome};
-use std::{
-    fs,
-    sync::{Mutex, PoisonError},
-    time::{Duration, Instant},
-};
-
-/// How long it is believed whether the app runs: the windows ask for each
-/// session they list.
-const BELIEVED: Duration = Duration::from_secs(5);
+use std::fs;
 
 /// The app's own data folder under the Gemini folder.
 const APP_FOLDER: &str = "antigravity";
@@ -63,28 +55,11 @@ fn locked(lock: &Path) -> bool {
 /// The conversations of Antigravity's app.
 pub(in crate::delivery) struct SessionDriver {
     home: PathBuf,
-    /// Whether the app ran at the last look, and when that was.
-    runs: Mutex<Option<(Instant, bool)>>,
 }
 
 impl SessionDriver {
     pub fn new(home: PathBuf) -> Self {
-        Self {
-            home,
-            runs: Mutex::default(),
-        }
-    }
-
-    fn app_runs(&self) -> bool {
-        let mut known = self.runs.lock().unwrap_or_else(PoisonError::into_inner);
-        match *known {
-            Some((at, runs)) if at.elapsed() < BELIEVED => runs,
-            _ => {
-                let runs = Conversations::app_runs();
-                *known = Some((Instant::now(), runs));
-                runs
-            }
-        }
+        Self { home }
     }
 
     fn pass(&self, sessions: &[SessionRef], archived: bool) -> Vec<Came> {
@@ -123,7 +98,7 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
         true
     }
     fn along(&self) -> Along {
-        match self.app_runs() {
+        match Conversations::app_runs() {
             true => Along::Yes,
             false => Along::WhenRunning,
         }
@@ -136,7 +111,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     }
     fn holder(&self, session: &str) -> Option<Hold> {
         let conversation = antigravity_cascade_id(session);
-        if !valid_uuid(conversation) {
+        if !valid_uuid(conversation)
+            || super::command_line::only_in(&self.home.join(".gemini"), conversation)
+        {
             return None;
         }
         let presence = self

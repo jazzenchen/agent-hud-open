@@ -150,6 +150,17 @@ impl AgentHudCore {
                 self.directory_row(head, at, state, many.copied().unwrap_or(0), &presentation);
             if let Some(family) = &family {
                 row["stamp"] = json!(excerpt::stamp(&family.own(head)));
+                // A later prompt can move activity days beyond the command
+                // that started the session. Use the indexed timestamp only.
+                if let Some(first) = head
+                    .prompts
+                    .first
+                    .as_ref()
+                    .and_then(|p| p.at)
+                    .or_else(|| head.live.started_at())
+                {
+                    row["firstAt"] = json!(first);
+                }
             }
             rows.push((at, row));
         }
@@ -164,11 +175,19 @@ impl AgentHudCore {
                 rows.push((at, extra));
             }
         }
+        for (_, row) in &mut rows {
+            self.agent_projects.mark(row);
+        }
         if membership {
             rows.sort_by(|(_, a), (_, b)| identity(a).cmp(&identity(b)));
         } else {
             rows.sort_by(|(at, a), (other, b)| {
-                other.cmp(at).then_with(|| identity(a).cmp(&identity(b)))
+                // A search returns a capped result. Rank before the cutoff.
+                let rank = |row: &Value| !search.is_empty() && row["agentProject"] != true;
+                rank(a)
+                    .cmp(&rank(b))
+                    .then_with(|| other.cmp(at))
+                    .then_with(|| identity(a).cmp(&identity(b)))
             });
         }
         let revision = membership.then(|| membership_revision(&rows));

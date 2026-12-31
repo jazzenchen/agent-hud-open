@@ -51,7 +51,7 @@ pub struct StartOffer {
     /// Where a start that names no app runs: `desktop` or `cli`.
     pub app: String,
     /// Where a start may run, when the client has both its command line and
-    /// its desktop app here: `["cli","desktop"]`. Empty where only `app` can.
+    /// its desktop app here, default first. Empty where only `app` can.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<String>,
     pub folders: Vec<String>,

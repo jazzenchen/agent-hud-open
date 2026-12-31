@@ -120,6 +120,7 @@ pub struct AgentHudCore {
     archives: compressed::Archives,
     conversations: compressed::Archives,
     conversation_context: conversation::Contexts,
+    agent_projects: projects::AgentProjects,
     sessions_revision: u64,
     sessions_fingerprint: Option<u64>,
     /// What the session fingerprint was last worked out from, and when.
@@ -181,6 +182,12 @@ pub struct AgentHudCore {
     conversation_calls:
         HashMap<PathBuf, std::collections::VecDeque<conversation_collect::OpenCall>>,
     workbuddy_metering: agent_hud_agents::buddy::transcript::WorkBuddyMeteringReading,
+    /// Cached `plan_value` response keyed by `(statistics.revision, render.accounts, view.generation, hiddenModels)`.
+    plan_value_cache: Option<(
+        (u64, u64, u64, std::collections::BTreeSet<String>),
+        i64,
+        Value,
+    )>,
     /// What each listed session's row shows of its breakdown (a key of its
     /// logs' read offsets, and the value), until its logs move.
     session_rows: std::cell::RefCell<HashMap<PathBuf, (u64, Value)>>,
@@ -199,6 +206,7 @@ impl AgentHudCore {
         settings["autoReleaseMinutes"] = json!(2);
         settings["takeOverOn"] = json!([]);
         settings["takeOverOff"] = json!([]);
+        settings["customPlanPrices"] = json!({});
         settings[agent_hud_agents::gemini::WINDOW_ACCESS] = json!(false);
         settings[agent_hud_agents::grok::account::CONSENT] = json!(false);
         // The app's own look: no picture behind its windows until one is
@@ -304,6 +312,7 @@ impl AgentHudCore {
             archives: compressed::Archives::default(),
             conversations: compressed::Archives::default(),
             conversation_context: conversation::Contexts::default(),
+            agent_projects: Default::default(),
             sessions_revision: 0,
             sessions_fingerprint: None,
             sessions_checked: None,
@@ -338,6 +347,7 @@ impl AgentHudCore {
             conversation_awaiting: HashMap::new(),
             conversation_calls: HashMap::new(),
             workbuddy_metering: Default::default(),
+            plan_value_cache: None,
             session_rows: Default::default(),
         }
     }

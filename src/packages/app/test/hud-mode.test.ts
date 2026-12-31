@@ -4,11 +4,39 @@ import { drawnConfig } from "@agent-hud/hud/model";
 import { modeStepText } from "../src/guide/copy.ts";
 import {
   getScreenHUDConfig,
+  hasHUDStyleOverrides,
   type HUDConfigStore,
 } from "../src/lib/hud-config-store.ts";
 import { modePatch } from "../src/lib/mode-patch.ts";
 
 const plain = { id: "side", monitorIndex: 1, notch: null };
+
+test("a free drop alone is not an override of the shared style", () => {
+  const position = { floatingPosition: { x: 0.22, y: 0.83 } };
+  const store: HUDConfigStore = {
+    version: 3,
+    global: {},
+    screens: { side: position },
+  };
+  assert.deepEqual(
+    getScreenHUDConfig(store, { ...plain, floatingDrag: true })
+      .floatingPosition,
+    position.floatingPosition,
+  );
+  assert.equal(getScreenHUDConfig(store, plain).floatingPosition, null);
+  assert.deepEqual(store.screens.side, position);
+  assert.equal(hasHUDStyleOverrides(position, false), false);
+  assert.equal(
+    hasHUDStyleOverrides({ ...position, autoHide: true }, false),
+    false,
+  );
+  assert.equal(
+    hasHUDStyleOverrides({ ...position, simpleSize: 32 }, false),
+    true,
+  );
+  assert.equal(hasHUDStyleOverrides({ notchLogos: true }, false), false);
+  assert.equal(hasHUDStyleOverrides({ notchLogos: true }, true), true);
+});
 const builtIn = {
   id: "main",
   monitorIndex: 0,

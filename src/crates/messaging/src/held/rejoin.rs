@@ -57,7 +57,7 @@ impl Messaging {
             }
             if !self
                 .ways(&row, host, &extras, &loaded)
-                .is_some_and(|ways| ways.ready)
+                .is_some_and(|ways| ways.may_rejoin)
             {
                 continue;
             }

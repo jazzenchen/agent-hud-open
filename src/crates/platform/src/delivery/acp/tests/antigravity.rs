@@ -930,3 +930,209 @@ fn a_missing_note_can_only_be_recovered_from_a_managed_root_conversation() {
         .is_file());
     clients.stop();
 }
+
+fn terminal_presence(store: &std::path::Path) -> std::path::PathBuf {
+    store.join("presence").join(format!("{CONVERSATION}.lock"))
+}
+
+fn terminal(fixture: &StartFixture) -> std::path::PathBuf {
+    let store = fixture.home().join(".gemini").join("antigravity-cli");
+    let log = store
+        .join("brain")
+        .join(CONVERSATION)
+        .join(".system_generated/logs");
+    for dir in [
+        store.join("conversations"),
+        store.join("presence"),
+        log.clone(),
+    ] {
+        crate::os::private_directory(&dir).unwrap();
+    }
+    std::fs::write(terminal_presence(&store), "").unwrap();
+    std::fs::write(
+        log.join("transcript_full.jsonl"),
+        json!({"step_index": 8, "type":"PLANNER_RESPONSE","status":"DONE","content":"done"})
+            .to_string(),
+    )
+    .unwrap();
+    let path = fixture
+        .home()
+        .join("project")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let cwd = format!("file:///{}", path.trim_start_matches('/'));
+    let mut blob = vec![58, u8::try_from(cwd.len()).unwrap()];
+    blob.extend_from_slice(cwd.as_bytes());
+    let db =
+        rusqlite::Connection::open(store.join(format!("conversations/{CONVERSATION}.db"))).unwrap();
+    db.execute_batch(
+        "CREATE TABLE trajectory_metadata_blob(data BLOB);
+        CREATE TABLE trajectory_meta(cascade_id TEXT); CREATE TABLE steps(idx INTEGER PRIMARY KEY);
+        INSERT INTO steps VALUES (8);",
+    )
+    .unwrap();
+    db.execute("INSERT INTO trajectory_metadata_blob VALUES (?)", [blob])
+        .unwrap();
+    db.execute("INSERT INTO trajectory_meta VALUES (?)", [CONVERSATION])
+        .unwrap();
+    store
+}
+
+#[test]
+fn only_a_person_can_resume_a_closed_terminal_conversation_and_never_claims_it_as_a_start() {
+    let fixture = StartFixture::new();
+    let store = terminal(&fixture);
+    let fake = Fake::new(Offers::default());
+    let clients = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let session = format!("antigravity:{CONVERSATION}");
+    let provider = Provider::Antigravity;
+    let send = |id, by| {
+        clients
+            .send_as(
+                message(id, Operation::Automatic),
+                Asked { by, agent: None },
+                SystemTime::now(),
+            )
+            .unwrap()
+    };
+    let lock = terminal_presence(&store);
+    let holder = std::fs::File::open(&lock).unwrap();
+    holder.try_lock().unwrap();
+    assert_eq!(
+        clients.antigravity_refusal(&session),
+        Some("notStartedHere")
+    );
+    assert_eq!(send("held", By::Remote).state, DeliveryState::Failed);
+    drop(holder);
+    assert_eq!(send("agent", By::Agent).state, DeliveryState::Failed);
+    let settings = clients.data().join("settings.json");
+    atomic_json(
+        &settings,
+        &json!({"settings":{"takeOverOff":["antigravity"]}}),
+    )
+    .unwrap();
+    assert_eq!(send("off", By::Here).state, DeliveryState::Failed);
+    assert!(!clients.would_take_over(provider, &session));
+    assert!(fake.log().is_empty(), "{:?}", fake.log());
+    atomic_json(
+        &settings,
+        &json!({"settings":{"takeOver":false,"takeOverOn":["antigravity"]}}),
+    )
+    .unwrap();
+    assert_eq!(clients.antigravity_refusal(&session), None);
+    assert!(clients.would_take_over(provider, &session));
+    assert!(clients.antigravity_out_of_reach(&session, By::Agent));
+    assert!(fake.log().is_empty());
+    for by in [By::Remote, By::Here] {
+        let sent = send("same", by);
+        assert_eq!(sent.state, DeliveryState::Started, "{:?}", sent.reason);
+    }
+    assert_eq!(fake.count(&format!("open {CONVERSATION}")), 1);
+    assert_eq!(
+        fake.count(&format!(
+            "fresh [\"acp\", \"--app-data-dir\", \"antigravity-cli\"] 1.6.5 {} {}",
+            lock.display(),
+            fixture.home().join("project").display()
+        )),
+        1,
+        "{:?}",
+        fake.log()
+    );
+    assert!(!clients.acp().unwrap().is_own(provider, &session));
+    assert!(!turn_note(&fixture).exists());
+    clients.stop();
+}
+
+#[test]
+fn a_free_lock_alone_does_not_authorize_resume_or_a_fallback_to_another_store() {
+    let fixture = StartFixture::new();
+    let store = terminal(&fixture);
+    let fake = Fake::new(Offers::default());
+    let clients = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let provider = Provider::Antigravity;
+    let session = format!("antigravity:{CONVERSATION}");
+    let daemon = store.join("daemon");
+    crate::os::private_directory(&daemon).unwrap();
+    let server = std::fs::File::create(daemon.join("cli-server.lock")).unwrap();
+    server.try_lock().unwrap();
+    assert!(!clients.would_take_over(provider, &session));
+    drop(server);
+    assert!(clients.would_take_over(provider, &session));
+    let log = store
+        .join("brain")
+        .join(CONVERSATION)
+        .join(".system_generated/logs/transcript_full.jsonl");
+    for row in [
+        json!({"step_index":7,"type":"PLANNER_RESPONSE","status":"DONE"}),
+        json!({"step_index":8,"type":"USER_INPUT","status":"DONE"}),
+        json!({"step_index":8,"type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"shell"}]}),
+        json!({"step_index":8,"type":"PLANNER_RESPONSE","status":"RUNNING"}),
+    ] {
+        std::fs::write(&log, row.to_string()).unwrap();
+        assert!(!clients.would_take_over(provider, &session));
+    }
+    assert!(fake.log().is_empty());
+}
+
+#[test]
+fn a_second_terminal_send_waits_and_rechecks_the_owner_before_delivery() {
+    let fixture = StartFixture::new();
+    let store = terminal(&fixture);
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let clients = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let session = format!("antigravity:{CONVERSATION}");
+    let send = |id, operation| {
+        clients
+            .send_as(
+                message(id, operation),
+                Asked {
+                    by: By::Here,
+                    agent: None,
+                },
+                SystemTime::now(),
+            )
+            .unwrap()
+    };
+    assert_eq!(
+        send("first", Operation::Automatic).state,
+        DeliveryState::Started
+    );
+    assert_eq!(
+        send("second", Operation::Automatic).state,
+        DeliveryState::Waiting
+    );
+    clients.send_waiting(SystemTime::now());
+    assert_eq!(
+        send("second", Operation::Automatic).state,
+        DeliveryState::Waiting
+    );
+    assert_eq!(
+        send("stop", Operation::Interrupt).state,
+        DeliveryState::Interrupted
+    );
+    let began = Instant::now();
+    while clients
+        .acp()
+        .unwrap()
+        .running(Provider::Antigravity, &session)
+    {
+        assert!(
+            began.elapsed() < Duration::from_secs(10),
+            "{:?}",
+            fake.log()
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+    let lock = std::fs::File::open(terminal_presence(&store)).unwrap();
+    lock.try_lock().unwrap();
+    clients.send_waiting(SystemTime::now());
+    assert_eq!(
+        send("second", Operation::Automatic).state,
+        DeliveryState::Failed
+    );
+    assert_eq!(fake.count(&format!("open {CONVERSATION}")), 1);
+    clients.stop();
+}

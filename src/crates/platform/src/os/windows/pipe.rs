@@ -35,7 +35,7 @@ pub(crate) fn name(data: &Path, channel: &str) -> Result<String, String> {
         hash.finalize()
     ))
 }
-fn pipe(name: &str, first: bool) -> Result<NamedPipeServer, String> {
+pub(crate) fn pipe(name: &str, first: bool) -> Result<NamedPipeServer, String> {
     let descriptor = security(false)?;
     let attributes = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,

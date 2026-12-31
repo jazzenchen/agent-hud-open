@@ -65,7 +65,7 @@ fn list_sessions_says_which_claude_sessions_can_be_steered() {
     assert_eq!(listed(&mut world, QUIET)["steerable"], false, "idle");
     world.claude_runs(false);
     let older = listed(&mut world, QUIET);
-    assert_eq!(older["reachable"], true, "{older}");
+    assert_eq!(older["delivery"]["status"], "available", "{older}");
     assert_eq!(older["steerable"], false, "an older plugin: {older}");
     world.claude_runs(true);
     assert_eq!(listed(&mut world, QUIET)["steerable"], true);
@@ -90,7 +90,7 @@ fn a_steer_goes_into_the_claude_turn_in_progress_and_its_answer_is_read_from_it(
         .transcripts
         .prompt(QUIET, TURN, "Build the client against API v1");
     let (sent, left) = world.steer_handed_over();
-    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_queued(&sent);
     assert_eq!(left["mode"], "steer");
     assert_eq!(left["asUser"], false, "an agent's words keep their label");
     let words = left["text"].as_str().unwrap().to_owned();
@@ -178,7 +178,7 @@ fn a_reply_goes_into_the_claude_turn_that_waits_for_it_or_is_queued() {
             steers.then(|| world.claude_answers(json!({"startedAt":2,"steeredInto":TURN})));
         let reply = world.call(
             Some(("codex", CODEX)),
-            "send_message",
+            "reply_message",
             json!({"text":"Looks fine","reply_to":asked["id"]}),
         );
         let expected = if steers { "steered" } else { "queued" };

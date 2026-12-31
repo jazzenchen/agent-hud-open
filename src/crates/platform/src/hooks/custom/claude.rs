@@ -13,6 +13,8 @@ pub(super) struct Claude {
     pub executable: PathBuf,
     pub directory: PathBuf,
     pub command: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 pub(super) const EVENTS: &[&str] = &[

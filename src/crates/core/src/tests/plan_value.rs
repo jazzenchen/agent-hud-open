@@ -237,3 +237,255 @@ fn a_plan_that_sells_one_vendors_models_is_not_valued_from_the_others() {
         assert_eq!(models(&both).len(), 2, "{provider}");
     }
 }
+
+#[test]
+fn custom_subscription_monthly_prices_override_catalog_and_price_non_catalog_plans() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".claude/projects/p");
+    fs::create_dir_all(&root).unwrap();
+    let now = Utc::now().timestamp_millis();
+    let iso = |at: i64| {
+        DateTime::<Utc>::from_timestamp_millis(at)
+            .unwrap()
+            .to_rfc3339()
+    };
+    let id = "41111111-2222-3333-4444-555555555555";
+    let call = json!({"type":"assistant","sessionId":id,"timestamp":iso(now - 600_000),
+        "message":{"id":"m1","model":"claude-opus-4-5","role":"assistant","content":[{"type":"text","text":"Done."}],
+        "usage":{"input_tokens":1_000_000,"output_tokens":100_000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}});
+    fs::write(root.join(format!("{id}.jsonl")), format!("{call}\n")).unwrap();
+    let mut core = fixture(temp.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"claude:a","provider":"claude","label":"a@example.com","plan":"max_20x"}),
+            json!({"id":"glm:a","provider":"glm","label":"coding@example.com","plan":"Pro"}),
+        ],
+        ..Default::default()
+    });
+    core.request("snapshot", json!({})).unwrap();
+
+    // Custom USD price overrides the catalog $200/mo, and custom CNY price adds GLM to plan_value.
+    core.request(
+        "set_setting",
+        json!({"key":"customPlanPrices","value":{
+            "claude:a":{"currency":"USD","monthly":100.0},
+            "glm:a":{"currency":"CNY","monthly":49.0}
+        }}),
+    )
+    .unwrap();
+
+    let value = core.request("plan_value", json!({})).unwrap();
+    let accounts = value["accounts"].as_array().unwrap();
+    assert_eq!(accounts.len(), 2);
+    let claude = accounts.iter().find(|row| row["id"] == "claude:a").unwrap();
+    assert_eq!(claude["monthlyPrice"]["currency"], "USD");
+    assert_eq!(claude["monthlyPrice"]["amount"], 100.0);
+    assert_eq!(claude["monthlyPrice"]["origin"], "custom");
+    let usd = claude["value"]["amounts"]["USD"].as_f64().unwrap();
+    assert!((claude["ratio"].as_f64().unwrap() - usd / 100.0).abs() < 1e-9);
+
+    let glm = accounts.iter().find(|row| row["id"] == "glm:a").unwrap();
+    assert_eq!(glm["monthlyPrice"]["currency"], "CNY");
+    assert_eq!(glm["monthlyPrice"]["amount"], 49.0);
+    assert_eq!(glm["monthlyPrice"]["origin"], "custom");
+    assert_eq!(glm["free"], false);
+
+    // Price list exposes both subscription accounts with their effective prices.
+    let prices = core.request("price_list", json!({})).unwrap();
+    let plans = prices["plans"].as_array().unwrap();
+    assert_eq!(plans.len(), 2);
+    assert!(plans
+        .iter()
+        .any(|row| row["id"] == "glm:a" && row["monthlyPrice"]["currency"] == "CNY"));
+
+    // Reject invalid currency or negative monthly amounts.
+    assert!(core
+        .request(
+            "set_setting",
+            json!({"key":"customPlanPrices","value":{"glm:a":{"currency":"EUR","monthly":10.0}}})
+        )
+        .is_err());
+    assert!(core
+        .request(
+            "set_setting",
+            json!({"key":"customPlanPrices","value":{"glm:a":{"currency":"USD","monthly":-5.0}}})
+        )
+        .is_err());
+}
+
+#[test]
+fn a_provider_price_keeps_its_own_editable_row_while_accounts_inherit_it() {
+    let home = tempfile::tempdir().unwrap();
+    let mut core = fixture(home.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"codex:one","provider":"codex","label":"one","plan":"Plus"}),
+            json!({"id":"codex:two","provider":"codex","label":"two","plan":"Plus"}),
+        ],
+        ..Default::default()
+    });
+    core.request(
+        "set_setting",
+        json!({"key":"customPlanPrices","value":{
+            "codex":{"currency":"USD","monthly":35},
+            "codex:two":{"currency":"USD","monthly":75}
+        }}),
+    )
+    .unwrap();
+    let prices = core.request("price_list", json!({})).unwrap();
+    let rows = prices["plans"].as_array().unwrap();
+    let amount = |id: &str| {
+        rows.iter()
+            .find(|row| row["id"] == id)
+            .and_then(|row| row["monthlyPrice"]["amount"].as_f64())
+    };
+    assert_eq!(amount("codex:one"), Some(35.0));
+    assert_eq!(amount("codex:two"), Some(75.0));
+    assert_eq!(amount("codex"), Some(35.0));
+    assert_eq!(rows.len(), 3);
+}
+
+#[test]
+fn an_unpriced_sibling_of_a_custom_plan_keeps_the_provider_shared() {
+    let home = tempfile::tempdir().unwrap();
+    let mut core = fixture(home.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"glm:one","provider":"glm","label":"one","plan":"Pro"}),
+            json!({"id":"glm:two","provider":"glm","label":"two","plan":"Pro"}),
+        ],
+        ..Default::default()
+    });
+    core.request(
+        "set_setting",
+        json!({"key":"customPlanPrices","value":{
+            "glm:one":{"currency":"USD","monthly":20}
+        }}),
+    )
+    .unwrap();
+    let value = core.request("plan_value", json!({})).unwrap();
+    let accounts = value["accounts"].as_array().unwrap();
+    assert_eq!(
+        accounts.len(),
+        2,
+        "a price on one account must not hide its sibling"
+    );
+    assert!(accounts
+        .iter()
+        .all(|row| row["ratio"].is_null() && row["unavailable"].is_string()));
+    assert_eq!(
+        accounts
+            .iter()
+            .filter(|row| row["monthlyPrice"].is_null())
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn official_codex_subscription_route_counts_toward_plan_value_and_catalog_pricing() {
+    let temp = tempfile::tempdir().unwrap();
+    let sessions = temp.path().join(".codex/sessions/2026/12/26");
+    fs::create_dir_all(&sessions).unwrap();
+    let now = Utc::now().timestamp_millis();
+    let iso = |at: i64| {
+        DateTime::<Utc>::from_timestamp_millis(at)
+            .unwrap()
+            .to_rfc3339()
+    };
+    let write_rollout = |file: &str, sid: &str, provider: &str, model: &str, input: u64| {
+        let lines = [
+            json!({"timestamp":iso(now - 600_000),"type":"session_meta","payload":{"id":sid,"cwd":"/work","model_provider":provider}}),
+            json!({"timestamp":iso(now - 599_000),"type":"turn_context","payload":{"model":model}}),
+            json!({"timestamp":iso(now - 598_000),"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":input,"cached_input_tokens":0,"output_tokens":100_000,"reasoning_output_tokens":0}}}}),
+        ];
+        fs::write(
+            sessions.join(file),
+            lines
+                .iter()
+                .map(|line| format!("{line}\n"))
+                .collect::<String>(),
+        )
+        .unwrap();
+    };
+    write_rollout(
+        "rollout-official.jsonl",
+        "codex-sub-1",
+        "chatgpt_http",
+        "gpt-6.3-astra",
+        1_000_000,
+    );
+    write_rollout(
+        "rollout-relay.jsonl",
+        "codex-relay-1",
+        "relay.example.com",
+        "gpt-6.3-astra",
+        5_000_000,
+    );
+
+    let mut core = fixture(temp.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"codex:a","provider":"codex","label":"u@example.com","plan":"pro"}),
+        ],
+        services: vec![json!({
+            "client": "codex",
+            "provider": "OpenAI",
+            "product": "subscription-route",
+            "route": "chatgpt_http",
+        })],
+        ..Default::default()
+    });
+    core.request("snapshot", json!({})).unwrap();
+    let value = core.request("plan_value", json!({})).unwrap();
+    let codex = value["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "codex:a")
+        .unwrap();
+    assert!(codex["unavailable"].is_null(), "{codex}");
+    assert_eq!(
+        codex["value"]["tokens"], 1_100_000,
+        "counts chatgpt_http, skips relay"
+    );
+    let usd = codex["value"]["amounts"]["USD"].as_f64().unwrap();
+    assert!(usd > 0.0, "auto-priced from catalog: {codex}");
+    assert!(codex["ratio"].as_f64().unwrap() > 0.0, "{codex}");
+
+    let routed = sessions.join("rollout-official.jsonl");
+    let relay = sessions.join("rollout-relay.jsonl");
+    assert!(core.logs[&routed].list_cost_priced());
+    assert!(core.logs[&relay].list_cost_priced());
+    let subscription = core.accounts.clone();
+    let mut changed = subscription.clone();
+    changed.services.clear();
+    core.set_account_projection(changed);
+    assert!(
+        !core.logs[&routed].list_cost_priced(),
+        "removing a route invalidates even a fully priced session"
+    );
+    assert!(
+        core.logs[&relay].list_cost_priced(),
+        "unrelated routes stay current"
+    );
+    core.request("refresh", json!({})).unwrap();
+    assert!(core.logs[&routed].costs.unwrap().unpriced_tokens > 0);
+    let value = core.request("plan_value", json!({})).unwrap();
+    assert!(value["accounts"][0]["ratio"].is_null(), "{value}");
+    core.set_account_projection(subscription);
+    assert!(!core.logs[&routed].list_cost_priced());
+    core.request("refresh", json!({})).unwrap();
+    assert_eq!(core.logs[&routed].costs.unwrap().unpriced_tokens, 0);
+
+    // The provider changed while the app was closed. No new call or
+    // successful quota reading will tell the new process to reprice it.
+    drop(core);
+    crate::pricing::set_subscription_routes(Default::default());
+    let mut reopened = fixture(temp.path());
+    reopened.request("refresh", json!({})).unwrap();
+    assert!(
+        reopened.logs[&routed].costs.unwrap().unpriced_tokens > 0,
+        "a previous run's subscription price is not authoritative"
+    );
+}

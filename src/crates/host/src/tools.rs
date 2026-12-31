@@ -19,6 +19,7 @@ use std::{
 use tauri::Manager;
 
 mod caller;
+mod devices;
 use caller::with_caller;
 enum ChannelState {
     Disabled,
@@ -59,11 +60,12 @@ pub(super) struct ToolsChannel {
     app: tauri::AppHandle,
     backend: Weak<Fair<Backend>>,
     published: Published,
+    pub(super) devices: Arc<OnceLock<crate::extension::Query>>,
     /// Agent messages, once they have started: kept here so a call to them
     /// never takes the application's lock to find them.
     messages: Arc<OnceLock<Arc<AgentMessages>>>,
     actions: Arc<OnceLock<Arc<SessionActions>>>,
-    directory: PathBuf,
+    pub(super) directory: PathBuf,
     state: Mutex<ChannelState>,
     /// The agent-messages tools last kept for relays that cannot ask the app.
     kept: Mutex<Option<Value>>,
@@ -79,6 +81,7 @@ impl ToolsChannel {
             app,
             backend,
             published,
+            devices: Arc::default(),
             messages: Arc::new(OnceLock::new()),
             actions: Arc::new(OnceLock::new()),
             directory,
@@ -94,7 +97,7 @@ impl ToolsChannel {
     /// relay a client starts while the app is away (an update stops them all)
     /// lists these, and Codex reads a relay's tools only when it starts one.
     pub(super) fn keep_host_tools(&self, snapshot: &Value) {
-        let tools = AgentMessages::tools(snapshot);
+        let tools = devices::catalog(snapshot, self.devices.get().is_some());
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         if kept.as_ref() != Some(&tools)
             && local_tools::save_host_tools(&self.directory, &tools).is_ok()
@@ -106,6 +109,7 @@ impl ToolsChannel {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.configure(enabled, || {
             let owners = Owners {
+                devices: self.devices.clone(),
                 backend: self.backend.clone(),
                 published: Arc::clone(&self.published),
                 messages: Arc::clone(&self.messages),
@@ -132,6 +136,7 @@ impl ToolsChannel {
 /// What a tool call reads: the published snapshot and agent messages without
 /// the application's lock, the Backend only for what needs its runtime.
 struct Owners {
+    devices: Arc<OnceLock<crate::extension::Query>>,
     backend: Weak<Fair<Backend>>,
     published: Published,
     messages: Arc<OnceLock<Arc<AgentMessages>>>,
@@ -167,8 +172,9 @@ fn handle(
     }
     if HOST_METHODS.contains(&method) {
         if method == "host_tools" {
-            return Ok(AgentMessages::tools(
+            return Ok(devices::catalog(
                 published.as_deref().unwrap_or(&Value::Null),
+                owners.devices.get().is_some(),
             ));
         }
         let plugin = app.state::<super::deepseek_plugin::DeepSeekPlugin>();
@@ -200,6 +206,14 @@ fn handle(
         } else {
             params
         };
+        let params = devices::local_target(params);
+        if let Some(answer) = devices::dispatch(
+            owners.devices.get(),
+            &params,
+            published.as_deref().unwrap_or(&Value::Null),
+        ) {
+            return answer;
+        }
         if SessionActions::answers(&params) {
             // It waits for the person, and takes none of the messages' lock.
             let on = published
@@ -224,6 +238,16 @@ fn handle(
     let published = published.ok_or("Application data is loading")?;
     if published["settings"]["hudTools"] != true {
         return Err("Local tools are disabled".into());
+    }
+    let mut params = params;
+    if method == "session_detail" && params["device"] == "local" {
+        params.as_object_mut().unwrap().remove("device");
+    }
+    if method == "session_detail" && params.get("device").is_some() {
+        return owners.devices.get().ok_or("Device transport unavailable")?(
+            "read_session",
+            json!({"arguments":params}),
+        );
     }
     match method {
         "snapshot" => return Ok(published.as_ref().clone()),

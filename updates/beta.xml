@@ -44,15 +44,15 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
-        <item>
-            <title>0.7.23</title>
-            <pubDate>Mon, 28 Dec 2026 20:37:41 +0800</pubDate>
-            <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.23</link>
-            <sparkle:version>540</sparkle:version>
-            <sparkle:shortVersionString>0.7.23</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"># Agent HUD 0.7.23
+    <item>
+      <title>0.7.25</title>
+      <pubDate>Wed, 30 Dec 2026 23:32:45 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.25</link>
+      <sparkle:version>542</sparkle:version>
+      <sparkle:shortVersionString>0.7.25</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description sparkle:format="markdown"># Agent HUD 0.7.25
 
 ## Compatibility
 
@@ -64,15 +64,15 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-- Switch between Settings and Sessions in one desktop window without losing your draft. Use Open workbench in the tray to choose the desktop app or a browser connection.
-- Collapse the entire session sidebar and restore it at its previous width. Search and filter next to the sidebar title. Web Remote keeps its navigation rail and lets you switch between Sessions and Dashboard.
-- Expand command-line tasks and results in the timeline and revisit their history.
-- Save multiple license keys and choose which one to use on this computer. Adding a key alone does not take a seat.
-- See the account and plan together in Statistics and the HUD. Plans with no published monthly price are distinguished from free plans.
+- Pair computers in Agent HUD to find sessions, start a conversation and follow replies on another computer. The HUD shows messages moving between agents and devices.
+- The Remote folder picker puts agent projects first, even when more recent sessions are in temporary folders. On Windows, it also includes saved Codex projects with no recent sessions.
+- Connect a custom agent through a local bridge. Plugins can show their own icon, handle multiple sessions and return text or files when a turn finishes. The open repository includes a Pi example.
+- MCP now separates sending a message, replying to the sender and checking delivery. Use list_sessions to find a session and get_message to follow a request.
+- Agent HUD checks hook and MCP registrations against the running app. On Windows, you can launch a shared Codex Desktop and see which controls are available.
 </description>
-            <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.23/Agent-HUD-0.7.23-arm64.dmg" length="66471974" type="application/octet-stream" sparkle:edSignature="YGQ9PI42fByAToPTX47If2VX85S5AZj/ANr8MBGFmx/jUAseEwYwX4Mupoe4TAQlAOT4MF97C+MIwUEG9ag+DA==" />
-            <agenthudMacOnly>false</agenthudMacOnly>
-            <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
-        </item>
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.25/Agent-HUD-0.7.25-arm64.dmg" length="67429100" type="application/octet-stream" sparkle:edSignature="hPWtUctXlg5OMjIhDZ/Il2uTigWrPyEaSizpkKQ8eSg1N/7RW4lFbSenJOVhuLfjkWzmJuBKtS0n0e6IkY5tDw==" />
+      <agenthudMacOnly>false</agenthudMacOnly>
+      <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
+    </item>
   </channel>
 </rss>

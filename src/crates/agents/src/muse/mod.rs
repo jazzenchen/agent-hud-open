@@ -115,10 +115,11 @@ fn parse(v: &Value, now: i64) -> Option<Reading> {
     if let Some(p) = percent("extra") {
         let mut name = tr("Extra usage");
         if let (Some(n), Some(unit)) = (v["amount"].as_str(), v["unit"].as_str()) {
+            const UNITS: &[&str] = &["亿", "万", "B", "M", "K"]; // l10n-ignore Muse page units
             if n.len() <= 16
                 && n.bytes().all(|b| b.is_ascii_digit() || b == b'.')
                 && n.parse::<f64>().is_ok()
-                && ["亿", "万", "B", "M", "K"].contains(&unit)
+                && UNITS.contains(&unit)
             {
                 name = format!("{} · ≈ {n}{unit} {}", tr("Remaining"), tr("tokens"));
             }

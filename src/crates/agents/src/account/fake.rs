@@ -62,6 +62,7 @@ pub struct FakeHost {
     pub own: RefCell<HashMap<String, Vec<u8>>>,
     /// Installed programs by name.
     pub executables: HashMap<String, PathBuf>,
+    pub executable_versions: HashMap<PathBuf, String>,
     /// What every engine answers, by the id of the request it answers.
     pub engine_replies: HashMap<u64, Value>,
     /// Engine replies by the account home an engine is started with.
@@ -85,6 +86,7 @@ pub struct FakeHost {
     pub started: RefCell<Vec<(PathBuf, Vec<String>, String, Vec<(String, String)>)>>,
     /// Every message sent to an engine.
     pub engine_sent: Rc<RefCell<Vec<Value>>>,
+    pub hook_reports: RefCell<Vec<Vec<String>>>,
 }
 impl FakeHost {
     pub fn new(home: &str) -> Self {
@@ -117,6 +119,7 @@ impl FakeHost {
             databases: HashMap::new(),
             own: RefCell::new(HashMap::new()),
             executables: HashMap::new(),
+            executable_versions: HashMap::new(),
             engine_replies: HashMap::new(),
             engine_replies_by_home: HashMap::new(),
             engine_output: HashMap::new(),
@@ -129,6 +132,7 @@ impl FakeHost {
             occasion: Occasion::Schedule,
             started: RefCell::new(vec![]),
             engine_sent: Rc::new(RefCell::new(vec![])),
+            hook_reports: Default::default(),
         }
     }
     /// Read-only quota checks use the saved access token and leave the refresh token on disk.
@@ -231,6 +235,12 @@ impl Host for FakeHost {
     }
     fn executable(&self, name: &str) -> Option<PathBuf> {
         self.executables.get(name).cloned()
+    }
+    fn executable_version(&self, program: &Path) -> Option<String> {
+        self.executable_versions.get(program).cloned()
+    }
+    fn report_hook_review(&self, _: &Path, events: &[String]) {
+        self.hook_reports.borrow_mut().push(events.to_vec());
     }
     fn start_engine(&self, start: &EngineStart) -> Result<Box<dyn Engine>, String> {
         fake_engine::start(self, start)

@@ -1,6 +1,4 @@
-//! The HUD tools the person turned off in a client's own settings, which
-//! stay off until they turn them on, and Codex left without its tool
-//! servers by an update of Agent HUD on Windows.
+//! HUD tools disabled in a client's settings stay off until the user enables them.
 use super::{codex_toml, mcp_json, read, Client, Places};
 use std::path::Path;
 
@@ -46,13 +44,4 @@ impl Client {
         crate::hooks::write_settings(&target, Some(updated.as_bytes()))?;
         Ok(true)
     }
-}
-
-/// Whether Codex runs without Agent HUD's tools, as after Agent HUD was
-/// replaced on Windows: the installer stops the tool servers Codex started
-/// (`Agent HUD.exe --mcp`), since they hold the file it replaces, and Codex
-/// starts them again only for a new session. Codex's server runs and no tool
-/// server of Codex's does. Elsewhere they keep running across an update.
-pub fn codex_tools_cut() -> bool {
-    crate::os::codex_tools_cut()
 }

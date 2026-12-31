@@ -64,6 +64,16 @@ const FITTINGS: &[Fit] = &[
     Fit::everywhere(Fitting::Tools),
 ];
 
+/// Host integration, separate from permission for other agents to send.
+pub static SHARING: Switch = Switch {
+    id: "codex.sharedAppServer",
+    name: || tr!("Share the Codex Desktop app-server (experimental)"),
+    line: || {
+        tr!("Fully quit and reopen Codex Desktop to steer and stop turns from either app. Uses the local Codex daemon and a macOS login environment setting while Agent HUD is running. OpenAI does not document this desktop setting. Quitting Agent HUD leaves Codex running.")
+    },
+    source: Some("https://developers.openai.com/codex/app-server/"),
+};
+
 /// Other agents messaging Codex's threads, or starting one.
 pub static AGENTS: Switch = Switch {
     id: "codex.agents",

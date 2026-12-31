@@ -86,6 +86,10 @@ impl AgentHudCore {
             storage: self.storage_issue.clone(),
             revision,
             regions: self.price_regions.clone(),
+            custom_plan_providers: crate::plan_value::custom_plan_providers(
+                &self.settings,
+                &self.accounts.accounts,
+            ),
         };
         let mut cache = std::mem::take(&mut self.statistics.cache);
         let result = (|| {
@@ -118,9 +122,10 @@ impl AgentHudCore {
                 cache.data = Some(load(db, &paths, revision, from.min(year))?);
             }
             let key = format!(
-                "{}:{}",
+                "{}:{}:{}",
                 query.key(),
-                serde_json::to_string(&context.available).unwrap()
+                serde_json::to_string(&context.available).unwrap(),
+                serde_json::to_string(&context.custom_plan_providers).unwrap()
             );
             let data = cache.data.as_mut().unwrap();
             if let Some((_, value)) = cache.responses.iter().find(|(saved, _)| saved == &key) {

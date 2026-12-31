@@ -29,6 +29,7 @@ use std::{
 mod credentials;
 mod engine;
 mod homes;
+mod hook_reviews;
 mod host;
 pub(crate) mod http;
 pub(crate) mod page;
@@ -54,6 +55,7 @@ pub(super) struct AccountContext {
     pub account_homes: HashMap<String, Vec<PathBuf>>,
     pub http: Client,
     pub children: Arc<Mutex<Vec<Weak<Mutex<Child>>>>>,
+    hook_reviews: Arc<Mutex<hook_reviews::Reports>>,
     pub cancelled: Arc<AtomicBool>,
     pub copilot_consent: Arc<AtomicBool>,
     pub grok_bot_consent: Arc<AtomicBool>,
@@ -212,6 +214,7 @@ impl AccountService {
             account_homes: HashMap::new(),
             http,
             children: Arc::new(Mutex::new(Vec::new())),
+            hook_reviews: Default::default(),
             cancelled: Arc::new(AtomicBool::new(false)),
             copilot_consent: Arc::new(AtomicBool::new(false)),
             grok_bot_consent: Arc::new(AtomicBool::new(false)),

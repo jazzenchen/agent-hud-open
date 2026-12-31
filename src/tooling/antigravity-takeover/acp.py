@@ -961,7 +961,7 @@ class Helper:
             start_new_session=True)
         box.started.append(self.p)
         threading.Thread(target=self.read, daemon=True).start()
-        self.order({"type": "hello", "protocol": 3, "graceMs": 3000})
+        self.order({"type": "hello", "protocol": 4, "graceMs": 3000})
 
     def read(self):
         for line in self.p.stdout:

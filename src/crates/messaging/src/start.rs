@@ -153,7 +153,7 @@ impl Messaging {
         let id = redirected.map(|m| m.id.clone()).unwrap_or_else(message_id);
         let (form, ask) = redirected
             .map(|m| (m.form, m.asked))
-            .unwrap_or_else(|| self.shape(arguments, false));
+            .unwrap_or_else(|| self.shape(arguments, caller.client == "lan"));
         let from = party(host.snapshot, &caller.client, &caller.session_id);
         let delivered = words::compose(language, form, ask, &from, client, &id, None, commit, text);
         let request_id = uuid::Uuid::new_v4().to_string();
@@ -195,7 +195,8 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
-            pick_up: ask && !self.takes_replies(&caller.client, &caller.session_id),
+            pick_up: caller.client == "lan"
+                || (ask && !self.takes_replies(&caller.client, &caller.session_id)),
         };
         Ok(Prepared::Deliver(Box::new(Pending {
             work: Work::Start {

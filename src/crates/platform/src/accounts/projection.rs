@@ -176,6 +176,18 @@ impl AccountService {
                 .providers
                 .insert(entry.reading.provider.into(), status);
         }
+        // Trust decisions are usable even without an account or a quota.
+        if let Some(status) = result.providers.get_mut(agents::codex::AGENT.id) {
+            if let Some(events) = self
+                .context
+                .hook_reviews
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .events()
+            {
+                status["unreviewedHooks"] = json!(events);
+            }
+        }
         for metadata in credentials::status(&self.context)["providers"]
             .as_array()
             .into_iter()

@@ -41,6 +41,8 @@ export interface RestGate {
   /** One of the dock's ends holds something, shows its panel, or has a
    * card flying to it. */
   ends: boolean;
+  /** A plane is waiting for the strip, flying or landing. */
+  flying: boolean;
   dragging: boolean;
   /** The guide's window stands beside the dock. */
   guide: boolean;
@@ -57,6 +59,7 @@ export function mayRest(gate: RestGate): boolean {
     gate.cardVisible ||
     gate.alert ||
     gate.ends ||
+    gate.flying ||
     gate.dragging ||
     gate.guide ||
     gate.typing

@@ -9,6 +9,7 @@
     "./test-fixtures/merged-quotas.json": "./test/merged-quotas.json",
     "./capabilities": "./capabilities.json",
     "./hud-defaults.json": "./hud-defaults.json",
+    "./hud-screen-fields.json": "./hud-screen-fields.json",
     "./locales/*": "./locales/*"
   },
   "scripts": {

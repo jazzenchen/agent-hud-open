@@ -111,7 +111,7 @@ and was last heard from, and whether it still runs. The session page draws them
 as the turn's sub-agent timeline. Existing content stays visible while that session's
 facts refresh; unrelated snapshots do not re-read a cold detail. These queries
 use committed local facts and do not start collection or provider requests.
-Local MCP exposes the same queries as `hud_sessions` and `hud_session`. Synthetic
+Local MCP exposes indexed discovery through `list_sessions`. `read_session` returns a compact recent page by default and includes full details on request. Synthetic
 responses are available only after explicit `--demo`; failures never activate
 sample data.
 

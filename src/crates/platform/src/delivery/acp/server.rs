@@ -12,7 +12,7 @@ impl LocalClients {
     /// server, which can take a message now, while the client's local
     /// service is open too (both of Antigravity's routes on). Such a session
     /// goes to the server it was started with, which is the only program
-    /// that has it; every other session stays with the local service.
+    /// that has it. External CLI sessions are routed separately.
     pub fn started_here(&self, provider: Provider, session: &str) -> bool {
         !provider.over_acp()
             && !self.to_started_alone(provider)
@@ -24,9 +24,13 @@ impl LocalClients {
     }
 
     /// Whether a message to `session` goes to `provider`'s ACP server: on
-    /// its route alone, or as one that server started.
+    /// its route alone, a managed start or a CLI-only conversation.
     pub fn to_server(&self, provider: Provider, session: &str) -> bool {
         !(provider == Provider::Antigravity && self.gemini_antigravity(session))
-            && (self.to_started_alone(provider) || self.started_here(provider, session))
+            && (self.to_started_alone(provider)
+                || self.started_here(provider, session)
+                || (provider == Provider::Antigravity
+                    && self.external_cli(session)
+                    && closed_entirely(self.access, provider, Use::CommandLine).is_none()))
     }
 }

@@ -36,6 +36,10 @@ pub(super) fn dock_in_work_area() -> bool {
 /// The window reaches only as far from its edge as the HUD does (`depth.rs`).
 pub(super) const WINDOW_FOLLOWS_DEPTH: bool = true;
 
+pub(super) fn floating_drag() -> bool {
+    false
+}
+
 pub(super) fn native_drag() -> bool {
     true
 }

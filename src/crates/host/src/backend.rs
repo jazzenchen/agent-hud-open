@@ -29,6 +29,14 @@ impl Backend {
         owner.project_snapshot(&mut value);
         self.projected = Some(owner.revision());
         app.state::<system::System>().project(&mut value);
+        {
+            let hooks = self.runtime.hooks_handle();
+            let hooks = hooks.lock().unwrap_or_else(PoisonError::into_inner);
+            let custom_icons = agent_hud_runtime::hooks::custom::registered_icons(hooks.data_dir());
+            if !custom_icons.is_empty() {
+                value["customAgentIcons"] = serde_json::json!(custom_icons);
+            }
+        }
         crate::appearance::remember(app, &value["settings"]);
         if let Some(tools) = &self.tools {
             value["connection"]["localTools"] =

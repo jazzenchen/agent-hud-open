@@ -1,5 +1,7 @@
 use super::*;
 use crate::account::fake::FakeHost;
+use crate::account::pace::{Every, Pace, ANTIGRAVITY_USAGE};
+use crate::Os;
 
 const AGY: &str = "/installed/agy";
 
@@ -12,7 +14,7 @@ fn answering(fraction: f64) -> FakeHost {
 fn answer(host: &mut FakeHost, fraction: f64) {
     let buckets = json!([{"id":"gemini-5h","window":"5h","remaining_fraction":fraction}]);
     host.engine_output.insert(
-        "-p".into(),
+        "usage".into(),
         vec![
             json!({"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
                 {"name":"Gemini Models","buckets":buckets}
@@ -23,7 +25,7 @@ fn answer(host: &mut FakeHost, fraction: f64) {
 
 fn refuse(host: &mut FakeHost) {
     host.engine_output.insert(
-        "-p".into(),
+        "usage".into(),
         vec![json!({"status":"ERROR","error":"Not eligible."})],
     );
 }
@@ -43,6 +45,86 @@ fn time() -> DateTime<Utc> {
 
 fn runs(host: &FakeHost) -> usize {
     host.started.borrow().len()
+}
+
+fn every_quarter_hour(host: &mut FakeHost) {
+    host.paces.insert(
+        ANTIGRAVITY_USAGE.into(),
+        Pace {
+            every: Every::M15,
+            spread: false,
+        },
+    );
+}
+
+#[test]
+fn windows_quota_retries_never_start_interactive_print_mode() {
+    let mut host = FakeHost::new("/u");
+    host.os = Os::Windows;
+    host.executable_versions.insert(AGY.into(), "1.6.5".into());
+    every_quarter_hour(&mut host);
+    host.engine_output.insert(
+        "usage".into(),
+        vec![json!({"status":"ERROR","error":"Sign in to see quota."})],
+    );
+    for minute in [0, 15, 30, 45] {
+        let result = read_on(
+            &mut host,
+            Occasion::Schedule,
+            time() + Duration::minutes(minute),
+        );
+        let started = host.started.borrow();
+        assert_eq!(started.len(), 1 + minute as usize / 15);
+        assert_eq!(started.last().unwrap().1, ["usage", "--json"]);
+        assert!(result
+            .unwrap()
+            .err()
+            .unwrap()
+            .reason()
+            .ends_with("Sign in to see quota."));
+    }
+    // A manual retry on a supported CLI must be noninteractive too.
+    read_on(&mut host, Occasion::Asked, time() + Duration::minutes(46));
+    assert_eq!(runs(&host), 5);
+    assert!(host
+        .started
+        .borrow()
+        .iter()
+        .all(|run| run.1 == ["usage", "--json"]));
+}
+
+#[test]
+fn legacy_print_is_manual_only_and_an_upgrade_reenables_the_saved_schedule() {
+    let mut host = answering(0.75);
+    host.os = Os::Windows;
+    every_quarter_hour(&mut host);
+    host.executable_versions.insert(AGY.into(), "1.5.21".into());
+    let legacy = host.engine_output.remove("usage").unwrap();
+    host.engine_output.insert("-p".into(), legacy);
+    assert!(read_on(&mut host, Occasion::Schedule, time()).is_none());
+    assert_eq!(runs(&host), 0);
+    let original = read_on(&mut host, Occasion::Asked, time())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        host.started.borrow()[0].1,
+        ["-p", "/usage", "--output-format", "json"]
+    );
+    let before = host.own.borrow()[FILE].clone();
+    let due = time() + Duration::minutes(15);
+    let cached = read_on(&mut host, Occasion::Schedule, due)
+        .unwrap()
+        .unwrap();
+    assert_eq!(cached.quotas, original.quotas);
+    assert_eq!(host.own.borrow()[FILE], before);
+    assert_eq!(runs(&host), 1);
+    host.executable_versions.insert(AGY.into(), "1.5.22".into());
+    answer(&mut host, 0.5);
+    let new = read_on(&mut host, Occasion::Schedule, due)
+        .unwrap()
+        .unwrap();
+    assert_eq!(host.started.borrow()[1].1, ["usage", "--json"]);
+    assert_eq!(new.quotas[0]["usedPercent"], 50.0);
 }
 
 #[test]
@@ -129,15 +211,8 @@ fn a_damaged_file_is_no_reading() {
 
 #[test]
 fn with_a_step_of_its_own_it_runs_on_schedule_at_that_step() {
-    use crate::account::pace::{Every, Pace, ANTIGRAVITY_USAGE};
     let mut host = answering(0.75);
-    host.paces.insert(
-        ANTIGRAVITY_USAGE.into(),
-        Pace {
-            every: Every::M15,
-            spread: false,
-        },
-    );
+    every_quarter_hour(&mut host);
     // Never run: it runs at once.
     assert!(read_on(&mut host, Occasion::Schedule, time()).is_some());
     assert_eq!(runs(&host), 1);
