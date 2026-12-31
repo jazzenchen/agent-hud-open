@@ -51,7 +51,20 @@ impl AgentHudCore {
             "set_setting" => {
                 let key = params["key"].as_str().ok_or("Setting key is required")?;
                 let value = params.get("value").ok_or("Setting value is required")?;
-                self.apply_setting(key, value)?;
+                // While a save waits for the account reader, another agent's
+                // page can submit a map based on the same previous snapshot.
+                // Apply only its own choice. Older clients replace the map.
+                if let ("quotaSource" | "quotaReading", Some(provider)) =
+                    (key, params.get("provider"))
+                {
+                    let id = provider.as_str().ok_or("Quota provider is required")?;
+                    let choice = value.get(id).ok_or("Quota choice is required")?;
+                    let mut next = self.settings[key].as_object().cloned().unwrap_or_default();
+                    next.insert(id.to_owned(), choice.clone());
+                    self.apply_setting(key, &Value::Object(next))?;
+                } else {
+                    self.apply_setting(key, value)?;
+                }
                 self.render_snapshot()
             }
             // The picture behind the app's windows is a file beside settings;

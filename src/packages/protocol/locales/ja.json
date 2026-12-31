@@ -1,4 +1,9 @@
 {
+  "External local quota file": "外部のローカル使用量ファイル",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "外部 Claude 使用量ファイルが見つからないか、無効または古すぎます。ネットワークへのフォールバックは行いません。",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "外部 Claude 使用量が古くなっています。ローカルのデータ提供元を待機中です。ネットワークへのフォールバックは行いません。",
+  "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.": "Agent HUD のデータディレクトリ内の external-claude-quota.json のみ読み取ります。Claude へのログインやネットワークへのフォールバックは行いません。",
+  "Changing sources leaves quota reading off until you enable it.": "取得元を切り替えても、使用量の取得は明示的に有効にするまでオフのままです。",
   " · worth {{worth}}": " · 価値 {{worth}}",
   "(untitled session)": "（無題のセッション）",
   "+{{count}} resets_other": "+{{count, number}} 回リセット",

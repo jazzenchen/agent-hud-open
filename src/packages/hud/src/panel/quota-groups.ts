@@ -1,4 +1,27 @@
-import type { QuotaHistoryWindow } from "@agent-hud/protocol";
+import type { Quota, QuotaHistoryWindow, Snapshot } from "@agent-hud/protocol";
+
+/** A source or account can change without moving the usage ledger or clock.
+ * Keep history reusable across readings of the same windows only. */
+export function quotaAccountScope(snapshot: Snapshot): string {
+  return JSON.stringify([
+    snapshot.settings.quotaSource,
+    snapshot.accounts?.map((a) => [a.provider, a.id, a.readFrom?.id, a.plan]),
+    snapshot.quotas.map((q) => [q.vendor, q.id, q.accountId, q.readFrom?.id]),
+  ]);
+}
+
+/** Core may have switched accounts between publishing a snapshot and
+ * answering its query. Never attach another account's chart to a live row. */
+export function matchesQuotaWindow(
+  window: QuotaHistoryWindow,
+  live: Map<string, Quota>,
+): boolean {
+  const row = live.get(window.id);
+  return (
+    row?.vendor === window.vendor &&
+    (row.accountId ?? null) === (window.accountId ?? null)
+  );
+}
 
 /** One agent's windows drawn together; an agent signed in with several
  * accounts has one group per account. */

@@ -209,9 +209,8 @@ impl Runtime {
             demo: None,
         })
     }
-    /// Account readings hold this gate. A host holds it for every collection
-    /// pass ("snapshot", "refresh", "request_snapshot"), taken before any lock
-    /// its UI requests also wait on, so local and account reads stay serial.
+    /// Shared by account reads, collection passes and quota preference edits.
+    /// See collection_turn for the lock order and request methods.
     pub fn collection_gate(&self) -> CollectionGate {
         Arc::clone(&self.gate)
     }

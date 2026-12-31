@@ -24,7 +24,24 @@ const LOCAL_QUERIES: &[&str] = &[
 /// Changes to what is archived in Agent HUD, over the same facts.
 const ARCHIVE_CHANGES: &[&str] = &["archive_sessions", "restore_sessions", "archive_told"];
 
+fn quota_edit(method: &str, params: &Value) -> bool {
+    method == "set_setting"
+        && matches!(params["key"].as_str(), Some("quotaSource" | "quotaReading"))
+}
+
 impl Runtime {
+    /// A quota edit waits for the whole reading, including follow-up calls.
+    /// Hosts take this turn before the lock shared by other UI requests.
+    pub fn collection_turn<'a>(
+        gate: &'a crate::CollectionGate,
+        method: &str,
+        params: &Value,
+    ) -> Option<impl Drop + 'a> {
+        (quota_edit(method, params)
+            || matches!(method, "snapshot" | "refresh" | "request_snapshot"))
+        .then(|| gate.lock())
+    }
+
     /// Read the facts the application already owns, without advancing ingestion
     /// or applying a newly completed account job as a side effect of an MCP call.
     pub fn local_query(&mut self, method: &str, params: Value) -> Result<Value, String> {
@@ -137,7 +154,18 @@ impl Runtime {
                     accounts.validate_account_homes(&params["value"])?;
                 }
             }
+            let update_quota = quota_edit(method, &params);
             let result = self.core.request(method, params)?;
+            if update_quota {
+                if let Some(accounts) = &self.accounts {
+                    // Applying the choice drops the previous reading. Publish
+                    // that change in the save response, even on manual pace.
+                    accounts.update_sources(&result);
+                    self.core.set_account_projection(accounts.projection());
+                    let current = self.core.request("request_snapshot", json!({}))?;
+                    return Ok(self.decorate_snapshot(current, false));
+                }
+            }
             return Ok(self.decorate_snapshot(result, true));
         }
         if method == "request_snapshot" {

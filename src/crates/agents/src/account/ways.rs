@@ -20,6 +20,9 @@ use serde_json::{json, Value};
 pub const SETTING: &str = "quotaSource";
 /// What the setting names for the provider's own order.
 pub const AUTO: &str = "auto";
+/// Observation age limits for an explicitly selected local quota record.
+pub const LOCAL_RECORD_FRESH_MS: i64 = 15 * 60_000;
+pub const LOCAL_RECORD_RETENTION_MS: i64 = 30 * 86_400_000;
 
 /// What a way is, as the person is told it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -226,6 +229,11 @@ pub fn read_from(
     source: Option<&str>,
 ) -> Result<Reading, Unread> {
     let level = host.quota_reading(facts.id);
+    if level == QuotaReading::Off && !local_only(facts, source) {
+        let mut reading = Reading::empty(facts.id);
+        reading.notice = Some(super::quota_reading::off_notice());
+        return Ok(reading);
+    }
     let (group, kind): (Vec<&'static Way>, _) = match chosen_of(source, facts) {
         Chosen::Smart => {
             let mut reading = (facts.read)(host)?;
@@ -318,7 +326,7 @@ pub fn unread(reading: &mut Reading, way: &Way, why: &Unread) {
 
 #[path = "ways_choice.rs"]
 mod choice;
-pub use choice::{chosen_of, engine_choices, kept, migrate, Chosen};
+pub use choice::{chosen_of, engine_choices, kept, local_only, migrate, Chosen};
 use choice::{naming_the_choice, read_chosen};
 
 #[path = "ways_shown.rs"]

@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
 import { vendorKey } from "@agent-hud/hud/model";
+import {
+  matchesQuotaWindow,
+  quotaAccountScope,
+} from "@agent-hud/hud/panel/quota-groups";
 import type {
   NativeMethod,
   Session,
@@ -86,6 +90,7 @@ export default function Statistics({
   const quotaDays = useQuotaSpan(range, end, snapshot.quotas, active);
   const overview = useOverview({
     action,
+    quotaScope: quotaAccountScope(snapshot),
     revision,
     active,
     span,
@@ -108,12 +113,13 @@ export default function Statistics({
     () =>
       quotaRows(quota, quotaDays.from, quotaDays.count).filter(
         (entry) =>
-          !providers ||
-          providers.some(
-            (id) => vendorKey(id) === vendorKey(entry.window.vendor),
-          ),
+          matchesQuotaWindow(entry.window, live) &&
+          (!providers ||
+            providers.some(
+              (id) => vendorKey(id) === vendorKey(entry.window.vendor),
+            )),
       ),
-    [quota, quotaDays.from, quotaDays.count, providers],
+    [quota, quotaDays.from, quotaDays.count, providers, live],
   );
   const agents = useMemo(
     () =>

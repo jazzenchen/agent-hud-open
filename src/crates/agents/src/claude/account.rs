@@ -66,7 +66,11 @@ pub static PROVIDER: Provider = Provider {
     // Claude reports only the windows in use; one it leaves out keeps its last reading.
     keeps_unreported_windows: true,
     status: Some(&STATUS),
-    ways: &[&super::quota_ways::CLI, &super::quota_ways::DESKTOP],
+    ways: &[
+        &super::quota_ways::CLI,
+        &super::quota_ways::DESKTOP,
+        &super::external_quota::FILE,
+    ],
     ..Provider::new("claude", read)
 };
 /// Claude's status page: Claude Code runs on the API.

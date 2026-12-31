@@ -57,6 +57,26 @@ fn a_forecast_runs_from_the_time_it_is_worked_out_at() {
 }
 
 #[test]
+fn stale_quota_keeps_history_without_a_current_forecast() {
+    let db = test_database();
+    let now = Utc::now().timestamp_millis();
+    let view = View::load(&db, &[], now, &pricing::PriceRegions::default()).unwrap();
+    let mut row = json!({"id":"q", "usedPercent":25.0, "status":"stale",
+        "windowDurationSeconds":18_000.0, "resetAt":iso(now + 4 * 3_600_000)});
+    let samples = Samples::from([("q".to_string(), vec![(now - 1_800_000, 90.0), (now, 75.0)])]);
+    for history in [&Samples::default(), &samples] {
+        row["status"] = json!("normal");
+        let live = view.metrics(&row, now, false, false, history);
+        assert_eq!(live["outlook"]["kind"], "exhausts");
+        row["status"] = json!("stale");
+        let stale = view.metrics(&row, now, false, false, history);
+        assert_eq!(stale["outlook"], json!({"kind":"no-estimate"}));
+        assert!(stale["burnRatePctPerHour"].is_null());
+        assert!(stale["budget"].is_null());
+    }
+}
+
+#[test]
 fn until_readings_give_a_pace_the_cycle_so_far_makes_the_forecast() {
     let db = test_database();
     let now = Utc::now().timestamp_millis();

@@ -17,7 +17,13 @@ import {
   SectionNote,
 } from "./AddedSectionParts";
 import { historyWindowShown } from "./added-sections";
-import { cycleLevel, cycleSpan, quotaGroups } from "./quota-groups";
+import {
+  cycleLevel,
+  cycleSpan,
+  matchesQuotaWindow,
+  quotaAccountScope,
+  quotaGroups,
+} from "./quota-groups";
 
 const ellipsis = {
   overflow: "hidden",
@@ -158,11 +164,14 @@ export function QuotaHistorySection({
     },
     snapshot.statisticsRevision,
     active,
-  );
-  const windows = (query.data?.windows ?? []).filter((window) =>
-    historyWindowShown(window, layout, focusVendor),
+    quotaAccountScope(snapshot),
   );
   const live = new Map(snapshot.quotas.map((quota) => [quota.id, quota]));
+  const windows = (query.data?.windows ?? []).filter(
+    (window) =>
+      matchesQuotaWindow(window, live) &&
+      historyWindowShown(window, layout, focusVendor),
+  );
   const names = new Map(
     (query.data?.agents ?? []).map((agent) => [agent.id, agent.name]),
   );

@@ -171,7 +171,7 @@ export function QuotaExpanded({
   onLayout,
   item,
 }: Shared & { item: QuotaItem }) {
-  const { pending, perform } = usePerform();
+  const { pending, error, perform } = usePerform();
   const from = origin(t, snapshot, item);
   // One account read through several clients is one reading: said here.
   const merged = item.accounts.some((account) => mergedFrom(snapshot, account));
@@ -218,6 +218,12 @@ export function QuotaExpanded({
         />
       )}
       <QuotaSource {...shared} />
+      {pending && <Notice>{t("Saving…")}</Notice>}
+      {error && (
+        <Notice tone="error">
+          {t("This setting could not be saved.")} {error}
+        </Notice>
+      )}
       <AccountOrigins t={t} item={item} />
       {!told && from && (
         <Footnote>
