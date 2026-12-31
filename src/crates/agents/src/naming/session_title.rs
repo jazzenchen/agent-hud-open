@@ -4,6 +4,7 @@ use super::characters;
 use unicode_segmentation::UnicodeSegmentation;
 
 const LIMIT: usize = 60;
+const LABEL_PREFIX: &str = "[Agent HUD · ";
 
 /// The title a prompt gives its session: its first line, trimmed, at most 60
 /// characters. Slash-command or meta prompts (`<…>`) and interruption notices
@@ -30,7 +31,21 @@ pub fn from_prompt(text: &str) -> Option<String> {
 /// A whole line that is Agent HUD's label on a message, in any language: it
 /// says who sent it, not what it is about.
 fn is_agent_hud_label(line: &str) -> bool {
-    line.starts_with("[Agent HUD · ") && line.ends_with(']')
+    line.starts_with(LABEL_PREFIX) && line.ends_with(']')
+}
+
+/// The Codex index can repeat the first line of a delivered prompt.
+/// `named` has already clipped it, including in saved checkpoints. Only
+/// discount a label with a sender followed by a message id.
+pub fn delivery_label_title(title: &str) -> bool {
+    let clipped_label =
+        title.starts_with(LABEL_PREFIX) && title.ends_with('…') && characters(title) == LIMIT;
+    (is_agent_hud_label(title) || clipped_label)
+        && title.split(" · ").skip(2).any(|part| {
+            part.trim_end_matches([']', '…'])
+                .strip_prefix("m-")
+                .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit()))
+        })
 }
 
 /// A title the client keeps for the session, whether the user gave it or the
