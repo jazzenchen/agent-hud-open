@@ -133,15 +133,19 @@ export function botSpecs(light: boolean): Record<string, BotSpec> {
         pixel: 0.5,
       },
     }),
-    openai: spec({
-      // The orange single-lens face is a style a build may opt into; everything
-      // else here is the author's original robot, unchanged.
-      ...(portraitStyles.monocle ? { portrait: "monocle" as const } : {}),
-      radius: 0.37,
-      shape: { kind: "outline", keep: 1.1, smooth: 5 },
-      spin: 7,
-      crossesEyes: true,
-    }),
+    // Two bodies, one per style: the author's own robot (outline, radius .37,
+    // spin 7) stays the default; the opt-in monocle face is drawn on the round
+    // body it was checked on. A default build keeps the author's artwork.
+    openai: spec(
+      portraitStyles.monocle
+        ? { portrait: "monocle" as const, radius: 0.46, crossesEyes: true }
+        : {
+            radius: 0.37,
+            shape: { kind: "outline", keep: 1.1, smooth: 5 },
+            spin: 7,
+            crossesEyes: true,
+          },
+    ),
     trae: spec({
       portrait: "trae",
       shape: { kind: "rect", width: 0.96, height: 0.72, round: 0.06 },

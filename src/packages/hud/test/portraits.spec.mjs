@@ -54,6 +54,11 @@ function features(locator) {
       .getContext("2d")
       .getImageData(0, 0, width, height).data;
     const monocle = canvas.parentElement.dataset.botSource === "openai";
+    // The monocle's glass rim and cord are dark like its eyes, so a rectangle
+    // cannot separate them. Take the dark points, group them by 8-neighbour
+    // connectivity, drop single-pixel noise, and read the leftmost cluster:
+    // that is the unoccluded left eye (the lens and cord sit to its right).
+    // Every other portrait keeps the original whole-canvas reading.
     let x = 0,
       y = 0,
       eyes = 0,
@@ -61,6 +66,7 @@ function features(locator) {
       grey = 0,
       white = 0,
       green = 0;
+    const dark = [];
     for (let i = 0; i < pixels.length; i += 4) {
       const [r, g, b, a] = pixels.subarray(i, i + 4);
       if (a < 190) continue;
@@ -68,10 +74,46 @@ function features(locator) {
       if (r >= 40 && r < 140 && Math.abs(r - b) < 10) grey++;
       if (g > r + 55 && g > b) green++;
       if (r > 245 && g > 245 && b > 245) white++;
-      if (monocle ? r < 88 && b < 88 : r > 190 && g > 190 && b > 190) {
-        x += (i / 4) % width;
-        y += Math.floor(i / 4 / width);
+      const px = (i / 4) % width;
+      const py = Math.floor(i / 4 / width);
+      if (monocle) {
+        if (r < 88 && b < 88) dark.push([px, py]);
+      } else if (r > 190 && g > 190 && b > 190) {
+        x += px;
+        y += py;
         eyes++;
+      }
+    }
+    if (monocle) {
+      const at = (px, py) => px + "," + py;
+      const points = new Set(dark.map(([px, py]) => at(px, py)));
+      const seen = new Set();
+      let best = null;
+      for (const [px, py] of dark) {
+        if (seen.has(at(px, py))) continue;
+        const cluster = [[px, py]];
+        seen.add(at(px, py));
+        for (let head = 0; head < cluster.length; head++) {
+          const [cx, cy] = cluster[head];
+          for (let ox = -1; ox <= 1; ox++)
+            for (let oy = -1; oy <= 1; oy++) {
+              const key = at(cx + ox, cy + oy);
+              if (!points.has(key) || seen.has(key)) continue;
+              const [nx, ny] = key.split(",").map(Number);
+              seen.add(key);
+              cluster.push([nx, ny]);
+            }
+        }
+        // A lone pixel is antialiasing, not an eye; a blinking eye still
+        // reaches three.
+        if (cluster.length < 2) continue;
+        const cx = cluster.reduce((sum, p) => sum + p[0], 0) / cluster.length;
+        if (!best || cx < best.cx) best = { cx, cluster };
+      }
+      if (best) {
+        eyes = best.cluster.length;
+        x = best.cluster.reduce((sum, p) => sum + p[0], 0);
+        y = best.cluster.reduce((sum, p) => sum + p[1], 0);
       }
     }
     return { eyes, x: x / eyes, y: y / eyes, orange, grey, white, green };
@@ -96,6 +138,8 @@ for (const [key, label, index] of [
       await expect(canvas).toBeVisible();
       expect((await mark.boundingBox()).width).toBe(21);
       const logo = await canvas.evaluate((el) => el.toDataURL());
+      // The original timeline: the first direction holds 720ms, the rest 300ms
+      // each, then 220ms for the 2s blink. Only the reading changed.
       const at = async (dx, dy, ms = 300) => {
         await page.mouse.move(27 + dx, 29 + 55 * index + dy);
         await page.clock.runFor(ms);

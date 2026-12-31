@@ -25,10 +25,12 @@ test("a build may opt into the orange single-lens face", () => {
   try {
     const specs = botSpecs(false);
     assert.equal(specs.openai.portrait, "monocle");
-    // Opting in changes nothing else: the same body, and TRAE keeps its dark
-    // grey monitor face.
-    assert.equal(specs.openai.radius, 0.37);
-    assert.equal(specs.openai.spin, 7);
+    // The opt-in face uses the round body it was checked on: no outline, no
+    // spin. TRAE keeps its dark grey monitor face either way.
+    assert.equal(specs.openai.radius, 0.46);
+    assert.deepEqual(specs.openai.shape, { kind: "circle" });
+    assert.equal(specs.openai.spin, undefined);
+    assert.equal(specs.openai.crossesEyes, true);
     assert.equal(specs.trae.portrait, "trae");
   } finally {
     portraitStyles.monocle = false;
