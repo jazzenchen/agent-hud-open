@@ -1125,8 +1125,7 @@ html[data-colorblind="on"] .settings-notice.is-error {
   overflow: hidden;
   color: var(--muted-foreground);
 }
-.sidebar-workbench:is(:hover, :focus-visible),
-.sidebar-mode [role="tab"]:is(:hover, :focus-visible) {
+.sidebar-workbench:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
   color: var(--foreground);
 }
