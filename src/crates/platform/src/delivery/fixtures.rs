@@ -323,7 +323,7 @@ impl LocalClients {
     pub(crate) fn queue_for_wake(&self, request: SendRequest) -> Result<Receipt> {
         use super::journal::{digest, write_attempt, Attempt};
         assert_eq!(request.provider, Provider::Kimi);
-        if !cfg!(windows) {
+        if takes_messages_on(request.provider.as_str(), crate::os::OS) {
             return self.send(request);
         }
         let now = SystemTime::now();
