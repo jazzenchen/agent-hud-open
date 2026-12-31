@@ -56,10 +56,15 @@ export interface HeldServices {
 export type PanelQueryMethod =
   "statistics" | "sessions" | "quota_history" | "plan_value";
 import {
+  canReplaceLatest,
   noAnswer,
+  observeMethodRevision,
+  rememberCachedQuery,
   settled,
   shownAnswer,
+  type MethodEpochState,
   type PanelAnswer,
+  type ReaderRevisionStamp,
 } from "./panel-answers";
 /** A button the product adds to the panel's footer, beside Settings: a way
  * out of the HUD to something of its own. `title` is an English catalog key. */
@@ -154,8 +159,13 @@ export function PanelServicesProvider({
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export const usePanelServices = () => useContext(Context);
-/** Shared by the measuring and visible panel: one query per committed revision/key. */
-const cache = new Map<string, Promise<unknown>>();
+interface CachedQuery {
+  promise: Promise<unknown>;
+  epoch: number;
+  seq: number;
+}
+/** Shared by the measuring and visible panel: one query per committed epoch/revision/key. */
+const cache = new Map<string, CachedQuery>();
 /** The last answer to each question (its parameters without the time
  * window), whatever revision it came from and whichever panel asked it: a
  * panel that opens shows it at once, a refresh changes it instead of
@@ -163,12 +173,29 @@ const cache = new Map<string, Promise<unknown>>();
  * copy asks after the visible panel, at a newer revision when Core moved
  * on, so it measures the rows the visible panel shows rather than
  * "Loading" under them (Open #116). */
-const latest = new Map<string, unknown>();
+const latest = new Map<
+  string,
+  {
+    value: unknown;
+    epoch: number;
+    seq: number;
+  }
+>();
+const methodEpochs = new Map<PanelQueryMethod, MethodEpochState>();
+let nextSeq = 0;
 const listeners = new Set<() => void>();
 const listen = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
+function epochState(method: PanelQueryMethod): MethodEpochState {
+  let state = methodEpochs.get(method);
+  if (!state) {
+    state = { epoch: 0, maxRevision: undefined, mounted: 0, wasEmpty: true };
+    methodEpochs.set(method, state);
+  }
+  return state;
+}
 /** A section's query: its answer, or until that comes the last answer to the
  * same question (`shownAnswer`). An answer that comes after a newer query was
  * asked still counts while none newer has come (`settled`): while Core indexes,
@@ -180,44 +207,88 @@ export function usePanelQuery<T>(
   enabled: boolean,
 ) {
   const services = usePanelServices();
-  const key = JSON.stringify([method, revision, params]);
+  const previousStamp = useRef<ReaderRevisionStamp | undefined>(undefined);
+  const currentEpoch = methodEpochs.get(method)?.epoch ?? 0;
+  const rawKey = JSON.stringify([method, revision, params]);
   const base = JSON.stringify([
     method,
     { ...params, from: undefined, to: undefined },
   ]);
+  const [epoch, setEpoch] = useState(currentEpoch);
+  const key = `${epoch}:${rawKey}`;
   const [answer, setAnswer] = useState<PanelAnswer<T>>(noAnswer);
   const last = useSyncExternalStore(
     listen,
-    () => latest.get(base) as T | undefined,
+    () => latest.get(base)?.value as T | undefined,
   );
   const asked = useRef(0);
+  const attached = useRef<CachedQuery | null>(null);
   useEffect(() => {
-    if (!enabled || !services) return;
-    const order = ++asked.current;
-    let promise = cache.get(key);
-    if (!promise) {
-      promise = services.query(
+    const state = epochState(method);
+    state.mounted += 1;
+    return () => {
+      const active = methodEpochs.get(method);
+      if (active) {
+        active.mounted = Math.max(0, active.mounted - 1);
+        if (active.mounted === 0) active.wasEmpty = true;
+      }
+    };
+  }, [method]);
+  useEffect(() => {
+    if (!enabled || !services) {
+      attached.current = null;
+      return;
+    }
+    const current = epochState(method);
+    const observed = observeMethodRevision(
+      current,
+      revision,
+      previousStamp.current,
+    );
+    methodEpochs.set(method, observed.state);
+    previousStamp.current = observed.stamp;
+    const activeEpoch = observed.activeEpoch;
+    if (activeEpoch !== epoch) {
+      setEpoch(activeEpoch);
+    }
+    const activeKey = `${activeEpoch}:${rawKey}`;
+    let entry = cache.get(activeKey);
+    if (!entry) {
+      const seq = ++nextSeq;
+      const promise = services.query(
         method,
         params as unknown as Record<string, unknown>,
       );
-      cache.set(key, promise);
-      while (cache.size > 32) cache.delete(cache.keys().next().value!);
-      promise.catch(() => cache.delete(key));
+      const created: CachedQuery = { promise, epoch: activeEpoch, seq };
+      entry = created;
+      rememberCachedQuery(cache, activeKey, created);
     }
+    if (attached.current === entry) return;
+    attached.current = entry;
+    const order = ++asked.current;
+    const { promise, epoch: entryEpoch, seq } = entry;
     promise.then(
       (value) => {
-        latest.delete(base);
-        latest.set(base, value);
-        while (latest.size > 32) latest.delete(latest.keys().next().value!);
-        listeners.forEach((listener) => listener());
-        setAnswer((current) =>
-          settled(current, { key, base, order, data: value as T, error: null }),
+        if (canReplaceLatest(latest.get(base), { epoch: entryEpoch, seq })) {
+          latest.delete(base);
+          latest.set(base, { value, epoch: entryEpoch, seq });
+          while (latest.size > 32) latest.delete(latest.keys().next().value!);
+          listeners.forEach((listener) => listener());
+        }
+        setAnswer((currentAnswer) =>
+          settled(currentAnswer, {
+            key: activeKey,
+            base,
+            order,
+            data: value as T,
+            error: null,
+          }),
         );
       },
       (error) =>
-        setAnswer((current) =>
-          settled(current, {
-            key,
+        setAnswer((currentAnswer) =>
+          settled(currentAnswer, {
+            key: activeKey,
             base,
             order,
             data: null,
@@ -225,7 +296,7 @@ export function usePanelQuery<T>(
           }),
         ),
     );
-  }, [key, base, enabled, services]);
+  }, [rawKey, base, revision, enabled, services, epoch]);
   return {
     ...shownAnswer(answer, key, base, last),
     available: Boolean(services),
