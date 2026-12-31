@@ -1139,6 +1139,10 @@ html[data-colorblind="on"] .settings-notice.is-error {
   font-weight: 600;
   box-shadow: 0 1px 3px #0002;
 }
+[data-theme="dark"] .sidebar-mode [role="tab"][data-state="active"] {
+  background: color-mix(in srgb, var(--foreground) 22%, transparent);
+  box-shadow: inset 0 0 0 1px #ffffff24, 0 1px 3px #0003;
+}
 .sessions-surface,
 .sessions-surface iframe {
   position: absolute;
