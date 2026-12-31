@@ -214,18 +214,32 @@ pub(super) fn processes(
     let args = [OsStr::new(&uid)];
     let names = inspect(names_script, &args)?;
     let commands = inspect(arguments_script, &args)?;
-    let names = rows(&names);
-    Ok(rows(&commands)
+    Ok(joined(&names, &commands))
+}
+/// The processes in both listings: `names` with each one's parent and
+/// executable, `commands` with its command line. `names` holds this user's
+/// processes at one moment, so a parent found there is this user's too, and
+/// its id was not taken over by a later process.
+fn joined(names: &str, commands: &str) -> Vec<ProcessInfo> {
+    let names = rows(names)
+        .into_iter()
+        .filter_map(|(pid, row)| {
+            let (parent, executable) = row.split_once(char::is_whitespace)?;
+            Some((pid, (parent.parse::<u32>().ok()?, executable.trim_start())))
+        })
+        .collect::<HashMap<_, _>>();
+    rows(commands)
         .into_iter()
         .filter_map(|(pid, command)| {
+            let (parent, executable) = names.get(&pid)?;
             Some(ProcessInfo {
                 pid,
-                executable: names.get(&pid)?.to_string(),
+                executable: executable.to_string(),
                 command: command.into(),
-                parent_executable: None,
+                parent_executable: names.get(parent).map(|(_, image)| image.to_string()),
             })
         })
-        .collect())
+        .collect()
 }
 pub(super) fn listening_ports(script: &str, pid: u32) -> Result<Vec<u16>, String> {
     let pid = pid.to_string();
@@ -311,6 +325,37 @@ pub(super) fn numeric_order(a: &str, b: &str) -> std::cmp::Ordering {
 /// Keep native path equality, including non-UTF-8 file names.
 pub(crate) fn path_key(path: &Path) -> std::borrow::Cow<'_, Path> {
     std::borrow::Cow::Borrowed(path)
+}
+
+#[cfg(test)]
+mod process_tests {
+    use super::*;
+
+    #[test]
+    fn a_process_names_the_image_of_a_parent_in_the_same_listing() {
+        let names = "  10     1 /Applications/An App.app/Contents/MacOS/An App\n  20    10 /opt/tool\n  30    99 /bin/zsh\n";
+        let commands = "  10 /Applications/An App.app/Contents/MacOS/An App\n  20 tool --flag value\n  30 -zsh\n  40 gone\n";
+        let mut found = joined(names, commands);
+        found.sort_by_key(|process| process.pid);
+        let app = "/Applications/An App.app/Contents/MacOS/An App";
+        assert_eq!(
+            found
+                .iter()
+                .map(|process| (
+                    process.pid,
+                    process.executable.as_str(),
+                    process.command.as_str(),
+                    process.parent_executable.as_deref(),
+                ))
+                .collect::<Vec<_>>(),
+            [
+                (10, app, app, None),
+                (20, "/opt/tool", "tool --flag value", Some(app)),
+                // Another user's parent is not in the listing.
+                (30, "/bin/zsh", "-zsh", None),
+            ]
+        );
+    }
 }
 
 #[cfg(test)]
