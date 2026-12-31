@@ -289,7 +289,7 @@ fn creation_ticks(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<u64>
     };
     // SAFETY: `handle` is a valid process handle with PROCESS_QUERY_LIMITED_INFORMATION.
     let ok = unsafe { GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user) };
-    (ok != 0).then(|| ((created.dwHighDateTime as u64) << 32) | created.dwLowDateTime as u64)
+    (ok != 0).then_some(((created.dwHighDateTime as u64) << 32) | created.dwLowDateTime as u64)
 }
 
 pub(super) fn creation_unix_seconds(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<i64> {
