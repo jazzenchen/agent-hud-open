@@ -71,7 +71,8 @@ fn npm_claude_cmd_unwraps_to_native_exe_before_cmd_fallback() {
     let npm = app_data.join("npm");
     // Only the shim names this program; nothing looks for it there itself.
     let native = npm.join("node_modules/@anthropic-ai/claude-code-win32-x64/claude.exe");
-    write(&native, "MZ");
+    fs::create_dir_all(native.parent().unwrap()).unwrap();
+    super::stand_in_executable(&native).unwrap();
     let env = Environment::from([("APPDATA".into(), app_data.to_string_lossy().into_owned())]);
     assert!(!engine_candidates(home, &env, "claude").contains(&native));
 
@@ -91,6 +92,94 @@ fn npm_claude_cmd_unwraps_to_native_exe_before_cmd_fallback() {
     // As paths: the shim's backslashes and the test's slashes name one file.
     assert_eq!(Path::new(command.get_program()), native);
     assert_eq!(command.get_args().last(), Some(OsStr::new("one\ntwo")));
+}
+
+#[test]
+fn a_broken_npm_claude_is_never_probed_directly_or_through_its_batch_files() {
+    use crate::installs::{programs_given, Given, Problem};
+    let temp = tempdir().unwrap();
+    let home = temp.path();
+    let npm = home.join("nodejs");
+    let exe = npm.join("node_modules/@anthropic-ai/claude-code/bin/claude.exe");
+    let cmd = npm.join("claude.cmd");
+    let bat = npm.join("claude.bat");
+    write(&exe, "#!/bin/sh\necho 'native binary not installed'\n");
+    write(
+        &cmd,
+        r#""%dp0%\node_modules\@anthropic-ai\claude-code\bin\claude.exe" %*"#,
+    );
+    write(
+        &bat,
+        r#"@"%~dp0node_modules\@anthropic-ai\claude-code\bin\claude.exe" %*"#,
+    );
+    let env = Environment::from([("PATH".into(), npm.to_string_lossy().into_owned())]);
+    let lookup = |manual| {
+        programs_given(
+            home,
+            &env,
+            "claude",
+            &Given {
+                manual,
+                path: vec![],
+            },
+        )
+    };
+    let mut starts = crate::delivery::StartConfig::find(home);
+    starts.claude_executable = Some(cmd.clone());
+    assert!(starts.claude().is_none());
+    let found = lookup(None);
+    assert!(found.looked.contains(&exe));
+    assert!(found.paths().is_empty(), "{:?}", found.paths());
+    assert!(found.seen.is_empty());
+    for path in [&exe, &cmd, &bat] {
+        assert!(engine_command(path, &["--version"]).is_err());
+        let manual = lookup(Some(path.clone()));
+        assert_eq!(manual.problem.unwrap().0, Problem::NotProgram);
+        assert!(manual.found.is_empty());
+    }
+
+    // The native install and a broken npm install can coexist. Another
+    // copy later in the search must also win over the placeholder.
+    let later = home.join(".local/share/claude/versions/2.1.0/claude.exe");
+    let native = home.join(".local/bin/claude.exe");
+    for path in [&later, &native] {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        super::stand_in_executable(path).unwrap();
+        assert_eq!(lookup(None).paths().first(), Some(path));
+    }
+    assert_eq!(lookup(None).paths(), [native, later]);
+    assert!(lookup(Some(cmd.clone())).found.is_empty());
+
+    // npm can finish the installation or replace it again while HUD runs.
+    super::stand_in_executable(&exe).unwrap();
+    assert!(lookup(None).paths().contains(&exe));
+    assert_eq!(starts.claude().as_ref(), Some(&cmd));
+    assert!(engine_command(&cmd, &["--version"]).is_ok());
+    write(&exe, "MZ");
+    assert!(!lookup(None).paths().contains(&exe));
+    assert!(engine_command(&cmd, &["--version"]).is_err());
+}
+
+#[test]
+fn a_claude_node_shim_still_works_beside_a_stale_npm_binary() {
+    let temp = tempdir().unwrap();
+    let home = temp.path();
+    let npm = home.join("nodejs");
+    let package = npm.join("node_modules/@anthropic-ai/claude-code");
+    write(&package.join("bin/claude.exe"), "placeholder");
+    write(&package.join("cli.js"), "");
+    let node = npm.join("node.exe");
+    write(&node, "MZ");
+    let shim = npm.join("claude.cmd");
+    write(
+        &shim,
+        r#""%_prog%" "%dp0%\node_modules\@anthropic-ai\claude-code\cli.js" %*"#,
+    );
+    let env = Environment::from([("PATH".into(), npm.to_string_lossy().into_owned())]);
+    let lookup = crate::installs::programs_given(home, &env, "claude", &Default::default());
+    assert_eq!(lookup.paths(), [shim.clone()]);
+    let command = engine_command(&shim, &["--version"]).unwrap();
+    assert_eq!(command.get_program(), node.as_os_str());
 }
 
 #[test]

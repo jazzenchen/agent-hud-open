@@ -148,10 +148,17 @@ pub(crate) fn hook_text(
     agent_hud_agents::patch_text(source, flag, original, None)
 }
 
-/// Writes a stand-in for a command line that tests name but never run; a
-/// `.exe` name is what makes it a command line here.
+/// Writes a stand-in for a command line that tests name but never run.
+/// Claude Code discovery asks Windows for the file's executable type.
 #[cfg(any(test, feature = "fixtures"))]
 pub(crate) fn stand_in_executable(path: &Path) -> io::Result<()> {
+    if path
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("claude.exe"))
+    {
+        let root = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+        return fs::copy(root.join("System32/where.exe"), path).map(|_| ());
+    }
     fs::write(path, b"stand-in, never run")
 }
 

@@ -96,7 +96,15 @@ impl StartConfig {
     /// desktop app here, Claude sessions are not started.
     pub fn claude(&self) -> Option<PathBuf> {
         match &self.claude_executable {
-            Some(fixed) => (!fixed.as_os_str().is_empty()).then(|| fixed.clone()),
+            Some(fixed) => {
+                // A host may have saved an npm shim before its target changed.
+                if fixed.as_os_str().is_empty()
+                    || crate::os::incompatible_engine("claude", fixed, &client_environment(self))
+                {
+                    return None;
+                }
+                Some(fixed.clone())
+            }
             None => own_program(crate::installs::programs(
                 &self.home,
                 &client_environment(self),
