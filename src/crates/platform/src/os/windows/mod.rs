@@ -196,6 +196,9 @@ pub(crate) fn legacy_quota_database(_home: &Path) -> Option<PathBuf> {
 pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     antigravity::processes()
 }
+pub(crate) fn process_commands() -> Result<Vec<String>, String> {
+    Ok(processes()?.into_iter().map(|p| p.command).collect())
+}
 pub(crate) fn codex_processes() -> Result<Vec<ProcessInfo>, String> {
     processes_named(&["codex.exe"])
 }
