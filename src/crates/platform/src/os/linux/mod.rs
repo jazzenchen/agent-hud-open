@@ -241,6 +241,9 @@ pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     Ok(processes)
 }
 pub(crate) use processes as codex_processes;
+pub(crate) fn process_commands() -> Result<Vec<String>, String> {
+    Ok(processes()?.into_iter().map(|p| p.command).collect())
+}
 /// This user's processes a DeepSeek Harness may run as
 /// (`deepseek_plugin::harness_runs`).
 pub(crate) fn harness_processes() -> Result<Vec<ProcessInfo>, String> {

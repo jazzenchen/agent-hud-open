@@ -193,7 +193,7 @@ fn inspect(script: &str, args: &[&OsStr]) -> Result<String, String> {
     }
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
-fn rows(output: &str) -> HashMap<u32, &str> {
+pub(super) fn rows(output: &str) -> HashMap<u32, &str> {
     output
         .lines()
         .filter_map(|line| {
@@ -203,17 +203,16 @@ fn rows(output: &str) -> HashMap<u32, &str> {
         })
         .collect()
 }
+pub(super) fn user_listing(script: &str) -> Result<String, String> {
+    let uid = unsafe { libc::getuid() }.to_string();
+    inspect(script, &[OsStr::new(&uid)])
+}
 pub(super) fn processes(
     names_script: &str,
     arguments_script: &str,
 ) -> Result<Vec<ProcessInfo>, String> {
-    unsafe extern "C" {
-        fn getuid() -> u32;
-    }
-    let uid = unsafe { getuid() }.to_string();
-    let args = [OsStr::new(&uid)];
-    let names = inspect(names_script, &args)?;
-    let commands = inspect(arguments_script, &args)?;
+    let names = user_listing(names_script)?;
+    let commands = user_listing(arguments_script)?;
     Ok(joined(&names, &commands))
 }
 /// The processes in both listings: `names` with each one's parent and
