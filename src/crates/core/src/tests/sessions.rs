@@ -858,9 +858,12 @@ fn codex_index_renames_update_the_same_session_in_search_and_details() {
     fs::create_dir_all(&root).unwrap();
     let id = "11111111-1111-4111-8111-111111111111";
     let at = Utc::now().to_rfc3339();
+    let label = "[Agent HUD · 来自 Antigravity · m-0123456789ab · 发送方 antigravity:abc]";
+    let prompt = json!({"timestamp":at, "type":"event_msg",
+        "payload":{"type":"user_message", "message":format!("{label}\r\n\r\nReview the draft\r\nMore details")}});
     fs::write(
         root.join(format!("rollout-a-{id}.jsonl")),
-        rollout(id, &at, json!({}), &[]),
+        rollout(id, &at, json!({}), &[prompt]),
     )
     .unwrap();
     let index = temp.path().join(".codex/session_index.jsonl");
@@ -869,8 +872,24 @@ fn codex_index_renames_update_the_same_session_in_search_and_details() {
     core.request("snapshot", json!({})).unwrap();
 
     // Codex appends on rename without touching the rollout.
-    for title in ["First name", "历史会话改名"] {
-        let record = json!({"id":id,"thread_name":title,"updated_at":at});
+    // The index remembers only the first line, clipped to 60 characters.
+    // Neither form of a copied header should override the rollout's title.
+    for (saved, title) in [
+        (label, "Review the draft"),
+        (
+            "[Agent HUD · from Codex · m-0123456789ab]\nReview the draft",
+            "Review the draft",
+        ),
+        ("[Agent HUD · notes]", "[Agent HUD · notes]"),
+        ("[Agent HUD · m-abc]", "[Agent HUD · m-abc]"),
+        (
+            "[Agent HUD · m-0123456789ab] guide",
+            "[Agent HUD · m-0123456789ab] guide",
+        ),
+        ("First name", "First name"),
+        ("历史会话改名", "历史会话改名"),
+    ] {
+        let record = json!({"id":id,"thread_name":saved,"updated_at":at});
         let mut out = fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -879,7 +898,8 @@ fn codex_index_renames_update_the_same_session_in_search_and_details() {
         writeln!(out, "{record}").unwrap();
         drop(out);
         core.file_changes(Some([index.clone()].into()));
-        core.request("snapshot", json!({})).unwrap();
+        let snapshot = core.request("snapshot", json!({})).unwrap();
+        assert_eq!(snapshot["sessions"][0]["title"], title);
         let page = core
             .request("sessions", json!({"scope":"all","search":title}))
             .unwrap();
