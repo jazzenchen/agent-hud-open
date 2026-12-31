@@ -6,12 +6,14 @@ import type {
 } from "@agent-hud/protocol";
 import { tokensShort } from "@agent-hud/ui/format";
 import { sourceID, sourcesForMark } from "../model";
+import { agentArtworkKey as vendorKey } from "../agent-artwork";
 import { usePanelQuery, usePanelServices } from "../PanelContext";
 import { noButtonChrome, palette, tabular, type Logo } from "./theme";
 import { useGround } from "../ground";
 import { useT } from "@agent-hud/ui/format-context";
 import { useListedSessions } from "./listed-sessions";
 import { noSessionsMatch } from "./session-filters";
+import { knownTokens, runningSessions } from "../usage-availability";
 
 /** One line of text that shortens with an ellipsis where it does not fit. */
 const clipped: CSSProperties = {
@@ -66,14 +68,18 @@ export function SourceSessions({
     active,
   );
   const colors = palette(useGround(light));
+  // A session belongs to the mark its artwork draws it as, so a client named
+  // another way still lists under it (TRAE's sessions on the TRAE CN mark).
+  // The query takes provider ids, which the fallback matches the same way.
+  const keys = selectedSources?.map((source) => vendorKey(source)) ?? null;
+  const inScope = (source: string) => !keys || keys.includes(vendorKey(source));
   // Snapshot rows provide a first paint only; the complete-index query owns
   // ordering and totals. Both list the newest last message first and look
   // at no session state (owner, 2026-10-26).
   const fallback = snapshot.sessions
     .filter(
       (session) =>
-        (!selectedSources ||
-          selectedSources.includes(sourceID(snapshot, session.source))) &&
+        inScope(session.source) &&
         (!layout.projects?.length ||
           layout.projects.includes(
             session.project ?? session.cwd ?? "unassigned",
@@ -89,9 +95,7 @@ export function SourceSessions({
   // A filter of the layout that keeps none of the sessions there are says
   // so, and the header then names no window it leaves them out of.
   const own = focusVendor
-    ? snapshot.sessions.filter((session) =>
-        selectedSources!.includes(sourceID(snapshot, session.source)),
-      ).length
+    ? snapshot.sessions.filter((session) => inScope(session.source)).length
     : snapshot.sessions.length;
   const noneMatch = noSessionsMatch(
     layout,
@@ -100,6 +104,10 @@ export function SourceSessions({
     own,
   );
   const status = week ? t("Last 7 days") : t("Last 24 hours");
+  // A session working now is what the person opens the panel for: the
+  // heading says how many, as the panel's sample does ("1 running"), instead
+  // of the window the list covers.
+  const running = runningSessions(sessions);
   return (
     <section
       className="hud-source-sessions"
@@ -144,59 +152,86 @@ export function SourceSessions({
             visibility: noneMatch ? "hidden" : undefined,
           }}
         >
-          {status}
+          {running > 0 ? `${running} ${t("Running")}` : status}
         </span>
       </button>
-      {sessions.slice(0, limit).map((session) => (
-        // The whole row opens the session's page, as its heading opens the list.
-        <button
-          key={session.id}
-          disabled={!onStats && !listed}
-          title={`${session.title}\n${t("Show session details")}`}
-          onClick={() =>
-            listed
-              ? openSessions(session.id)
-              : services?.selectSession
-                ? services.selectSession(session)
-                : onStats?.()
-          }
-          style={{
-            ...noButtonChrome,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            width: "100%",
-            color: colors.secondary,
-            lineHeight: "15px",
-            minHeight: 15,
-          }}
-        >
-          <span
+      {sessions.slice(0, limit).map((session) => {
+        // A client that reports no usage is not a client that used none: its
+        // rows say so instead of counting a zero (`knownTokens`).
+        const tokens = knownTokens(session);
+        return (
+          // The whole row opens the session's page, as its heading opens the list.
+          <button
+            key={session.id}
+            disabled={!onStats && !listed}
+            title={`${session.title}\n${t("Show session details")}`}
+            onClick={() =>
+              listed
+                ? openSessions(session.id)
+                : services?.selectSession
+                  ? services.selectSession(session)
+                  : onStats?.()
+            }
             style={{
-              display: "block",
-              width: 14,
-              height: 14,
-              flex: "0 0 14px",
+              ...noButtonChrome,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              width: "100%",
+              color: colors.secondary,
+              lineHeight: "15px",
+              minHeight: 15,
             }}
           >
-            <Logo source={session.source} size={14} light={light} />
-          </span>
-          <RowTitle
-            parts={sessionTitleParts(session.title, session.cwd)}
-            untitled={t("(untitled session)")}
-          />
-          <span
-            style={{
-              ...tabular,
-              fontSize: 12,
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-            }}
-          >
-            {tokensShort(session.tokens)} tok
-          </span>
-        </button>
-      ))}
+            <span
+              style={{
+                display: "block",
+                width: 14,
+                height: 14,
+                flex: "0 0 14px",
+                position: "relative",
+              }}
+            >
+              <Logo source={session.source} size={14} light={light} />
+              {/* What the session does now, beside its mark: green while it
+                  works, amber while it waits for the person, nothing when it
+                  rests (the panel's sample draws the same dot). */}
+              {(session.state === "running" || session.state === "waiting") && (
+                <i
+                  aria-hidden="true"
+                  title={t(session.state === "running" ? "Running" : "Waiting")}
+                  style={{
+                    position: "absolute",
+                    right: -2,
+                    bottom: -2,
+                    width: 6,
+                    height: 6,
+                    borderRadius: "50%",
+                    background:
+                      session.state === "running" ? colors.ok : colors.warning,
+                    boxShadow: `0 0 0 1.5px ${colors.card}`,
+                  }}
+                />
+              )}
+            </span>
+            <RowTitle
+              parts={sessionTitleParts(session.title, session.cwd)}
+              untitled={t("(untitled session)")}
+            />
+            <span
+              title={tokens === null ? t("No recorded usage") : undefined}
+              style={{
+                ...tabular,
+                fontSize: 12,
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+              }}
+            >
+              {tokens === null ? "—" : `${tokensShort(tokens)} tok`}
+            </span>
+          </button>
+        );
+      })}
       {!sessions.length && (
         <span style={{ color: colors.secondary, lineHeight: "15px" }}>
           {noneMatch ? t("No sessions match") : t("No sessions yet")}

@@ -88,6 +88,27 @@ start another account reader.
 
 MiniMax Code can still read credits if its user profile request returns HTTP 400. In that case the reader omits the profile and uses the workspace and membership responses for the balance.
 
+## TRAE CN session usage
+
+With local TRAE CN sign-in and account collection enabled, the HUD reads
+completion metadata from a bounded tail of the client's renderer logs. It
+accepts a session only when the HUD already knows it through its hooks. Each
+completed turn supplies a message ID. The commercial usage endpoint expects
+that ID in its `session_id` field.
+
+The local account reader sends up to four such IDs per pass, one at a time,
+to `POST https://trae-api-cn.mchost.guru/api/v1/commercial/get_session_usage`
+using the client's local sign-in. It checks the returned ID and records the
+input, output, cache read and cache write counts once per message. The HUD
+caches IDs, timestamps and counts in its own `trae-cn-session-usage.json`.
+It sends no prompt text or log lines. A failed lookup waits at least five
+minutes before another attempt.
+
+Recent turns fill in first. A session can appear in the Usage filter before
+the service returns any measurements. Missing hooks, older rotated logs or
+incomplete responses can leave gaps. The HUD keeps unmeasured values unknown.
+Subscription credits and their reset date are separate account readings.
+
 ## Grok Bot weekly quota
 
 Without a matching Cursor sign-in, the Bot's local reading can expire after a
