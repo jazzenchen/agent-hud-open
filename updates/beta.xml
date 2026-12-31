@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.26</title>
-      <pubDate>Thu, 31 Dec 2026 19:07:24 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.26</link>
-      <sparkle:version>543</sparkle:version>
-      <sparkle:shortVersionString>0.7.26</sparkle:shortVersionString>
+      <title>0.7.27</title>
+      <pubDate>Fri, 01 Jan 2027 01:35:31 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.27</link>
+      <sparkle:version>544</sparkle:version>
+      <sparkle:shortVersionString>0.7.27</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.26
+      <description sparkle:format="markdown"># Agent HUD 0.7.27
 
 ## Compatibility
 
@@ -64,12 +64,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-- Pick an agent project when starting a remote session. The Web Workbench keeps pinned folders in order and shows which computer a reply came from.
-- Answer agent questions in the Web Workbench, including questions with multiple parts. Transcript previews stay separate from requests waiting for your answer.
-- GLM and MiniMax now have their own switches in Settings → Agents. Their HUD icons appear only when there is a quota or balance to show.
-- On Windows, Agent HUD skips invalid Claude Code executables and shims when looking for a working installation.
+- Switch between Sessions and Workspaces in the desktop sidebar. Change the workbench font size and color scheme at the bottom, or open Settings from More options.
+- Follow child sessions with branch lines in the sidebar. Codex badges now reflect the app currently holding the thread, and delivery labels stay out of session titles.
+- If you already collect Claude quota, you can select External local quota file in Settings. After you save, Agent HUD reads quota only from that file, even when the data expires.
+- Switching date ranges no longer leaves usage cards loading. Older panel requests can no longer replace newer results.
+- On Windows, TRAE CN can report prompts, tool use and completed turns through hooks. On macOS, Agent HUD distinguishes Antigravity IDE from the desktop app and does fewer process scans when checking for DeepSeek questions.
+- Fixed a timing issue that could lose a reply when a hook was about to time out.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.26/Agent-HUD-0.7.26-arm64.dmg" length="67617131" type="application/octet-stream" sparkle:edSignature="CiOyOPoC4TO4fcDf0XXM0bKoqVBPHsHXxHPMzLTu8pnsg7i73N8LDjaWQdBVypcNXPkoaBWzU3r+l7WMYHlnBg==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.27/Agent-HUD-0.7.27-arm64.dmg" length="67671173" type="application/octet-stream" sparkle:edSignature="sq5NDR1IPnBpI0TQFzjRtB+AuPbUbF8nQORJ3R09XTg04wCLRTYLrcqc44OQfQrvhCX5MCwozTgs6lIauuFdBw==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
