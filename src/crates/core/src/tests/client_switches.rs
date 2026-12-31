@@ -228,3 +228,48 @@ fn answering_in_the_hud_cannot_be_turned_off() {
         assert_eq!(shown(&snapshot), ["hook", "acp"], "{key}");
     }
 }
+
+#[test]
+fn quota_only_switches_hide_readings_independently_and_survive_restart() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut core = fixture(temp.path());
+    let readings = || AccountProjection {
+        quotas: vec![json!({"vendor":"glm","usedPercent":25})],
+        billing: vec![json!({"vendor":"minimax","amount":12,"currency":"CNY"})],
+        ..Default::default()
+    };
+    core.set_account_projection(readings());
+    let set = |core: &mut AgentHudCore, id: &str, enabled: bool| {
+        core.request("set_provider", json!({"id":id,"enabled":enabled}))
+            .unwrap()
+    };
+    let off = set(&mut core, "glm", false);
+    let plans: Vec<_> = off["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["quotaOnly"] == true)
+        .map(|row| row["id"].as_str().unwrap())
+        .collect();
+    assert!(plans.contains(&"glm") && plans.contains(&"minimax"));
+    assert!(!plans.contains(&"zcode"));
+    assert_eq!(off["quotas"], json!([]));
+    assert_eq!(off["billing"][0]["vendor"], "minimax");
+    assert!(core.agent_on("zcode"));
+    let off = set(&mut core, "minimax", false);
+    assert_eq!(off["billing"], json!([]));
+    assert!(core.agent_on("minimax-code"));
+    drop(core);
+    let mut reopened = fixture(temp.path());
+    reopened.set_account_projection(readings());
+    assert!(!reopened.agent_on("glm"));
+    assert!(!reopened.agent_on("minimax"));
+    assert_eq!(
+        set(&mut reopened, "glm", true)["quotas"][0]["vendor"],
+        "glm"
+    );
+    assert_eq!(
+        set(&mut reopened, "minimax", true)["billing"][0]["vendor"],
+        "minimax"
+    );
+}
