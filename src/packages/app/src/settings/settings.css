@@ -1081,6 +1081,22 @@ html[data-colorblind="on"] .settings-notice.is-error {
   white-space: nowrap;
   user-select: text;
 }
+.sidebar-workbench {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  flex: none;
+  min-height: 32px;
+  margin-block: 6px;
+  padding-inline: 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.sidebar-workbench svg {
+  flex: none;
+}
 .sidebar-mode {
   flex: none;
   height: 44px;
@@ -1097,7 +1113,7 @@ html[data-colorblind="on"] .settings-notice.is-error {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 .sidebar-mode [role="tab"] {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   outline: none;
   padding-inline: 4px;
@@ -1109,13 +1125,13 @@ html[data-colorblind="on"] .settings-notice.is-error {
   overflow: hidden;
   color: var(--muted-foreground);
 }
+.sidebar-workbench:is(:hover, :focus-visible),
 .sidebar-mode [role="tab"]:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
   color: var(--foreground);
 }
 .sidebar-mode [role="tab"]:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 600;
 }
 .sidebar-mode [role="tab"][data-state="active"] {
   background: var(--popover);

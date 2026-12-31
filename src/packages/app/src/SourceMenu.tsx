@@ -4,6 +4,7 @@ import {
   CircleHelp,
   MoreHorizontal,
   Power,
+  Settings,
 } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { toast } from "sonner";
@@ -34,26 +35,23 @@ function showStatistics() {
 const startTour = () => void emit(guideEvents.open, "tour");
 const quit = () => void invoke("quit_app");
 
-export type SidebarView = "sessions" | "workspace" | "settings";
-
 export function SidebarMode({
-  view,
-  select,
+  workspace,
+  onWorkspaceChange,
 }: {
-  view: SidebarView;
-  select: (view: SidebarView) => void;
+  workspace: boolean;
+  onWorkspaceChange: (workspace: boolean) => void;
 }) {
   const t = useT();
   const modes = [
     { id: "sessions", name: t("Sessions") },
     { id: "workspace", name: t("Workspaces") },
-    { id: "settings", name: t("Settings") },
   ] as const;
   return (
     <Tabs.Root
       className="sidebar-mode"
-      value={view}
-      onValueChange={(id) => select(id as SidebarView)}
+      value={workspace ? "workspace" : "sessions"}
+      onValueChange={(id) => onWorkspaceChange(id === "workspace")}
     >
       <Tabs.List aria-label="Agent HUD">
         {modes.map(({ id, name }) => (
@@ -67,9 +65,11 @@ export function SidebarMode({
 }
 
 export function SidebarFooter({
+  onSettings,
   productName,
   version,
 }: {
+  onSettings?: () => void;
   productName: string;
   version: string | null;
 }) {
@@ -115,6 +115,12 @@ export function SidebarFooter({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="end" className="min-w-40">
+          {onSettings && (
+            <DropdownMenuItem onSelect={onSettings}>
+              <Settings />
+              {t("Settings…")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={startTour}>
             <CircleHelp />
             {t("Getting Started…")}
