@@ -4,6 +4,7 @@ import type {
   PanelLayout,
   PanelSurface,
   RequestDecision,
+  Session,
   Snapshot,
 } from "@agent-hud/protocol";
 import { agentArtworkKey, agentVendorName } from "./agent-artwork.ts";
@@ -219,6 +220,20 @@ export function vendorKey(source: string): string {
 
 export { clientID, restingAgents, sourceID } from "./resting-agents.ts";
 
+/** A session works while its turn runs, or waits on a request: the same
+ * working state the dock's marks count. */
+export function sessionWorking(session: Pick<Session, "state">): boolean {
+  return session.state === "running" || session.state === "waiting";
+}
+
+/** Whether any agent in the snapshot works, including agents and projects
+ * its dock marks or panel rows leave out. */
+export function anyAgentWorking(
+  sessions: readonly Pick<Session, "state">[],
+): boolean {
+  return sessions.some(sessionWorking);
+}
+
 const vendorProjections = new WeakMap<Snapshot, Map<HUDMode, HUDVendor[]>>();
 
 export function vendorsFromSnapshot(
@@ -256,9 +271,7 @@ export function vendorsFromSnapshot(
         balance?.level ??
         "stale",
       // In flight, as Open counts working: running or waiting on a request.
-      working: sessions.filter(
-        (s) => s.state === "running" || s.state === "waiting",
-      ).length,
+      working: sessions.filter(sessionWorking).length,
       waiting: snapshot.approvals.filter((a) => vendorKey(a.source) === key)
         .length,
       balance: balanceText(

@@ -29,6 +29,9 @@ Deliberate differences:
 - Demo mode only through `--demo`.
 - The LAN token-usage and session service, which Open does not have.
 - The Windows and Linux adapters.
+- With Auto-hide enabled, a Simple dock shows its full strip while any session
+  is running or waiting. This keeps the activity rings visible without opening
+  the panel. Once the last session goes idle, the normal collapse delay applies.
 - Optional Gemini Web quota on Windows. The usage page works without an open
   Gemini Desktop window and has no session access. It shares the serial page
   reader with Muse. See [account usage](../accounts.md#gemini-web-usage-on-windows).

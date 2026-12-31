@@ -33,7 +33,7 @@ import { useSceneWidth, useSystemLight } from "./scene/useSceneMeasures";
 import { GuideDock } from "./GuideDock";
 import { usePanelServices } from "./PanelContext";
 import { useHoverMachine } from "./hover";
-import { HUD_METRICS } from "./model";
+import { anyAgentWorking, HUD_METRICS } from "./model";
 import { ListedSessionsContext } from "./panel/listed-sessions";
 import { HUDGroundProvider } from "./ground";
 
@@ -263,11 +263,11 @@ export function HUDScene({
       alert:
         Boolean(request || event || requests.length) ||
         vendors.some((vendor) => vendor.waiting > 0),
+      working: anyAgentWorking(snapshot.sessions),
       flying: flight.queue.busy,
-      ends:
-        Boolean(endView) ||
-        ends.flights.length > 0 ||
-        Object.values(counts).some(Boolean),
+      ends: Boolean(
+        endView || ends.flights.length || Object.values(counts).some(Boolean),
+      ),
       dragging: Boolean(dragVisual || dragPreview),
       guide: Boolean(guide),
       typing,

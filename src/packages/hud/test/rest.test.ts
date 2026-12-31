@@ -17,6 +17,7 @@ const idle: RestGate = {
   pointerInside: false,
   cardVisible: false,
   alert: false,
+  working: false,
   ends: false,
   flying: false,
   dragging: false,
