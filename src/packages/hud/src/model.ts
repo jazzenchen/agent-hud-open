@@ -181,6 +181,8 @@ export function restsInNotch(
  * glass and transparency, with its glow, which auto-hides as a Floating dock
  * does. Dragging never changes the chosen mode. */
 export function drawnConfig<T extends HUDConfig>(config: T): T {
+  if (config.mode === "notch" && !config.hasNotch)
+    return { ...config, mode: "simple", notchOut: false };
   if (config.mode === "simple" && restsInNotch(config))
     return { ...config, mode: "notch" };
   if (config.mode === "notch" && config.notchOut)
