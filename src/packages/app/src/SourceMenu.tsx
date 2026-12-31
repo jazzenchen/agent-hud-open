@@ -1,14 +1,11 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   ChartNoAxesColumn,
-  Check,
-  ChevronDown,
   CircleHelp,
-  MessagesSquare,
   MoreHorizontal,
   Power,
-  Settings,
 } from "lucide-react";
+import { Tabs } from "radix-ui";
 import { toast } from "sonner";
 import { Button } from "@agent-hud/ui/components/button";
 import {
@@ -37,46 +34,35 @@ function showStatistics() {
 const startTour = () => void emit(guideEvents.open, "tour");
 const quit = () => void invoke("quit_app");
 
-/** One mode selector above both lists. */
+export type SidebarView = "sessions" | "workspace" | "settings";
+
 export function SidebarMode({
-  inSessions,
+  view,
   select,
 }: {
-  inSessions: boolean;
-  select: (view: "sessions" | "settings") => void;
+  view: SidebarView;
+  select: (view: SidebarView) => void;
 }) {
   const t = useT();
   const modes = [
-    { id: "sessions", name: t("Sessions"), Icon: MessagesSquare },
-    { id: "settings", name: t("Settings"), Icon: Settings },
+    { id: "sessions", name: t("Sessions") },
+    { id: "workspace", name: t("Workspaces") },
+    { id: "settings", name: t("Settings") },
   ] as const;
-  const current = modes[inSessions ? 0 : 1];
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="sidebar-mode"
-          aria-label={current.name}
-        >
-          <span>{current.name}</span>
-          <ChevronDown size={14} />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-40">
-        {modes.map(({ id, name, Icon }) => (
-          <DropdownMenuItem
-            key={id}
-            onSelect={() => select(id)}
-            aria-current={current.id === id ? "page" : undefined}
-          >
-            <Icon />
+    <Tabs.Root
+      className="sidebar-mode"
+      value={view}
+      onValueChange={(id) => select(id as SidebarView)}
+    >
+      <Tabs.List aria-label="Agent HUD">
+        {modes.map(({ id, name }) => (
+          <Tabs.Trigger key={id} value={id} title={name}>
             {name}
-            {current.id === id && <Check className="ml-auto" />}
-          </DropdownMenuItem>
+          </Tabs.Trigger>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </Tabs.List>
+    </Tabs.Root>
   );
 }
 

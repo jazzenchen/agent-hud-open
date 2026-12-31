@@ -1014,6 +1014,7 @@
   "Session statistics": "Estadísticas de la sesión",
   "Session waiting": "Sesión en espera",
   "Session was not found; refresh first": "No se encontró la sesión; actualiza primero",
+  "Workspaces": "Espacios de trabajo",
   "Sessions": "Sesiones",
   "Sessions that used tokens; a sub-agent counts toward its session": "Sesiones que usaron tokens; un subagente cuenta para su sesión",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "Define FACTORY_API_KEY para leer los límites de uso de Factory Droid",

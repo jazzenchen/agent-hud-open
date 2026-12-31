@@ -29,7 +29,7 @@ import type {
   SourcePreferences,
 } from "@agent-hud/protocol";
 import appIcon from "../assets/app-icon.png";
-import { SidebarFooter, SidebarMode } from "../SourceMenu";
+import { SidebarFooter, SidebarMode, type SidebarView } from "../SourceMenu";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { LoadingState } from "../LoadingState";
 import { ViewErrorBoundary } from "../ViewErrorBoundary";
@@ -65,6 +65,8 @@ const MOVED: Record<string, string> = {
 };
 
 export type SessionsView = ComponentType<{
+  workspace: boolean;
+  onWorkspaceChange: (workspace: boolean) => void;
   theme: "dark" | "light";
   onSidebar: (width: number) => void;
   onReady: () => void;
@@ -153,10 +155,12 @@ export function SettingsWindow({
     element.toggleAttribute("data-collapsed", width === 0);
   }, []);
   const inSessions = mode === "sessions";
-  const select = (next: "settings" | "sessions") => {
+  const [workspace, setWorkspace] = useState(false);
+  const select = (next: SidebarView) => {
+    if (next !== "settings") setWorkspace(next === "workspace");
     setMode((current) => {
       const cold = current === "initial" || current === "opening";
-      if (next === "sessions" && Sessions) return cold ? "opening" : "sessions";
+      if (next !== "settings" && Sessions) return cold ? "opening" : "sessions";
       return cold ? "initial" : "settings";
     });
   };
@@ -241,6 +245,8 @@ export function SettingsWindow({
               data-tauri-drag-region
             >
               <Sessions
+                workspace={workspace}
+                onWorkspaceChange={setWorkspace}
                 theme={theme}
                 onSidebar={resizeSidebar}
                 onReady={sessionsReady}
@@ -250,7 +256,16 @@ export function SettingsWindow({
           <aside ref={sidebar} className="apple-sidebar">
             <div className="sidebar-drag-space" data-tauri-drag-region />
             {Sessions && (
-              <SidebarMode inSessions={inSessions} select={select} />
+              <SidebarMode
+                view={
+                  inSessions
+                    ? workspace
+                      ? "workspace"
+                      : "sessions"
+                    : "settings"
+                }
+                select={select}
+              />
             )}
             {!inSessions && (
               <SidebarSearch

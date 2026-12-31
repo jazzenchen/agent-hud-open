@@ -1004,6 +1004,7 @@
   "Session statistics": "工作階段統計",
   "Session waiting": "主工作階段等待",
   "Session was not found; refresh first": "找不到這個工作階段，請先重新整理",
+  "Workspaces": "工作區",
   "Sessions": "工作階段",
   "Sessions that used tokens; a sub-agent counts toward its session": "用過 Token 的工作階段；子 Agent 計入它所屬的工作階段",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "設定 FACTORY_API_KEY 後才能讀取 Factory Droid 的用量上限",

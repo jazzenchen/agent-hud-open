@@ -1004,6 +1004,7 @@
   "Session statistics": "세션 통계",
   "Session waiting": "세션 대기",
   "Session was not found; refresh first": "세션을 찾을 수 없습니다. 먼저 새로 고치세요",
+  "Workspaces": "작업 공간",
   "Sessions": "세션",
   "Sessions that used tokens; a sub-agent counts toward its session": "토큰을 사용한 세션. 서브에이전트는 소속 세션에 포함됩니다",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "Factory Droid의 사용량 한도를 읽으려면 FACTORY_API_KEY를 설정하세요",

@@ -1445,6 +1445,7 @@
   "Session statistics": "Статистика сессий",
   "Session waiting": "Сессия ожидает",
   "Session was not found; refresh first": "Сессия не найдена; сначала обновите список",
+  "Workspaces": "Рабочие области",
   "Sessions": "Сессии",
   "Sessions already running take it after they restart.": "Уже запущенные сессии применят настройку после перезапуска.",
   "Sessions that used tokens; a sub-agent counts toward its session": "Сессии, расходовавшие токены; субагенты учитываются в своей сессии",

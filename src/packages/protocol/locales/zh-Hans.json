@@ -1004,6 +1004,7 @@
   "Session statistics": "会话统计",
   "Session waiting": "主会话等待",
   "Session was not found; refresh first": "找不到这个会话，请先刷新",
+  "Workspaces": "工作区",
   "Sessions": "会话",
   "Sessions that used tokens; a sub-agent counts toward its session": "用过 Token 的会话；子 Agent 计入它所属的会话",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "设置 FACTORY_API_KEY 后才能读取 Factory Droid 的用量上限",

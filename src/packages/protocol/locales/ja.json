@@ -1004,6 +1004,7 @@
   "Session statistics": "セッション統計",
   "Session waiting": "セッション待機中",
   "Session was not found; refresh first": "セッションが見つかりませんでした。先に更新してください",
+  "Workspaces": "ワークスペース",
   "Sessions": "セッション",
   "Sessions that used tokens; a sub-agent counts toward its session": "トークンを使用したセッション。サブエージェントは所属するセッションに含めます",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "Factory Droid の使用量の上限を読み取るには FACTORY_API_KEY を設定してください",

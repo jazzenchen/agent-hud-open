@@ -1014,6 +1014,7 @@
   "Session statistics": "Oturum istatistikleri",
   "Session waiting": "Oturum bekliyor",
   "Session was not found; refresh first": "Oturum bulunamadı; önce yenileyin",
+  "Workspaces": "Çalışma alanları",
   "Sessions": "Oturumlar",
   "Sessions that used tokens; a sub-agent counts toward its session": "Token kullanan oturumlar; bir alt ajan kendi oturumuna sayılır",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "Factory Droid'in kullanım limitlerini okumak için FACTORY_API_KEY değerini ayarlayın",
