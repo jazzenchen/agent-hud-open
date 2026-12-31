@@ -157,10 +157,20 @@ pub(crate) fn reveal_transcript(path: &Path) -> Result<(), String> {
 pub(crate) fn legacy_quota_database(home: &Path) -> Option<PathBuf> {
     legacy_history::quota_database(home)
 }
+const PROCESS_ARGUMENTS: &str = include_str!("../../../scripts/macos/process-arguments.sh");
+
+/// Command-only discovery needs no second ps for executable names.
+pub(crate) fn process_commands() -> Result<Vec<String>, String> {
+    let listing = super::unix::user_listing(PROCESS_ARGUMENTS)?;
+    Ok(super::unix::rows(&listing)
+        .into_values()
+        .map(str::to_owned)
+        .collect())
+}
 pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     super::unix::processes(
         include_str!("../../../scripts/macos/process-names.sh"),
-        include_str!("../../../scripts/macos/process-arguments.sh"),
+        PROCESS_ARGUMENTS,
     )
 }
 pub(crate) use processes as codex_processes;

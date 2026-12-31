@@ -6,6 +6,11 @@ import type { NativeMethod } from "@agent-hud/protocol";
 /** Node transport adapter. All collection and decisions stay in the Rust runtime. */
 export class EngineClient {
   private child?: ChildProcessWithoutNullStreams;
+  private starts = 0;
+  /** Each child has its own revision counters, even if its first values match the last child's. */
+  get generation() {
+    return this.starts;
+  }
   private sequence = 0;
   private buffer = "";
   private pending = new Map<
@@ -50,6 +55,7 @@ export class EngineClient {
       { stdio: ["pipe", "pipe", "pipe"] },
     );
     this.child = child;
+    this.starts += 1;
     this.buffer = "";
     child.stderr.on("data", () => {
       /* Engine output is never mixed into MCP stdout or UI responses. */

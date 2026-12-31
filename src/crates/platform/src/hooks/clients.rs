@@ -418,12 +418,14 @@ mod tests {
         // Cursor uses a PowerShell pipeline on Windows.
         // WorkBuddy's hooks launch through Git Bash on Windows, ZCode's from
         // its `process` runner, and Qoder's three as a command with its
-        // arguments (checked on a Windows bench, #253); the rest join once
-        // they are checked (Open #89).
+        // arguments (checked on a Windows bench, #253). TRAE takes one
+        // PowerShell line in the command field (checked on TRAE CN 3.4.46).
         assert_eq!(
             on(Os::Windows),
             [
                 "cursor",
+                "trae",
+                "trae-cn",
                 "workbuddy",
                 "zcode",
                 "qoder",

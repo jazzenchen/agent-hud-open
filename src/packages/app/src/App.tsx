@@ -160,6 +160,7 @@ function AppContent({
   );
   const hudGlass = useHUDGlassService(surface);
   const panelServices: PanelServices = {
+    engineGeneration: snapshot?.engineGeneration,
     footerActions: surface ? footerActions : undefined,
     sources: snapshot?.sourcePreferences ?? store.sources,
     ends: surface ? hudEndsLink : undefined,

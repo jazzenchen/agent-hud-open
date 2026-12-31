@@ -31,6 +31,7 @@ type Action = (
  * query and revision publish; no answer updates the Snapshot. */
 export function useOverview({
   action,
+  quotaScope,
   revision,
   active,
   span,
@@ -42,9 +43,9 @@ export function useOverview({
   planRevision,
   quotaSpan,
   reading,
-  rangeKey,
 }: {
   action: Action;
+  quotaScope: string;
   revision: number;
   active: boolean;
   span: Span;
@@ -56,13 +57,10 @@ export function useOverview({
   /** Changes with the ledger, signed-in accounts or their plans. */
   planRevision: string;
   /** The quota days' stretch: its first local midnight to the latest reading. */
-  quotaSpan: { from: number; to: number };
+  quotaSpan: { from: number; to: number; count: number };
   /** The history is being read: a stretch with nothing in it yet counts as
    * not answered, so the page shows grey placeholders, not "no usage". */
   reading: boolean;
-  /** The picked range ("30d", or the day picked): with the filters, what
-   * makes a shown answer outdated, unlike its end moving with the clock. */
-  rangeKey: string;
 }) {
   const checked = async (
     method: NativeMethod,
@@ -88,14 +86,15 @@ export function useOverview({
     }),
     [span, kinds, providers, models, timeZone],
   );
-  const filters = JSON.stringify({ kinds, providers, models, timeZone });
+  // Today and today's heatmap cell ask the same question. Only the end
+  // advances with the clock without making the displayed answer outdated.
   const range = useCoreQuery<StatisticsResponse>(
     checked,
     "statistics",
     query,
     active,
     revision,
-    `${rangeKey}|${filters}`,
+    JSON.stringify({ ...query, to: undefined }),
   );
   // The heatmap's year is asked again as the quarter hour turns, when the
   // page is seen again and when its filters change, not at every change in
@@ -126,21 +125,22 @@ export function useOverview({
   );
   const plans = useCoreQuery<PlanValueResponse>(
     action,
-    "plan_value",
+    { method: "plan_value", scope: quotaScope },
     { hiddenModels: [] },
     active,
     planRevision,
   );
   const quota = useCoreQuery<QuotaHistoryResponse>(
     action,
-    "quota_history",
+    { method: "quota_history", scope: quotaScope },
     {
       from: new Date(quotaSpan.from).toISOString(),
       to: new Date(quotaSpan.to).toISOString(),
     },
     active,
     undefined,
-    rangeKey,
+    // Today, its heatmap cell and 7 days all show the same week.
+    `${quotaSpan.from}|${quotaSpan.count}`,
   );
   // Each answer a filter change waits for, and how long the last one took.
   const pending = useMemo(
@@ -228,8 +228,7 @@ export function useQuotaSpan(
   }, [end, readings, active]);
   const last = range.id === "day" ? dayStart(range.day) : startOfDay(end);
   const count = { "30d": 30, "90d": 90, "1y": 365 }[range.id as string] ?? 7;
-  const first = addDays(last, 1 - count);
+  const from = addDays(last, 1 - count);
   const to = Math.min(latest, addDays(last, 1));
-  const span = useMemo(() => ({ from: first, to }), [first, to]);
-  return { first, count, span };
+  return { from, to, count };
 }

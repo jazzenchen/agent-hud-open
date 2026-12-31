@@ -182,27 +182,42 @@ impl AgentHudCore {
         true
     }
 
-    /// When a pass is due with no event to wake it: the next walk of every
-    /// log folder, or the first retry of a log whose read failed.
+    /// When a pass is due even without an event: reconcile logs, retry a
+    /// failed read, poll a bot or age a cached observation on manual pace.
     pub fn next_pass_due(&self) -> Option<std::time::Instant> {
+        use agent_hud_agents::account::ways::{LOCAL_RECORD_FRESH_MS, LOCAL_RECORD_RETENTION_MS};
         let now = Utc::now().timestamp_millis();
         let retry = self
             .reads
             .pending
             .iter()
             .filter_map(|path| self.reads.failed.retry_at(path))
-            .min()
-            .map(|at| {
-                std::time::Instant::now()
-                    + std::time::Duration::from_millis(u64::try_from(at - now).unwrap_or(0))
-            });
-        let bot = self.reads.bot_poll.as_ref().map(|(at, _)| {
-            std::time::Instant::now()
-                + std::time::Duration::from_millis(u64::try_from(at - now).unwrap_or(0))
+            .min();
+        let bot = self.reads.bot_poll.as_ref().map(|(at, _)| *at);
+        let quota = self
+            .accounts
+            .quotas
+            .iter()
+            .filter(|row| crate::accounts::external_quota(row))
+            .filter_map(|row| {
+                let observed = crate::metering::date_ms(row["observedAt"].as_str()?)?;
+                if row["status"] == "stale" {
+                    return Some(observed.saturating_add(LOCAL_RECORD_RETENTION_MS));
+                }
+                let fresh = observed.saturating_add(LOCAL_RECORD_FRESH_MS);
+                let reset = row["resetAt"].as_str().and_then(crate::metering::date_ms);
+                Some(reset.map_or(fresh, |at| at.min(fresh)))
+            })
+            .min();
+        let next = [retry, bot, quota].into_iter().flatten().min().map(|at| {
+            let delay = u64::try_from(at.saturating_sub(now)).unwrap_or(0);
+            std::time::Instant::now() + Duration::from_millis(delay)
         });
-        [self.reads.listing.next_reconcile(), retry, bot]
+        self.reads
+            .listing
+            .next_reconcile()
             .into_iter()
-            .flatten()
+            .chain(next)
             .min()
     }
 

@@ -115,3 +115,19 @@ fn deepseek_harness_discovery_frame_parsing_and_answer_receipt_match_source() {
         Receipt::NotPending
     );
 }
+
+#[test]
+fn web_ports_are_unique_and_sorted_without_process_names() {
+    let commands = [
+        "/bin/node /some path/bin.js --profile web --port 3199",
+        "dsh --profile=web",
+        "dsh --profile cli --port 5000",
+        "other --profile web --port 3091",
+        "dsh --profile=web --port=3199",
+        r#""/some path/dsh" --profile web --port="4000""#,
+    ];
+    assert_eq!(
+        observer::ports_in(commands.map(String::from)),
+        [3080, 3199, 4000]
+    );
+}

@@ -26,8 +26,8 @@ pub(crate) struct Service {
     pub(crate) hook_actions: Arc<Mutex<()>>,
     pub(crate) extension: Option<Arc<dyn extension::ProductExtension>>,
     pub(crate) share: Option<Arc<agent_hud_share::PhoneShare>>,
-    /// Taken before `backend` for a collection pass, so an account reading in
-    /// progress delays only that pass, never a UI request.
+    /// Taken before the backend for collection passes and quota edits.
+    /// Other UI requests need not wait for an account reading in progress.
     pub(crate) collection: agent_hud_runtime::CollectionGate,
 }
 

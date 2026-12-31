@@ -120,6 +120,66 @@ fn an_accounts_plan_is_valued_from_its_providers_calls_and_kept_with_its_reading
 }
 
 #[test]
+fn external_quota_keeps_the_reading_without_claiming_local_usage() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".claude/projects/p");
+    fs::create_dir_all(&root).unwrap();
+    let now = Utc::now().timestamp_millis();
+    let id = "41111111-2222-3333-4444-555555555555";
+    let call = json!({"type":"assistant","sessionId":id,"timestamp":iso(now-1_800_000),
+        "message":{"id":"m1","model":"claude-opus-4-5","role":"assistant","content":[{"type":"text","text":"Done."}],
+        "usage":{"input_tokens":1000,"output_tokens":100}}});
+    fs::write(root.join(format!("{id}.jsonl")), format!("{call}\n")).unwrap();
+    let mut core = fixture(temp.path());
+    for (account, way) in [("a", "cli"), ("b", "external-file")] {
+        // Simulate a restart copy that still has a consumerSource.
+        let origin = json!({"id":way});
+        core.set_account_projection(AccountProjection{
+            accounts:vec![json!({"id":account,"provider":"claude","plan":"pro","readFrom":origin})],
+            quotas:vec![json!({"id":format!("claude:{account}:claude-session"),"vendor":"claude",
+                "accountId":account,"name":"Current session","usedPercent":60.0,"status":"normal",
+                "observedAt":iso(now-60_000),"resetAt":iso(now+3_600_000),"windowDurationSeconds":18_000,
+                "readFrom":origin,"consumerSource":"claude","modelFamilies":["claude"]})],
+            ..Default::default()});
+        let snapshot = core.request("snapshot", json!({})).unwrap();
+        let row = &snapshot["quotas"][0];
+        assert_eq!(row["accountId"], account);
+        assert_eq!(row["usedPercent"], 60.0);
+        let session = snapshot["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == id)
+            .unwrap();
+        let local = way == "cli";
+        assert_eq!(session["pctOfWindow"].is_number(), local);
+        assert_eq!(row["metrics"]["consumed"]["used"].is_number(), local);
+        assert_eq!(row["metrics"]["cost"].is_object(), local);
+        let history = core.request("quota_history", json!({})).unwrap();
+        let window = &history["windows"][0];
+        assert_eq!(window["accountId"], account);
+        assert_eq!(
+            window["models"].as_array().unwrap().len(),
+            usize::from(local)
+        );
+        let prices = core.request("price_list", json!({})).unwrap();
+        assert_eq!(
+            prices["plans"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["id"] == account),
+            local
+        );
+        let plans = core.request("plan_value", json!({})).unwrap();
+        assert_eq!(
+            plans["accounts"].as_array().unwrap().len(),
+            usize::from(local)
+        );
+    }
+}
+
+#[test]
 fn a_free_tier_reads_as_free_with_no_multiple() {
     let temp = tempfile::tempdir().unwrap();
     let mut core = fixture(temp.path());

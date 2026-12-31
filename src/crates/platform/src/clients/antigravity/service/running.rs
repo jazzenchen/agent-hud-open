@@ -173,6 +173,15 @@ fn client(process: &crate::os::ProcessInfo) -> Option<&'static str> {
         if name.eq_ignore_ascii_case("Antigravity.exe") {
             return Some(antigravity::AGENT.id);
         }
+        // An application bundle starts it from a helper inside the bundle, so
+        // the bundle names the application, not the helper.
+        let parent = parent.to_lowercase();
+        if parent.contains("/antigravity ide.app/") {
+            return Some(split::ANTIGRAVITY_IDE);
+        }
+        if parent.contains("/antigravity.app/") {
+            return Some(antigravity::AGENT.id);
+        }
     }
     Some(match data_dir {
         Some("antigravity-cli") => split::ANTIGRAVITY_CLI,

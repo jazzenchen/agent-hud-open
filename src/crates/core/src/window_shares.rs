@@ -15,6 +15,7 @@ impl crate::AgentHudCore {
                     || q["name"] == "Current session")
         });
         let utilization = session_quota
+            .filter(|q| !crate::accounts::external_quota(q))
             .and_then(|q| q["usedPercent"].as_f64())
             .filter(|v| *v > 0.0)
             .unwrap_or(0.0);
