@@ -177,7 +177,7 @@ fn a_claude_node_shim_still_works_beside_a_stale_npm_binary() {
     );
     let env = Environment::from([("PATH".into(), npm.to_string_lossy().into_owned())]);
     let lookup = crate::installs::programs_given(home, &env, "claude", &Default::default());
-    assert_eq!(lookup.paths(), [shim.clone()]);
+    assert_eq!(lookup.paths(), std::slice::from_ref(&shim));
     let command = engine_command(&shim, &["--version"]).unwrap();
     assert_eq!(command.get_program(), node.as_os_str());
 }

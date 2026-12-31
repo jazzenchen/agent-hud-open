@@ -531,7 +531,7 @@ fn remote_headless_launch_uses_advertised_native_project_flags_only() {
         let path = fixture.home().join("project");
         if known {
             let dir = home.join("config/projects");
-            fs::create_dir_all(&dir).unwrap();
+            crate::os::private_directory(&dir).unwrap();
             let uri = reqwest::Url::from_file_path(&path).unwrap();
             fs::write(
                 dir.join("p.json"),

@@ -15,11 +15,11 @@ fn remote_shares_all_tracked_folders_without_expanding_agent_or_local_offers() {
     let home = fixture.home();
     let mut rows = (1..=14).map(|n| {
         let path = home.join(format!("p{n:02}"));
-        fs::create_dir_all(&path).unwrap();
+        crate::os::private_directory(&path).unwrap();
         json!({"source":"claude","cwd":path,"updatedAt":format!("2026-12-{n:02}"),"agentProject":n==1})
     }).collect::<Vec<_>>();
     for name in ["listed", "cwd", "kept", "授权 项目", "only-folder"] {
-        fs::create_dir_all(home.join(name)).unwrap();
+        crate::os::private_directory(&home.join(name)).unwrap();
     }
     rows.push(json!({"source":"copilot","folder":"~/listed","cwd":"~/cwd","agentProject":true,"updatedAt":"2026-12-15"}));
     rows.push(json!({"source":"cursor","folder":"~/only-folder"}));
@@ -66,7 +66,7 @@ fn remote_matches_exact_worktrees_never_the_repository_or_a_missing_child() {
     let starts = project_starts(&fixture);
     let worktree = "project/.claude/worktrees/feature";
     let path = fixture.home().join(worktree);
-    fs::create_dir_all(&path).unwrap();
+    crate::os::private_directory(&path).unwrap();
     let expected = format!("~/{worktree}");
     let written = starts.offered_folder(path.to_str().unwrap()).unwrap();
     assert_eq!(written, expected);
@@ -106,7 +106,7 @@ fn projects_respect_trust_at_listing_and_launch_and_gemini_has_no_folder() {
     let fixture = StartFixture::new();
     let starts = project_starts(&fixture);
     let outside = fixture.root.join("outside");
-    fs::create_dir_all(&outside).unwrap();
+    crate::os::private_directory(&outside).unwrap();
     let mut local = starts.offers_by(&[], By::Here);
     local.push(StartOffer {
         provider: Provider::Gemini,
@@ -157,7 +157,7 @@ fn native_roots_without_sessions_are_shared_and_inactive_entries_are_skipped() {
     let agy = home.join(".gemini/config/projects");
     let dsh = home.join(".dsh/storages");
     for dir in [&kimi, &agy, &dsh, &data.join("opencode")] {
-        fs::create_dir_all(dir).unwrap();
+        crate::os::private_directory(dir).unwrap();
     }
     for (key, path) in [
         ("KIMI_CODE_HOME", &kimi),
@@ -171,7 +171,7 @@ fn native_roots_without_sessions_are_shared_and_inactive_entries_are_skipped() {
             .insert(key.into(), path.to_str().unwrap().into());
     }
     for dir in ["old", "kimi", "active", "archived", "harness", "open"] {
-        fs::create_dir_all(home.join(dir)).unwrap();
+        crate::os::private_directory(&home.join(dir)).unwrap();
     }
     fs::write(
         kimi.join("workspaces.json"),
@@ -226,7 +226,7 @@ fn hidden_sources_cannot_seed_other_clients_even_when_local_offers_are_reused() 
         .config
         .environment
         .insert("DSH_HOME".into(), dsh.to_str().unwrap().into());
-    fs::create_dir_all(dsh.join("storages")).unwrap();
+    crate::os::private_directory(&dsh.join("storages")).unwrap();
     for name in [
         "hidden-root",
         "hidden-listed",
@@ -234,7 +234,7 @@ fn hidden_sources_cannot_seed_other_clients_even_when_local_offers_are_reused() 
         "kept",
         "visible",
     ] {
-        fs::create_dir_all(home.join(name)).unwrap();
+        crate::os::private_directory(&home.join(name)).unwrap();
     }
     fs::write(
         dsh.join("storages/workspace.json"),

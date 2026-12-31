@@ -65,7 +65,7 @@ fn remote_resolves_home_aliases_and_never_confers_claude_trust_through_links() {
     )
     .unwrap();
     let outside = fixture.root.join("outside");
-    fs::create_dir_all(&outside).unwrap();
+    crate::os::private_directory(&outside).unwrap();
     link_folder(&alias.join("escape"), &outside).unwrap();
     link_folder(&alias.join("mirror"), &fixture.home().join("project")).unwrap();
     let real = fixture
