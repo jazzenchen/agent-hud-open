@@ -19,6 +19,12 @@ pub fn newer(target: &mut Option<i64>, at: i64) {
     *target = Some(target.unwrap_or(at).max(at));
 }
 
+fn plausible_now(at: i64) -> bool {
+    at <= chrono::Utc::now()
+        .timestamp_millis()
+        .saturating_add(super::session_state::MAX_FUTURE_SKEW_MS)
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Turn {
     pub id: Option<String>,
@@ -91,6 +97,11 @@ pub struct LiveLog {
     /// the app runs, as the turn's message is.
     #[serde(skip)]
     pub final_answer: Option<String>,
+    /// Newest non-future timestamp seen on the back turn, so an anomalous
+    /// future line neither blocks real completions nor lets completions older
+    /// than already-observed normal activity end a running turn prematurely.
+    #[serde(skip)]
+    pub(crate) last_plausible_observed: Option<i64>,
     /// The id (`uuid`) of the log line that ended the latest turn with the
     /// agent's answer, while nothing follows it: the Claude desktop app
     /// names the answer its own next-step box stands under by it.
@@ -188,6 +199,7 @@ impl LiveLog {
             turn.running = running;
             turn.started = turn.started.or(started);
             turn.outcome = outcome.map(str::to_owned);
+            self.note_plausible_observed(at);
         } else {
             self.push(Turn {
                 id: Some(id.into()),
@@ -212,7 +224,29 @@ impl LiveLog {
         }
     }
 
+    pub(crate) fn note_plausible_observed(&mut self, at: i64) {
+        if plausible_now(at) {
+            self.last_plausible_observed =
+                Some(self.last_plausible_observed.map_or(at, |prev| prev.max(at)));
+        }
+    }
+
+    pub(crate) fn running_turn_floor(&self, turn: &Turn) -> i64 {
+        if plausible_now(turn.observed) {
+            turn.observed
+        } else {
+            self.last_plausible_observed
+                .or_else(|| turn.started.filter(|at| plausible_now(*at)))
+                .unwrap_or(turn.observed)
+        }
+    }
+
     pub fn push(&mut self, turn: Turn) {
+        self.last_plausible_observed = [turn.observed]
+            .into_iter()
+            .chain(turn.started)
+            .filter(|at| plausible_now(*at))
+            .max();
         if self.turns.len() == 32 {
             self.turns.pop_front();
         }
@@ -233,8 +267,20 @@ impl LiveLog {
             .rposition(|turn| id.is_none() || turn.id.as_deref() == id || turn.id.is_none())
         {
             let latest = index + 1 == self.turns.len();
+            let floor = if latest {
+                self.running_turn_floor(&self.turns[index])
+            } else {
+                let turn = &self.turns[index];
+                if plausible_now(turn.observed) {
+                    turn.observed
+                } else {
+                    turn.started
+                        .filter(|s| plausible_now(*s))
+                        .unwrap_or(turn.observed)
+                }
+            };
             let turn = &mut self.turns[index];
-            if !turn.running || at < turn.observed {
+            if !turn.running || at < floor {
                 return;
             }
             if turn.id.is_none() {
@@ -245,6 +291,7 @@ impl LiveLog {
             turn.outcome = outcome.map(str::to_owned);
             turn.limited_until = until;
             if latest {
+                self.note_plausible_observed(at);
                 if let Some(activity) = &mut self.activity {
                     activity.end();
                     if outcome != Some("completed") {
@@ -271,6 +318,7 @@ impl LiveLog {
     pub fn touch_running(&mut self, at: i64) {
         if let Some(turn) = self.turns.back_mut().filter(|turn| turn.running) {
             turn.observed = turn.observed.max(at);
+            self.note_plausible_observed(at);
         }
     }
 
@@ -300,6 +348,7 @@ impl LiveLog {
             .filter(|turn| turn.id.as_deref() == Some(id) && turn.running)
         {
             turn.observed = turn.observed.max(at);
+            self.note_plausible_observed(at);
             newer(&mut self.last_event, at);
         }
     }

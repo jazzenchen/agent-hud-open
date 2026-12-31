@@ -36,6 +36,7 @@ impl LiveLog {
         });
         self.last_event
             .into_iter()
+            .chain(self.last_plausible_observed)
             .chain(self.last_message_at)
             .chain(self.started_at)
             .chain(turns)

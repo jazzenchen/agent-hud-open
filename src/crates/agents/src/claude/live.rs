@@ -78,6 +78,10 @@ impl LiveLog {
                 .back()
                 .map(|turn| turn.observed)
                 .unwrap_or(i64::MIN);
+        let can_end_running = self
+            .turns
+            .back()
+            .is_some_and(|turn| turn.running && at >= self.running_turn_floor(turn));
         if prompt && is_newer {
             let start = if interrupted {
                 self.turns.back().and_then(|turn| turn.started)
@@ -101,9 +105,9 @@ impl LiveLog {
                 message: None,
             });
             self.activity.get_or_insert_with(Activity::default).start();
-        } else if let Some(error) =
-            api_error.filter(|_| is_newer && self.turns.back().is_none_or(|turn| turn.running))
-        {
+        } else if let Some(error) = api_error.filter(|_| {
+            (is_newer || can_end_running) && self.turns.back().is_none_or(|turn| turn.running)
+        }) {
             let outcome = if matches!(error, "rate_limit" | "billing_error") {
                 "limited"
             } else {
@@ -116,7 +120,7 @@ impl LiveLog {
                 .filter(|at| at.is_finite())
                 .map(|at| if at > 100_000_000_000.0 { at } else { at * 1000.0 } as i64);
             self.claude_terminal(at, Some(outcome), until);
-        } else if completed && is_newer {
+        } else if completed && (is_newer || can_end_running) {
             let assistant_text = assistant_words(content, blocks);
             if let Some(para) = last_paragraph(&assistant_text) {
                 if let Some(turn) = self.turns.back_mut() {
@@ -178,10 +182,7 @@ impl LiveLog {
                     turn.message = Some(para);
                 }
             }
-        } else if (ends_turn || stop)
-            && is_newer
-            && self.turns.back().is_some_and(|turn| turn.running)
-        {
+        } else if (ends_turn || stop) && can_end_running {
             self.claude_terminal(at, None, None);
         }
         if role == "user" || role == "assistant" {
@@ -282,6 +283,7 @@ impl LiveLog {
             turn.observed = at;
             turn.outcome = outcome.map(str::to_owned);
             turn.limited_until = until;
+            self.note_plausible_observed(at);
         } else {
             self.push(Turn {
                 id: fallback,
