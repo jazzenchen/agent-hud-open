@@ -46,3 +46,31 @@ export function settled<T>(
 ): PanelAnswer<T> {
   return next.order < current.order ? current : next;
 }
+
+/** Whether a resolved query may update the shared `latest` fallback for its
+ * question (`base`): a newer Core epoch supersedes an older epoch (e.g. after
+ * an `EngineClient` respawn resets revision to 0), and within the same epoch
+ * an older request sequence must never overwrite a newer settled answer. */
+export function canReplaceLatest(
+  current: { epoch: number; seq: number } | undefined,
+  next: { epoch: number; seq: number },
+): boolean {
+  if (!current) return true;
+  if (next.epoch !== current.epoch) return next.epoch > current.epoch;
+  return next.seq > current.seq;
+}
+
+/** A rejected request can be retried. If it was evicted and another
+ * request now has its key, keep the replacement. */
+export function rememberCachedQuery(
+  cache: Map<string, Promise<unknown>>,
+  key: string,
+  promise: Promise<unknown>,
+  maxEntries = 32,
+): void {
+  cache.set(key, promise);
+  while (cache.size > maxEntries) cache.delete(cache.keys().next().value!);
+  promise.catch(() => {
+    if (cache.get(key) === promise) cache.delete(key);
+  });
+}
