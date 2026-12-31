@@ -195,6 +195,7 @@ pub(super) fn run(
         // The route the reading is made on, where the person chooses one.
         let route = || agents::access::Access::BUILT_IN.route(selected.0);
         let on = route();
+        let level;
         let attempted = Instant::now();
         let attempted_ms = chrono::Utc::now().timestamp_millis();
         // The gate, not the shared state or the Runtime, is held across the I/O.
@@ -209,8 +210,10 @@ pub(super) fn run(
             let mut reading_context = context.clone();
             reading_context.account_homes = selected.2.clone();
             source = reading_context.quota_source(selected.0);
-            let level = reading_context.quota_reading(selected.0);
-            if level == agents::account::QuotaReading::Off {
+            level = reading_context.quota_reading(selected.0);
+            if level == agents::account::QuotaReading::Off
+                && !agents::account::ways::local_only(selected.1, source.as_deref())
+            {
                 // The reader is not run; a lower level than full is the
                 // reader's own to keep to.
                 let mut off = agents::account::Reading::empty(selected.1.id);
@@ -242,9 +245,12 @@ pub(super) fn run(
             {
                 continue;
             }
-            // Changing the route or quota source schedules a new reading.
+            // Changing the route, source or reading level schedules a new reading.
             // Discard the old result so it cannot repopulate the cleared entry.
-            if on != route() || source != context.quota_source(selected.0) {
+            if on != route()
+                || source != context.quota_source(selected.0)
+                || level != context.quota_reading(selected.0)
+            {
                 continue;
             }
             // The next reading's spread, within the pace of the way it read.

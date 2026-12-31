@@ -9,7 +9,7 @@ import type {
 } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import { Menu, ToggleRow } from "../SettingsControls";
-import { Row, Section } from "../SettingsPrimitives";
+import { Row, RowValue, Section } from "../SettingsPrimitives";
 import type { Perform } from "./use-perform";
 
 export function AgentQuotaReading({
@@ -32,6 +32,14 @@ export function AgentQuotaReading({
 }) {
   const reading = source.quotaReading;
   if (!reading?.choices.length) return null;
+  if (snapshot.settings.quotaSource?.[source.id] === "external-file")
+    return (
+      <Section>
+        <Row title={t("Quota reading")}>
+          <RowValue>{t("External local quota file")}</RowValue>
+        </Row>
+      </Section>
+    );
   const levels = snapshot.settings.quotaReading ?? {};
   const value = reading.level;
   const os =
@@ -66,6 +74,7 @@ export function AgentQuotaReading({
             void perform(() =>
               action("set_setting", {
                 key: "quotaReading",
+                provider: source.id,
                 value: { ...levels, [source.id]: level },
               }),
             )

@@ -19,7 +19,8 @@ type Action = (
  * answer, and its error stands only while the params are the same. */
 export function useCoreQuery<T>(
   action: Action,
-  method: NativeMethod,
+  /** A different scope invalidates even the last displayed answer. */
+  query: NativeMethod | { method: NativeMethod; scope: string },
   params: object,
   active: boolean,
   refresh?: unknown,
@@ -28,14 +29,17 @@ export function useCoreQuery<T>(
    * left out. */
   filters?: string,
 ) {
+  const method = typeof query === "string" ? query : query.method;
+  const scope = typeof query === "string" ? undefined : query.scope;
   const actionRef = useRef(action);
   actionRef.current = action;
-  const [data, setData] = useState<T | null>(null);
-  // The filters `data` answers, and how long the last answer took.
-  const [answered, setAnswered] = useState<{
+  const [answer, setAnswer] = useState<{
+    data: T;
+    scope?: string;
     filters: string;
     ms: number;
   } | null>(null);
+  const answered = answer?.scope === scope ? answer : null;
   const [failure, setFailure] = useState<{
     key: string;
     message: string;
@@ -43,7 +47,8 @@ export function useCoreQuery<T>(
   const [fetching, setFetching] = useState(active);
   // Another round once a request lands that a newer refresh outdated.
   const [round, setRound] = useState(0);
-  const key = JSON.stringify(params);
+  const payload = JSON.stringify(params);
+  const key = JSON.stringify([scope, payload]);
   const asked = filters ?? key;
   const wanted = useRef({ method, key, refresh, active, asked });
   wanted.current = { method, key, refresh, active, asked };
@@ -61,22 +66,27 @@ export function useCoreQuery<T>(
     const started = Date.now();
     setFetching(true);
     void actionRef
-      .current(method, JSON.parse(key))
+      .current(method, JSON.parse(payload))
       .then((value) => {
-        if (!same()) return;
-        setData(value as T);
-        setAnswered({ filters: request.asked, ms: Date.now() - started });
+        if (!same() || out.current !== request) return;
+        setAnswer({
+          data: value as T,
+          scope,
+          filters: request.asked,
+          ms: Date.now() - started,
+        });
         setFailure(null);
       })
       .catch((error: unknown) => {
-        if (!same()) return;
+        if (!same() || out.current !== request) return;
         setFailure({
           key,
           message: error instanceof Error ? error.message : String(error),
         });
       })
       .finally(() => {
-        if (out.current === request) out.current = null;
+        if (out.current !== request) return;
+        out.current = null;
         if (!same()) return;
         // The next round leaves at least 1.5 s after this one did, so a
         // ledger read in a hurry is not asked again on every pass.
@@ -87,10 +97,10 @@ export function useCoreQuery<T>(
           );
         else setFetching(false);
       });
-  }, [method, key, active, refresh, round]);
+  }, [method, key, payload, scope, active, refresh, round]);
   const error = failure?.key === key ? failure.message : null;
   return {
-    data,
+    data: answered?.data ?? null,
     error,
     fetching,
     /** `data` answers older filters and the answer to these is still out.

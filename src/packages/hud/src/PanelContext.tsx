@@ -190,12 +190,15 @@ export function usePanelQuery<T>(
   params: StatisticsQuery | SessionsQuery | QuotaHistoryQuery | PlanValueQuery,
   revision: number | string | undefined,
   enabled: boolean,
+  /** Answers may be shared across revisions, but never across accounts. */
+  scope?: string,
 ) {
   const services = usePanelServices();
   const epoch = services?.engineGeneration ?? 0;
-  const key = JSON.stringify([epoch, method, revision, params]);
+  const key = JSON.stringify([epoch, method, scope, revision, params]);
   const base = JSON.stringify([
     method,
+    scope,
     { ...params, from: undefined, to: undefined },
   ]);
   const [answer, setAnswer] = useState<PanelAnswer<T>>(noAnswer);
