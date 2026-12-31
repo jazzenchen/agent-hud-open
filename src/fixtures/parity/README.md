@@ -11,7 +11,7 @@ Each contract compares one implementation in this repository with outputs from t
 
 ## Running
 
-From the repository root, install the [development prerequisites](../../../docs/development.md) and run the two suites independently.
+From the repository root, install the [development prerequisites](https://agenthud.app/docs/en/developers/build-and-release/) and run the two suites independently.
 
 ```sh
 node --test src/packages/ui/test/parity.test.ts

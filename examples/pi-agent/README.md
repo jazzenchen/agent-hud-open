@@ -95,7 +95,7 @@ flowchart LR
 - **macOS** — `~/Library/Application Support/app.agenthud.mac` and the legacy `app.agenthud.next`. It checks for `custom-bridge.sock` first, then for an existing directory. A socket file alone does not confirm a live connection.
 - **Linux** — `${XDG_DATA_HOME:-~/.local/share}/app.agenthud.linux`.
 
-Use `/status` to check connectivity. If the socket is unavailable, the example can forward [standard events](../../docs/standard-hooks.md) through `~/.agent-hud/bin/agent-hud hook custom-pi-example`. Set `AGENTHUD_CLI` to override the executable. Commands and `hud_call` require a live bridge.
+Use `/status` to check connectivity. If the socket is unavailable, the example can forward [standard events](https://agenthud.app/docs/en/extensibility/event-subscriptions/) through `~/.agent-hud/bin/agent-hud hook custom-pi-example`. Set `AGENTHUD_CLI` to override the executable. Commands and `hud_call` require a live bridge.
 
 数据目录优先使用 `--data-dir`，其次是环境变量，再按平台查找。可用 `/status` 检查连接。套接字不可用时，示例可通过命令行上报事件，接收控制指令和执行反向调用都需要桥接连接。
 

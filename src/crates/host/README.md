@@ -62,16 +62,16 @@ The host publishes `hud:monitors` when the display list changes. It stops discon
 
 | Host | Window and input behavior |
 | --- | --- |
-| [macOS](src/hud/macos.rs) | A [Tao patch](../../../docs/tao-panel-patch.md) creates a nonactivating panel for the HUD. AppKit places the panel and controls temporary text focus. The full WebView canvas can remain in place while the native frame clips it. |
+| [macOS](src/hud/macos.rs) | A [Tao patch](https://agenthud.app/docs/en/developers/architecture/) creates a nonactivating panel for the HUD. AppKit places the panel and controls temporary text focus. The full WebView canvas can remain in place while the native frame clips it. |
 | [Windows](src/hud/windows.rs) | The HUD docks inside the work area to avoid the taskbar. Win32 supplies pointer state and temporary text focus. The host restores the topmost order of visible HUD windows after display changes. |
 | [Linux X11](src/hud/linux/pointer.rs) | The host reads the X11 pointer and button state for floating drag within the work area. Placement and stacking depend on the window manager. |
 | [Linux Wayland](src/hud/linux.rs) | With layer-shell, the overlay covers its output and accepts input in reported regions. GTK pointer and button events drive hover and drag. Compositors without layer-shell cannot place the edge HUD. `GDK_BACKEND=x11` selects the X11 path where available. |
 
-Run `cargo check --locked -p agent-hud-host` from the repository root to check the current target without launching the app. Verify focus, mixed DPI, hotplug, fullscreen placement and window capture separately on each supported desktop. See [platform builds](../../../docs/platform-builds.md).
+Run `cargo check --locked -p agent-hud-host` from the repository root to check the current target without launching the app. Verify focus, mixed DPI, hotplug, fullscreen placement and window capture separately on each supported desktop. See [build and release](https://agenthud.app/docs/en/developers/build-and-release/).
 
 ## Prepared launch routes
 
-Follow [Build from source](../../../docs/build-from-source.md) for prerequisites and the platform-specific pnpm commands. On macOS and Windows, a development build can update client hooks and MCP entries to point at its own executable when it starts. Keep a stable executable path and quit the running copy before switching builds. Review changed Codex hooks in the client. Linux source builds require explicit integration setup.
+Follow [Build from source](https://agenthud.app/docs/en/developers/build-and-release/) for prerequisites and the platform-specific pnpm commands. On macOS and Windows, a development build can update client hooks and MCP entries to point at its own executable when it starts. Keep a stable executable path and quit the running copy before switching builds. Review changed Codex hooks in the client. Linux source builds require explicit integration setup.
 
 ## OS operations and owned WebView snapshots
 

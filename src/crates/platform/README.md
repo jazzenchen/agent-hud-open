@@ -18,11 +18,11 @@ The [Windows Codex locator](src/os/windows/codex.rs) is shared by discovery and 
 
 ## Account reads and operating system access
 
-[Account scheduling](src/accounts/schedule.rs) orders the reads. The [account host](src/accounts/host.rs) implements the readers' OS interface. [Engine connections](src/accounts/engine.rs) handle bounded JSON-lines reads, deadlines and child cleanup. Explicit [sign-in and credential changes](src/accounts/sign_in.rs) have separate entry points. See [accounts](../../../docs/accounts.md) for provider-specific behavior.
+[Account scheduling](src/accounts/schedule.rs) orders the reads. The [account host](src/accounts/host.rs) implements the readers' OS interface. [Engine connections](src/accounts/engine.rs) handle bounded JSON-lines reads, deadlines and child cleanup. Explicit [sign-in and credential changes](src/accounts/sign_in.rs) have separate entry points. See [data and sessions](https://agenthud.app/docs/en/developers/data-and-sessions/) for provider-specific behavior.
 
 The editable command sources in `scripts/macos/`, `scripts/linux/` and `scripts/windows/` contain only fixed OS operations. They are embedded with `include_str!` at build time: edit the source and rebuild the corresponding host target. There is no runtime script-path setting or hot reload. Unix paths, UIDs and PIDs are separate argv values; Windows ancestry receives the caller PID through a dedicated environment variable. Values are never interpolated into script source. Process inspection is bounded and runs for account discovery or hook caller attribution, not on each HUD/input poll. Raw process output may contain a token and is never logged.
 
-From the repository root, run `pnpm run check:platform` for the source boundary and `cargo check --locked -p agent-hud-platform` for the local target. Check other targets with their own Rust standard library and native toolchain. The [Windows workflow](../../../.github/workflows/windows.yml) covers native builds and tests. See [platform builds](../../../docs/platform-builds.md) for interactive checks.
+From the repository root, run `pnpm run check:platform` for the source boundary and `cargo check --locked -p agent-hud-platform` for the local target. Check other targets with their own Rust standard library and native toolchain. The [Windows workflow](../../../.github/workflows/windows.yml) covers native builds and tests. See [build and release](https://agenthud.app/docs/en/developers/build-and-release/) for interactive checks.
 
 ## Original Mac preference seed
 
@@ -34,9 +34,9 @@ The seed retains stable display UUIDs, saved current layouts, supported placemen
 
 ## Explicit hook ownership and native interaction
 
-On macOS and Windows, desktop builds use the running executable for supported hooks and [HUD tools](src/hud_tools). A different executable path can trigger a new review in Codex. Demo mode leaves client settings unchanged. Linux source builds require [explicit setup](../../../docs/build-from-source.md).
+On macOS and Windows, desktop builds use the running executable for supported hooks and [HUD tools](src/hud_tools). A different executable path can trigger a new review in Codex. Demo mode leaves client settings unchanged. Linux source builds require [explicit setup](https://agenthud.app/docs/en/developers/build-and-release/).
 
-[Hook installation](src/hooks/install.rs) uses the client formatters and platform file operations to update owned entries. Quitting the app stops its listeners and observers. Removing a configured entry is a separate operation. See [client hooks](../../../docs/client-hooks.md) for activation and review.
+[Hook installation](src/hooks/install.rs) uses the client formatters and platform file operations to update owned entries. Quitting the app stops its listeners and observers. Removing a configured entry is a separate operation. See [client hooks](https://agenthud.app/docs/en/agents/hooks/) for activation and review.
 
 - [Antigravity permissions](src/clients/antigravity/permissions.rs) come from a running language server. The [client descriptor](../agents/src/antigravity/mod.rs) marks the Windows and Linux channels as unverified. Desktop conversation navigation has its own [adapter](src/navigation).
 - The [DeepSeek web observer](src/clients/deepseek/questions/observer.rs) confirms older Harness hosts with `host.describe` before reading their event streams. The [Harness plugin](src/deepseek_plugin) handles a separate integration with running hosts.
@@ -44,7 +44,7 @@ On macOS and Windows, desktop builds use the running executable for supported ho
 
 ## Session delivery
 
-[Delivery capabilities](src/delivery/provider.rs) govern which clients can receive a message, wake an idle session or start a new one. A [start request](src/delivery/starts/mod.rs) can launch a process. Pi and OpenCode can start through their CLIs, while DeepSeek Harness needs its plugin in a running host. See [agent messages](../../../docs/agent-messages.md) for delivery status, retries and client requirements.
+[Delivery capabilities](src/delivery/provider.rs) govern which clients can receive a message, wake an idle session or start a new one. A [start request](src/delivery/starts/mod.rs) can launch a process. Pi and OpenCode can start through their CLIs, while DeepSeek Harness needs its plugin in a running host. See [agent messaging](https://agenthud.app/docs/en/mcp/messaging/) for delivery status, retries and client requirements.
 
 For Codex, the [queue adapter](src/delivery/codex/queue.rs) calls `thread/queue/add` through a short-lived `codex app-server`. An accepted queue entry can still be waiting for a turn. The [Codex driver](src/delivery/codex/mod.rs) handles inactive threads and the fallback when Desktop is absent. [Approval handling](src/delivery/codex/approvals.rs) tracks pending JSON-RPC requests on the connection that received them. On Windows the [shared Desktop route](src/delivery/codex/shared_windows.rs) uses a per-launch pipe.
 

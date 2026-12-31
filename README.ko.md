@@ -16,7 +16,7 @@
   <a href="#모바일-앱"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
   <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
   <a href="#브라우저-확장-프로그램"><img src="docs/badges/chrome.svg" alt="Chrome" height="22"></a>
-  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
+  <a href="https://agenthud.app/docs/en/developers/architecture/"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0" height="22"></a>
 </p>
 
@@ -25,7 +25,7 @@
   <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.svg" alt="Download for Windows" width="162" height="36"></a>
   <a href="https://apps.apple.com/app/id6812113619"><img src="docs/buttons/app-store.svg" alt="App Store: iPhone 및 Apple Watch" width="138" height="36"></a>
   <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="Android Beta APK" width="149" height="36"></a>
-  <a href="docs/build-from-source.md"><img src="docs/buttons/source.svg" alt="소스에서 Agent HUD 빌드하기" width="181" height="36"></a>
+  <a href="https://agenthud.app/docs/en/developers/build-and-release/"><img src="docs/buttons/source.svg" alt="소스에서 Agent HUD 빌드하기" width="181" height="36"></a>
 </p>
 
 <p align="center">
@@ -132,9 +132,9 @@ ChatGPT, Gemini, Meta Muse.
 
 </details>
 
-[설치 및 첫 세션](https://agenthud.app/docs/en/getting-started/install/) · [설치 옵션](src/apps/installer/README.md) · [소스에서 빌드](docs/build-from-source.md)
+[설치 및 첫 세션](https://agenthud.app/docs/en/getting-started/install/) · [설치 옵션](src/apps/installer/README.md) · [소스에서 빌드](https://agenthud.app/docs/en/developers/build-and-release/)
 
-**오픈 소스 범위** 로컬 엔진, 데스크톱 HUD, MCP 서버와 [LAN](docs/local-network.md) 프로토콜에는 [Apache-2.0](LICENSE) 라이선스가 적용됩니다. 웹 워크벤치, 컴퓨터 간 페어링과 Agent HUD Remote는 데스크톱 배포판에서 제공합니다.
+**오픈 소스 범위** 로컬 엔진, 데스크톱 HUD, MCP 서버와 [LAN](https://agenthud.app/docs/en/developers/local-network-protocol/) 프로토콜에는 [Apache-2.0](LICENSE) 라이선스가 적용됩니다. 웹 워크벤치, 컴퓨터 간 페어링과 Agent HUD Remote는 데스크톱 배포판에서 제공합니다.
 
 ## Communication
 
@@ -157,7 +157,7 @@ ChatGPT, Gemini, Meta Muse.
 
 **설정 → 에이전트 → 에이전트 간 메시지** 에서 답장 요청, 진행 중인 턴에 메시지를 전달하는 방식과 새 세션 폴더를 설정합니다.
 
-[전달과 수신 확인](docs/agent-messages.md) · [MCP 가이드](https://agenthud.app/docs/en/mcp/messaging/)
+[전달과 수신 확인](https://agenthud.app/docs/en/mcp/messaging/) · [MCP 가이드](https://agenthud.app/docs/en/mcp/messaging/)
 
 </details>
 
@@ -295,7 +295,7 @@ Chrome의 Native Messaging으로 웹 세션을 동기화하고 메시지 전송,
 | 유형 | 용도 | 자료 |
 | --- | --- | --- |
 | 플러그인 | 세션과 턴 상태를 보고하고 작업을 받아 결과를 반환합니다. `npm run mock`으로 오프라인 테스트가 가능합니다. | [Pi 예제](examples/pi-agent/README.md) |
-| 이벤트 구독 | **설정 → 실험적 → 사용자 지정 플러그인** 에서 선택한 이벤트를 로컬 명령이나 웹훅으로 받습니다. | [프로토콜과 로그 예제](docs/standard-hooks.md) |
+| 이벤트 구독 | **설정 → 실험적 → 사용자 지정 플러그인** 에서 선택한 이벤트를 로컬 명령이나 웹훅으로 받습니다. | [프로토콜과 로그 예제](https://agenthud.app/docs/en/extensibility/event-subscriptions/) |
 | HUD 도구 | MCP로 레이아웃, 구성 요소, 사용량 보기를 조정하고 미리 본 뒤 저장합니다. | [MCP 문서](https://agenthud.app/docs/en/mcp/) |
 
 ## 지원 에이전트
@@ -399,7 +399,7 @@ Agent HUD는 직접 시작한 CLI 세션을 `agy`로 관리합니다. **설정 �
 
 2027년 1월 7일 전까지 유효합니다(베이징 시간). 만료되었거나 정원이 찼다면 Discord를 이용하세요.
 
-[로드맵](docs/roadmap.md) · [자주 묻는 질문](docs/common-questions.md) · [개발 문서](docs/README.md) · [릴리스 태그](https://github.com/jazzenchen/agent-hud-open/tags)
+[로드맵](https://agenthud.app/docs/en/help/coming-soon/) · [자주 묻는 질문](https://agenthud.app/docs/en/help/compare/) · [개발 문서](https://agenthud.app/docs/en/developers/architecture/) · [릴리스 태그](https://github.com/jazzenchen/agent-hud-open/tags)
 
 ### GitHub Topics
 

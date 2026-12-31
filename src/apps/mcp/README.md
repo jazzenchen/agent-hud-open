@@ -11,7 +11,7 @@ Open **Settings → Agents** and select the client to check its MCP entry. Agent
 
 ## Run from source
 
-Use the [development prerequisites](../../../docs/development.md) and run these commands from the repository root. Keep the desktop app running for live calls.
+Use the [development prerequisites](https://agenthud.app/docs/en/developers/build-and-release/) and run these commands from the repository root. Keep the desktop app running for live calls.
 
 ```sh
 pnpm install
@@ -46,7 +46,7 @@ The engine defaults to `target/debug/agent-hud-engine` (`.exe` on Windows), reso
 
 ## Sessions and messages
 
-The app publishes [collaboration tools](../../../docs/agent-messages.md) according to its settings. Check the recipient's **Settings → Agents** page if delivery is unavailable.
+The app publishes [collaboration tools](https://agenthud.app/docs/en/mcp/messaging/) according to its settings. Check the recipient's **Settings → Agents** page if delivery is unavailable.
 
 - `list_sessions` searches by `client`, `project`, `scope` and `search`. Recent uses live sessions while messaging is on. The HUD index supports `scope: "all"` and `scope: "active"`. Follow `nextOffset` until null, including on empty pages. Check `delivery.status` separately from `state` or pass `deliverable: true` to select available targets.
 - `list_models` reports model choices. `start_session` opens a session with its first message. `send_message` needs `to` and `text`. `reply_message` takes `reply_to` and `text` and resolves the original sender.

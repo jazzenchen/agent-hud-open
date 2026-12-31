@@ -16,7 +16,7 @@
   <a href="#aplicaciones-móviles"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
   <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
   <a href="#extensiones-del-navegador"><img src="docs/badges/chrome.svg" alt="Chrome" height="22"></a>
-  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
+  <a href="https://agenthud.app/docs/en/developers/architecture/"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0" height="22"></a>
 </p>
 
@@ -25,7 +25,7 @@
   <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.svg" alt="Download for Windows" width="162" height="36"></a>
   <a href="https://apps.apple.com/app/id6812113619"><img src="docs/buttons/app-store.svg" alt="App Store: iPhone y Apple Watch" width="138" height="36"></a>
   <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="Android Beta APK" width="149" height="36"></a>
-  <a href="docs/build-from-source.md"><img src="docs/buttons/source.svg" alt="Compilar Agent HUD desde el código fuente" width="181" height="36"></a>
+  <a href="https://agenthud.app/docs/en/developers/build-and-release/"><img src="docs/buttons/source.svg" alt="Compilar Agent HUD desde el código fuente" width="181" height="36"></a>
 </p>
 
 <p align="center">
@@ -132,9 +132,9 @@ ChatGPT, Gemini, Meta Muse.
 
 </details>
 
-[Instalación y primera sesión](https://agenthud.app/docs/en/getting-started/install/) · [Opciones del instalador](src/apps/installer/README.md) · [Compilar desde el código fuente](docs/build-from-source.md)
+[Instalación y primera sesión](https://agenthud.app/docs/en/getting-started/install/) · [Opciones del instalador](src/apps/installer/README.md) · [Compilar desde el código fuente](https://agenthud.app/docs/en/developers/build-and-release/)
 
-**Código abierto** · La licencia [Apache-2.0](LICENSE) cubre el motor local, el HUD de escritorio, el servidor MCP y el [protocolo de red local](docs/local-network.md). La versión distribuida incluye además el espacio web, la vinculación de equipos y Agent HUD Remote.
+**Código abierto** · La licencia [Apache-2.0](LICENSE) cubre el motor local, el HUD de escritorio, el servidor MCP y el [protocolo de red local](https://agenthud.app/docs/en/developers/local-network-protocol/). La versión distribuida incluye además el espacio web, la vinculación de equipos y Agent HUD Remote.
 
 ## Communication
 
@@ -157,7 +157,7 @@ La entrega, la ejecución y la respuesta tienen estados independientes. Una tare
 
 En **Ajustes → Agentes → Mensajes entre agentes** puedes configurar la solicitud de respuestas, la entrega durante un turno y las carpetas donde iniciar sesiones.
 
-[Entrega y acuse de recibo](docs/agent-messages.md) · [Guía de MCP](https://agenthud.app/docs/en/mcp/messaging/)
+[Entrega y acuse de recibo](https://agenthud.app/docs/en/mcp/messaging/) · [Guía de MCP](https://agenthud.app/docs/en/mcp/messaging/)
 
 </details>
 
@@ -295,7 +295,7 @@ Chrome usa Native Messaging para sincronizar sesiones web, enviar mensajes, inic
 | Interfaz | Función | Referencia |
 | --- | --- | --- |
 | Complementos de agentes | Informan del estado de sesiones y turnos, reciben tareas y devuelven resultados. Prueba sin conexión con `npm run mock`. | [Ejemplo de Pi](examples/pi-agent/README.md) |
-| Eventos | Elige eventos en **Ajustes → Experimental → Plugins personalizados** y recíbelos por comando local o webhook. | [Protocolo y registro](docs/standard-hooks.md) |
+| Eventos | Elige eventos en **Ajustes → Experimental → Plugins personalizados** y recíbelos por comando local o webhook. | [Protocolo y registro](https://agenthud.app/docs/en/extensibility/event-subscriptions/) |
 | Herramientas del HUD | Ajusta diseño, componentes y vistas de consumo por MCP. Revisa la vista previa y guarda los cambios. | [Documentación MCP](https://agenthud.app/docs/en/mcp/) |
 
 ## Agentes compatibles
@@ -399,7 +399,7 @@ Incluye sistema operativo, versiones de Agent HUD y del cliente y pasos para rep
 
 Código válido hasta el 7 de enero de 2027 (hora de Pekín). Si caduca o el grupo se llena, usa Discord.
 
-[Hoja de ruta](docs/roadmap.md) · [Preguntas frecuentes](docs/common-questions.md) · [Documentación técnica](docs/README.md) · [Etiquetas de versión](https://github.com/jazzenchen/agent-hud-open/tags)
+[Hoja de ruta](https://agenthud.app/docs/en/help/coming-soon/) · [Preguntas frecuentes](https://agenthud.app/docs/en/help/compare/) · [Documentación técnica](https://agenthud.app/docs/en/developers/architecture/) · [Etiquetas de versión](https://github.com/jazzenchen/agent-hud-open/tags)
 
 ### GitHub Topics
 
