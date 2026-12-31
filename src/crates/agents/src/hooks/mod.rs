@@ -229,6 +229,9 @@ pub enum Launch {
     Process,
     /// A PowerShell line in `commandWindows`, beside the POSIX command.
     PowerShell,
+    /// A single PowerShell-style line in `command` (TRAE on Windows):
+    /// `& '<agent-hud>' <flag> <client>`.
+    PowerShellLine,
     /// Cursor pipes a JSON string to a PowerShell pipeline in the command field.
     PowerShellPipeline,
     /// `exec` and `args` in place of the handler's command.

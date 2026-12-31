@@ -105,7 +105,7 @@ pub(super) fn named(path: &Path, names: &[&str]) -> bool {
 /// subsystem. The command-line tools named like the desktop apps,
 /// `codex.exe` (also inside Codex's own `resources`) and `claude.exe`, are
 /// console programs, so they never stand for the app.
-pub(super) fn windowed(program: &Path) -> bool {
+pub(crate) fn windowed(program: &Path) -> bool {
     let mut header = Vec::with_capacity(4096);
     std::fs::File::open(program)
         .and_then(|file| file.take(4096).read_to_end(&mut header))
