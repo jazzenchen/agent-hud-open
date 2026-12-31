@@ -95,9 +95,8 @@ export default function Statistics({
     models,
     timeZone,
     planRevision: planValueRevision(snapshot),
-    quotaSpan: quotaDays.span,
+    quotaSpan: quotaDays,
     reading: Boolean(snapshot.indexing && !snapshot.indexing.complete),
-    rangeKey: range.id === "day" ? range.day : range.id,
   });
   const { data, year, error, loading, plans, quota, pending } = overview;
   const trendLook = usePendingLook(pending.range);
@@ -107,14 +106,14 @@ export default function Statistics({
   );
   const rows = useMemo(
     () =>
-      quotaRows(quota, quotaDays.first, quotaDays.count).filter(
+      quotaRows(quota, quotaDays.from, quotaDays.count).filter(
         (entry) =>
           !providers ||
           providers.some(
             (id) => vendorKey(id) === vendorKey(entry.window.vendor),
           ),
       ),
-    [quota, quotaDays.first, quotaDays.count, providers],
+    [quota, quotaDays.from, quotaDays.count, providers],
   );
   const agents = useMemo(
     () =>
