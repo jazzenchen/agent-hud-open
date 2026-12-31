@@ -30,17 +30,13 @@ impl SessionHosts {
         }
         let processes = crate::os::codex_processes().unwrap_or_default();
         let locks = data.join("thread-writer-locks");
-        #[cfg(target_os = "macos")]
-        let writers = crate::os::codex_writers(&locks);
+        let writer = crate::os::codex_writer_lookup(&locks);
         let mut hosts = HashMap::new();
         for id in open {
-            #[cfg(target_os = "macos")]
-            let name = writers.get(&id).map(String::as_str);
-            #[cfg(not(target_os = "macos"))]
-            let owner = crate::os::file_holder(&locks.join(format!("{id}.lock")));
-            #[cfg(not(target_os = "macos"))]
-            let name = owner.as_deref();
-            if let Some(surface) = writer_surface(name, codex::cli_resumes(&processes, &id)) {
+            let owner = writer(&id);
+            if let Some(surface) =
+                writer_surface(owner.as_deref(), codex::cli_resumes(&processes, &id))
+            {
                 hosts.insert(id, surface);
             }
         }

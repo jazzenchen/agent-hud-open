@@ -31,7 +31,12 @@ pub(crate) fn file_holder_pid(path: &Path) -> Option<i32> {
 }
 
 /// One scan for the whole list, independent of the number of open threads.
-pub(crate) fn codex_writers(folder: &Path) -> std::collections::HashMap<String, String> {
+pub(crate) fn codex_writer_lookup(folder: &Path) -> impl Fn(&str) -> Option<String> {
+    let writers = codex_writers(folder);
+    move |id| writers.get(id).cloned()
+}
+
+fn codex_writers(folder: &Path) -> std::collections::HashMap<String, String> {
     let mut writers = std::collections::HashMap::new();
     let Ok(output) = Command::new("/usr/sbin/lsof")
         .args(["-nP", "-a", "-c", "codex", "-Fpn", "+d"])

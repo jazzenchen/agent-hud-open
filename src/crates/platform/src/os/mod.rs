@@ -32,6 +32,16 @@ mod unix;
 #[cfg(target_os = "macos")]
 pub use target::registered_applications;
 pub(crate) use target::*;
+#[cfg(not(target_os = "macos"))]
+pub(crate) use writer_locks::codex_writer_lookup;
+#[cfg(not(target_os = "macos"))]
+mod writer_locks {
+    use super::{file_holder, Path};
+
+    pub(crate) fn codex_writer_lookup(folder: &Path) -> impl Fn(&str) -> Option<String> + '_ {
+        move |id| file_holder(&folder.join(format!("{id}.lock")))
+    }
+}
 #[cfg(unix)]
 pub(crate) use unix::incompatible_engine;
 
