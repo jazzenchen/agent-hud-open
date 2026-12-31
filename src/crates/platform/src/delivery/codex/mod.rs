@@ -18,6 +18,7 @@ pub(super) mod managed;
 pub(crate) mod shared;
 pub(super) use exec::running;
 mod session;
+pub(super) use session::{cli_resumes, desktop_holder};
 
 // An update prompt blocks resume before Codex opens the thread.
 pub(super) const RESUME_CONFIG: &str = "check_for_update_on_startup=false";

@@ -33,6 +33,7 @@ impl Messaging {
         let prioritize = filters.agent_prioritized.unwrap_or(true);
         let language = language(host.snapshot);
         let loaded = self.loaded();
+        let hosts = self.clients.session_hosts();
         let row = |session: &Value| {
             let id = session["id"].as_str()?;
             let client = session["source"].as_str()?;
@@ -79,10 +80,22 @@ impl Messaging {
                 Some(false) => "unavailable",
                 None => "unknown",
             };
-            let engine = session["clientId"].as_str().unwrap_or(client);
-            let app = model::of_engine(engine)
-                .and_then(|b| b.engine(engine))
-                .map(|e| e.kind);
+            let surface = hosts
+                .surface(client, id)
+                .or_else(|| session["surface"].as_str());
+            let owned = Provider::parse(client).is_some_and(|p| self.drivers.taken_over(p, id));
+            let app = delivery::session_channel(client, surface, owned)
+                .map(|v| json!(v))
+                .or_else(|| {
+                    // Some synthetic targets carry only an explicit engine id.
+                    if client == "codex" || surface.is_some() {
+                        return None;
+                    }
+                    let engine = session["clientId"].as_str()?;
+                    model::of_engine(engine)?
+                        .engine(engine)
+                        .map(|e| json!(e.kind))
+                });
             let (steerable, steer_reason) = if available == false {
                 (false, message.clone())
             } else {

@@ -463,3 +463,21 @@ fn search_live_targets_filters_before_paging_and_excludes_the_caller() {
     );
     assert_eq!(unknown["sessions"], json!([]));
 }
+
+#[test]
+fn codex_session_app_does_not_default_to_the_cli_engine() {
+    let mut world = World::on();
+    for (surface, app) in [
+        ("desktop:codex", json!("desktop")),
+        ("cli:iterm", json!("cli")),
+        ("ide:vscode", json!("other")),
+        ("others:codex", Value::Null),
+    ] {
+        world.snapshot["sessions"] = json!([
+            {"id":CODEX,"source":"codex","clientId":"codex","surface":surface}
+        ]);
+        let page = world.raw(None, "list_sessions", json!({"client":"codex"}));
+        assert_eq!(page["sessions"][0]["id"], CODEX);
+        assert_eq!(page["sessions"][0]["app"], app);
+    }
+}

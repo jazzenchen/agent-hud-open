@@ -9,6 +9,8 @@ pub(crate) const DELIVERY_TIMEOUT: Duration = Duration::from_secs(60);
 pub mod acp;
 mod antigravity;
 mod asked;
+mod channels;
+pub use channels::{session_channel, SessionHosts};
 mod choices;
 mod claude;
 mod codex;
@@ -275,6 +277,7 @@ pub struct LocalClientPaths {
 pub struct LocalClients {
     paths: LocalClientPaths,
     manager_folders: Arc<manager_folders::ManagerFolders>,
+    hosts: channels::HostCache,
     targets: Mutex<Vec<SessionTarget>>,
     gates: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     codex: Arc<dyn CodexTransport>,
