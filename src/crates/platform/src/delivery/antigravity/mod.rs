@@ -15,6 +15,8 @@ mod cascade_config;
 pub(super) mod command_line;
 mod model_list;
 mod picker;
+mod projects;
+pub(super) use projects::ensure as ensure_project;
 mod session;
 pub(super) use model_list::models;
 pub(in crate::delivery) use session::SessionDriver;
@@ -25,7 +27,7 @@ mod transport;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod transport;
-pub(super) use transport::{NOTICE, OPERATIONS};
+pub(super) use transport::NOTICE;
 
 /// Host injection point for isolated fixtures or the running local language server.
 pub trait AntigravityTransport: Send + Sync {
@@ -138,13 +140,26 @@ pub(super) fn gemini_home() -> Option<PathBuf> {
 
 /// Starts a new Antigravity cascade in `folder` through the running language server
 /// and sends `request.text` as its first message.
-pub fn start_cascade(folder: &Path, request: &StartRequest) -> Result<StartReceipt> {
-    let projects = gemini_home().map(|home| home.join("config").join("projects"));
-    let body = start_body(
-        folder,
-        projects.as_deref().filter(|_| !request.folder.is_empty()),
-    )?;
+pub(super) fn start_cascade(
+    folder: &Path,
+    request: &StartRequest,
+    projects: &Path,
+    register: bool,
+) -> Result<StartReceipt> {
+    let body = if register && !request.folder.is_empty() {
+        project_body(&ensure_project(folder, projects)?)
+    } else {
+        start_body(folder, (!request.folder.is_empty()).then_some(projects))?
+    };
     transport::start(body, request)
+}
+
+fn project_body(id: &str) -> Value {
+    json!({
+        "metadata": metadata(),
+        "source":"CORTEX_TRAJECTORY_SOURCE_INTERACTIVE_CASCADE",
+        "projectEnvConfig":{"projectId":id,"defaultProjectEnvironment":{}}
+    })
 }
 
 fn start_on(
@@ -188,35 +203,38 @@ fn start_on(
 fn start_body(folder: &Path, projects: Option<&Path>) -> Result<Value> {
     let uri = reqwest::Url::from_file_path(folder)
         .map_err(|_| Failure::Rejected("Invalid Antigravity workspace path".into()))?;
-    let mut body = json!({
+    let matching = projects.map_or_else(Vec::new, |dir| projects_holding(folder, dir));
+    if let [id] = matching.as_slice() {
+        return Ok(project_body(id));
+    }
+    Ok(json!({
         "metadata": metadata(),
         "source": "CORTEX_TRAJECTORY_SOURCE_INTERACTIVE_CASCADE",
         "workspaceUris": [uri.as_str()],
-    });
-    let matching = projects.map_or_else(Vec::new, |dir| projects_holding(folder, dir));
-    if let [id] = matching.as_slice() {
-        body.as_object_mut()
-            .expect("StartCascade body is an object")
-            .remove("workspaceUris");
-        body["projectEnvConfig"] = json!({"projectId": id, "defaultProjectEnvironment": {}});
-    }
-    Ok(body)
+    }))
 }
 
 /// The ids of the active projects in Antigravity's `projects` folder that hold `folder`.
 /// A project file that cannot be read is skipped rather than stopping the start.
-fn projects_holding(folder: &Path, projects: &Path) -> Vec<String> {
-    let (Ok(directory), Ok(entries)) = (folder.canonicalize(), std::fs::read_dir(projects)) else {
+pub(super) fn projects_holding(folder: &Path, projects: &Path) -> Vec<String> {
+    let Ok(directory) = folder.canonicalize() else {
         return Vec::new();
     };
-    let same_folder = |uri: &str| {
-        reqwest::Url::parse(uri)
-            .ok()
-            .and_then(|url| url.to_file_path().ok())
-            .and_then(|path| path.canonicalize().ok())
-            .is_some_and(|path| path == directory)
-    };
-    entries
+    active_projects(projects)
+        .filter(|(_, roots)| {
+            roots
+                .iter()
+                .any(|root| root.canonicalize().is_ok_and(|path| path == directory))
+        })
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// Read the same active, local project resources for the picker and launch.
+pub(super) fn active_projects(projects: &Path) -> impl Iterator<Item = (String, Vec<PathBuf>)> {
+    std::fs::read_dir(projects)
+        .into_iter()
+        .flatten()
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
@@ -226,24 +244,16 @@ fn projects_holding(folder: &Path, projects: &Path) -> Vec<String> {
                 && project["isWorkspaceOnly"] != true
                 && project["sidecar"].is_null()
         })
-        .filter(|project| {
-            project["projectResources"]["resources"]
-                .as_array()
-                .is_some_and(|resources| {
-                    resources
-                        .iter()
-                        .flat_map(|r| [&r["folderUri"], &r["gitFolder"]["folderUri"]])
-                        .filter_map(Value::as_str)
-                        .any(same_folder)
-                })
-        })
         .filter_map(|project| {
-            project["id"]
-                .as_str()
-                .filter(|id| !id.is_empty())
-                .map(str::to_owned)
+            let id = project["id"].as_str().filter(|id| !id.is_empty())?;
+            let roots = project["projectResources"]["resources"]
+                .as_array()?
+                .iter()
+                .flat_map(|r| [&r["folderUri"], &r["gitFolder"]["folderUri"]])
+                .filter_map(|uri| reqwest::Url::parse(uri.as_str()?).ok()?.to_file_path().ok())
+                .collect();
+            Some((id.to_owned(), roots))
         })
-        .collect()
 }
 
 fn message_body(cascade_id: &str, text: &str, strategy: &str, config: Option<Value>) -> Value {

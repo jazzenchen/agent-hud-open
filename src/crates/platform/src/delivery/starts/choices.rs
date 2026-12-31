@@ -5,7 +5,7 @@
 //! is one the client itself offers, never one that skips every request.
 use super::*;
 use crate::delivery::models;
-use agent_hud_agents::brand::{by_id, Can, Kind, OptionKind, Way};
+use agent_hud_agents::brand::{by_id, Asks, Can, Kind, Means, OptionKind, Way};
 
 fn start_way(provider: Provider, desktop: bool) -> Option<&'static Way> {
     by_id(provider.as_str())?.start_way(if desktop { Kind::Desktop } else { Kind::Cli })
@@ -75,8 +75,55 @@ pub struct ClientChoices {
 }
 
 impl SessionStarts {
-    /// Require a declared managed writer and its local driver. A launch
-    /// checks again: the CLI or its server may have changed since listing.
+    /// Pick the declaration for the actual launch, including desktop handoff
+    /// and a headless CLI when its ACP server is unavailable.
+    pub(super) fn launch_way(
+        &self,
+        provider: Provider,
+        desktop: bool,
+        by: By,
+    ) -> Option<&'static Way> {
+        let brand = by_id(provider.as_str())?;
+        let chosen = crate::brand::chosen(brand).kind();
+        let kind = match (desktop, chosen) {
+            (true, Some(Kind::Ide)) => Kind::Ide,
+            (true, _) => Kind::Desktop,
+            (false, _) => Kind::Cli,
+        };
+        let handoff = desktop
+            && start_way(provider, false)
+                .is_some_and(|w| w.options.contains(&OptionKind::DesktopHandoff));
+        let launch = if handoff { Kind::Cli } else { kind };
+        if chosen.is_some_and(|only| only != launch) {
+            return None;
+        }
+        brand.engine_of(launch)?.ways(Can::Start).find(|way| {
+            way.runs_on(crate::brand::OS)
+                && way.switch.is_none_or(|s| way::switched_on(self.access, s))
+                && way::permitted(self.access, brand.id, by, Use::Starts, way)
+                && match way.means {
+                    Means::Kap => self.kap_drives(provider).is_some(),
+                    Means::Acp => {
+                        self.kap_drives(provider).is_none() && self.starts_over_acp(provider)
+                    }
+                    Means::LanguageServer => desktop,
+                    Means::Run if provider == Provider::Antigravity => {
+                        !desktop && self.access.closed(brand.id, Use::CommandLine, by).is_none()
+                    }
+                    _ => true,
+                }
+        })
+    }
+
+    pub(super) fn with_folder(&self, provider: Provider) -> bool {
+        by_id(provider.as_str()).is_some_and(|b| {
+            b.engines
+                .iter()
+                .flat_map(|e| e.ways(Can::Start))
+                .any(|way| !way.options.contains(&OptionKind::WithoutFolderOnly))
+        })
+    }
+
     pub(super) fn managed_start_available(&self, provider: Provider) -> bool {
         if !managed_cli(provider) {
             return false;
@@ -159,28 +206,26 @@ impl SessionStarts {
     /// Whether a new session of `provider` started this way runs in a named
     /// model (`model_at_start`, for one way).
     pub fn model_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
-        match provider {
-            Provider::Codex | Provider::Claude => {
-                start_way(provider, desktop).is_some_and(|w| w.can(Can::StartModel))
-            }
-            Provider::Antigravity => true,
-            Provider::DeepSeek => !crate::delivery::deepseek::no_session_selector(),
-            // Its ACP server takes a model before the first prompt; over KAP
-            // it starts in its own.
-            Provider::Kimi => self.kap_drives(provider).is_none() && provider.over_acp(),
-            _ => false,
-        }
+        self.launch_way(provider, desktop, By::Here)
+            .is_some_and(|way| self.model_for(provider, desktop, way, By::Here))
     }
-    /// Whether a new session of `provider` started this way takes an
-    /// independent thinking level.
+
+    pub(super) fn model_for(&self, provider: Provider, desktop: bool, way: &Way, by: By) -> bool {
+        self.access
+            .closed(provider.as_str(), Use::Models, by)
+            .is_none()
+            && way.can(Can::StartModel)
+            && !(desktop && way.options.contains(&OptionKind::DesktopHandoff))
+            && (provider != Provider::DeepSeek || !crate::delivery::deepseek::no_session_selector())
+    }
+
     pub fn effort_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
-        match provider {
-            Provider::Codex | Provider::Claude => start_way(provider, desktop)
-                .is_some_and(|w| w.options.contains(&OptionKind::StartEffort)),
-            Provider::Kimi | Provider::DeepSeek => self.model_at_start_in(provider, desktop),
-            _ => false,
-        }
+        self.model_at_start_in(provider, desktop)
+            && self
+                .launch_way(provider, desktop, By::Here)
+                .is_some_and(|way| way.options.contains(&OptionKind::StartEffort))
     }
+
     /// The permission levels a new session of `provider` started this way
     /// may name, by the client's own names. Claude Code's `--permission-mode`
     /// holds for its background job and after the desktop app takes the
@@ -196,7 +241,13 @@ impl SessionStarts {
     /// (Claude's auto and bypass, Codex's full access, Kimi's YOLO): the
     /// person's to choose, never preselected (owner, 2026-12-07).
     pub fn permission_levels_in(&self, provider: Provider, desktop: bool) -> Vec<PermissionLevel> {
-        if desktop && provider == Provider::Antigravity {
+        self.launch_way(provider, desktop, By::Here)
+            .map(|w| self.permissions_for(provider, w))
+            .unwrap_or_default()
+    }
+
+    pub(super) fn permissions_for(&self, provider: Provider, way: &Way) -> Vec<PermissionLevel> {
+        if way.asks != Asks::Told && !way.options.contains(&OptionKind::Permission) {
             return vec![];
         }
         self.permission_levels(provider)

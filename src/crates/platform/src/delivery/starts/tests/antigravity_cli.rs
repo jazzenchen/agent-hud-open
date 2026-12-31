@@ -517,3 +517,62 @@ fn a_managed_cli_keeps_its_acp_permissions_with_desktop_as_default() {
     assert_eq!(receipt.channel, Some(agent_hud_agents::brand::Means::Acp));
     assert_eq!(receipt.session_id.as_deref(), Some("antigravity:session_1"));
 }
+
+#[test]
+fn remote_headless_launch_uses_advertised_native_project_flags_only() {
+    for (known, create) in [(false, true), (true, true), (false, false)] {
+        let fixture = StartFixture::new();
+        let mut starts = starts(&fixture, AGY);
+        let home = fixture.home().join(".gemini");
+        starts
+            .config
+            .environment
+            .insert("GEMINI_CLI_HOME".into(), home.to_str().unwrap().to_owned());
+        let path = fixture.home().join("project");
+        if known {
+            let dir = home.join("config/projects");
+            fs::create_dir_all(&dir).unwrap();
+            let uri = reqwest::Url::from_file_path(&path).unwrap();
+            fs::write(
+                dir.join("p.json"),
+                json!({"id":"one","projectResources":{"resources":[{"folderUri":uri.as_str()}]}})
+                    .to_string(),
+            )
+            .unwrap();
+        }
+        *fixture.fake.on_run.lock().unwrap() = Some(Box::new(move |plan| {
+            assert_eq!(plan.arguments, ["--help"]);
+            ProcessOutput {
+                code: Some(0),
+                stdout: if create {
+                    b"  --project  Project ID\n  --new-project  Create".to_vec()
+                } else {
+                    b" --project  Project ID".to_vec()
+                },
+                stderr: vec![],
+                timed_out: false,
+            }
+        }));
+        runs(&fixture, &init(), None, "");
+        let offers = starts.remote_offers(&fixture.sessions(), None);
+        let receipt = starts
+            .start_as(request(&fixture), &offers, By::Remote)
+            .unwrap();
+        assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
+        let plan = &fixture.fake.launches()[0].0;
+        assert_eq!(plan.directory.as_ref(), Some(&path));
+        if known {
+            assert!(plan
+                .arguments
+                .ends_with(&["--project".into(), "one".into()]));
+        } else if create {
+            assert_eq!(plan.arguments.last().unwrap(), "--new-project");
+        } else {
+            let ids = antigravity::projects_holding(&path, &home.join("config/projects"));
+            assert_eq!(ids.len(), 1);
+            assert!(plan
+                .arguments
+                .ends_with(&["--project".into(), ids[0].clone()]));
+        }
+    }
+}

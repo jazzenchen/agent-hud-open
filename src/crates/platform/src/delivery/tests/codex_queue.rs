@@ -315,6 +315,7 @@ for line in sys.stdin:
         with open("manager-cwd", "a") as out:
             print(json.dumps([method, msg["params"]["threadId"], msg["params"].get("cwd")]), file=out)
     if method == "thread/resume":
+        assert msg["params"]["excludeTurns"] is True
         thread = msg["params"]["threadId"]
         lock = open("thread-writer-locks/" + thread + ".lock", "w")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

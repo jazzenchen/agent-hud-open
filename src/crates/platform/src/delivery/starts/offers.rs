@@ -1,6 +1,5 @@
-//! The folders each client offers to start in: the latest ten of its own
-//! sessions' projects, Codex Desktop projects on Windows, Harness workspaces,
-//! the folders the person keeps for starts, and a task with no project.
+//! Local and agent offers use each client's own recent and kept folders.
+//! The remote picker shares exact directories across clients (see remote).
 use super::*;
 
 /// The clients Agent HUD starts sessions in (`Abilities::starts`), in the
@@ -70,6 +69,9 @@ impl SessionStarts {
     /// one: each that exists, after the client's own, where the client would
     /// start in it (Claude Code's workspace trust). Only the person adds to them; agents only choose among them.
     pub fn offers_kept(&self, sessions: &[Value], by: By, kept: &[String]) -> Vec<StartOffer> {
+        if by == By::Remote {
+            return self.remote_offers_with_projects(sessions, None, kept);
+        }
         self.offers_from_rows(&Self::recent_rows(sessions), by, kept)
     }
 
@@ -88,27 +90,24 @@ impl SessionStarts {
     }
 
     fn offers_from_rows(&self, rows: &[&Value], by: By, kept: &[String]) -> Vec<StartOffer> {
-        let asked = Asked { by, agent: None };
-        let mut offers = Vec::new();
-        let mut claude = None;
-        for provider in started() {
-            if check_open(self.access, provider, Use::Starts, asked).is_err() {
-                continue;
-            }
-            if !self.can_start(provider) {
+        let mut offers = self.client_offers(by);
+        for offer in &mut offers {
+            let provider = offer.provider;
+            if provider == Provider::Gemini {
                 continue;
             }
             let name = provider.as_str();
             // Claude Code's settings, read once for every folder.
-            let trust = (provider == Provider::Claude)
-                .then(|| &*claude.get_or_insert_with(|| self.claude_trust()));
+            let trust = (provider == Provider::Claude).then(|| self.claude_trust());
             let recent = rows
                 .iter()
                 .filter(|session| session["source"] == name)
                 .filter_map(|session| self.project_folder(session["cwd"].as_str()?))
                 .filter(|folder| {
                     folder.is_dir()
-                        && trust.is_none_or(|settings| super::trust::trusts(settings, folder))
+                        && trust
+                            .as_ref()
+                            .is_none_or(|settings| super::trust::trusts(settings, folder))
                 });
             let mut folders = if provider == Provider::Codex {
                 self.codex_projects.offer_folders(self, recent)
@@ -135,19 +134,36 @@ impl SessionStarts {
                 let written = self.written(&folder);
                 if folder.is_dir()
                     && !folders.contains(&written)
-                    && trust.is_none_or(|settings| super::trust::trusts(settings, &folder))
+                    && trust
+                        .as_ref()
+                        .is_none_or(|settings| super::trust::trusts(settings, &folder))
                 {
                     folders.push(written);
                 }
             }
-            if provider == Provider::Gemini {
-                folders.clear();
+            offer.folders = folders;
+        }
+        offers
+    }
+
+    pub(super) fn client_offers(&self, by: By) -> Vec<StartOffer> {
+        let asked = Asked { by, agent: None };
+        let mut offers = Vec::new();
+        for provider in started() {
+            if check_open(self.access, provider, Use::Starts, asked).is_err() {
+                continue;
+            }
+            if !self.can_start(provider) {
+                continue;
             }
             // Each client also offers a task with no project, in a folder of
             // its own under the task folder. Claude Code starts only in a
             // folder it trusts, so that start trusts the task folder first.
             let (app, apps) = self.start_routes(provider);
-            let levels = self.permission_levels_in(provider, app == StartApp::Desktop);
+            let Some(way) = self.launch_way(provider, app == StartApp::Desktop, by) else {
+                continue;
+            };
+            let levels = self.permissions_for(provider, way);
             let default = Self::default_for(provider, &levels);
             let permissions = levels
                 .into_iter()
@@ -162,90 +178,18 @@ impl SessionStarts {
             offers.push(StartOffer {
                 provider,
                 app: app.as_str().into(),
-                folders,
+                folders: Vec::new(),
                 without_folder: true,
                 apps: apps
                     .into_iter()
+                    .filter(|&app| {
+                        self.launch_way(provider, app == StartApp::Desktop, by)
+                            .is_some()
+                    })
                     .map(|app| app.as_str().to_owned())
                     .collect(),
                 permissions,
             });
-        }
-        offers
-    }
-    /// A remote picker may offer any folder already offered to this person,
-    /// subject to the selected client's trust. Rank the union once across clients.
-    pub fn remote_offers(
-        &self,
-        sessions: &[Value],
-        same_access: Option<&[StartOffer]>,
-    ) -> Vec<StartOffer> {
-        let mut rows = Self::recent_rows(sessions);
-        // A session's project flag belongs to its listed folder. Its current
-        // working directory (the start offer) can be somewhere else.
-        let mut projects = std::collections::BTreeSet::new();
-        let mut latest = HashMap::new();
-        for row in &rows {
-            let cwd = row["cwd"].as_str();
-            if row["agentProject"] == true {
-                if let Some(folder) = row["folder"]
-                    .as_str()
-                    .or(cwd)
-                    .and_then(|p| self.offered_folder(p))
-                {
-                    projects.insert(folder);
-                }
-            }
-            if let Some(folder) = cwd.and_then(|p| self.offered_folder(p)) {
-                latest
-                    .entry(folder)
-                    .or_insert(row["updatedAt"].as_str().unwrap_or_default());
-            }
-        }
-        // Apply the same priority before each client takes ten distinct folders.
-        // Reuse local offers only when the cutoff and access rules match.
-        let mut offers = if let Some(local) = same_access.filter(|_| projects.is_empty()) {
-            local.to_vec()
-        } else {
-            rows.sort_by_cached_key(|row| {
-                !row["cwd"]
-                    .as_str()
-                    .and_then(|cwd| self.offered_folder(cwd))
-                    .is_some_and(|folder| projects.contains(&folder))
-            });
-            self.offers_from_rows(&rows, By::Remote, &[])
-        };
-        // Windows also offers saved Codex roots with no recent session.
-        if offers.iter().any(|offer| offer.provider == Provider::Codex) {
-            projects.extend(self.codex_projects.roots(self));
-        }
-        let mut ordered = offers
-            .iter()
-            .flat_map(|offer| offer.folders.iter().cloned())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect::<Vec<_>>();
-        ordered.sort_by_key(|path| {
-            (
-                !projects.contains(path),
-                std::cmp::Reverse(latest.get(path)),
-            )
-        });
-        for offer in &mut offers {
-            if offer.provider == Provider::Gemini {
-                continue;
-            }
-            let trust = (offer.provider == Provider::Claude).then(|| self.claude_trust());
-            offer.folders = ordered
-                .iter()
-                .filter(|folder| {
-                    trust.as_ref().is_none_or(|settings| {
-                        self.offered_path(folder)
-                            .is_some_and(|path| super::trust::trusts(settings, &path))
-                    })
-                })
-                .cloned()
-                .collect();
         }
         offers
     }
@@ -304,11 +248,6 @@ impl SessionStarts {
         }
         folders
     }
-    /// The folder `cwd` names as an offer would write it: a worktree's
-    /// repository, under `~` when inside home. None for Codex's own worktrees.
-    pub fn offered_folder(&self, cwd: &str) -> Option<String> {
-        self.project_folder(cwd).map(|folder| self.written(&folder))
-    }
     pub fn update_offers_ref(&self) -> &[StartOffer] {
         &self.offers
     }
@@ -319,6 +258,14 @@ impl SessionStarts {
         let expanded = if offered == "~" {
             self.config.home.clone()
         } else if let Some(tail) = offered.strip_prefix("~/") {
+            if Path::new(tail).has_root()
+                || matches!(
+                    Path::new(tail).components().next(),
+                    Some(std::path::Component::Prefix(_))
+                )
+            {
+                return None;
+            }
             self.config.home.join(tail)
         } else {
             PathBuf::from(offered)
@@ -332,8 +279,11 @@ impl SessionStarts {
         if expanded.starts_with(self.config.home.join(".codex/worktrees")) {
             return None;
         }
-        let project = expanded
-            .ancestors()
+        let project = Self::worktree_repository(&expanded).map(Path::to_path_buf);
+        Some(project.unwrap_or(expanded))
+    }
+    pub(super) fn worktree_repository(path: &Path) -> Option<&Path> {
+        path.ancestors()
             .find(|path| {
                 path.file_name().is_some_and(|name| name == "worktrees")
                     && path
@@ -343,8 +293,6 @@ impl SessionStarts {
             })
             .and_then(Path::parent)
             .and_then(Path::parent)
-            .map(Path::to_path_buf);
-        Some(project.unwrap_or(expanded))
     }
     /// The offered spelling of `folder`, when `folders` names that folder.
     /// A client spells a folder its own way: the real path behind a directory
@@ -358,17 +306,13 @@ impl SessionStarts {
         if let Some(known) = folders.iter().find(|known| known.as_str() == folder) {
             return Some(known.clone());
         }
-        // The folder itself first, since an offer may be a worktree (a
-        // Harness workspace); then the project it belongs to.
-        [self.offered_path(folder), self.project_folder(folder)]
-            .into_iter()
-            .flatten()
-            .map(|wanted| Self::folder_key(&wanted))
-            .find_map(|wanted| {
-                folders.iter().find(|known| {
-                    self.offered_path(known)
-                        .is_some_and(|known| Self::folder_key(&known) == wanted)
-                })
+        // A worktree and its repository are different launch targets.
+        let wanted = Self::folder_key(&self.offered_path(folder)?);
+        folders
+            .iter()
+            .find(|known| {
+                self.offered_path(known)
+                    .is_some_and(|known| Self::folder_key(&known) == wanted)
             })
             .cloned()
     }

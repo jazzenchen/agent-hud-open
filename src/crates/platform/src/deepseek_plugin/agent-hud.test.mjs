@@ -807,6 +807,47 @@ test("a start follows a folder alias only to an unambiguous Harness workspace", 
   ]);
 });
 
+test("remote projects register once at the exact Harness root and never adopt a parent", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  const dir = path.join(channel, "starts", "4242");
+  const parent = path.join(channel, "old");
+  const child = path.join(parent, "新项目");
+  const other = path.join(parent, "other");
+  for (const folder of [dir, child, other]) fs.mkdirSync(folder, { recursive: true });
+  const entries = [{ id: "parent", path: parent }];
+  const made = [], registered = [];
+  h.ctx.controller = {
+    create: async (request) => (made.push(request), { sessionId: "session-" + made.length }),
+    prompt: async () => ({ accepted: true }),
+  };
+  h.ctx.workspaces = {
+    list: () => entries,
+    resolveByPath: async () => undefined,
+    create: async (folder, name) => {
+      registered.push([folder, name]);
+      const workspace = { id: "new", path: folder };
+      entries.push(workspace);
+      return workspace;
+    },
+  };
+  const ask = async (id, cwd, registerWorkspace) => {
+    const file = id + ".json";
+    fs.writeFileSync(path.join(dir, file), JSON.stringify({ id, cwd, text: "go", registerWorkspace }));
+    plugin.tick();
+    return until(() => {
+      const reply = json("starts", "4242", file);
+      return reply.startedAt || reply.refused ? reply : undefined;
+    });
+  };
+  await ask("local", child, false);
+  await ask("remote", child, true);
+  await ask("again", child, true);
+  h.ctx.workspaces.resolveByPath = async () => entries[0];
+  assert.match((await ask("wrong", other, true)).refused, /different workspace/);
+  assert.deepEqual(registered, [[child, "新项目"]]);
+  assert.deepEqual(made, [{ cwd: child }, { workspaceId: "new" }, { workspaceId: "new" }]);
+});
+
 test("a start waits for the controller, and refusals and expiry are written", async (t) => {
   const { h, plugin, channel, json } = setup(t);
   const dir = path.join(channel, "starts", "4242");

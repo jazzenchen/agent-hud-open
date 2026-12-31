@@ -195,6 +195,12 @@ impl Log {
             work: (request == "question").then_some(Work::Question),
             at,
             request: Some(request.into()),
+            questions: if request == "question" {
+                crate::transcript::questions::parts(&v["request"])
+            } else {
+                vec![]
+            },
+            ..Default::default()
         });
     }
 }

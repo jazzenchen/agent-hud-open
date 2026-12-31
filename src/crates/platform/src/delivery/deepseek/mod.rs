@@ -79,6 +79,9 @@ impl DeepSeekChannel {
     pub fn without_tools(&self, session: &str, now: SystemTime) -> bool {
         self.0.without_tools(bare(session), now).is_some()
     }
+    pub(super) fn takes_model(&self, session: &str) -> bool {
+        self.0.channel_version(bare(session)) >= MODEL_VERSION
+    }
     /// Reject input that cannot be handed over before the caller journals a send.
     pub(super) fn check_request(&self, request: &SendRequest, now: SystemTime) -> Result<()> {
         let steer = request.operation == Operation::Steer;
@@ -104,9 +107,7 @@ impl DeepSeekChannel {
         if !self.runs(&request.session_id, now) {
             return Err(Failure::Unavailable(UNAVAILABLE_REASON.into()));
         }
-        if request.model.is_some()
-            && self.0.channel_version(bare(&request.session_id)) < MODEL_VERSION
-        {
+        if request.model.is_some() && !self.takes_model(&request.session_id) {
             return Err(Failure::Unsupported(OLD_PLUGIN.into()));
         }
         if steer {

@@ -55,6 +55,7 @@ impl SessionStarts {
         &self,
         folder: &Path,
         request: &StartRequest,
+        register_project: bool,
     ) -> Result<StartReceipt> {
         let mut arguments = ["--input-format", "stream-json"].map(String::from).to_vec();
         arguments.extend(["--output-format", "stream-json"].map(String::from));
@@ -68,10 +69,40 @@ impl SessionStarts {
             }
             arguments.extend(["--model".into(), model.clone()]);
         }
+        let program = self.agy()?;
+        if register_project {
+            // Only newer headless clients expose these project options.
+            // ACP handles its own session/new with cwd.
+            let help = self
+                .runner
+                .run(&self.plan(&program, vec!["--help".into()], None, 5));
+            if let Some(help) = help
+                .ok()
+                .filter(|help| help.code == Some(0) && !help.timed_out)
+            {
+                let has = |flag: &str| {
+                    [&help.stdout, &help.stderr].iter().any(|bytes| {
+                        String::from_utf8_lossy(bytes)
+                            .split_whitespace()
+                            .any(|word| word == flag)
+                    })
+                };
+                let projects = self.antigravity_projects(&self.client_environment());
+                match antigravity::projects_holding(folder, &projects).as_slice() {
+                    [] if has("--new-project") => arguments.push("--new-project".into()),
+                    [] if has("--project") => arguments.extend([
+                        "--project".into(),
+                        antigravity::ensure_project(folder, &projects)?,
+                    ]),
+                    [id] if has("--project") => arguments.extend(["--project".into(), id.clone()]),
+                    _ => {}
+                }
+            }
+        }
         let prompt =
             serde_json::json!({"event": "user", "message": {"content": request.text}}).to_string();
         let launched = self.runner.launch_printing(
-            &self.run_plan(&self.agy()?, arguments, folder),
+            &self.run_plan(&program, arguments, folder),
             &format!("{prompt}\n"),
             &self.receipts,
         )?;

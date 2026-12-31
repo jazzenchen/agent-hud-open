@@ -100,6 +100,19 @@ impl DeepSeekChannel {
         model: Option<&Value>,
         now: SystemTime,
     ) -> Result<(), Refusal> {
+        self.ask_start_in(host, id, folder, text, false, model, now)
+    }
+
+    pub(crate) fn ask_start_in(
+        &self,
+        host: u32,
+        id: &str,
+        folder: &Path,
+        text: &str,
+        register_project: bool,
+        model: Option<&Value>,
+        now: SystemTime,
+    ) -> Result<(), Refusal> {
         if !folder.is_absolute() {
             return Err(Refusal::InvalidInput("The folder must be absolute".into()));
         }
@@ -109,6 +122,9 @@ impl DeepSeekChannel {
         }
         let at = millis(now);
         let mut start = json!({"id":id,"cwd":folder,"text":text,"at":at,"expiresAt":at.saturating_add(START_LIFETIME.as_millis() as u64)});
+        if register_project {
+            start["registerWorkspace"] = json!(true);
+        }
         if let Some(model) = model {
             start["model"] = model.clone();
         }

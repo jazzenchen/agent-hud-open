@@ -1,12 +1,29 @@
-//! Unix Codex starts offer recent folders and use the existing start route.
+//! Read Codex roots locally for remote offers. Local and agent offers stay recent-only.
 use super::*;
 
 #[derive(Default)]
 pub(super) struct ProjectCatalog;
 
 impl ProjectCatalog {
-    pub(super) fn roots(&self, _starts: &SessionStarts) -> Vec<String> {
-        Vec::new()
+    pub(super) fn roots(&self, starts: &SessionStarts) -> Vec<PathBuf> {
+        let home = &starts.config.codex_data;
+        if let Some(roots) = workspaces::sqlite_roots(
+            &home.join("state_5.sqlite"),
+            "SELECT path FROM project_roots",
+        ) {
+            return roots;
+        }
+        // Desktop before the app-server project migration.
+        let state = read_json(&home.join(".codex-global-state.json"));
+        state["local-projects"]
+            .as_object()
+            .into_iter()
+            .flat_map(|items| items.values())
+            .filter_map(|item| item["rootPaths"].as_array())
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(PathBuf::from)
+            .collect()
     }
     pub(super) fn offer_folders(
         &self,

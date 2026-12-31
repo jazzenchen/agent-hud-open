@@ -55,6 +55,17 @@ fn deepseek_harness_discovery_frame_parsing_and_answer_receipt_match_source() {
     assert_eq!(pending.id, "deepseek:3080:rpc_77");
     assert_eq!(pending.session_id, "deepseek:sess_abc");
     assert_eq!(pending.view["answersQuestion"], true);
+    assert_eq!(pending.view["allowsSkip"], true);
+    let skipped = build_answer(&json!({"kind":"answer","answers":{}}), &pending)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        skipped["result"]["value"]["answer"]["answers"],
+        json!([{"id":"q_target","selected":[]}])
+    );
+    assert!(build_answer(&json!({"kind":"leave"}), &pending)
+        .unwrap()
+        .is_none());
 
     let decision = json!({
         "kind": "answer",

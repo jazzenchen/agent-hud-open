@@ -23,6 +23,7 @@ impl DeepSeekChannel {
         &self,
         folder: &Path,
         request: &StartRequest,
+        register_project: bool,
         open: Option<&dyn Fn(&str) -> Result<()>>,
     ) -> Result<StartReceipt> {
         let mut host = self.0.hosts(SystemTime::now()).into_iter().next();
@@ -51,11 +52,12 @@ impl DeepSeekChannel {
             return Err(Failure::Unsupported("DeepSeek Harness must load the updated Agent HUD plugin to choose a reasoning effort at start".into()));
         }
         self.0
-            .ask_start(
+            .ask_start_in(
                 host.process,
                 &request.request_id,
                 folder,
                 &request.text,
+                register_project,
                 selection(
                     request.model.as_deref(),
                     request.reasoning_effort.as_deref(),

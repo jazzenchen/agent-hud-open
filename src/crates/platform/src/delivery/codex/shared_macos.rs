@@ -79,9 +79,9 @@ pub(super) fn withdraw(data: &Path) -> std::result::Result<(), String> {
     Ok(())
 }
 
-pub(super) fn ready(data: &Path) -> std::result::Result<StdioServer, String> {
+pub(super) fn ready(data: &Path, timeout: Duration) -> std::result::Result<StdioServer, String> {
     url(data)?;
-    if let Ok(server) = open(data, TIMEOUT) {
+    if let Ok(server) = open(data, timeout) {
         return Ok(server);
     }
     let config = StartConfig::find(&crate::os::home_dir()?);
@@ -98,7 +98,7 @@ pub(super) fn ready(data: &Path) -> std::result::Result<StdioServer, String> {
     if output.timed_out || output.code != Some(0) {
         return Err("Could not start the local Codex daemon. Update Codex and try again.".into());
     }
-    open(data, TIMEOUT).map_err(|e| e.to_string())
+    open(data, timeout).map_err(|e| e.to_string())
 }
 
 pub(super) fn frames(data: &Path, timeout: Duration) -> Result<Box<dyn process::Frames>> {

@@ -30,6 +30,13 @@ pub(in crate::delivery) fn turns(data: &Path) -> std::collections::BTreeMap<Stri
     turns
 }
 
+pub(super) fn owns(data: &Path, thread: &str, turn: &str) -> bool {
+    LIVE.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|live| live.data == data && live.thread == thread && live.turn == turn)
+}
+
 pub(in crate::delivery) fn current(data: &Path, thread: &str) -> Option<String> {
     LIVE.lock()
         .ok()?

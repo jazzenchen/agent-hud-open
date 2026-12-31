@@ -54,10 +54,28 @@ impl StdioServer {
         environment: &BTreeMap<String, String>,
         timeout: Duration,
     ) -> Result<Self> {
-        if let Some(server) = super::super::codex::shared::connect(data, timeout) {
+        if let Some(server) = super::super::codex::shared::for_turn(data, timeout) {
             return server;
         }
         Self::launch(executable, data, environment, timeout, true)
+    }
+    /// Reconnect once if the shared socket disappears before turn/start.
+    /// Never replay a mutation whose acceptance is unknown.
+    pub fn resume_thread(
+        &mut self,
+        params: serde_json::Value,
+        reconnect: impl FnOnce(Duration) -> Option<Result<Self>>,
+    ) -> Result<serde_json::Value> {
+        match self.request("thread/resume", params.clone()) {
+            Err(error @ Failure::Io(_)) if self.shared => {
+                let Some(next) = reconnect(self.timeout) else {
+                    return Err(error);
+                };
+                *self = next?;
+                self.request("thread/resume", params)
+            }
+            result => result,
+        }
     }
     fn launch(
         executable: &Path,
@@ -206,11 +224,19 @@ impl StdioServer {
     }
 
     fn flush_answers(&mut self) -> Result<()> {
-        while let Some((id, reply, answered)) = self.approvals.as_mut().and_then(Approvals::ready) {
-            let result = self.post(reply, Instant::now() + self.timeout);
-            if answered {
+        while let Some(reply) = self.approvals.as_mut().and_then(Approvals::ready) {
+            // A human can decline and give new instructions in one action.
+            // Send the words before unblocking the model. Even if steering
+            // fails, honor the denial and never retry on a different turn.
+            let steered = reply.steer.is_none_or(|params| {
+                let expected = params["expectedTurnId"].clone();
+                self.mutation("turn/steer", params)
+                    .is_ok_and(|r| r["turnId"] == expected)
+            });
+            let result = self.post(reply.rpc, Instant::now() + self.timeout);
+            if reply.answered {
                 if let Some(cards) = &self.approvals {
-                    cards.delivered(&id, result.is_ok());
+                    cards.delivered(&reply.ticket, result.is_ok() && steered);
                 }
             }
             result?;

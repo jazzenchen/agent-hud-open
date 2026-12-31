@@ -71,6 +71,12 @@ impl LiveLog {
                     work,
                     at,
                     request,
+                    questions: if work == Some(Work::Question) {
+                        question_words(value, id)
+                    } else {
+                        vec![]
+                    },
+                    ..Default::default()
                 });
             } else {
                 activity.close(id, at, false);
@@ -239,22 +245,15 @@ impl LiveLog {
         let pending = &mut activity.async_questions;
         match item["type"].as_str() {
             Some("AgentMessage") if turn.running => {
-                let (Some(source), Some(questions)) =
-                    (text(&item["id"]), item["questions"].as_array())
-                else {
-                    return;
-                };
-                for (index, question) in questions.iter().enumerate() {
-                    if text(&question["title"]).is_none() {
-                        continue;
-                    }
-                    let id = json!(["request_user_input_async", source, index]).to_string();
+                for (id, question) in delivered(item) {
                     if !pending.iter().any(|call| call.id == id) {
                         pending.push(Call {
                             id,
                             work: Some(Work::Question),
                             at,
                             request: Some("question".into()),
+                            questions: vec![question],
+                            ..Default::default()
                         });
                     }
                 }
@@ -280,6 +279,52 @@ impl LiveLog {
             _ => {}
         }
     }
+}
+
+fn delivered(item: &Value) -> impl Iterator<Item = (String, Value)> + '_ {
+    item["questions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(move |(index, q)| {
+            let source = text(&item["id"])?;
+            let title = text(&q["title"])?;
+            let id = json!(["request_user_input_async", source, index]).to_string();
+            let options = q["options"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(text)
+                .collect::<Vec<_>>();
+            Some((
+                id,
+                json!({"question":title,"options":options,"itemId":source}),
+            ))
+        })
+}
+
+/// A synchronous tool call and an async delivery both have displayable
+/// words. Neither is itself a server request that can receive an answer.
+pub(crate) fn question_words(value: &Value, id: &str) -> Vec<Value> {
+    let payload = &value["payload"];
+    if payload["type"] == "item_completed" && payload["item"]["type"] == "AgentMessage" {
+        return delivered(&payload["item"])
+            .filter(|(key, _)| key == id)
+            .map(|(_, q)| q)
+            .collect();
+    }
+    if payload["call_id"] == id
+        && codex_work(payload["name"].as_str().unwrap_or(""), None) == Some(Work::Question)
+    {
+        if let Some(input) = payload["arguments"]
+            .as_str()
+            .and_then(|s| serde_json::from_str(s).ok())
+        {
+            return crate::transcript::questions::parts(&input);
+        }
+    }
+    vec![]
 }
 
 fn question_replies(item: &Value) -> Option<Value> {

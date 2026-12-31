@@ -10,7 +10,7 @@ pub(super) fn connect<T: Read + Write + Send + 'static>(
 ) -> Result<Box<dyn process::Frames>> {
     let (socket, _) = tungstenite::client("ws://localhost/rpc", stream).map_err(|e| match e {
         tungstenite::HandshakeError::Failure(tungstenite::Error::Io(error)) => error.into(),
-        _ => Failure::Unavailable("Codex daemon handshake".into()),
+        _ => Failure::Protocol("Codex daemon handshake".into()),
     })?;
     Ok(Box::new(Frames {
         socket: Some(socket),
@@ -28,7 +28,7 @@ impl<T: Read + Write> Frames<T> {
         let socket = self
             .socket
             .as_mut()
-            .ok_or_else(|| Failure::Unavailable("Codex daemon disconnected".into()))?;
+            .ok_or_else(|| Failure::Io("Codex daemon disconnected".into()))?;
         (self.set_deadline)(socket.get_mut(), deadline);
         Ok(socket)
     }
@@ -40,7 +40,7 @@ impl<T: Read + Write + Send> process::Frames for Frames<T> {
             .send(Message::Text(value.to_string().into()))
             .map_err(|e| match e {
                 tungstenite::Error::Io(error) => error.into(),
-                _ => Failure::Unavailable("Codex daemon send".into()),
+                _ => Failure::Io("Codex daemon send".into()),
             })
     }
     fn frame(&mut self, wait: Duration) -> Result<Option<Value>> {
@@ -59,7 +59,14 @@ impl<T: Read + Write + Send> process::Frames for Frames<T> {
                 {
                     return Ok(None)
                 }
-                _ => return Err(Failure::Unavailable("Codex daemon disconnected".into())),
+                Err(tungstenite::Error::Capacity(error)) => {
+                    return Err(Failure::Protocol(format!("Codex daemon response: {error}")))
+                }
+                Err(error) => return Err(Failure::Io(format!("Codex daemon read: {error}"))),
+                Ok(Message::Close(_)) => {
+                    return Err(Failure::Io("Codex daemon disconnected".into()))
+                }
+                Ok(_) => return Err(Failure::Protocol("Unexpected Codex daemon frame".into())),
             }
         }
         Ok(None)
