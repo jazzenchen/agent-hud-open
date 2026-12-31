@@ -131,17 +131,30 @@ fn async_replies_only_settle_the_matching_questions() {
 }
 
 #[test]
-fn completed_turn_keeps_its_question_until_answered_or_superseded() {
+fn completed_turn_retires_unanswered_questions_without_a_reply() {
     let mut log = started();
     ask(&mut log, "a", json!([{"title":"Continue?"}]));
+    user(&mut log, 820, "Here is another reference.");
+    event(
+        &mut log,
+        900,
+        json!({"type":"agent_message","phase":"final_answer","message":"Done."}),
+    );
+    assert_eq!(log.session_state(NOW + 900, "codex", None), "waiting");
+    let waiting = log.clock_fingerprint(NOW + 900);
     event(
         &mut log,
         1000,
         json!({"type":"task_complete","turn_id":"t"}),
     );
+    assert_eq!(log.session_state(NOW + 1000, "codex", None), "idle");
+    assert_eq!(requests(&log, 1000), json!([]));
+    assert!(!log.asked_since(NOW));
+    assert_ne!(log.clock_fingerprint(NOW + 1000), waiting);
+    assert!(log.activity.as_ref().unwrap().async_questions.is_empty());
     let later = 3_600_000;
-    assert_eq!(log.session_state(NOW + later, "codex", None), "waiting");
-    assert_eq!(requests(&log, later).as_array().unwrap().len(), 1);
+    assert_eq!(log.session_state(NOW + later, "codex", None), "idle");
+    assert_eq!(requests(&log, later), json!([]));
     let mut next = log.clone();
     event(
         &mut next,
@@ -149,12 +162,46 @@ fn completed_turn_keeps_its_question_until_answered_or_superseded() {
         json!({"type":"task_started","turn_id":"next"}),
     );
     assert_eq!(requests(&next, later), json!([]));
+    assert_eq!(next.session_state(NOW + later, "codex", None), "running");
     reply(
         &mut log,
         later,
         json!({"questionItemId":r#"["request_user_input_async","a",0]"#,"question":"Continue?","answer":"yes"}),
     );
     assert_eq!(log.session_state(NOW + later, "codex", None), "idle");
+}
+
+#[test]
+fn completed_turn_in_an_old_checkpoint_cannot_reopen_a_question() {
+    let mut log = started();
+    ask(&mut log, "a", json!([{"title":"Continue?"}]));
+    // Old checkpoints kept the pending calls even after the turn ended.
+    let mut saved = serde_json::to_value(&log).unwrap();
+    saved["turns"][0]["running"] = json!(false);
+    saved["turns"][0]["outcome"] = json!("completed");
+    let restored: LiveLog = serde_json::from_value(saved).unwrap();
+    assert_eq!(restored.session_state(NOW + 1000, "codex", None), "idle");
+    assert_eq!(requests(&restored, 1000), json!([]));
+    assert!(!restored.asked_since(NOW));
+    assert_eq!(
+        restored.session_state(NOW + 1000, "codex", Some(NOW + 950)),
+        "running"
+    );
+}
+
+#[test]
+fn late_completion_of_an_older_turn_leaves_the_current_question_open() {
+    let mut log = LiveLog::default();
+    event(&mut log, 0, json!({"type":"task_started","turn_id":"old"}));
+    event(&mut log, 100, json!({"type":"task_started","turn_id":"t"}));
+    ask(&mut log, "a", json!([{"title":"Continue?"}]));
+    event(
+        &mut log,
+        1000,
+        json!({"type":"task_complete","turn_id":"old"}),
+    );
+    assert_eq!(log.session_state(NOW + 1000, "codex", None), "waiting");
+    assert_eq!(requests(&log, 1000).as_array().unwrap().len(), 1);
 }
 
 #[test]
