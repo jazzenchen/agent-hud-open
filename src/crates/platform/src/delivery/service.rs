@@ -11,7 +11,7 @@ impl LocalClients {
             paths,
             targets,
             Arc::new(NativeCodexTransport::default()),
-            Duration::from_secs(15),
+            crate::delivery::DELIVERY_TIMEOUT,
         )
     }
     pub fn with_transport(

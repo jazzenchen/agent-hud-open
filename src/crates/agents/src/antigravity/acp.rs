@@ -139,7 +139,8 @@ pub static ACP: Acp = Acp {
     failure,
 };
 
-fn session(server: &str) -> String {
+/// The HUD session ID shared by desktop, CLI and ACP starts.
+pub fn session(server: &str) -> String {
     format!("antigravity:{server}")
 }
 

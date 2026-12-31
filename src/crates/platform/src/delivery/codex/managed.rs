@@ -60,7 +60,7 @@ pub(in crate::delivery) fn control(data: &Path, request: &SendRequest) -> Result
         })
         .map_err(|_| stale())?;
     answer
-        .recv_timeout(Duration::from_secs(30))
+        .recv_timeout(crate::delivery::DELIVERY_TIMEOUT)
         .map_err(|_| Failure::AcceptanceUncertain)??;
     Ok(turn.to_owned())
 }

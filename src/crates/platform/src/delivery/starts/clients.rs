@@ -115,7 +115,15 @@ impl SessionStarts {
             if let Some(pool) = self.managed_claude_pool(&executable, Some(folder))? {
                 let id = uuid::Uuid::new_v4().to_string();
                 arguments.extend(claude::managed::arguments(&id, false));
-                pool.start(&id, &self.plan(&executable, arguments, Some(folder), 30))?;
+                pool.start(
+                    &id,
+                    &self.plan(
+                        &executable,
+                        arguments,
+                        Some(folder),
+                        DELIVERY_TIMEOUT.as_secs(),
+                    ),
+                )?;
                 let first = SendRequest {
                     provider: Provider::Claude,
                     session_id: id.clone(),
@@ -160,9 +168,12 @@ impl SessionStarts {
             arguments.extend(["--effort".into(), effort.clone()]);
         }
         arguments.extend(["--bg".into(), "--".into(), request.text.clone()]);
-        let output = self
-            .runner
-            .run(&self.plan(&executable, arguments, Some(folder), 30))?;
+        let output = self.runner.run(&self.plan(
+            &executable,
+            arguments,
+            Some(folder),
+            DELIVERY_TIMEOUT.as_secs(),
+        ))?;
         if output.timed_out {
             return Err(Failure::AcceptanceUncertain);
         }
@@ -236,7 +247,7 @@ impl SessionStarts {
             &executable,
             &self.config.codex_data,
             &environment(&self.config),
-            Duration::from_secs(20),
+            DELIVERY_TIMEOUT,
         )?;
         let params = codex_params(folder, request, project, parent);
         let value = server.mutation("thread/start", params)?;
@@ -289,7 +300,7 @@ impl SessionStarts {
                 &id,
                 &request.text,
                 &message_id,
-                Duration::from_secs(20),
+                DELIVERY_TIMEOUT,
             )
         })();
         Ok(StartReceipt {

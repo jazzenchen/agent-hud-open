@@ -173,7 +173,7 @@ fn start_on(
     );
     Ok(StartReceipt {
         channel: Some(agent_hud_agents::brand::Means::LanguageServer),
-        session_id: Some(id),
+        session_id: Some(agent_hud_agents::antigravity::acp::session(&id)),
         state: if sent.is_ok() { "started" } else { "uncertain" }.into(),
         reason: sent.err().map(|e| e.to_string()),
         ..StartReceipt::blank(Provider::Antigravity, request.request_id.clone())

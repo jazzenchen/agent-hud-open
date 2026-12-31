@@ -2,6 +2,10 @@
 //! DeepSeek Harness) and starts new ones. The host supplies the sessions it
 //! knows; nothing here discovers transcripts, starts a collector, resumes a
 //! second engine or installs clients.
+
+/// Time for an agent to acknowledge a start or a message, independent of turn duration.
+pub(crate) const DELIVERY_TIMEOUT: Duration = Duration::from_secs(60);
+
 pub mod acp;
 mod antigravity;
 mod asked;

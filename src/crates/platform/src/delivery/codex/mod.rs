@@ -356,7 +356,7 @@ fn deliver_own_in(
         &route.program()?,
         data,
         &route.environment,
-        Duration::from_secs(20),
+        crate::delivery::DELIVERY_TIMEOUT,
     )?;
     let mut params = serde_json::json!({"threadId":thread});
     if let Some(cwd) = folder {

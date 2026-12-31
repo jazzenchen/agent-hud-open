@@ -10,7 +10,7 @@ const OPEN_APP: &str = "dsh://open";
 /// How long the Desktop app may take to open and its host to check in.
 const HOST_WAIT: Duration = Duration::from_secs(30);
 /// How long a host may take to create the session and queue its message.
-const START_WAIT: Duration = Duration::from_secs(20);
+const START_WAIT: Duration = crate::delivery::DELIVERY_TIMEOUT;
 
 impl DeepSeekChannel {
     /// Starts a session in `folder` with `request`'s text as its first

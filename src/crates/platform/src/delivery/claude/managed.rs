@@ -13,7 +13,7 @@ use std::{
     time::Instant,
 };
 
-const ACK: Duration = Duration::from_secs(12);
+const ACK: Duration = crate::delivery::DELIVERY_TIMEOUT;
 type Answer = (DeliveryState, Option<String>);
 type Reply = mpsc::Sender<Result<Answer>>;
 

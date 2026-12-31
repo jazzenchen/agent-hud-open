@@ -20,7 +20,7 @@ use agent_hud_agents::antigravity::process::{first_command_line, PROGRAM};
 
 /// How long a start waits for the new conversation's id: `agy` signs in
 /// before it names one.
-const NAMED: Duration = Duration::from_secs(60);
+const NAMED: Duration = crate::delivery::DELIVERY_TIMEOUT;
 
 impl SessionStarts {
     /// Whether Antigravity's language server may be used. While it may not,
@@ -209,7 +209,7 @@ fn conversation(printed: &[u8]) -> Option<String> {
         .filter(|event| event["event"] == "init")
         .find_map(|event| {
             let id = event["conversation_id"].as_str()?;
-            valid_uuid(id).then(|| id.to_owned())
+            valid_uuid(id).then(|| agent_hud_agents::antigravity::acp::session(id))
         })
 }
 

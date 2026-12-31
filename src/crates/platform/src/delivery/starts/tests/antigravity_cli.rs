@@ -77,7 +77,10 @@ fn a_start_runs_agy_headless_with_its_words_on_standard_input() {
     };
     let receipt = starts.start(asked.clone()).unwrap();
     assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
-    assert_eq!(receipt.session_id.as_deref(), Some(CONVERSATION));
+    assert_eq!(
+        receipt.session_id,
+        Some(format!("antigravity:{CONVERSATION}"))
+    );
     // It says that this is the lesser way: no ACP server is driven here.
     let said = receipt.reason.as_deref().unwrap_or_default();
     // And why: these starts were given no driver.
@@ -116,7 +119,7 @@ fn a_start_runs_agy_headless_with_its_words_on_standard_input() {
     // Sent once: the same request gives its receipt back.
     assert_eq!(
         starts.start(asked).unwrap().session_id,
-        Some(CONVERSATION.into())
+        Some(format!("antigravity:{CONVERSATION}"))
     );
     assert_eq!(fixture.fake.launches().len(), 1);
     assert!(fixture.fake.calls.lock().unwrap().is_empty());
@@ -208,7 +211,10 @@ fn a_run_that_may_have_taken_the_words_is_never_called_refused() {
     runs(&fixture, &failed, Some(1), "");
     let receipt = start(&fixture, request(&fixture));
     assert_eq!(receipt.state, "uncertain");
-    assert_eq!(receipt.session_id.as_deref(), Some(CONVERSATION));
+    assert_eq!(
+        receipt.session_id,
+        Some(format!("antigravity:{CONVERSATION}"))
+    );
     assert_eq!(receipt.reason.as_deref(), Some("quota reached"));
 
     // It ended well and named none.
