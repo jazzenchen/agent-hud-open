@@ -2107,7 +2107,7 @@ fn trae_start_session_lists_trae_cn_and_sends_only_the_new_task_a_journal_linked
     let channel = world.clients.data().join("hook-channel");
     let start = channel.join("trae-start");
     let requests = start.join("requests");
-    std::fs::create_dir_all(&requests).unwrap();
+    agent_hud_platform::delivery::private_dir(&start).unwrap();
     let workspace = world.fixture.home().join("project");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

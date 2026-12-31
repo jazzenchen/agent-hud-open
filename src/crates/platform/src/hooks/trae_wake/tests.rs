@@ -1,11 +1,14 @@
 use super::*;
 use crate::claude_plugin::PromptState;
-use crate::delivery::atomic_json;
 use std::path::PathBuf;
 
 const ID: &str = "trae-cn:abcd";
 const KEY: &str = "trae--abcd";
 const TOKEN: &str = "ab7c903b70014a46aff1045169d53dd0";
+
+fn write_json(path: &Path, value: &Value) {
+    crate::claude_plugin::write_json(path, value).unwrap();
+}
 
 fn prepare(root: &Path) -> (ClaudeChannel, PathBuf, Value) {
     let folder = root.join("hook-channel");
@@ -21,7 +24,10 @@ fn prepare(root: &Path) -> (ClaudeChannel, PathBuf, Value) {
             SystemTime::now(),
         )
         .unwrap();
-    atomic_json(&file, &json!({"sessionId":ID,"at":super::super::now_ms(),"workspace":"E:/sample","requestId":"m-1"})).unwrap();
+    write_json(
+        &file,
+        &json!({"sessionId":ID,"at":super::super::now_ms(),"workspace":"E:/sample","requestId":"m-1"}),
+    );
     let hook = json!({"hook_event_name":"UserPromptSubmit", "session_id":"abcd",
         "workspace_roots":["e:\\sample"],"prompt":format!("{PREFIX}{TOKEN}")});
     let event = agent_hud_agents::parse_event(
@@ -84,7 +90,10 @@ fn one_real_submit_redeems_the_exact_message_once() {
 fn probe_cannot_release_any_body_or_report_running() {
     let root = tempfile::tempdir().unwrap();
     let (channel, file, payload) = prepare(root.path());
-    atomic_json(&file, &json!({"sessionId":ID,"at":super::super::now_ms(),"workspace":"E:/sample","probe":true,"requestId":"m-1"})).unwrap();
+    write_json(
+        &file,
+        &json!({"sessionId":ID,"at":super::super::now_ms(),"workspace":"E:/sample","probe":true,"requestId":"m-1"}),
+    );
     assert_eq!(receive(root.path(), &payload)["decision"], "block");
     let reply: Value =
         serde_json::from_slice(&fs::read(file.with_extension("result")).unwrap()).unwrap();
@@ -107,11 +116,10 @@ fn explicit_register_probe_records_only_the_real_new_idle_session_once() {
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("hook-channel");
     let file = folder.join("trae-wake").join(format!("{TOKEN}.json"));
-    atomic_json(
+    write_json(
         &file,
         &json!({"sessionId":ID,"expectedSessionId":"trae-cn:new1","at":super::super::now_ms(),"workspace":"E:/sample","probe":true,"register":true}),
-    )
-    .unwrap();
+    );
     let hook = json!({"hook_event_name":"UserPromptSubmit", "session_id":"new1",
         "workspace_roots":["e:\\sample"],"prompt":format!("{PREFIX}{TOKEN}")});
     let event = agent_hud_agents::parse_event(
@@ -164,11 +172,10 @@ fn explicit_register_probe_records_only_the_real_new_idle_session_once() {
     let root2 = tempfile::tempdir().unwrap();
     let folder2 = root2.path().join("hook-channel");
     let file2 = folder2.join("trae-wake").join(format!("{TOKEN}.json"));
-    atomic_json(
+    write_json(
         &file2,
         &json!({"sessionId":ID,"expectedSessionId":"trae-cn:new1","at":super::super::now_ms(),"workspace":"E:/wrong","probe":true,"register":true}),
-    )
-    .unwrap();
+    );
     assert_eq!(receive(root2.path(), &payload)["decision"], "block");
     let wrong: Value =
         serde_json::from_slice(&fs::read(file2.with_extension("result")).unwrap()).unwrap();
@@ -181,11 +188,10 @@ fn explicit_register_probe_records_only_the_real_new_idle_session_once() {
         let root3 = tempfile::tempdir().unwrap();
         let folder3 = root3.path().join("hook-channel");
         let file3 = folder3.join("trae-wake").join(format!("{TOKEN}.json"));
-        atomic_json(
+        write_json(
             &file3,
             &json!({"sessionId":ID,"expectedSessionId":expected,"at":super::super::now_ms(),"workspace":"E:/sample","probe":true,"register":true}),
-        )
-        .unwrap();
+        );
         assert_eq!(receive(root3.path(), &payload)["decision"], "block");
         let result3: Value =
             serde_json::from_slice(&fs::read(file3.with_extension("result")).unwrap()).unwrap();
@@ -222,7 +228,7 @@ fn mismatches_cancellation_expiry_and_stop_winning_are_closed() {
                 let p = channel.prompt(KEY, "m-1").unwrap();
                 let mut queued = channel.outcome(KEY, "m-1").unwrap().unwrap();
                 queued["expiresAt"] = json!(10);
-                atomic_json(&p, &queued).unwrap();
+                write_json(&p, &queued);
             }
             "stop" => {
                 assert!(channel
@@ -240,12 +246,12 @@ fn mismatches_cancellation_expiry_and_stop_winning_are_closed() {
                 } else {
                     ticket["sessionId"] = json!("trae:abcd")
                 }
-                atomic_json(&file, &ticket).unwrap();
+                write_json(&file, &ticket);
             }
             "untagged" => {
                 let mut queued = channel.outcome(KEY, "m-1").unwrap().unwrap();
                 queued["targetSession"] = Value::Null;
-                atomic_json(&channel.prompt(KEY, "m-1").unwrap(), &queued).unwrap();
+                write_json(&channel.prompt(KEY, "m-1").unwrap(), &queued);
             }
             _ => unreachable!(),
         }
