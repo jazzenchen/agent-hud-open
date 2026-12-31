@@ -51,7 +51,7 @@
   "notchOut": false,
   "notchLogos": false,
   "mergesBubbles": false,
-  "hoverDelayMs": 400,
+  "hoverDelayMs": 150,
   "collapseDelayMs": 200,
   "messageFadeSeconds": 5,
   "browserIntegration": false,

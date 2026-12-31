@@ -116,7 +116,7 @@ export function useNotchGeometry(
     };
     rim.set(rimBox(rimCore(origin, origin.flare), target));
     const tween = animate(0, 1, {
-      duration: HUD_METRICS.duration,
+      duration: HUD_METRICS.openDuration,
       ease: HUD_METRICS.ease,
       onUpdate: (progress) => {
         x.set(origin.x + (frame.x - origin.x) * progress);

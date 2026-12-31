@@ -2,6 +2,8 @@
  * sizes of the dock, its cards and its alerts. */
 export const HUD_METRICS = {
   duration: 0.4,
+  /** The panel opening and closing, which the pointer waits for. */
+  openDuration: 0.2,
   ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number],
   entryDistance: 5,
   collapsedFlare: 8,

@@ -80,7 +80,7 @@ export function HUDExpandedSurface({
   // HUDLook.inNotchRow). A closing panel keeps its own look while it shrinks and the row's takes over once it is
   // back in the row; at once, a light panel would turn into a black block.
   const atNotchRow = config.mode === "notch" && !open && !peek;
-  const settle = reduceMotion ? 0 : HUD_METRICS.duration;
+  const settle = reduceMotion ? 0 : HUD_METRICS.openDuration;
   const [rowSettled, setRowSettled] = useState(atNotchRow);
   useEffect(() => {
     if (!atNotchRow) {
@@ -102,7 +102,7 @@ export function HUDExpandedSurface({
   const { left, right } = content.surfacePadding;
   const bodyWidth = frame.width - 2 * border - left - right;
   const transition = {
-    duration: reduceMotion || dragging ? 0 : 0.4,
+    duration: reduceMotion || dragging ? 0 : HUD_METRICS.openDuration,
     ease: HUD_METRICS.ease,
   };
   // Pre-warm the heavy panel tree during the hover delay (`opening`) so Frame 0
@@ -298,7 +298,7 @@ export function HUDExpandedSurface({
               transition: `background-color ${fade}${
                 reduceMotion
                   ? ""
-                  : `, border-radius ${HUD_METRICS.duration}s cubic-bezier(${HUD_METRICS.ease.join(", ")})`
+                  : `, border-radius ${HUD_METRICS.openDuration}s cubic-bezier(${HUD_METRICS.ease.join(", ")})`
               }`,
               // The Simple line is the panel growing: no outline of its own.
               border: border ? `${border}px solid ${outline}` : "none",
