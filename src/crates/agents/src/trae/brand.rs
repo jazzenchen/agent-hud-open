@@ -45,3 +45,32 @@ pub static BRAND_CN: Brand = Brand {
     agents: Some(&AGENTS_CN),
     quota: &["trae-cn"],
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::brand::{Can, Fitting};
+    use crate::Os;
+
+    #[test]
+    fn trae_and_trae_cn_offer_their_hooks_on_every_system() {
+        for brand in [&BRAND, &BRAND_CN] {
+            for os in [Os::MacOs, Os::Windows, Os::Linux] {
+                assert!(brand.can_on(Can::TurnEnd, os), "{} on {os:?}", brand.id);
+                assert!(brand.can_on(Can::Status, os), "{} on {os:?}", brand.id);
+                assert!(!brand.can_on(Can::Answer, os), "{} on {os:?}", brand.id);
+                let engine = &brand.engines[0];
+                for what in [Fitting::Hooks, Fitting::Tools] {
+                    assert!(
+                        engine
+                            .fittings
+                            .iter()
+                            .any(|fit| fit.what == what && fit.on(os)),
+                        "{} on {os:?}: {what:?}",
+                        brand.id
+                    );
+                }
+            }
+        }
+    }
+}
