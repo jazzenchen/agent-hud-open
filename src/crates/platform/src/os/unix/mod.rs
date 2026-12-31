@@ -31,6 +31,9 @@ pub(crate) fn environment_value<'a>(env: &'a Environment, key: &str) -> Option<&
 pub(crate) fn is_shell(path: &Path) -> bool {
     matches!(path.to_str(), Some("/bin/sh" | "/bin/bash" | "/bin/zsh"))
 }
+pub(crate) fn incompatible_engine(_name: &str, _path: &Path, _env: &Environment) -> bool {
+    false
+}
 /// How an engine starts: its own program with the arguments as given.
 pub(crate) fn engine_command<S: AsRef<OsStr>>(
     executable: &Path,

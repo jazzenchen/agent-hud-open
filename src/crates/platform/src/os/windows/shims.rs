@@ -180,6 +180,18 @@ pub(super) fn cmd_target(shim: &Path, env: &Environment) -> Option<PathBuf> {
     }
 }
 
+/// The batch file is a separate fallback in the search. Reject it too
+/// when it forwards to the same broken binary, but keep Node entry scripts.
+pub(crate) fn incompatible_engine(name: &str, path: &Path, env: &Environment) -> bool {
+    if name != "claude" {
+        return false;
+    }
+    if has_extension(path, &["cmd", "bat"]) {
+        return cmd_target(path, env).is_some_and(|target| super::claude::invalid_binary(&target));
+    }
+    super::claude::invalid_binary(path)
+}
+
 /// The program a Scoop shim starts, when it starts one on its own. A shim
 /// with `args` puts them first, as when it hands a script to `node.exe`; it
 /// is left to its own `.exe` beside it, which passes them on.
@@ -229,6 +241,14 @@ pub(crate) fn engine_command<S: AsRef<OsStr>>(
         }
         None => Command::new(executable),
     };
+    // A saved path or an in-place update can bypass the last lookup.
+    let program = Path::new(command.get_program());
+    if super::claude::invalid_binary(program) {
+        return Err(format!(
+            "{} is not a program this computer can run.",
+            program.display()
+        ));
+    }
     command.args(arguments);
     Ok(command)
 }

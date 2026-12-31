@@ -32,6 +32,8 @@ mod unix;
 #[cfg(target_os = "macos")]
 pub use target::registered_applications;
 pub(crate) use target::*;
+#[cfg(unix)]
+pub(crate) use unix::incompatible_engine;
 
 #[cfg(unix)]
 pub(crate) mod program_cache {
