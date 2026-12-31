@@ -48,6 +48,18 @@ pub(super) fn with_caller(
                 let chain = std::iter::once(parent)
                     .chain(agent_hud_runtime::app_ancestors(parent))
                     .collect::<Vec<_>>();
+                if params["name"].as_str() == Some("reply_message") {
+                    let replies = trae_cn_in_chain(&chain, snapshot);
+                    if !replies.is_empty() {
+                        // TRAE CN runs all desktop chats in one process tree.
+                        // A reply is bound only by that session's own Hook
+                        // evidence for this exact delivered message; never
+                        // fall back to a running guess that could misdeliver.
+                        return params["arguments"]["reply_to"]
+                            .as_str()
+                            .and_then(|reply_to| trae_reply_caller(&chain, snapshot, reply_to));
+                    }
+                }
                 hook_caller(&chain, snapshot)
             })
             // Cursor requires an exact call-note match and must never fall back
@@ -115,4 +127,59 @@ pub(super) fn hook_caller(chain: &[u32], snapshot: &Value) -> Option<Value> {
         }
     };
     Some(json!({"client": session["source"], "sessionId": session["id"], "turnId": null}))
+}
+
+/// The TRAE CN sessions whose Hook processes meet the relay's process chain.
+fn trae_cn_in_chain<'a>(chain: &[u32], snapshot: &'a Value) -> Vec<&'a Value> {
+    let Some(sessions) = snapshot["sessions"].as_array() else {
+        return Vec::new();
+    };
+    chain
+        .iter()
+        .find_map(|&process| {
+            let found = sessions
+                .iter()
+                .filter(|session| {
+                    session["source"].as_str() == Some("trae-cn")
+                        && session["parentId"].is_null()
+                        && session["hooks"]["pids"].as_array().is_some_and(|pids| {
+                            pids.iter().any(|pid| pid.as_u64() == Some(process.into()))
+                        })
+                })
+                .collect::<Vec<_>>();
+            (!found.is_empty()).then_some(found)
+        })
+        .unwrap_or_default()
+}
+
+/// A parallel TRAE CN chat's `reply_message` is identified only when its own
+/// current Hook observation names this exact delivered message and the chat is
+/// still in its turn. Multiple or no matches stay anonymous; `reply_to` alone
+/// never identifies a caller.
+fn trae_reply_caller(chain: &[u32], snapshot: &Value, reply_to: &str) -> Option<Value> {
+    if reply_to.is_empty() {
+        return None;
+    }
+    let candidates = trae_cn_in_chain(chain, snapshot);
+    if candidates.is_empty() {
+        return None;
+    }
+    let matched = candidates
+        .into_iter()
+        .filter(|session| {
+            let in_turn = matches!(
+                session["hooks"]["state"].as_str(),
+                Some("running" | "waiting")
+            ) || matches!(session["state"].as_str(), Some("running" | "waiting"));
+            in_turn && session["liveFacts"]["delivered"].as_str() == Some(reply_to)
+        })
+        .collect::<Vec<_>>();
+    match matched.as_slice() {
+        [one] => Some(json!({
+            "client": "trae-cn",
+            "sessionId": one["id"],
+            "turnId": null
+        })),
+        _ => None,
+    }
 }

@@ -101,6 +101,11 @@ impl SessionStarts {
         self.start_routes(provider).1
     }
     pub(super) fn start_routes(&self, provider: Provider) -> (StartApp, Vec<StartApp>) {
+        // TRAE CN creates in the already open local IDE window; it has no CLI
+        // route, imported app catalog or selectable permission level here.
+        if provider == Provider::Trae {
+            return (StartApp::Desktop, Vec::new());
+        }
         if provider == Provider::Antigravity {
             return self.antigravity_apps();
         }

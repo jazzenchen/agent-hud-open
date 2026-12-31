@@ -180,7 +180,12 @@ impl HookEvidence {
                             .is_some_and(|c| valid(c, now, 30 * DAY) && c.at_ms >= e.at_ms)))
         }) {
             let held = asked(entry, now).map(|_| "waiting");
-            if let Some(state) = held.or_else(|| observation_state(observed, now)) {
+            let registered_idle =
+                observed.data["state"] == "idle" && observed.data["registered"] == true;
+            if let Some(state) = held
+                .or_else(|| observation_state(observed, now))
+                .or_else(|| registered_idle.then_some("idle"))
+            {
                 session["state"] = json!(state);
                 advance(session, observed.at_ms);
                 let facts = facts(session);
@@ -190,7 +195,7 @@ impl HookEvidence {
                     .map(iso)
                     .unwrap_or(Value::Null);
                 facts["outcome"] = observed.data["outcome"].clone();
-                facts["endedAt"] = if state == "idle" {
+                facts["endedAt"] = if state == "idle" && !registered_idle {
                     iso(observed.at_ms)
                 } else {
                     Value::Null
@@ -237,6 +242,28 @@ impl HookEvidence {
             if !completion.data["message"].is_null() {
                 facts["message"] = completion.data["message"].clone();
             }
+        }
+        if entry.handoff && !entry.answers.is_empty() {
+            let archived: serde_json::Map<String, Value> = entry
+                .answers
+                .iter()
+                .filter_map(|answer| {
+                    let id = answer.data["delivered"].as_str()?;
+                    Some((
+                        id.to_owned(),
+                        json!({
+                            "message": answer.data["message"],
+                            "endedAt": iso(answer.at_ms),
+                            "turnId": answer.data["turnId"],
+                            "startedAtMs": answer.data["startedAtMs"],
+                            "workspace": answer.data["workspace"],
+                        }),
+                    ))
+                })
+                .collect();
+            facts(session)["answers"] = Value::Object(archived);
+        } else if let Some(facts) = facts(session).as_object_mut() {
+            facts.remove("answers");
         }
         // When a hook of this session last reported: proof that its client
         // runs Agent HUD's hooks, which is what a queued message waits for.

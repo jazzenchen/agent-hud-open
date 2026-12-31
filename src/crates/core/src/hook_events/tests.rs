@@ -85,6 +85,176 @@ fn a_qoder_stop_hook_still_completes_a_turn_recorded_by_a_runtime_segment() {
 }
 
 #[test]
+fn a_stop_handoff_keeps_each_messages_answer_and_workspace() {
+    let at = 1_792_470_000_000i64;
+    let event = |kind: &str, at: i64, data: Value| HookEvent {
+        source: "trae-cn".into(),
+        session_id: "trae-cn:c1".into(),
+        kind: kind.into(),
+        at_ms: at,
+        data,
+    };
+    let wake = event(
+        "session-observation",
+        at + 1_000,
+        json!({"state":"running","turnId":"c1","startedAtMs":at+1_000,"workspace":"E:/project","prompt":"first words","delivered":"m-first","outcome":null}),
+    );
+    let stop_a = event(
+        "completion",
+        at + 2_000,
+        json!({"turnId":"stop-a","message":"first answer","workspace":"E:/project"}),
+    );
+    let handoff = event(
+        "session-observation",
+        at + 2_001,
+        json!({"state":"running","startedAtMs":at+2_001,"workspace":"E:/project","prompt":"second words","delivered":"m-second","outcome":null}),
+    );
+    let tool_b = event(
+        "session-observation",
+        at + 3_000,
+        json!({"state":"running","turnId":"c1","startedAtMs":at+3_000,"outcome":null}),
+    );
+    let stop_b = event(
+        "completion",
+        at + 4_000,
+        json!({"turnId":"stop-b","message":"second answer","workspace":"E:/project"}),
+    );
+    let row = |evidence: &HookEvidence, now: i64| {
+        evidence
+            .extra_sessions(now, 1, &HashSet::new())
+            .into_iter()
+            .find(|session| session["id"] == "trae-cn:c1")
+            .unwrap()
+    };
+    let mut evidence = HookEvidence::default();
+    evidence.ingest(
+        &[
+            wake.clone(),
+            stop_a.clone(),
+            handoff.clone(),
+            tool_b.clone(),
+        ],
+        at + 3_500,
+    );
+    let while_b_runs = row(&evidence, at + 3_500);
+    assert_eq!(while_b_runs["state"], "running");
+    assert_eq!(while_b_runs["cwd"], "E:/project");
+    assert_eq!(while_b_runs["liveFacts"]["prompt"], "second words");
+    assert_eq!(while_b_runs["liveFacts"]["delivered"], "m-second");
+    assert_eq!(
+        while_b_runs["liveFacts"]["answers"]["m-first"]["message"],
+        "first answer"
+    );
+
+    evidence.ingest(std::slice::from_ref(&stop_b), at + 4_500);
+    let after_b_stops = row(&evidence, at + 4_500);
+    assert_eq!(after_b_stops["state"], "idle");
+    assert_eq!(after_b_stops["cwd"], "E:/project");
+    assert_eq!(
+        after_b_stops["liveFacts"]["answers"]["m-first"]["message"],
+        "first answer"
+    );
+    assert_eq!(
+        after_b_stops["liveFacts"]["answers"]["m-second"]["message"],
+        "second answer"
+    );
+    assert_eq!(after_b_stops["liveFacts"]["message"], "second answer");
+}
+
+#[test]
+fn a_new_prompt_or_duplicate_stop_cannot_inherit_or_overwrite_an_answer() {
+    let at = 1_792_470_000_000i64;
+    let event = |source: &str, kind: &str, at: i64, data: Value| HookEvent {
+        source: source.into(),
+        session_id: format!("{source}:c1"),
+        kind: kind.into(),
+        at_ms: at,
+        data,
+    };
+    let mut evidence = HookEvidence::default();
+    evidence.ingest(
+        &[
+            event("trae-cn", "session-observation", at + 1_000, json!({"state":"running","turnId":"c1","startedAtMs":at+1_000,"workspace":"E:/p","prompt":"first","delivered":"m-1","outcome":null})),
+            event("trae-cn", "completion", at + 2_000, json!({"turnId":"stop-1","message":"original answer","workspace":"E:/p"})),
+            event("trae-cn", "completion", at + 2_500, json!({"turnId":"stop-2","message":"duplicate changed","workspace":"E:/p"})),
+            event("trae-cn", "session-observation", at + 3_000, json!({"state":"running","startedAtMs":at+3_000,"workspace":"E:/p","prompt":"second","delivered":"m-2","outcome":null})),
+        ],
+        at + 3_500,
+    );
+    let row = |evidence: &HookEvidence, now: i64| {
+        evidence
+            .extra_sessions(now, 1, &HashSet::new())
+            .into_iter()
+            .find(|session| session["id"] == "trae-cn:c1")
+            .unwrap()
+    };
+    let running = row(&evidence, at + 3_500);
+    assert_eq!(
+        running["liveFacts"]["answers"]["m-1"]["message"],
+        "original answer"
+    );
+    assert_eq!(
+        running["liveFacts"]["answers"].as_object().unwrap().len(),
+        1
+    );
+
+    // A user's own new prompt carries no delivered id; its Stop must not
+    // inherit m-2 or overwrite m-1.
+    evidence.ingest(
+        &[
+            event("trae-cn", "session-observation", at + 4_000, json!({"state":"running","turnId":"c1","startedAtMs":at+4_000,"workspace":"E:/p","prompt":"typed by user","outcome":null})),
+            event("trae-cn", "completion", at + 5_000, json!({"turnId":"stop-3","message":"typed answer","workspace":"E:/p"})),
+        ],
+        at + 5_500,
+    );
+    let after = row(&evidence, at + 5_500);
+    assert!(after["liveFacts"]["delivered"].is_null());
+    assert_eq!(
+        after["liveFacts"]["answers"]["m-1"]["message"],
+        "original answer"
+    );
+    assert!(after["liveFacts"]["answers"].get("m-2").is_none());
+
+    // Providers other than TRAE never get an archive exposed.
+    let mut other = HookEvidence::default();
+    other.ingest(
+        &[
+            event("cursor", "session-observation", at + 1_000, json!({"state":"running","turnId":"t1","startedAtMs":at+1_000,"workspace":"E:/p","prompt":"first","delivered":"m-c1","outcome":null})),
+            event("cursor", "completion", at + 2_000, json!({"turnId":"t1","message":"cursor answer","workspace":"E:/p"})),
+            event("cursor", "session-observation", at + 3_000, json!({"state":"running","turnId":"t2","startedAtMs":at+3_000,"workspace":"E:/p","prompt":"second","delivered":"m-c2","outcome":null})),
+        ],
+        at + 3_500,
+    );
+    let mut cursor = json!({"source":"cursor","id":"cursor:c1","state":"idle","updatedAt":iso(at),"liveFacts":{}});
+    other.overlay(&mut cursor, at + 3_500, None, None);
+    assert!(cursor["liveFacts"]["answers"].is_null());
+}
+
+#[test]
+fn a_registered_idle_trae_session_is_materialized_without_a_fake_completion() {
+    let at = 1_792_470_000_000i64;
+    let mut evidence = HookEvidence::default();
+    evidence.ingest(
+        &[HookEvent {
+            source: "trae-cn".into(),
+            session_id: "trae-cn:new1".into(),
+            kind: "session-observation".into(),
+            at_ms: at,
+            data: json!({"state":"idle","registered":true,"turnId":"new1","startedAtMs":at,"workspace":"E:/p","outcome":null}),
+        }],
+        at,
+    );
+    let rows = evidence.extra_sessions(at, 1, &HashSet::new());
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["id"], "trae-cn:new1");
+    assert_eq!(rows[0]["state"], "idle");
+    assert_eq!(rows[0]["cwd"], "E:/p");
+    assert_eq!(rows[0]["liveFacts"]["turnId"], "new1");
+    assert!(rows[0]["liveFacts"]["endedAt"].is_null());
+    assert!(rows[0]["liveFacts"]["message"].is_null());
+}
+
+#[test]
 fn a_turn_that_asked_for_the_user_waits_past_its_heartbeat() {
     let at = 1_792_470_000_000i64;
     let event = |kind: &str, at: i64, data: Value| HookEvent {

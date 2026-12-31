@@ -6,6 +6,72 @@ pub use crate::claude_plugin::TakenBack;
 use std::sync::PoisonError;
 
 impl LocalClients {
+    /// Reading a pushed reply consumes only that reply's pending copy.
+    /// A receipt for another request, a managed run, or a turn that has
+    /// already started cannot authorize a queue operation.
+    pub fn consume_codex_reply(&self, request: &SendRequest) -> bool {
+        use agent_hud_agents::brand::Means;
+        if request.provider != Provider::Codex
+            || request.operation != Operation::Enqueue
+            || request.form != PromptForm::Labelled
+            || !request.images.is_empty()
+            || !request.request_id.starts_with("m-")
+            || !valid_name(&request.request_id)
+        {
+            return false;
+        }
+        let gate = self.gate(Provider::Codex, &request.session_id);
+        let Ok(_guard) = gate.lock() else {
+            return false;
+        };
+        let path = self.attempt_path(Provider::Codex, &request.session_id, &request.request_id);
+        let Ok(Some(mut attempt)) = read_attempt(&path) else {
+            return false;
+        };
+        let receipt = &attempt.receipt;
+        let Some(thread) = receipt.thread_id.as_deref().filter(|s| valid_uuid(s)) else {
+            return false;
+        };
+        let Ok(identity) = serde_json::to_vec(request) else {
+            return false;
+        };
+        if attempt.settled
+            || thread != request.session_id
+            || attempt.fingerprint != journal::digest(&identity)
+            || !attempt
+                .trace
+                .as_ref()
+                .is_some_and(|trace| trace.waiting_for(&request.request_id))
+            || receipt.provider != Provider::Codex
+            || receipt.state != DeliveryState::Queued
+            || receipt.channel != Some(Means::Queue)
+            || receipt.turn_id.is_some()
+            || receipt.session_id != request.session_id
+            || receipt.request_id != request.request_id
+            || receipt.client_request_id != format!("agent-hud:{}", request.request_id)
+        {
+            return false;
+        }
+        if !self.codex.consume_reply(
+            &self.paths.codex_data,
+            thread,
+            &receipt.client_request_id,
+            &request.text,
+            self.timeout.min(Duration::from_secs(5)),
+        ) {
+            return false;
+        }
+        // There is no turn to resume or to look for in the transcript.
+        attempt.receipt.state = DeliveryState::Taken;
+        attempt.receipt.reason = None;
+        attempt.settled = true;
+        if let Some(trace) = attempt.trace.as_mut() {
+            trace.taken_without_turn();
+        }
+        let _ = write_attempt(&path, &attempt, false);
+        true
+    }
+
     /// Takes back the message `request_id` left for `session_id`. `Yes` is
     /// the only answer after which the same words may be sent again: nothing
     /// took them, and nothing can any more. Its receipt then says cancelled.

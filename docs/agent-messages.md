@@ -17,7 +17,7 @@ Tool approvals appeared in both apps on the same setup. Denying a file write in 
 
 If the HUD says “This request is no longer waiting” after you answer elsewhere, check the result in the client that handled it. The HUD only accepts answers for requests it still has open.
 
-To check your setup, send a message between two sessions connected to Agent HUD's MCP server. Have the recipient reply with `reply_message` and the original message ID in `reply_to`. The reply should arrive as a new turn in the sender's session. With Codex CLI 0.170.0 on macOS, this worked with client hooks uninstalled, and a file write in a read-only session still waited for **Yes, proceed** in Codex.
+To check your setup, send a message between two sessions connected to Agent HUD's MCP server. Have the recipient reply with `reply_message` and the original message ID in `reply_to`. Leave the reply unread to check that it arrives as a new turn in the sender's session. With Codex CLI 0.170.0 on macOS, this worked with client hooks uninstalled, and a file write in a read-only session still waited for **Yes, proceed** in Codex.
 
 ## Following a message
 
@@ -34,6 +34,14 @@ To investigate a delay, follow one message ID and compare the times below. Times
 | `execution.startedAtMs` | The matching turn began. A message steered into a running turn can arrive after this time. |
 | `execution.endedAtMs` | The turn ended. Check the execution state for its outcome. |
 | `repliedAtMs` | The recipient sent a linked reply through Agent HUD. |
+
+### Reading a reply in Codex
+
+When several threads send work to one recipient, match each reply's `replyTo` to the original message's `id`. The sender of that original message owns the reply. Use `list_messages` to inspect delivery without collecting the reply.
+
+If the originating Codex thread calls `get_message` and receives the reply text while its labelled push is still queued, Agent HUD asks Codex to remove that pending copy. This also applies when waiting with `wait`. The queue entry must match the thread, HUD request ID and exact input. After Codex confirms removal, the original message shows `reply.delivery` as `taken`. The reply stays readable in memory for up to an hour or until Agent HUD exits.
+
+An unread push can still start a new turn. A turn already under way continues. If the queued input has changed, the match is ambiguous or the client cannot confirm removal, Agent HUD leaves the delivery unconfirmed. A later push is still possible. Check the reply ID before acting on it again.
 
 When another program held a Codex thread at submission and later releases it, Agent HUD can ask Codex Desktop once to open the thread. This requires an active thread, a completed last turn and the original HUD request still in Codex’s queue. Messages waiting after an interruption remain under the user’s control. A wake sends no prompt. An explicit Antigravity steer with no running turn stays available for the user to queue or cancel.
 
@@ -189,6 +197,25 @@ Through the session's own completion hook, the only route these clients support,
 - Their agents send with Agent HUD's MCP server in each client's own settings file. WorkBuddy starts a server from `~/.workbuddy/mcp.json` only after the user trusts it once (Connectors → Custom connectors); TRAE splits a server's `command` at its spaces unless it is in double quotes, so Agent HUD writes its path quoted there.
 - The follow-up the hook notes names the message it handed over (`delivered`), which is how the plane back finds its turn when the client keeps no readable log (TRAE, Cursor): the answer is the reply the next completion reports, its first 40 KB. Cursor's `stop` carries no reply, so it is read from the end of the transcript the hook names: the last assistant text after the turn's prompt, never an older turn's.
 - Agent HUD sees only a session's latest turn of these clients: live facts that name the message as the turn that ended count even while the session's next turn runs.
+
+#### Optional TRAE CN receiver on Windows
+
+The receiver binds one trusted local project and its explicitly bound Auto sessions. It requires the Windows TRAE CN hooks, the HUD messaging tools, and the matching version of the HUD host. Check the client's rules for your account before enabling automated delivery.
+
+1. Use `list_sessions` to identify the exact `trae-cn:` session and its project.
+2. In PowerShell, run `./src/tooling/pack-trae-cn.ps1 -Workspace $project -SessionId $id -Destination $output`. To bind several sessions of the same project, pass them as an array: `-SessionId @($id1, $id2)`. Add the optional `-AllowStart` switch only when the receiver may explicitly create a new Auto task in that project. Choose an absolute path ending in `.vsix` outside the checkout. The archive contains private session IDs and a local path. Keep it local.
+3. Install the archive through TRAE CN's local extension installer. Select the same Auto session in the IDE window. Leave the window idle in the background with no editor text selected.
+4. Check `delivery.status` in `list_sessions`. For an idle session, wait for `available` before relying on immediate delivery. After a queued send, use the message ID with `get_message` to confirm execution. Remove the local extension to return to ordinary turn-end delivery.
+
+On TRAE CN 3.4.46 the Agent window routes Side AI Chat separately from its displayed task. Navigating to the correct task can still leave the send command targeting another session. The receiver stays inactive in that window. It never requests a new task unless explicitly allowed to start one, and never redirects a pending message.
+
+With `-AllowStart`, a new task is created at most once for a start request. A failed start is reported once and is never retried, re-probed or used to create a second task. Without that switch the receiver only wakes already bound sessions.
+
+For an idle bound session, readiness in the tray and `delivery.status: available` mean the receiver can wake it immediately. Ordinary Stop delivery differs: the old completion-hook route waits for the client's next turn to end (or its next Stop) before claiming a queued message. Removing the extension returns delivery to that ordinary turn-end route.
+
+The extension sends a random reference. Only a matching `UserPromptSubmit` hook can exchange it for the queued message. The host checks the client, session, workspace, message ID, cancellation and expiry. A reference expires after 30 seconds. A mismatched, repeated or unconfirmed request is blocked. An uncertain send is never retried automatically. An ordinary turn-end hook can still claim an outstanding message.
+
+When two bound TRAE CN sessions run in parallel in the same app process chain, a `reply_message` is tied to the original message: Agent HUD uses the one in-turn session whose own Hook evidence names that exact delivered message ID. No match, or more than one match, is refused anonymously; Agent HUD never guesses another running session or falls back to one.
 
 ### Kimi Code over KAP
 

@@ -34,6 +34,16 @@ impl Server {
                     return Some(json!({}));
                 }
                 if flag != "--permission-hook" {
+                    if source == agent_hud_agents::trae::TRAE_CN.id
+                        && flag == "--completion-hook"
+                        && payload.get("traeWake").is_some()
+                    {
+                        let reply = super::trae_wake::receive(&folder, payload);
+                        if reply.get("hookSpecificOutput").is_some() {
+                            wake();
+                        }
+                        return Some(reply);
+                    }
                     // The event of a callback that could not write it (`entry`).
                     let mut response = json!({});
                     if let Some(event) = super::handed_event(source, payload) {
@@ -83,6 +93,45 @@ pub(super) fn send(
         Duration::from_secs(3),
         || false,
     )
+}
+
+/// A completion hook that carries a TRAE CN wake's one-use reference: the
+/// reference decides what it woke, and the client's hook hears the reply.
+/// Only Windows runs this channel, so only this file answers one; the
+/// reference's own rules stay in `trae_wake`.
+pub(super) fn wake_reference(
+    data: &Path,
+    source: &str,
+    flag: &str,
+    payload: &Value,
+    called: (&str, &str),
+    home: Option<&Path>,
+    env: &std::collections::HashMap<String, String>,
+    parents: &dyn Fn() -> Vec<crate::os::ProcessAncestor>,
+) -> Option<Value> {
+    let token = super::trae_wake::reference(source, flag, payload)?;
+    let response = if super::switches::turned_off(data, called, home, env) {
+        None
+    } else {
+        let mut event = agent_hud_agents::parse_event(source, flag, payload, super::now_ms())
+            .ok()
+            .flatten();
+        if let Some(event) = &mut event {
+            if let Some(data) = event.data.as_object_mut() {
+                data.remove("title");
+            }
+            event.data["pids"] = json!(super::entry::ancestor_pids(&parents()));
+        }
+        send(
+            data,
+            source,
+            flag,
+            &json!({"traeWake":token, "event":event}),
+        )
+        .ok()
+        .flatten()
+    };
+    Some(super::trae_wake::checked_reply(response))
 }
 
 /// One permission request handed to the app, and how the app answered it.

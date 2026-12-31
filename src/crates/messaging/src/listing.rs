@@ -26,7 +26,10 @@ impl Messaging {
                 &self.preferences.start_folders,
             )
             .into_iter()
-            .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
+            .filter(|offer| {
+                offer.provider == Provider::Trae
+                    || offer.provider.abilities().starts == Starts::Agents
+            })
             .map(|offer| {
                 let levels = self.starts.permission_levels_in(offer.provider, offer.app == "desktop");
                 let mut start = json!({"folders":offer.folders,"withoutFolder":offer.without_folder,"app":offer.app});
@@ -35,7 +38,12 @@ impl Messaging {
                     start["defaultPermission"] =
                         json!(offer.permissions.iter().find(|level| level.default).map(|level| &level.id));
                 }
-                (offer.provider.as_str().to_owned(), start)
+                let client = if offer.provider == Provider::Trae {
+                    "trae-cn".to_owned()
+                } else {
+                    offer.provider.as_str().to_owned()
+                };
+                (client, start)
             })
             .collect();
         if let Some(hub) = &self.custom_bridge {
@@ -331,6 +339,12 @@ fn hook_reachable(
     language: Language,
 ) -> (Value, String) {
     if waiting {
+        if Provider::parse(client) == Some(Provider::Trae) {
+            return (
+                json!(true),
+                words::observer_ready(language, words::client_name(client)),
+            );
+        }
         return (json!(true), words::hook_waiting(language));
     }
     let name = words::client_name(client);
@@ -444,6 +458,17 @@ mod hook_tests {
             hook_reachable("kimi", (&fresh, &snapshot), false, None, Language::En).0,
             Value::Null
         );
+    }
+
+    #[test]
+    fn an_idle_trae_cn_session_with_a_receiver_reports_the_observer() {
+        let idle = json!({"id":"trae-cn:t","source":"trae-cn","state":"idle"});
+        let snapshot = json!({"sessions":[idle.clone()]});
+        let (reachable, reason) =
+            hook_reachable("trae-cn", (&idle, &snapshot), true, None, Language::En);
+        assert_eq!(reachable, json!(true));
+        assert!(reason.contains("observer"), "{reason}");
+        assert!(reason.contains("TRAE CN"), "{reason}");
     }
 
     #[test]

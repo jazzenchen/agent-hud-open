@@ -39,6 +39,23 @@ pub(super) struct Trace {
     wake_requested: bool,
 }
 impl Trace {
+    pub(super) fn taken_without_turn(&mut self) {
+        self.outcome = Some("taken".into());
+    }
+
+    pub(super) fn is_consumed(&self) -> bool {
+        self.outcome.as_deref() == Some("taken")
+    }
+
+    pub(super) fn waiting_for(&self, message: &str) -> bool {
+        self.message_id.as_deref() == Some(message)
+            && self.turn.is_none()
+            && self.started_at_ms.is_none()
+            && self.outcome.is_none()
+            && self.ended_at_ms.is_none()
+            && !self.wake_requested
+    }
+
     pub(super) fn new(text: &str, id: Option<&str>, submitted: u64) -> Self {
         Self {
             prompt_hash: journal::digest(text.trim().as_bytes()),
@@ -313,6 +330,10 @@ impl Lifecycle {
             let Some(mut w) = self.lock().pending.get(&path).cloned() else {
                 continue;
             };
+            if w.trace.is_consumed() {
+                self.lock().pending.remove(&path);
+                continue;
+            }
             if now.saturating_sub(w.trace.submitted) > journal::RECEIPT_WINDOW.as_millis() as u64 {
                 self.lock().pending.remove(&path);
                 continue;
@@ -403,17 +424,23 @@ impl Lifecycle {
                 update = true
             }
             if update {
-                if w.save(clients, &path).is_err() {
-                    self.lock().facts.extend(
-                        facts
-                            .iter()
-                            .filter(|f| w.matches(f.provider, &f.session))
-                            .cloned(),
-                    );
-                } else {
-                    self.lock().pending.remove(&path);
-                    if let Some(thread) = wake {
-                        wakes.insert(thread);
+                match w.save(clients, &path) {
+                    Ok(record::Saved::Consumed) => {
+                        self.lock().pending.remove(&path);
+                    }
+                    Ok(_) => {
+                        self.lock().pending.remove(&path);
+                        if let Some(thread) = wake {
+                            wakes.insert(thread);
+                        }
+                    }
+                    Err(_) => {
+                        self.lock().facts.extend(
+                            facts
+                                .iter()
+                                .filter(|f| w.matches(f.provider, &f.session))
+                                .cloned(),
+                        );
                     }
                 }
             }
@@ -422,5 +449,24 @@ impl Lifecycle {
         for thread in wakes {
             recovery::wake(clients, starts, &thread);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn consumed_or_wake_requested_replies_are_no_longer_waiting() {
+        let mut trace = Trace::new("reply", Some("m-1"), 1);
+        assert!(trace.waiting_for("m-1"));
+        assert!(!trace.waiting_for("m-2"));
+        trace.taken_without_turn();
+        assert!(trace.is_consumed());
+        assert!(!trace.waiting_for("m-1"));
+
+        let mut wake = Trace::new("reply", Some("m-1"), 1);
+        wake.wake_requested = true;
+        assert!(!wake.waiting_for("m-1"));
     }
 }
