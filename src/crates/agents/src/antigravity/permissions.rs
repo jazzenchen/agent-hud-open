@@ -186,7 +186,7 @@ pub fn antigravity_permissions(
                 let tool = metadata["toolCall"]["name"]
                     .as_str()
                     .unwrap_or("ask_question");
-                let view = json!({"id":id,"source":"antigravity","vendor":"Antigravity","sessionId":session_id,"title":summary_text,"summary":summary_text,"toolName":tool,"kind":"question","input":null,"detail":null,"cwd":workspace,"createdAt":crate::iso(now_ms),"allowsAlways":false,"questions":questions,"answersQuestion":true,"answersPlan":false,"plan":null,"suggestions":[]});
+                let view = json!({"id":id,"source":"antigravity","vendor":"Antigravity","sessionId":session_id,"title":summary_text,"summary":summary_text,"toolName":tool,"kind":"question","input":null,"detail":null,"cwd":workspace,"createdAt":crate::iso(now_ms),"allowsAlways":false,"questions":questions,"answersQuestion":true,"allowsSkip":true,"answersPlan":false,"plan":null,"suggestions":[]});
                 result.push(AntigravityPermission {
                     id,
                     session_id,

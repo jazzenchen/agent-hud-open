@@ -232,7 +232,10 @@ fn a_start_runs_headless_where_no_server_is_driven() {
         ..fixture.request()
     };
     let receipt = starts.start(request).unwrap();
-    assert_eq!(receipt.session_id.as_deref(), Some(CONVERSATION));
+    assert_eq!(
+        receipt.session_id,
+        Some(format!("antigravity:{CONVERSATION}"))
+    );
     assert_eq!(fixture.fake.launches().len(), 1);
 }
 
@@ -576,8 +579,8 @@ fn a_server_too_old_leaves_the_start_to_the_headless_run_and_is_not_tried_again(
         .start(request("00000000-0000-4000-8000-0000000000a1"))
         .unwrap();
     assert_eq!(
-        receipt.session_id.as_deref(),
-        Some(CONVERSATION),
+        receipt.session_id,
+        Some(format!("antigravity:{CONVERSATION}")),
         "{:?}",
         receipt.reason
     );
@@ -588,7 +591,10 @@ fn a_server_too_old_leaves_the_start_to_the_headless_run_and_is_not_tried_again(
     let again = starts
         .start(request("00000000-0000-4000-8000-0000000000a2"))
         .unwrap();
-    assert_eq!(again.session_id.as_deref(), Some(CONVERSATION));
+    assert_eq!(
+        again.session_id,
+        Some(format!("antigravity:{CONVERSATION}"))
+    );
     assert_eq!(fake.count("new session_1") + fake.count("new session_2"), 1);
     let why = acp.why_not(Provider::Antigravity).unwrap();
     assert!(
@@ -780,7 +786,10 @@ fn a_missing_helper_is_said_by_the_start_and_to_settings() {
     };
     let receipt = starts.start(request).unwrap();
     assert_eq!(receipt.state, "started");
-    assert_eq!(receipt.session_id.as_deref(), Some(CONVERSATION));
+    assert_eq!(
+        receipt.session_id,
+        Some(format!("antigravity:{CONVERSATION}"))
+    );
     let said = receipt.reason.unwrap();
     assert!(
         said.starts_with("Started without Antigravity's ACP server"),

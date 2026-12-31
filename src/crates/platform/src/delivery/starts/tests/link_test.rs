@@ -49,3 +49,49 @@ fn a_link_leading_elsewhere_is_not_an_offered_folder() {
         );
     }
 }
+
+#[test]
+fn remote_resolves_home_aliases_and_never_confers_claude_trust_through_links() {
+    let fixture = StartFixture::new();
+    let alias = fixture.root.join("alias");
+    link_folder(&alias, &fixture.home()).unwrap();
+    let mut starts = fixture.starts();
+    starts.config.home = alias.clone();
+    starts.config.claude_config = alias.join(".claude");
+    fs::write(
+        alias.join(".claude.json"),
+        json!({"projects":{super::super::claude_key(&alias):{"hasTrustDialogAccepted":true}}})
+            .to_string(),
+    )
+    .unwrap();
+    let outside = fixture.root.join("outside");
+    crate::os::private_directory(&outside).unwrap();
+    link_folder(&alias.join("escape"), &outside).unwrap();
+    link_folder(&alias.join("mirror"), &fixture.home().join("project")).unwrap();
+    let real = fixture
+        .home()
+        .join("project")
+        .to_string_lossy()
+        .into_owned();
+    for path in ["~/project", "~/mirror", &real] {
+        assert_eq!(starts.offered_folder(path).as_deref(), Some("~/project"));
+    }
+    let projects = vec![
+        "~/project".into(),
+        "~/escape".into(),
+        "~/mirror".into(),
+        real,
+    ];
+    let offered = starts.remote_offers_with_projects(&[], None, &projects);
+    assert_eq!(kept::folders(&offered, Provider::Claude), ["~/project"]);
+    assert!(starts
+        .start_as(
+            StartRequest {
+                folder: "~/escape".into(),
+                ..fixture.request()
+            },
+            &offered,
+            By::Remote
+        )
+        .is_err());
+}

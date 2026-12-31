@@ -17,9 +17,13 @@
 use super::{Can::*, Fit, Fitting, Means, Way, POSIX};
 
 /// A stop hook, and what a session is doing.
-pub static STOP: Way = Way::new(Means::Hooks, &[TurnEnd, Status]).on(POSIX);
+pub static STOP: Way = Way::new(Means::Hooks, &[TurnEnd, Status])
+    .on(POSIX)
+    .options(&[crate::brand::OptionKind::Enqueue]);
 /// That, and a permission hook.
-pub static STOP_ASK: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status]).on(POSIX);
+pub static STOP_ASK: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status])
+    .on(POSIX)
+    .options(&[crate::brand::OptionKind::Enqueue]);
 /// The sessions the client keeps on disk.
 pub static FILES: Way = Way::new(Means::Files, &[Status]);
 /// Agent HUD's hooks in the client's settings.

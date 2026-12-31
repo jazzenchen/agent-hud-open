@@ -125,15 +125,22 @@ fn a_workspace_that_is_a_claude_worktree_starts_in_the_worktree() {
     });
 }
 
-/// A session's folder among Codex's worktrees still offers nothing: only a
-/// workspace the person keeps in Harness's sidebar is offered from there.
+/// Naming the exact directory for the remote picker does not add the
+/// worktree to an agent's own offers.
 #[test]
 fn a_session_among_codexs_worktrees_offers_no_folder() {
     let fixture = StartFixture::new();
     let starts = fixture.starts();
     let worktree = fixture.home().join(".codex/worktrees/task");
     fs::create_dir_all(&worktree).unwrap(); // plain directory
-    assert_eq!(starts.offered_folder(&worktree.to_string_lossy()), None);
+    assert_eq!(
+        starts
+            .offered_folder(&worktree.to_string_lossy())
+            .as_deref(),
+        Some("~/.codex/worktrees/task")
+    );
+    let own = starts.offers_for(&[json!({"source":"claude","cwd":worktree})]);
+    assert!(kept::folders(&own, Provider::Claude).is_empty());
     assert_eq!(
         starts.offered_named(&worktree.to_string_lossy(), &["~/project".to_owned()]),
         None

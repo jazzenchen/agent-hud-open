@@ -16,7 +16,7 @@
   <a href="#mobile-apps"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
   <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
   <a href="#browser-extensions"><img src="docs/badges/chrome.svg" alt="Chrome" height="22"></a>
-  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
+  <a href="https://agenthud.app/docs/en/developers/architecture/"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0" height="22"></a>
 </p>
 
@@ -25,7 +25,7 @@
   <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.svg" alt="Download for Windows" width="162" height="36"></a>
   <a href="https://apps.apple.com/app/id6812113619"><img src="docs/buttons/app-store.svg" alt="App Store: iPhone and Apple Watch" width="138" height="36"></a>
   <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="Android Beta APK" width="149" height="36"></a>
-  <a href="docs/build-from-source.md"><img src="docs/buttons/source.svg" alt="Build Agent HUD from source" width="181" height="36"></a>
+  <a href="https://agenthud.app/docs/en/developers/build-and-release/"><img src="docs/buttons/source.svg" alt="Build Agent HUD from source" width="181" height="36"></a>
 </p>
 
 <p align="center">
@@ -132,9 +132,9 @@ ChatGPT, Gemini, Meta Muse.
 
 </details>
 
-[Installation and first session](https://agenthud.app/docs/en/getting-started/install/) · [Installer options](src/apps/installer/README.md) · [Build from source](docs/build-from-source.md)
+[Installation and first session](https://agenthud.app/docs/en/getting-started/install/) · [Installer options](src/apps/installer/README.md) · [Build from source](https://agenthud.app/docs/en/developers/build-and-release/)
 
-**Open source** · The [Apache-2.0](LICENSE) license covers this repository's local engine, desktop HUD, MCP server and [local network protocol](docs/local-network.md). The desktop release also provides the web workbench, computer pairing and Agent HUD Remote.
+**Open source** · The [Apache-2.0](LICENSE) license covers this repository's local engine, desktop HUD, MCP server and [local network protocol](https://agenthud.app/docs/en/developers/local-network-protocol/). The desktop release also provides the web workbench, computer pairing and Agent HUD Remote.
 
 ## Communication
 
@@ -157,7 +157,7 @@ Delivery, execution and reply have separate states. A delivered task may still b
 
 Under **Settings → Agents → Messages between agents**, configure when to ask for replies, how to handle incoming messages during a turn and where agents can start sessions.
 
-[Delivery and receipts](docs/agent-messages.md) · [MCP messaging guide](https://agenthud.app/docs/en/mcp/messaging/)
+[Delivery and receipts](https://agenthud.app/docs/en/mcp/messaging/) · [MCP messaging guide](https://agenthud.app/docs/en/mcp/messaging/)
 
 </details>
 
@@ -171,8 +171,8 @@ Sessions and project files stay on the computer running your agents. Keep that c
 | --- | --- | --- |
 | Web workbench | LAN or Tailscale | Free. Authorize each browser separately. |
 | Two computers | LAN or Tailscale | Free. Paired computers can list sessions and delegate tasks to each other. |
-| iPhone and Apple Watch | Same network as the computer | Free usage and session summaries |
-| Android Beta | Same trusted LAN | Scan a QR code to pair and sync usage and sessions. |
+| iPhone, iPad and Apple Watch | LAN or Tailscale | Free. View usage, read conversations, handle approvals, send messages and start sessions. |
+| Android Beta | LAN or Tailscale | Free. Scan a QR code to pair, sync usage and sessions, and control sessions directly. |
 | Agent HUD relay or iCloud | Internet | The computer running the agents needs a Remote seat. |
 
 Enable **Settings → Remote → Allow local network access** for direct LAN and Tailscale connections. Turning it off stops direct connections and the local web server. Existing pairings, iCloud and relay access are unaffected.
@@ -295,7 +295,7 @@ Chrome extensions connect web conversations to Agent HUD through Native Messagin
 | Interface | Use | Reference |
 | --- | --- | --- |
 | Agent plugins | Report session and turn status, receive tasks and return results. Run `npm run mock` in the example to test two-way messaging offline. | [Pi example](examples/pi-agent/README.md) |
-| Event subscriptions | Choose events under **Settings → Experimental → Custom plugins** and receive them through a local command or webhook. | [Event protocol and logging example](docs/standard-hooks.md) |
+| Event subscriptions | Choose events under **Settings → Experimental → Custom plugins** and receive them through a local command or webhook. | [Event protocol and logging example](https://agenthud.app/docs/en/extensibility/event-subscriptions/) |
 | HUD tools | Customize the panel layout, components and usage views through MCP. Preview and save changes before they take effect. | [MCP documentation](https://agenthud.app/docs/en/mcp/) |
 
 ## Supported agents
@@ -399,7 +399,7 @@ In bug reports, include your OS, Agent HUD version, client version and steps to 
 
 This code is valid until January 7, 2027 (Beijing time). If it expires or the group is full, use Discord.
 
-[Roadmap](docs/roadmap.md) · [FAQ](docs/common-questions.md) · [Developer documentation](docs/README.md) · [Release tags](https://github.com/jazzenchen/agent-hud-open/tags)
+[Roadmap](https://agenthud.app/docs/en/help/coming-soon/) · [FAQ](https://agenthud.app/docs/en/help/compare/) · [Developer documentation](https://agenthud.app/docs/en/developers/architecture/) · [Release tags](https://github.com/jazzenchen/agent-hud-open/tags)
 
 ### GitHub Topics
 

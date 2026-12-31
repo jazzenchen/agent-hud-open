@@ -13,6 +13,7 @@ pub mod live;
 pub mod log;
 pub mod metering;
 pub mod native;
+pub(crate) mod questions;
 pub mod records;
 pub mod segments;
 mod session_state;
@@ -57,6 +58,8 @@ pub const MAX_TURNS: usize = 128;
 /// 11 reads the model from Antigravity planner responses.
 ///
 /// 12 tracks Codex's delivered questions until their individual replies.
+///
+/// 13 keeps offsets of open questions so their text stays out of the ledger.
 pub const DATA_VERSIONS: &[(&str, u32)] = &[
     ("0.6.0", 7),
     ("0.6.0-beta.6", 8),
@@ -64,6 +67,7 @@ pub const DATA_VERSIONS: &[(&str, u32)] = &[
     ("0.7.12-dev.1", 10),
     ("0.7.13-dev.1", 11),
     ("0.7.24-dev.1", 12),
+    ("0.7.24-dev.2", 13),
 ];
 
 /// The data version this build reads logs by.

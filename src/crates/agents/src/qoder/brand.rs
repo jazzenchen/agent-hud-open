@@ -13,7 +13,8 @@ use crate::brand::{
 
 /// Their stop hook and permission hook, which launch as a command with its
 /// arguments on Windows, so they are there on every system.
-static HOOKS: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status]);
+static HOOKS: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status])
+    .options(&[crate::brand::OptionKind::Enqueue]);
 /// The command line's hook that waits in the session and hands a message
 /// over while it is idle. Agent HUD's waiter stands only beside a terminal,
 /// which it does not tell on Windows yet, so there it leaves at once.

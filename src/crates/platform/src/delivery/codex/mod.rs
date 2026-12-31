@@ -28,11 +28,11 @@ pub(super) use threads::between_turns;
 pub(super) use threads::completed;
 pub use threads::{open_threads_excluding, thread_active, thread_archived, thread_open};
 mod model_list;
-#[cfg(windows)]
 mod projects;
 mod queue;
 mod route;
 pub(super) use model_list::{models, persist_started_thread, thread_start};
+pub(super) use projects::remote_project;
 #[cfg(windows)]
 pub(super) use projects::{project_for_folder, projects};
 #[cfg(all(test, unix))]
@@ -42,9 +42,6 @@ pub use route::QueueRoute;
 
 /// Agent HUD sends to Codex on every system.
 pub(crate) const SUPPORTED: bool = true;
-/// What a send may ask for: a message, a new thread, and the queue itself.
-pub(crate) const OPERATIONS: &[Operation] =
-    &[Operation::Automatic, Operation::Start, Operation::Enqueue];
 /// Why a steer or a stop does not go to Codex.
 pub(crate) const QUEUE_ONLY: &str =
     "Codex's queue runs messages after the current turn. It cannot steer or stop that turn.";
@@ -317,7 +314,7 @@ pub fn desktop_installed(applications: &[std::path::PathBuf]) -> bool {
     })
 }
 
-/// Runs `request` in a `codex exec resume` of Agent HUD's own, for a thread
+/// Runs `request` in an app-server connection of Agent HUD's own, for a thread
 /// it took over; refused while another program holds the thread again.
 pub(super) fn deliver_own(
     data: &Path,
@@ -356,9 +353,11 @@ fn deliver_own_in(
         &route.program()?,
         data,
         &route.environment,
-        Duration::from_secs(20),
+        crate::delivery::DELIVERY_TIMEOUT,
     )?;
-    let mut params = serde_json::json!({"threadId":thread});
+    // Resume needs the live session, not its transcript. A long history can
+    // exceed both the WebSocket frame limit and the stdio line limit.
+    let mut params = serde_json::json!({"threadId":thread,"excludeTurns":true});
     if let Some(cwd) = folder {
         params["cwd"] = serde_json::json!(cwd);
     }
@@ -368,7 +367,7 @@ fn deliver_own_in(
         request.reasoning_effort.as_deref(),
         request.permission.as_deref(),
     );
-    let resumed = server.request("thread/resume", params)?;
+    let resumed = server.resume_thread(params, |timeout| shared::for_turn(data, timeout))?;
     if resumed["thread"]["id"] != thread {
         return Err(Failure::Rejected("staleThread".into()));
     }
@@ -406,8 +405,8 @@ impl LocalClients {
         }
     }
 
-    /// Hands `request` to its Codex thread: through Agent HUD's own `codex
-    /// exec resume` where Agent HUD took the thread over, else the usual way.
+    /// Hands `request` to its Codex thread: through a live app-server
+    /// connection for a taken-over thread, else the usual way.
     pub(super) fn send_to_codex(
         &self,
         target: &SessionTarget,

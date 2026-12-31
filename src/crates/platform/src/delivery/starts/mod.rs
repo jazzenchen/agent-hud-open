@@ -17,7 +17,7 @@ mod acp;
 mod antigravity_cli;
 mod choices;
 mod clients;
-// Only Windows has a Desktop project catalog on this start route.
+// Windows refreshes the Desktop catalog in the background.
 #[cfg(windows)]
 #[path = "codex_projects_windows.rs"]
 mod codex_host;
@@ -29,6 +29,7 @@ mod consent;
 mod handoff;
 mod kap;
 mod offers;
+mod remote;
 mod request;
 mod runs;
 pub(super) mod start;

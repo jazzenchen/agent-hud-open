@@ -52,6 +52,18 @@ test("the notch glow shows windows with a level, then balances", () => {
 });
 
 for (const mode of ["notch", "simple"] as const) {
+  test(`${mode} shows standalone plans only through their readings`, () => {
+    const plans = snapshotWith({
+      providers: ["glm", "minimax"].map((id) =>
+        provider(id, { quotaOnly: true }),
+      ),
+    });
+    assert.deepEqual(restingAgents(plans, mode), []);
+    plans.quotas = [quota({ vendor: "glm", usedPercent: 0, status: "normal" })];
+    plans.billing = [{ ...snapshot.billing[0], vendor: "minimax", amount: 0 }];
+    assert.deepEqual(restingAgents(plans, mode), ["glm", "minimax"]);
+  });
+
   test(`${mode} keeps detected clients without quotas or sessions, but not disabled or absent clients`, () => {
     const onlyInstalled = snapshotWith({
       providers: [

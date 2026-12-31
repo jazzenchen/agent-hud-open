@@ -2,6 +2,10 @@
 //! DeepSeek Harness) and starts new ones. The host supplies the sessions it
 //! knows; nothing here discovers transcripts, starts a collector, resumes a
 //! second engine or installs clients.
+
+/// Time for an agent to acknowledge a start or a message, independent of turn duration.
+pub(crate) const DELIVERY_TIMEOUT: Duration = Duration::from_secs(60);
+
 pub mod acp;
 mod antigravity;
 mod asked;
@@ -9,7 +13,9 @@ mod choices;
 mod claude;
 mod codex;
 pub use agent_hud_agents::codex::brand::SHARING as CODEX_SHARING;
-pub use codex::shared::{configure_codex_sharing, restore_codex_sharing, stop_codex_sharing};
+pub use codex::shared::{
+    bind_codex_requests, configure_codex_sharing, restore_codex_sharing, stop_codex_sharing,
+};
 #[cfg(windows)]
 pub use codex::shared::{desktop_bridge, launch_shared_desktop};
 mod controls;

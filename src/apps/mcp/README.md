@@ -1,56 +1,69 @@
 # Agent HUD MCP
 
-The service uses the current official TypeScript MCP SDK v2 (`@modelcontextprotocol/server`) and attaches to the running native application through `@agent-hud/engine-client` and the Rust engine’s `--app-channel` relay. The SDK owns the MCP transport, protocol compatibility and input validation. No transcript parsing is duplicated in TypeScript.
+Agent HUD runs an MCP server over stdio. The [TypeScript server](src/index.ts) validates requests with `@modelcontextprotocol/server`. The [engine client](../../packages/engine-client/src/index.ts) starts the Rust engine with `--app-channel` and forwards requests to the running desktop app. The app owns the session index, collection and delivery.
 
-Build the Rust engine from the monorepo root first:
+## Connect a client
+
+Open **Settings → Agents** and select the client to check its MCP entry. Agent HUD checks detected, enabled clients at launch. It can add a missing entry or update the executable path of an entry it manages. Clients paused in Agent HUD and servers disabled in the client stay off.
+
+- The managed server is named `agent-hud`. It runs `<app> --mcp --client=<id>` so a shared relay can identify the client even if it inherits another agent's environment. The [client registry](../../crates/platform/src/hud_tools/mod.rs) defines the supported clients and IDs. [Configuration paths](../../crates/platform/src/hud_tools/places.rs) account for custom profiles.
+- The [customize-agent-hud skill](../../crates/platform/src/hud_tools/customize-agent-hud.md) describes how to preview an edit. Agent HUD updates copies marked `managed-by: agent-hud` and leaves a user-owned skill with the same name in place.
+
+## Run from source
+
+Use the [development prerequisites](https://agenthud.app/docs/en/developers/build-and-release/) and run these commands from the repository root. Keep the desktop app running for live calls.
 
 ```sh
-npm run engine:build
-npm --silent run mcp
+pnpm install
+pnpm run engine:build
+pnpm --filter @agent-hud/mcp --silent run start
 ```
 
-Use a direct executable in a client configuration so npm's status messages do not enter protocol stdout:
+For a development client on macOS or Linux, use the package's executable directly to keep package manager output off protocol stdout. Replace both absolute paths.
 
 ```json
 {
   "mcpServers": {
     "agent-hud": {
-      "command": "/absolute/path/to/agent-hud-open/node_modules/.bin/tsx",
+      "command": "/absolute/path/to/agent-hud-open/src/apps/mcp/node_modules/.bin/tsx",
       "args": ["/absolute/path/to/agent-hud-open/src/apps/mcp/src/index.ts"]
     }
   }
 }
 ```
 
-The default engine path is resolved relative to the package, not the client's working directory. Set `AGENTHUD_ENGINE` to select a packaged executable.
+The engine defaults to `target/debug/agent-hud-engine` (`.exe` on Windows), resolved relative to the package. Set `AGENTHUD_ENGINE` to use another executable. Run `pnpm run test:mcp` to exercise the relay with a stand-in engine.
 
-The app adds this server to the agents it supports when it starts; each agent's page in Settings → Agents shows whether it is in place. On supported Unix hosts the app owns a user-private local socket, with no network listener. An absent/disabled app returns an error; the relay never opens the database or starts collection. Windows named-pipe support remains unavailable.
+## HUD tools
 
-Tools: `hud_snapshot`, `hud_statistics`, `hud_capabilities`, `hud_set_preference`. `hud_snapshot({ wait: true })` waits for a collection in progress. Neither snapshot mode starts collection. Statistics/session reads use the existing Runtime. Read tools do not install hooks, submit prompts or answer approvals. Write tools change only appearance/animation preferences and declare that they are not read-only. Unsupported product features remain unavailable and are listed by `hud_capabilities`.
+| Task | Tools and behavior |
+| --- | --- |
+| Inspect the HUD | `get_hud` returns the control tree, catalog, screens and current drafts. `get_hud_screenshot` renders the app's offscreen WebView with accounts masked and session titles omitted. |
+| Preview an edit | `draft_hud` proposes a change. `finish_hud_edit` releases the hold that keeps the panel open. Only the user's **Save** applies the draft. `discard_hud_draft` drops the selected screen's draft and leaves the app-wide draft in place. |
+| Check usage and status | `hud_snapshot` reads the published snapshot. `wait: true` waits for an existing collection. Neither mode starts one. Use `hud_statistics` for history. |
+| Check settings | `hud_capabilities` reports available features. `hud_set_preference` changes supported preferences directly. |
+| Read a transcript | `read_session` takes a session `id` and an optional `limit` of 1–200. For forward paging, start at `cursor: 0` and follow `nextMessageCursor`. Pass `details: true` for usage, model calls and related sessions. |
 
-The nine collaboration tools share session and message IDs.
+## Sessions and messages
+
+The app publishes [collaboration tools](https://agenthud.app/docs/en/mcp/messaging/) according to its settings. Check the recipient's **Settings → Agents** page if delivery is unavailable.
 
 - `list_sessions` searches by `client`, `project`, `scope` and `search`. Recent uses live sessions while messaging is on. The HUD index supports `scope: "all"` and `scope: "active"`. Follow `nextOffset` until null, including on empty pages. Check `delivery.status` separately from `state` or pass `deliverable: true` to select available targets.
-- `read_session({ id, limit: 10 })` reads the latest ten messages. For forward paging, start at `cursor: 0` and pass each `nextMessageCursor` as `cursor`. Request `details: true` for usage, model calls and related sessions. The end of the log alone cannot establish completion.
 - `list_models` reports model choices. `start_session` opens a session with its first message. `send_message` needs `to` and `text`. `reply_message` takes `reply_to` and `text` and resolves the original sender.
 - Use `get_message({ id })` for delivery, execution and replies. Only confirmed receipt sets `delivered: true`. Queued, held and kept messages remain unconfirmed. A null value means the outcome is uncertain. For pickup, use the original ID and optionally `wait` (up to 20 seconds) or `again: true` for a reread.
 - `list_messages` lists the caller's own metadata for the last week. Choose `direction` of `sent`, `received` or `all`. Listing cannot consume replies. `archive_sessions` proposes a set of sessions for the user to approve.
 
-Every agent that can take messages does by default; one whose vendor's terms limit this, or do not say, has a "Let other agents message …" switch on its page in Settings → Agents. The relay asks the app for that group's tools (`host_tools` over the same socket) at start and again every 15 seconds, and lists them while the group is on. It adds and removes them as the group is switched, and tells the client with `notifications/tools/list_changed`. Antigravity and DeepSeek Harness run one relay for all their sessions, so the group switched on later, or an app that was not running yet when the relay started, still reaches them. Each question opens its own connection to the app, so an app that quit and came back (an update, a reopen) is reached by the next one. While the app cannot be asked, the engine answers with the tools the app last listed, which the app keeps beside its socket (`tools/host-tools.json` in its data folder) whenever they change. So a running relay keeps its list, and a relay a client starts while the app is away lists them too: an update stops every relay, and Codex starts a new one at once but reads a relay's tools only when it starts it (its handling of `tools/list_changed` is off by default), so one that listed none would keep the session without them until Codex restarts. A call goes to the app as `host_tool` with its name, its arguments as given and `caller`, the agent session that called as its client names it: Codex puts the thread and turn in each call's `_meta` (`threadId`, `x-codex-turn-metadata.turn_id`), Antigravity its conversation (`antigravity.google/conversation_id`), OpenCode 2 its session from 2.1 on (`ai.opencode/sessionID`), and Claude Code starts the relay with `CLAUDE_CODE_SESSION_ID` in its environment. DeepSeek Harness names none and runs one relay per host for all its sessions, so for a call no client names the relay adds `parent`, the process that started it; the app finds the session from the note Agent HUD's Harness plugin in that host leaves while the call runs, and `parent` never reaches the tools. No argument the agent writes takes its place. While agent messages are on, the app keeps the socket open even with HUD tools off; HUD tools still answer only while their switch is on. `pnpm run test:mcp` runs the relay against a stand-in engine.
+### Other computers
 
-At launch, Agent HUD checks the configuration of each detected, enabled client. It adds a missing MCP entry and updates its own entry if the executable moved. Clients paused in Settings → Hooks & Plugins and servers explicitly disabled in the client stay off. The check does not require a running MCP process. Agent HUD installs two components.
+When the host provides [device routing](../../crates/host/src/tools/devices.rs), call `list_devices` and pass the exact `device` ID to `list_sessions`. Keep that ID on subsequent session, model and message queries, including `get_message` when collecting the reply. A remote `start_session` or `send_message` also needs a unique `requestId` per task. Reuse it only when retrying that same request. Remote starts use the target client's default permissions. Omit both fields for local work.
 
-- **The server, as `agent-hud`, running `<app> --mcp`:**
-  - Claude Code: `claude mcp add --scope user`.
-  - Codex: `codex mcp add`.
-  - Cursor: an entry under `mcpServers` in `~/.cursor/mcp.json`, which its editor and command line share.
-  - DeepSeek Harness: a marked block in `$DSH_HOME/cordis.patch.yml`, the patch every profile reads.
-  - Antigravity: an entry under `mcpServers` in `~/.gemini/config/mcp_config.json`, which its app and `agy` share. The desktop app ships without `agy`, so the file is edited directly.
-- **The `customize-agent-hud` skill** (`src/crates/platform/src/hud_tools/customize-agent-hud.md`). It teaches the agent the draft, look and finish steps.
-  - Each client gets it in a folder of its own: `$CLAUDE_CONFIG_DIR/skills` (else `~/.claude/skills`), `~/.agents/skills` for Codex, `~/.cursor/skills`, `$DSH_HOME/skills`, and `~/.gemini/config/skills` for Antigravity.
-  - Cursor and DeepSeek Harness also read some of the other folders. They count a skill with the same folder or name once.
-  - The copy carries `managed-by: agent-hud` in its frontmatter. A folder of that name without it is never changed or removed.
-  - At launch the app brings the skill up to date in every client that lists the server.
+### Transport and discovery
+
+The [local channel](../../crates/platform/src/local_tools/mod.rs) uses `tools/mcp.sock` on Unix and a named pipe on Windows. Each request opens a fresh connection. The app can keep the channel available for messages while HUD access is disabled.
+
+The relay requests `host_tools` at startup and every 15 seconds by default. Changes trigger `notifications/tools/list_changed`. If the app is unavailable, the engine can still list the last catalog from `tools/host-tools.json` in the app's data directory. Calls that need the app fail until it returns. Restart a client that caches its initial tool list if a new tool is missing.
+
+The relay sends the tool name, arguments and [caller identity](src/host-tools.ts) through `host_tool`. Codex, Antigravity and OpenCode 2.1+ supply metadata. Claude Code can supply `CLAUDE_CODE_SESSION_ID`. When a shared relay has no session ID, the host can use the parent process and a plugin record to identify the session. Tool arguments cannot set the caller.
 
 ## Gemini Desktop on macOS
 
@@ -61,7 +74,7 @@ The connector only exposes `list_sessions`, `start_session` and `send_message`.
 Gemini may restrict execution to connected folders. Full file access broadens the server's filesystem permissions.
 
 Select `@Agent HUD` in a Gemini Task. Ask for a reply and include a distinctive phrase in your message.
-The connector supplies that phrase as `task_hint` for local verification only. When Gemini caches an older schema without this field, the first 96 characters of the outgoing text must occur verbatim in the request.
+The connector can pass an exact 4–96 character excerpt as `task_hint` for local verification only. When Gemini caches an older schema without this field, the first 96 characters of the outgoing text must occur verbatim in the request.
 Keep the originating task visible during the tool call. The Mac checks the live
 Task against local conversation records. A verified reply is submitted as a new
 turn in that Task, with no polling. Ambiguous calls, changed tasks and drafts

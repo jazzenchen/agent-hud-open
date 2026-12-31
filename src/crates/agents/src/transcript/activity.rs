@@ -20,12 +20,16 @@ impl Work {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Call {
     pub id: String,
     pub work: Option<Work>,
     pub at: i64,
     pub request: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question_offset: Option<u64>,
+    #[serde(skip)]
+    pub questions: Vec<serde_json::Value>,
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]

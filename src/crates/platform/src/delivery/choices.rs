@@ -1,8 +1,7 @@
 //! What a message into one session may name besides its words.
 use super::*;
-use agent_hud_agents::brand::{by_id, Can, Kind, OptionKind, Way};
+use agent_hud_agents::brand::{Can, Means, OptionKind, Way};
 
-/// What a message into one session may name besides its words.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MessageChoices {
@@ -12,12 +11,18 @@ pub struct MessageChoices {
 }
 
 impl MessageChoices {
-    fn for_way(way: &Way) -> Self {
+    pub(super) fn for_way(way: &Way) -> Self {
         Self {
             model: way.can(Can::Model),
             reasoning_effort: way.options.contains(&OptionKind::Effort),
             permission: way.options.contains(&OptionKind::Permission),
         }
+    }
+
+    pub(super) fn allows(self, request: &SendRequest) -> bool {
+        (request.model.is_none() || self.model)
+            && (request.reasoning_effort.is_none() || self.reasoning_effort)
+            && (request.permission.is_none() || self.permission)
     }
 }
 
@@ -26,53 +31,39 @@ impl LocalClients {
         &self,
         provider: Provider,
         session: &str,
+        by: By,
     ) -> Option<&'static Way> {
-        let owned = match provider {
-            Provider::Claude => self.claude_sessions.owns(session),
-            Provider::Codex => self.taken_over(provider, session),
-            _ => return None,
-        };
-        // Both external engines share the plugin (Claude) or queue (Codex).
-        // Managed writers always belong to the CLI.
-        by_id(provider.as_str())?.conversation(Kind::Cli, owned)
+        let (_, way) = self
+            .route(provider, session, false)
+            .pick(self.access, by, Operation::Automatic, false)
+            .took?;
+        Some(way)
     }
 
-    /// What a message into `session` may name now: a model where its client
-    /// takes one with each message (`models::per_message`), and a thinking
-    /// level too where Claude Code's plugin sets them first; a permission
-    /// mode where it is
-    /// reached through its client's ACP server. Nothing where Agent HUD has
-    /// closed messages to it.
+    /// Runtime negotiation may narrow the options of the selected way.
     pub fn message_choices(&self, provider: Provider, session: &str, by: By) -> MessageChoices {
-        let asked = Asked {
-            by,
-            agent: Some(provider.as_str()),
-        };
-        let closed = closed(self.access, provider, Use::Messages, asked).is_some();
-        if closed {
+        let Some(way) = self.conversation_way(provider, session, by) else {
             return MessageChoices::default();
-        }
-        // A session reached through its client's ACP server takes words, and
-        // a permission mode the next words set first (`acp::AcpDriver`).
-        if self.to_server(provider, session) {
-            return MessageChoices {
-                permission: true,
-                ..MessageChoices::default()
-            };
-        }
-        if let Some(way) = self.conversation_way(provider, session) {
-            if provider == Provider::Claude && way.means == agent_hud_agents::brand::Means::Plugin {
-                let channel =
-                    crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone());
-                if channel.channel_version(session) < Some(slash::SWITCHES_VERSION) {
-                    return MessageChoices::default();
+        };
+        let mut choices = MessageChoices::for_way(way);
+        let models = self
+            .access
+            .closed(provider.as_str(), Use::Models, by)
+            .is_none()
+            && match (provider, way.means) {
+                (Provider::Claude, Means::Plugin) => {
+                    crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
+                        .channel_version(session)
+                        >= Some(slash::SWITCHES_VERSION)
                 }
-            }
-            return MessageChoices::for_way(way);
-        }
-        MessageChoices {
-            model: models::per_message(provider),
-            ..MessageChoices::default()
-        }
+                (Provider::DeepSeek, Means::Plugin) => self
+                    .deepseek
+                    .as_ref()
+                    .is_some_and(|c| c.takes_model(session)),
+                _ => true,
+            };
+        choices.model &= models;
+        choices.reasoning_effort &= models;
+        choices
     }
 }

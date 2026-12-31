@@ -780,7 +780,7 @@ fn codex_async_question_survives_a_checkpoint_and_clears_on_reply() {
         json!({"timestamp":at,"type":"event_msg","payload":{"type":"task_started","turn_id":"t"}}),
         json!({"timestamp":at,"type":"response_item","payload":{"type":"function_call","name":"request_user_input_async","call_id":"q"}}),
         json!({"timestamp":at,"type":"event_msg","payload":{"type":"item_completed","turn_id":"t","item":{
-            "type":"AgentMessage","id":"q","delivery":"async","phase":"final_answer","questions":[{"title":"Which route?"}]
+            "type":"AgentMessage","id":"q","delivery":"async","phase":"final_answer","questions":[{"title":"Which route?","options":["A","B"]}]
         }}}),
         json!({"timestamp":at,"type":"response_item","payload":{"type":"function_call_output","call_id":"q","output":r#"{"accepted":true}"#}}),
     ];
@@ -802,6 +802,10 @@ fn codex_async_question_survives_a_checkpoint_and_clears_on_reply() {
     let waiting = snapshot(&mut fixture(temp.path()));
     assert_eq!(waiting["state"], "waiting");
     assert_eq!(waiting["liveFacts"]["requests"][0]["kind"], "question");
+    assert_eq!(
+        waiting["liveFacts"]["requests"][0]["questions"][0]["options"],
+        json!(["A", "B"])
+    );
 
     let mut core = fixture(temp.path());
     let restored = snapshot(&mut core);
@@ -810,6 +814,23 @@ fn codex_async_question_survives_a_checkpoint_and_clears_on_reply() {
         restored["liveFacts"]["requests"],
         waiting["liveFacts"]["requests"]
     );
+    let ticket = core.requests.register_native_held("held".into(),
+        json!({"sessionId":id,"source":"codex","kind":"question","itemId":"other","isBlocking":false}),
+        Utc::now().timestamp_millis()).unwrap();
+    let mixed = snapshot(&mut core);
+    let pending = mixed["liveFacts"]["requests"].as_array().unwrap();
+    assert_eq!(pending.len(), 2);
+    assert!(pending.iter().all(|r| r["isBlocking"] == false));
+    core.requests.cancel(&ticket.id);
+    let matching = core.requests.register_native_held("sync".into(),
+        json!({"sessionId":id,"source":"codex","kind":"question","itemId":"q","isBlocking":true}),
+        Utc::now().timestamp_millis()).unwrap();
+    let held = snapshot(&mut core);
+    let pending = held["liveFacts"]["requests"].as_array().unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0]["id"], matching.id);
+    assert_ne!(pending[0]["isBlocking"], false);
+    core.requests.cancel(&matching.id);
     let answer = json!([{"questionItemId":r#"["request_user_input_async","q",0]"#,"question":"Which route?","answer":"A"}]);
     let text = format!(
         "<send_user_message_question_reply>\n{answer}\n</send_user_message_question_reply>"

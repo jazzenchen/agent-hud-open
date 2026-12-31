@@ -82,6 +82,9 @@ impl crate::AgentHudCore {
                 // reader works is not the person's concern (Open shows none).
                 let notice = Value::Null;
                 let mut row = json!({"id":id,"name":provider.name,"recent":recent.get(id).map(metering::Recent::json),"detected":detected,"enabled":self.agent_on(id),"notice":notice,"sessions":projection.counts.get(id).copied().unwrap_or_default(),"discovery":discovery,"dataStatus":if provider.sessions.is_some() {"supported"} else {"detection-only"}});
+                if agent_hud_agents::brand::by_id(id).is_some_and(|brand| brand.engines.is_empty()) {
+                    row["quotaOnly"] = json!(true);
+                }
                 // The quota reading levels Settings offers this agent, and its
                 // own (agents `quota_reading::choices`); none where it changes
                 // nothing.

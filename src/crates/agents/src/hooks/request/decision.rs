@@ -41,6 +41,22 @@ impl Request {
             .map(str::trim)
             .filter(|s| !s.is_empty())
     }
+    /// Only updatedInput carries the answers. Its output map uses question
+    /// text even when a client supplied a separate ID for each input.
+    fn answers_questions(&self) -> bool {
+        let mut texts = std::collections::HashSet::new();
+        let mut keys = std::collections::HashSet::new();
+        !self.questions.is_empty()
+            && self.answer_input.as_ref().is_some_and(Value::is_object)
+            && self
+                .permission()
+                .is_some_and(|p| matches!(p.reply, Reply::HookSpecificOutput))
+            && self.questions.iter().all(|q| {
+                let key = q.id.as_deref().unwrap_or(&q.question);
+                !key.trim().is_empty() && texts.insert(&q.question) && keys.insert(key)
+            })
+    }
+
     pub fn view(&self, id: &str, created_at_ms: i64) -> Value {
         let questions: Vec<Value> = self
             .questions
@@ -51,7 +67,13 @@ impl Request {
                 item
             })
             .collect();
-        json!({"id":id,"title":self.summary,"source":self.source,"vendor":display(&self.source),"toolName":self.tool_name.as_deref().unwrap_or(""),"input":self.detail.as_deref().unwrap_or(""),"detail":self.detail,"summary":self.summary,"sessionId":self.session_id,"createdAt":iso(created_at_ms),"allowsAlways":self.always().is_some(),"deniesWithReply":self.denies_with_reply(),"kind":self.kind,"cwd":self.cwd,"path":self.path,"removed":self.removed,"added":self.added,"suggestions":self.suggestions,"alwaysAllowRule":self.always().and_then(rules),"questions":questions,"plan":self.plan(),"answersQuestion":!self.questions.is_empty(),"answersPlan":self.plans()&&self.plan().is_some()})
+        let answers = self.answers_questions();
+        let mut view = json!({"id":id,"title":self.summary,"source":self.source,"vendor":display(&self.source),"toolName":self.tool_name.as_deref().unwrap_or(""),"input":self.detail.as_deref().unwrap_or(""),"detail":self.detail,"summary":self.summary,"sessionId":self.session_id,"createdAt":iso(created_at_ms),"allowsAlways":self.always().is_some(),"deniesWithReply":self.denies_with_reply(),"kind":self.kind,"cwd":self.cwd,"path":self.path,"removed":self.removed,"added":self.added,"suggestions":self.suggestions,"alwaysAllowRule":self.always().and_then(rules),"questions":questions,"plan":self.plan(),"answersQuestion":answers,"answersPlan":self.plans()&&self.plan().is_some()});
+        if answers {
+            // The hook writes only questions the user answered to updatedInput.
+            view["allowsSkip"] = json!(true);
+        }
+        view
     }
     /// None is an empty response: close the hook connection without writing JSON.
     pub fn response(&self, decision: &Value) -> Result<Option<Value>, String> {

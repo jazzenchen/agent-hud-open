@@ -55,7 +55,7 @@ fn kept() -> Result<Arc<Service>, String> {
 }
 /// Once the local service is closed, drops the connections kept to it, with
 /// the servers found and their credentials. A request already under way ends
-/// by its own two-second limit, and no other follows it.
+/// by its own request timeout, and no other follows it.
 pub fn follow_routes() {
     if check_open().is_err() {
         forget();

@@ -32,16 +32,32 @@ pub const QUEUE_FROM: &str = "0.149.0";
 /// Codex's queue, written by the copy of Codex the desktop app carries,
 /// which is always new enough; the app runs it. A new thread starts with
 /// the approval policy and sandbox its permission level names.
-static APP_QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start]).asks(Asks::Told);
+static APP_QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start])
+    .options(&[
+        OptionKind::RegisterProject,
+        OptionKind::StartTurn,
+        OptionKind::Enqueue,
+    ])
+    .asks(Asks::Told);
 /// Codex's queue, written by the person's own Codex.
 static QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start, StartModel])
     .managed_start(&MANAGED)
-    .options(&[OptionKind::StartEffort])
+    .options(&[
+        OptionKind::StartEffort,
+        OptionKind::RegisterProject,
+        OptionKind::StartTurn,
+        OptionKind::Enqueue,
+    ])
     .from_version(QUEUE_FROM)
     .asks(Asks::Told);
 /// Only the app-server running this exact turn accepts its controls.
 pub static MANAGED: Way = Way::new(Means::Run, &[TurnEnd, Idle, Steer, Stop, Model, Answer])
-    .options(&[OptionKind::Effort, OptionKind::Permission]);
+    .options(&[
+        OptionKind::Effort,
+        OptionKind::Permission,
+        OptionKind::AsyncReply,
+        OptionKind::ComputerUse,
+    ]);
 /// Its hooks: permission requests, and what a session is doing.
 static HOOKS: Way = Way::new(Means::Hooks, &[Answer, Status]);
 /// The rollouts both engines write.

@@ -33,7 +33,7 @@ use std::{
 };
 
 /// How long a request to the server may take, a new session's included.
-const TIMEOUT: Duration = Duration::from_secs(30);
+const TIMEOUT: Duration = crate::delivery::DELIVERY_TIMEOUT;
 /// How long what was found is believed, for listing and planning.
 const BELIEVED: Duration = Duration::from_secs(5);
 

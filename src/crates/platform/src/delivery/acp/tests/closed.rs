@@ -38,7 +38,7 @@ fn kept(fixture: &StartFixture, id: &str) -> PathBuf {
 /// Leaves the message `id`, whose words are its id, for the session. Its
 /// file says that `by` asked, or nothing of it.
 fn leave(clients: &LocalClients, fixture: &StartFixture, id: &str, by: Option<Value>) {
-    let left = clients.send(request(id, id)).unwrap();
+    let left = clients.queue_for_wake(request(id, id)).unwrap();
     assert_eq!(left.state, DeliveryState::Waiting);
     let file = kept(fixture, id);
     let mut message: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();

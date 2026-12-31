@@ -16,7 +16,7 @@
   <a href="#移动端"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
   <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
   <a href="#浏览器插件"><img src="docs/badges/chrome.svg" alt="Chrome 扩展" height="22"></a>
-  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust 与 Tauri 2" height="22"></a>
+  <a href="https://agenthud.app/docs/zh/developers/architecture/"><img src="docs/badges/rust-tauri.svg" alt="Rust 与 Tauri 2" height="22"></a>
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0 许可证" height="22"></a>
 </p>
 
@@ -25,7 +25,7 @@
   <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.zh-CN.svg" alt="下载 Windows 版" width="162" height="36"></a>
   <a href="https://apps.apple.com/cn/app/agent-hud/id6812113619?uo=4"><img src="docs/buttons/app-store.svg" alt="从 App Store 获取 iPhone 与 Apple Watch App" width="138" height="36"></a>
   <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="下载 Android Beta 签名 APK" width="149" height="36"></a>
-  <a href="docs/build-from-source.zh-CN.md"><img src="docs/buttons/source.zh-CN.svg" alt="从源码构建 Agent HUD" width="181" height="36"></a>
+  <a href="https://agenthud.app/docs/zh/developers/build-and-release/"><img src="docs/buttons/source.zh-CN.svg" alt="从源码构建 Agent HUD" width="181" height="36"></a>
 </p>
 
 <p align="center">
@@ -132,9 +132,9 @@ ChatGPT, Gemini, Meta Muse.
 
 </details>
 
-[安装与首次接入](https://agenthud.app/docs/zh/getting-started/install/) · [安装器参数](src/apps/installer/README.md) · [从源码构建](docs/build-from-source.zh-CN.md)
+[安装与首次接入](https://agenthud.app/docs/zh/getting-started/install/) · [安装器参数](src/apps/installer/README.md) · [从源码构建](https://agenthud.app/docs/zh/developers/build-and-release/)
 
-**开源范围**　[Apache-2.0](LICENSE) 许可覆盖本仓库中的本地引擎、桌面 HUD、MCP 服务和[局域网协议](docs/local-network.md)。下文的网页工作台、电脑间配对与 Agent HUD Remote 由桌面发行版提供。
+**开源范围**　[Apache-2.0](LICENSE) 许可覆盖本仓库中的本地引擎、桌面 HUD、MCP 服务和[局域网协议](https://agenthud.app/docs/zh/developers/local-network-protocol/)。下文的网页工作台、电脑间配对与 Agent HUD Remote 由桌面发行版提供。
 
 ## Communication
 
@@ -157,7 +157,7 @@ Agent HUD 通过内置的 Model Context Protocol（MCP）服务连接不同客�
 
 **设置 → 智能体 → 智能体互发消息**可配置回复要求、运行中轮次的消息插入策略和新会话允许使用的目录。
 
-[消息投递与回执](docs/agent-messages.md) · [MCP 使用指南](https://agenthud.app/docs/zh/mcp/messaging/)
+[消息投递与回执](https://agenthud.app/docs/zh/mcp/messaging/) · [MCP 使用指南](https://agenthud.app/docs/zh/mcp/messaging/)
 
 </details>
 
@@ -171,8 +171,8 @@ Agent HUD 通过内置的 Model Context Protocol（MCP）服务连接不同客�
 | --- | --- | --- |
 | 网页工作台 | 局域网或 Tailscale 直连 | 免费。浏览器需单独授权 |
 | 电脑间协作 | 局域网或 Tailscale 直连 | 免费。配对后双方可读取会话和委派任务 |
-| iPhone、Apple Watch | 与电脑处于同一网络 | 免费查看用量与会话概览 |
-| Android Beta | 与电脑处于同一可信局域网 | 扫码配对，同步用量和会话 |
+| iPhone、iPad 与 Apple Watch | 局域网或 Tailscale 直连 | 免费。可查看用量、阅读对话、处理审批、发送消息与新建会话 |
+| Android Beta | 局域网或 Tailscale 直连 | 免费。扫码配对，同步用量和会话并支持直接交互控制 |
 | Agent HUD 中继或 iCloud | 通过互联网连接 | 运行智能体的电脑需占用 Remote 名额 |
 
 局域网与 Tailscale 直连需要开启**设置 → 远程 → 允许局域网访问**。关闭此选项会停止直连与本机网页服务，保留已有配对。iCloud 和中继连接不受此开关影响。
@@ -245,8 +245,8 @@ Claude 桌面端首次对话开始前，来自其他智能体的消息会排队�
 HUD 在屏幕边缘显示执行中、等待审批和已回复的会话。悬停面板显示各账户的额度、重置时间、余额与最近 24 小时的 Token 用量。支持交互的客户端可直接在 HUD 中处理工具请求和提问。
 
 <p align="center">
-  <img src="docs/videos/agent-hud-loop.zh-CN.webp" alt="灵动岛上的 Agent HUD 演示。光晕呼吸着红、黄、绿的额度色段；悬停后面板展开，显示 Claude 与 Codex 的额度、DeepSeek 的余额、过去 24 小时的 Token 与会话，点击后 Claude 的额度切换为消耗速率。随后 Claude 请求运行测试，用「批准一次」回应；它的回复以「有新回复」提醒出现，卡片上有「回到会话」" width="450"> <img src="docs/videos/simple-mode-tour.zh-CN.webp" alt="简约形态停靠在屏幕左侧的一段演示。五个 agent 图标外是额度圆环，随后显示百分比与余额。悬停在图标上，用一行写出该 agent 的额度；点击后展开 Claude 的卡片，显示额度、消耗速率与 24 小时的 Token 柱。接着用 Allow once 回应一个批准请求，展开一条 New reply 提醒及其 Return to session 按钮，最后把 HUD 拖到屏幕顶部再拖回" width="380"><br>
-  <sub>MacBook 刘海形态 · 停在任意屏幕边缘的简约形态 · 示例数据</sub>
+  <img src="docs/videos/agent-hud-loop.zh-CN.webp" alt="灵动岛上的 Agent HUD 演示。光晕呼吸着红、黄、绿的额度色段；悬停后面板展开，显示 Claude 与 Codex 的额度、DeepSeek 的余额、过去 24 小时的 Token 与会话，点击后 Claude 的额度切换为消耗速率。随后 Claude 请求运行测试，用「批准一次」回应；它的回复以「有新回复」提醒出现，卡片上有「回到会话」" width="450"> <img src="docs/videos/simple-mode-tour.zh-CN.webp" alt="悬浮形态停靠在屏幕左侧的一段演示。五个 agent 图标外是额度圆环，随后显示百分比与余额。悬停在图标上，用一行写出该 agent 的额度；点击后展开 Claude 的卡片，显示额度、消耗速率与 24 小时的 Token 柱。接着用 Allow once 回应一个批准请求，展开一条 New reply 提醒及其 Return to session 按钮，最后把 HUD 拖到屏幕顶部再拖回" width="380"><br>
+  <sub>MacBook 刘海形态 · 停在任意屏幕边缘的悬浮形态 · 示例数据</sub>
 </p>
 
 每个智能体的光晕以已用比例最高的额度窗口为准。默认配色下，已用比例达到 70% 时显示黄色，达到 90% 时显示红色。
@@ -295,7 +295,7 @@ Chrome 扩展通过 Native Messaging 将网页会话接入桌面端，支持会�
 | 接口 | 用途 | 参考 |
 | --- | --- | --- |
 | 智能体插件 | 上报会话与轮次状态，接收任务并返回结果。示例支持通过 `npm run mock` 离线验证双向通信。 | [Pi 示例](examples/pi-agent/README.md) |
-| 事件订阅 | 在**设置 → 实验性 → 自定义插件**中选择事件，通过本地命令或 Webhook 接收通知。 | [事件协议与日志示例](docs/standard-hooks.md) |
+| 事件订阅 | 在**设置 → 实验性 → 自定义插件**中选择事件，通过本地命令或 Webhook 接收通知。 | [事件协议与日志示例](https://agenthud.app/docs/zh/extensibility/event-subscriptions/) |
 | HUD 工具 | 通过 MCP 调整面板布局、组件和用量视图。变更经用户预览并保存后生效。 | [MCP 文档](https://agenthud.app/docs/zh/mcp/) |
 
 ## 支持的 Agent
@@ -399,7 +399,7 @@ Gemini Desktop 默认关闭**额度读取与 Task 授权提醒**。在**设置 �
 
 二维码在 2027 年 1 月 7 日前有效（北京时间）。如已过期或群已满，请使用 Discord。
 
-[路线图](docs/roadmap.zh-CN.md) · [常见问题](docs/common-questions.zh-CN.md) · [开发文档](docs/README.md) · [版本标签](https://github.com/jazzenchen/agent-hud-open/tags)
+[路线图](https://agenthud.app/docs/zh/help/coming-soon/) · [常见问题](https://agenthud.app/docs/zh/help/compare/) · [开发文档](https://agenthud.app/docs/zh/developers/architecture/) · [版本标签](https://github.com/jazzenchen/agent-hud-open/tags)
 
 ### GitHub Topics
 

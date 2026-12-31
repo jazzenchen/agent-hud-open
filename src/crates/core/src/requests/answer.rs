@@ -195,6 +195,9 @@ fn validate_native_answers(view: &Value, decision: &Value) -> Result<(), String>
             None | Some(Value::Null) => "",
             Some(value) => value.as_str().ok_or("Custom answer must be text")?,
         };
+        if question["allowsCustom"] == false && !custom.trim().is_empty() {
+            return Err("This question only accepts its offered choices".into());
+        }
         if selected.is_empty() && custom.trim().is_empty() {
             return Err("Answer cannot be empty".into());
         }
@@ -206,6 +209,38 @@ fn validate_native_answers(view: &Value, decision: &Value) -> Result<(), String>
 mod tests {
     use super::validate_native_decision;
     use serde_json::json;
+
+    #[test]
+    fn a_claude_hook_delivers_answers_by_text_and_omits_skipped_parts() {
+        let requests = super::Requests::default();
+        let question = |source: &str, second: &str| {
+            agent_hud_agents::parse_request(
+                source,
+                &json!({
+                    "session_id":"s","tool_name":"AskUserQuestion","tool_input":{"questions":[
+                        {"id":"first","question":"Pick","options":[{"label":"A"}]},
+                        {"id":"second","question":second,"options":[{"label":"B"}]}
+                    ]}
+                }),
+            )
+            .unwrap()
+            .unwrap()
+        };
+        let ticket = requests.register(question("claude", "Why?"), 1);
+        assert_eq!(requests.views(1)[0]["allowsSkip"], true);
+        let decision = json!({"kind":"answer","answers":{"second":{"custom":"Later"}}});
+        requests.answer(&ticket.id, &decision, 2).unwrap();
+        let native = ticket.response.try_recv().unwrap().unwrap();
+        assert_eq!(
+            native["hookSpecificOutput"]["decision"]["updatedInput"]["answers"],
+            json!({"Why?":"Later"})
+        );
+        for unbound in [question("claude", "Pick"), question("devin", "Why?")] {
+            let ticket = requests.register(unbound, 3);
+            assert!(requests.answer(&ticket.id, &decision, 4).is_err());
+            requests.cancel(&ticket.id);
+        }
+    }
 
     #[test]
     fn a_proposal_to_archive_takes_the_sessions_it_lists_and_no_others() {

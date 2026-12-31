@@ -149,10 +149,13 @@ impl LiveLog {
             .flat_map(|activity| &activity.async_questions)
     }
 
-    fn requests(&self, now: i64) -> impl Iterator<Item = &Call> {
+    fn blocking_requests(&self, now: i64) -> impl Iterator<Item = &Call> {
         self.expiring_requests()
             .filter(move |call| within_window(call.at, now, ABANDONED_MS))
-            .chain(self.async_questions())
+    }
+
+    fn requests(&self, now: i64) -> impl Iterator<Item = &Call> {
+        self.blocking_requests(now).chain(self.async_questions())
     }
 
     /// Whether the session has asked its person something since `at`: a
@@ -182,7 +185,34 @@ impl LiveLog {
         let turn = self.turns.back();
         let observed = self.last_event().into_iter().chain(subagents_at).max()?;
         let child_working = subagents_at.is_some();
-        let requests = self.requests(now).map(|call| json!({"id":format!("log:{source}:{id}:{}",call.id),"sessionId":id,"kind":call.request,"at":crate::iso(call.at)})).collect::<Vec<_>>();
+        let request = |call: &Call, blocking: bool| {
+            let mut row = json!({"id":format!("log:{source}:{id}:{}",call.id),"sessionId":id,"kind":call.request,"at":crate::iso(call.at)});
+            if !blocking {
+                row["isBlocking"] = json!(false);
+            }
+            if call.request.as_deref() == Some("question") {
+                if source == "codex" {
+                    row["itemId"] = if blocking {
+                        json!(call.id)
+                    } else {
+                        row["questionItemId"] = json!(call.id);
+                        call.questions
+                            .first()
+                            .map(|q| q["itemId"].clone())
+                            .unwrap_or_default()
+                    };
+                }
+                if !call.questions.is_empty() {
+                    row["questions"] = json!(call.questions);
+                }
+            }
+            row
+        };
+        let requests = self
+            .blocking_requests(now)
+            .map(|c| request(c, true))
+            .chain(self.async_questions().map(|c| request(c, false)))
+            .collect::<Vec<_>>();
         let activity = self.activity.as_ref().map(|activity| {
             let open = activity.calls.iter().rev().find(|call| call.work.is_some_and(Work::shown)).or_else(|| activity.calls.last());
             json!({"work":activity.work,"openCall":open.map(|call| json!({"work":call.work,"at":crate::iso(call.at)})),"toolAt":activity.tool_at.and_then(crate::iso),"delegating":subagents_at.is_some() || activity.calls.iter().any(|call|call.work==Some(Work::Agents)),"awaitsModel":activity.awaits_model(),"retrying":activity.retrying,"compactingSince":null})

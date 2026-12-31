@@ -3,16 +3,7 @@
 //! now. Claude's plugin reports the exact main turn it can abort.
 //! Only the live Codex writer can steer or interrupt its turn.
 use super::*;
-use agent_hud_agents::brand::{Can, Way};
-
-impl TurnControls {
-    fn enabled(way: &Way, steer: bool, stop: bool) -> Self {
-        Self {
-            steer: steer && way.can(Can::Steer),
-            stop: stop && way.can(Can::Stop),
-        }
-    }
-}
+use agent_hud_agents::brand::Means;
 
 /// Whether a turn in progress takes a steer, and a stop, now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -79,69 +70,74 @@ impl LocalClients {
     pub fn codex_turns(&self) -> std::collections::BTreeMap<String, String> {
         codex::managed::turns(&self.paths.codex_data)
     }
-    /// Pin controls to this writer's exact native turn, never a session origin.
+    /// This includes Desktop's live turn on the shared daemon even without a
+    /// HUD writer. An open transcript or a writer lock cannot grant controls.
     pub fn codex_turn(&self, session: &str) -> Option<String> {
         codex::managed::current(&self.paths.codex_data, session)
     }
     /// What session `session`'s turn in progress takes now. Asked only of a
     /// running session; a stop or steer is checked again when it comes.
     pub fn turn_controls(&self, provider: Provider, session: &str) -> TurnControls {
+        self.turn_controls_for(provider, session, By::Here)
+    }
+
+    pub fn turn_controls_for(&self, provider: Provider, session: &str, by: By) -> TurnControls {
+        let route = self.route(provider, session, true);
+        let declared = |op| route.pick(self.access, by, op, false).means();
+        let steer = declared(Operation::Steer);
+        let stop = declared(Operation::Interrupt);
+        if steer.is_none() && stop.is_none() {
+            return TurnControls::default();
+        }
+        // Only the live writer of the selected channel can confirm a control.
+        // Read each plugin once for both operations, even on a busy page.
+        let running = |means, live| TurnControls {
+            steer: steer == Some(means) && live,
+            stop: stop == Some(means) && live,
+        };
         match provider {
-            Provider::Codex if self.codex_turn(session).is_some() => {
-                TurnControls::enabled(&agent_hud_agents::codex::brand::MANAGED, true, true)
+            Provider::Codex => running(Means::Run, route.codex_turn.is_some()),
+            Provider::Claude if self.claude_sessions.owns(session) => {
+                running(Means::Run, self.managed_claude_turn(session).is_some())
             }
-            Provider::Antigravity => {
-                let takes = self.antigravity_takes_steer(session);
-                TurnControls {
-                    steer: takes,
-                    stop: takes,
-                }
-            }
-            Provider::DeepSeek
-                if self
-                    .deepseek
-                    .as_ref()
-                    .and_then(|channel| channel.live_turn(session))
-                    .is_some_and(|turn| turn.is_null()) =>
-            {
-                TurnControls::default()
-            }
-            Provider::DeepSeek => TurnControls {
-                steer: self.deepseek_takes_steer(session),
-                stop: self
-                    .deepseek
-                    .as_ref()
-                    .is_some_and(|channel| channel.takes_stop(session)),
-            },
             Provider::Claude => {
-                if self.claude_sessions.owns(session) {
-                    let running = self.managed_claude_turn(session).is_some();
-                    return TurnControls::enabled(
-                        &agent_hud_agents::claude::brand::MANAGED,
-                        running,
-                        running,
-                    );
-                }
                 use crate::claude_plugin::ClaudeChannel;
                 let channel = ClaudeChannel::new(self.paths.claude_channel.clone());
                 let Some(entry) = channel.fresh_entry(session, SystemTime::now()) else {
                     return TurnControls::default();
                 };
-                // A null stopTurn explicitly reports idle even if the transcript
-                // still shows a running turn. Older plugins omit the field.
-                let stop = ClaudeChannel::abortable(&entry).is_some();
-                TurnControls::enabled(
-                    &agent_hud_agents::claude::brand::PLUGIN,
-                    entry["steers"] == true
+                // Older plugins omit stopTurn. An explicit null reports idle.
+                let abortable = ClaudeChannel::abortable(&entry).is_some();
+                TurnControls {
+                    steer: steer == Some(Means::Plugin)
+                        && entry["steers"] == true
                         && entry["asleep"] != true
-                        && (stop || entry.get("stopTurn").is_none()),
-                    stop,
-                )
+                        && (abortable || entry.get("stopTurn").is_none()),
+                    stop: stop == Some(Means::Plugin) && abortable,
+                }
             }
-            provider if self.to_server(provider, session) => TurnControls {
-                steer: false,
-                stop: self.acp_running(provider, session),
-            },
+            Provider::DeepSeek => {
+                let Some(channel) = self.deepseek.as_ref() else {
+                    return TurnControls::default();
+                };
+                if !channel.runs(session, SystemTime::now()) || self.deepseek_idle(session) {
+                    return TurnControls::default();
+                }
+                TurnControls {
+                    steer: steer == Some(Means::Plugin) && channel.takes_steer(session),
+                    stop: stop == Some(Means::Plugin) && channel.takes_stop(session),
+                }
+            }
+            _ if self.to_server(provider, session) => running(
+                Means::Acp,
+                self.acp
+                    .as_ref()
+                    .is_some_and(|acp| acp.running(provider, session)),
+            ),
+            Provider::Antigravity => running(
+                Means::LanguageServer,
+                !antigravity::of_command_line(session),
+            ),
             _ => TurnControls::default(),
         }
     }
@@ -150,12 +146,15 @@ impl LocalClients {
     /// level, or are one of Claude Code's slash commands: those run before a
     /// turn, so such a message waits for this one to end.
     pub fn steers(&self, request: &SendRequest) -> bool {
+        self.steers_for(request, By::Here)
+    }
+    pub fn steers_for(&self, request: &SendRequest, by: By) -> bool {
         let before_a_turn = request.model.is_some()
             || request.sets_session()
             || (request.provider == Provider::Claude && slash::parse(&request.text).is_some());
         !before_a_turn
             && self
-                .turn_controls(request.provider, &request.session_id)
+                .turn_controls_for(request.provider, &request.session_id, by)
                 .steer
     }
 }

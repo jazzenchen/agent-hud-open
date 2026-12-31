@@ -31,6 +31,11 @@ export function clientID(
   return session?.clientId ?? sourceID(snapshot, source);
 }
 
+/** Only a client can have a placeholder without a reading. */
+export function detectedClient(provider: Snapshot["providers"][number]) {
+  return provider.detected && provider.enabled && !provider.quotaOnly;
+}
+
 /** The agents a resting HUD in `mode` shows without a list, one per mark, in
  * Open's order (ScreenAgents.available):
  * - notch, the glow's parts: each window whose reading shows a level, then
@@ -52,7 +57,7 @@ export function restingAgents(snapshot: Snapshot, mode: HUDMode): string[] {
     .forEach((q) => add(q.vendor));
   snapshot.billing.forEach((b) => add(b.vendor));
   snapshot.providers
-    .filter((provider) => provider.detected && provider.enabled)
+    .filter(detectedClient)
     .forEach((provider) => add(provider.id));
   return order;
 }

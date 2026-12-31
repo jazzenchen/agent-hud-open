@@ -89,10 +89,23 @@ impl Means {
 /// describe creating the session, never a later message to it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OptionKind {
+    /// Explicit start/queue policies for messages to existing sessions.
+    StartTurn,
+    Enqueue,
     StartEffort,
+    /// The CLI can start a background job for the desktop app to pick up.
+    DesktopHandoff,
+    /// The selected directory can be registered in the native project list.
+    RegisterProject,
+    /// Only independent tasks, with no project path.
+    WithoutFolderOnly,
     Effort,
     Permission,
     Slash,
+    /// Replies to delivered questions are user messages in the exact live turn.
+    AsyncReply,
+    /// One-time, human-only Computer Use decisions on a live app-server request.
+    ComputerUse,
 }
 
 /// One thing a way does.

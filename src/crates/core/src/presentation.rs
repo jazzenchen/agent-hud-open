@@ -160,7 +160,16 @@ impl Presentation<'_> {
             !existing["id"]
                 .as_str()
                 .is_some_and(|id| id.starts_with("log:"))
-                || !pending.iter().any(|p| p["kind"] == existing["kind"])
+                // A held request replaces its own transcript card. A different
+                // question (even in the same turn) must keep its own blocking flag.
+                || !pending.iter().any(|p| {
+                    p["kind"] == existing["kind"]
+                        && if p["itemId"].is_string() || existing["itemId"].is_string() {
+                            p["itemId"] == existing["itemId"]
+                        } else {
+                            existing["isBlocking"] != false && p["isBlocking"] != false
+                        }
+                })
         });
         requests.extend(pending.iter().cloned());
         session["liveFacts"]["requests"] = json!(requests);

@@ -110,6 +110,9 @@ impl Service {
             }
             (hooks.requests(), bridge, local_agents)
         };
+        if !app.state::<crate::AppState>().demo {
+            agent_hud_runtime::delivery::bind_codex_requests(requests.clone());
+        }
         if let Some(product) = &extension {
             let snapshots = Arc::downgrade(&backend);
             let queries = snapshots.clone();

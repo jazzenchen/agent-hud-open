@@ -156,6 +156,7 @@ impl Requests {
             // A permission its client approves automatically: allowed at
             // once, with no card, and never shown again.
             if view["kind"].as_str().unwrap_or("permission") == "permission"
+                && view["requiresHuman"] != true
                 && state.auto.approves(
                     view["source"].as_str().unwrap_or_default(),
                     view["client"].as_str(),

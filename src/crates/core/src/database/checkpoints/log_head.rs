@@ -184,6 +184,10 @@ impl LogHead {
             }
         }
         head.live = head.live.head();
+        head.live.restore_questions(
+            head.origin_path.as_deref().unwrap_or(&head.path),
+            &head.source,
+        );
         head.take_old_costs();
         head.prepare();
         Ok(head)

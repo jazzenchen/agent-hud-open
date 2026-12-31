@@ -30,6 +30,13 @@ pub(in crate::delivery) fn turns(data: &Path) -> std::collections::BTreeMap<Stri
     turns
 }
 
+pub(super) fn owns(data: &Path, thread: &str, turn: &str) -> bool {
+    LIVE.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|live| live.data == data && live.thread == thread && live.turn == turn)
+}
+
 pub(in crate::delivery) fn current(data: &Path, thread: &str) -> Option<String> {
     LIVE.lock()
         .ok()?
@@ -60,7 +67,7 @@ pub(in crate::delivery) fn control(data: &Path, request: &SendRequest) -> Result
         })
         .map_err(|_| stale())?;
     answer
-        .recv_timeout(Duration::from_secs(30))
+        .recv_timeout(crate::delivery::DELIVERY_TIMEOUT)
         .map_err(|_| Failure::AcceptanceUncertain)??;
     Ok(turn.to_owned())
 }

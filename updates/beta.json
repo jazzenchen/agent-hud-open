@@ -1,19 +1,19 @@
 {
-  "version": "0.7.25",
-  "pub_date": "2026-12-30T15:38:22.556Z",
-  "notes": "- Pair computers in Agent HUD to find sessions, start a conversation and follow replies on another computer. The HUD shows messages moving between agents and devices.\n- The Remote folder picker puts agent projects first, even when more recent sessions are in temporary folders. On Windows, it also includes saved Codex projects with no recent sessions.\n- Connect a custom agent through a local bridge. Plugins can show their own icon, handle multiple sessions and return text or files when a turn finishes. The open repository includes a Pi example.\n- MCP now separates sending a message, replying to the sender and checking delivery. Use list_sessions to find a session and get_message to follow a request.\n- Agent HUD checks hook and MCP registrations against the running app. On Windows, you can launch a shared Codex Desktop and see which controls are available.",
+  "version": "0.7.26",
+  "pub_date": "2026-12-31T11:14:50.979Z",
+  "notes": "- Pick an agent project when starting a remote session. The Web Workbench keeps pinned folders in order and shows which computer a reply came from.\n- Answer agent questions in the Web Workbench, including questions with multiple parts. Transcript previews stay separate from requests waiting for your answer.\n- GLM and MiniMax now have their own switches in Settings → Agents. Their HUD icons appear only when there is a quota or balance to show.\n- On Windows, Agent HUD skips invalid Claude Code executables and shims when looking for a working installation.",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.25/Agent-HUD-0.7.25-arm64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdURGZjVUMkFYOGZmZTVYb0NWZ25ray9QcmtkWmd6VGZLWENQT0c3dnVuVzJCbTBNVTg3QkQ1UzkxNlVoSXVMSFRsMEo0b0p3VjJDZTlDRzJhdVFxaWYwUGFkTjNEVUFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ0NzcwCWZpbGU6QWdlbnQtSFVELTAuNy4yNS1hcm02NC5hcHAudGFyLmd6CXZlcnNpb246MC43LjI1CnhzMmdXcHF3OFR6TzFVS0VtZTEyRmExNjJnSHFnbkZ4Ykw0bDlMRzBNUzMvYVlmL2JyZmhvb2VSNXRtcER6ZWdGcmpVdENGYk5ldSs3aWdIOGVHUENBPT0K"
+      "url": "https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.26/Agent-HUD-0.7.26-arm64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdURGZjVUMkFYOGJ6ZGs0YmRxMkJPWElxUHp0K0FCcUlScjE0Y214VGlmU2Z2Znd6cy95dGF0aUFYNzY5Qnd6K0JpQXVJRGhxVi8ySVIrMVN2NUQ5QktRVHM5cjQ0RGc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzE1MjUxCWZpbGU6QWdlbnQtSFVELTAuNy4yNi1hcm02NC5hcHAudGFyLmd6CXZlcnNpb246MC43LjI2CnUxdmJBUlVKQjAySHkvK3RUakRxNWtyWDk2SnVyVWZZQ3E1STdiMWdWRENMelZNbG45T2ZyVVFhcUFFOVhWdVYrU24rOUdyS0tzUE9qMmJ5cDB3ZEJnPT0K"
     },
     "darwin-x86_64": {
-      "url": "https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.25/Agent-HUD-0.7.25-x86_64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdURGZjVUMkFYOFZaRlMvOGp0c095blVnaksra00wTEU5eGUweFp2cFdwMUhvcXZ1cmY1T1d6UjVuVmZCMmJWYnRSYVE1MlF4Y2o5TmQrMllHZjdLYWdSb1RNSTNoUUFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ1MTAyCWZpbGU6QWdlbnQtSFVELTAuNy4yNS14ODZfNjQuYXBwLnRhci5negl2ZXJzaW9uOjAuNy4yNQpXcXgwSzd5SmtUR0E3ZFhjQ2RXTlVWSGpYc05zUlRncFU0c3d4SFBBdm5uYjV0WHk0dUtUclVzeVJBU3hSTVVSQXNvWUJxUmZYenlNVjhKeTJiK01EZz09Cg=="
+      "url": "https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.26/Agent-HUD-0.7.26-x86_64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdURGZjVUMkFYOGVvWndUUTExQkNiT2liRkt3aXQ4dmFnVUE3RVNXVWIxMHhhNHVCbnRVbCswWE1sa2tFdVFNSWdLS25qSE9FMmFpMXFPMC9oSWtPQ3FKc2FDODk2RWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzE1NjkwCWZpbGU6QWdlbnQtSFVELTAuNy4yNi14ODZfNjQuYXBwLnRhci5negl2ZXJzaW9uOjAuNy4yNgpvQlFaZ2RheTJaS1NqTFVvL2p6SG80NGlWWjhtU1FnMTRCTHh5NjV6eGtVZjkxalZLekFYcDZCem9ram94ZDFSa1JXYUNlU1ZCY2QvbjQzSnczZVVDZz09Cg=="
     },
     "windows-x86_64": {
-      "url": "https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.25/Agent-HUD-0.7.25-windows-x86_64-unsigned-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdURGZjVUMkFYOFkzNEg0cXR0azNoNERaOFQ3QmJIS1Mrek9oY05EaWNGZWlJWVczL3BTb0F5dTlhYjhRYjZUb2x6czRCZ2RrYzZ1alRpVlliYVprc2tFYlJ4cUVkR1FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ1NjU3CWZpbGU6QWdlbnQtSFVELTAuNy4yNS13aW5kb3dzLXg4Nl82NC11bnNpZ25lZC1zZXR1cC5leGUJdmVyc2lvbjowLjcuMjUKdGc2eVN3VjIyMTBDNlBDNHkwUCsxbjVOcGdkcURCeHU5a1ZvK2poSGRBNWFXdHVmd3pjVm9tTGozWWI1SWRPaHNWNElKZitIMWRrcmZCYlI3YjJRQmc9PQo="
+      "url": "https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.26/Agent-HUD-0.7.26-windows-x86_64-unsigned-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdURGZjVUMkFYOFlPNjV5N1NwUlhJTHdhdHBmK2h6RFl4OE5zbVdQcnBDdXBWcmtvV2dBK0ZuUU9maXJIT2YzU0hQVENDeTIwZEU0Rk5ycld1aFJIODdVQkZ6Zlo4dFFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzE1ODE5CWZpbGU6QWdlbnQtSFVELTAuNy4yNi13aW5kb3dzLXg4Nl82NC11bnNpZ25lZC1zZXR1cC5leGUJdmVyc2lvbjowLjcuMjYKR3FwcHBJOXM1Y2pUVHQ2RW1ZT0NqUWxhbWxXdVhxNGlISzl4NS9rRm8vOXV5M0tmVnV3Z2Y1QmZINkgzdWZRODY2VzJYL0tveGFBM29qbnIvYmR1REE9PQo="
     }
   },
   "agenthudMinimumIOSVersion": "1.7.2"

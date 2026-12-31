@@ -6,7 +6,7 @@ import type {
   Snapshot,
 } from "@agent-hud/protocol";
 import { blockRows, quotaRowKey, vendorKey, type HUDConfig } from "../model";
-import { pickedAgents } from "../resting-agents";
+import { detectedClient, pickedAgents } from "../resting-agents";
 import { SourceProviderBlock } from "./QuotaSection";
 import { SourceBalances } from "./SourceBalances";
 import { recentUsage } from "../recent-usage";
@@ -141,8 +141,7 @@ export function usePanelBlocks({
         ...snapshot.providers
           .filter(
             (provider) =>
-              provider.detected &&
-              provider.enabled &&
+              detectedClient(provider) &&
               (!focusVendor ||
                 vendorKey(provider.id) === vendorKey(focusVendor)) &&
               !snapshot.billing.some(

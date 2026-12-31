@@ -21,7 +21,7 @@ mod events;
 const LAUNCHES: u64 = 2;
 /// How long an order may take: enough to start the helper and the agent, to
 /// try protocol v2, to start the agent again for v1 and to open a session.
-pub(super) const DEADLINE: Duration = Duration::from_secs(60);
+pub(super) const DEADLINE: Duration = crate::delivery::DELIVERY_TIMEOUT;
 /// How long the helper has to say what became of an order that was given
 /// up. It answers that at once, so one that does not hangs.
 const GIVE_UP_WAIT: Duration = Duration::from_secs(5);

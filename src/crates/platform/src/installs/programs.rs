@@ -149,10 +149,13 @@ pub fn programs_given(home: &Path, env: &Environment, name: &str, given: &Given)
     let Some(manual) = &given.manual else {
         return found;
     };
-    let problem = manual_problem(name, manual);
-    let runs = !problem
-        .as_ref()
-        .is_some_and(|(kind, _)| kind.nothing_to_run());
+    // An unusual filename is only a reminder. A known incompatible
+    // executable must not be probed, even when selected explicitly.
+    let (problem, runs) = match manual_problem(name, manual) {
+        Some((kind, message)) => (Some((kind, message)), !kind.nothing_to_run()),
+        None if os::incompatible_engine(name, manual, env) => (Some(not_program(manual)), false),
+        None => (None, true),
+    };
     let mut looked = vec![manual.clone()];
     looked.extend(
         found
@@ -211,6 +214,9 @@ fn looked_for(home: &Path, env: &Environment, name: &str, shell: &[PathBuf]) -> 
         }
         out.looked.push(path.clone());
         if os::engine_executable(&path) {
+            if os::incompatible_engine(name, &path, env) {
+                return;
+            }
             if is_client(name, &path) {
                 let source = source.unwrap_or_else(|| source_of(&path, &path_dirs, &carried));
                 out.found.push(Program { path, source });
@@ -267,6 +273,13 @@ fn read_head(path: &Path, limit: u64) -> Option<Vec<u8>> {
         .map(|_| contents)
 }
 
+fn not_program(path: &Path) -> (Problem, String) {
+    (
+        Problem::NotProgram,
+        format!("{} is not a program this computer can run.", path.display()),
+    )
+}
+
 /// What a check of the path set in Settings found; None when nothing.
 fn manual_problem(name: &str, path: &Path) -> Option<(Problem, String)> {
     let shown = path.display();
@@ -286,10 +299,7 @@ fn manual_problem(name: &str, path: &Path) -> Option<(Problem, String)> {
         ));
     }
     if !os::engine_executable(path) {
-        return Some((
-            Problem::NotProgram,
-            format!("{shown} is not a program this computer can run."),
-        ));
+        return Some(not_program(path));
     }
     // Only a script under the name is known to be another program: the
     // Antigravity IDE's launcher. A program under another name is not
