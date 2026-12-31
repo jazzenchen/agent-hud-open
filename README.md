@@ -1,103 +1,302 @@
 <h1 align="center">Agent HUD</h1>
 
 <p align="center">
-  <strong>One workbench for your AI agents.</strong><br>
-  On your screen. On your phone. On your wrist.
+  <strong>An open-source orchestrator for your agents.</strong><br>
+  Coordinate coding agents in one workbench. Manage sessions, approvals and usage across devices.
+</p>
+
+<p align="center">
+  <a href="https://trendshift.io/repositories/321411?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-321411" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/321411" alt="GitHub Trending · #3 Repository Of The Day · Trendshift" width="250" height="55"/></a>
+</p>
+
+<p align="center">
+  <a href="#install"><img src="docs/badges/macos.svg" alt="macOS 14+" height="22"></a>
+  <a href="#install"><img src="docs/badges/windows-linux.svg" alt="Windows · Linux Preview" height="22"></a>
+  <a href="#mobile-apps"><img src="docs/badges/ios-watch.svg" alt="iPhone · Apple Watch" height="22"></a>
+  <a href="#mobile-apps"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
+  <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
+  <a href="#browser-extensions"><img src="docs/badges/chrome.svg" alt="Chrome" height="22"></a>
+  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
+  <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0" height="22"></a>
 </p>
 
 <p align="center">
   <a href="https://agenthud.app/mac"><img src="docs/buttons/mac.svg" alt="Download Agent HUD for Mac" width="180" height="36"></a>
+  <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.svg" alt="Download for Windows" width="162" height="36"></a>
   <a href="https://apps.apple.com/app/id6812113619"><img src="docs/buttons/app-store.svg" alt="App Store: iPhone and Apple Watch" width="138" height="36"></a>
+  <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="Android Beta APK" width="149" height="36"></a>
   <a href="docs/build-from-source.md"><img src="docs/buttons/source.svg" alt="Build Agent HUD from source" width="181" height="36"></a>
 </p>
 
 <p align="center">
-  <a href="https://agenthud.app">Website</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#community">WeChat group</a> · <a href="#supported-agents">Supported agents</a> · <a href="docs/README.md">Documentation</a>
+  <a href="#communication">Communication</a> ·
+  <a href="#connectivity">Connectivity</a> ·
+  <a href="#continuity">Continuity</a> ·
+  <a href="#observability">Observability</a> ·
+  <a href="#extensibility">Extensibility</a>
+</p>
+
+<p align="center">
+  <img src="docs/art/workbench.png" alt="Project sessions on the left, a Claude Code request to run checkout tests in the center and a timeline of messages between agents on the right." width="838"><br>
+  <sub>Desktop workbench · Select a project, review tool requests and follow replies on the timeline · Sample data</sub>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> · <a href="#installation-prompt">Installation prompt</a> · <a href="#supported-agents">Supported agents</a> · <a href="https://agenthud.app">Website</a> · <a href="https://agenthud.app/docs/en/">Documentation</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#community">WeChat group</a>
 </p>
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a>
 </p>
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/321411?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-321411" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/321411" alt="jazzenchen/agent-hud-open | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
-  <img src="docs/art/workbench.png" alt="Agent HUD's page in a browser window at this computer's own address. On the left, the computer's sessions grouped by project, each with its agent's logo, a session started from another listed under it, and two marked 1 waiting. In the middle, a Claude Code conversation with a request to run the checkout tests and its Deny and Allow buttons, and under the reply box the model, thinking and permission choices. On the right, the Timeline tab: the session's turns on one line and its messages with other agents branching off it, with a +2 where more branches are folded together. At the lower left, each agent's quota or balance." width="838"><br>
-  <sub>Every agent's sessions in one page, served by your own computer · Sample data</sub>
-</p>
-
-Your agents work on your computer. Agent HUD puts them in one place: see who is working and who is waiting, pick up a conversation, make the next decision. At your desk, and after you leave it.
-
 ## Install
 
+Install Agent HUD on the computer that runs your agents. Pair a mobile device to see sessions and usage from that computer.
+
+| Platform | Package | Requirements |
+| --- | --- | --- |
+| [macOS](https://agenthud.app/mac) | Apple silicon `arm64.dmg` · Intel `x86_64.dmg` | macOS 14 or later |
+| [Windows](https://agenthud.app/windows) | `windows-x86_64-unsigned-setup.exe` | Windows 10 or 11, x64 |
+| [Linux preview](https://agenthud.app/linux) | `.deb` or `.AppImage` | x86_64. AppImage may require FUSE 2. |
+| [iPhone and Apple Watch](https://apps.apple.com/app/id6812113619) | App Store | Pair the watch with your iPhone |
+| [Android Beta](https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1) | Signed APK, manual updates | Android 8.0 or later |
+
+Desktop downloads open GitHub Releases. Select the package under **Assets** and verify it against `SHA256SUMS` from the same release. Windows and Linux packages are unsigned. Android Beta has a separate prerelease page.
+
+### Command-line installation
+
+On macOS with Homebrew, run
+
 ```sh
-brew install --cask jazzenchen/tap/agent-hud     # Mac, with Homebrew
-npx @agenthud/install                            # Mac, Windows or Linux, with Node.js
+brew install --cask jazzenchen/tap/agent-hud
 ```
 
-Or download the [release](https://agenthud.app/mac). If Agent HUD is useful to you, a star helps other people find it.
+With Node.js 20 or later, use the official installer on macOS, Windows or Linux. It selects a compatible release, which may be a beta, and verifies the download before installing.
 
-[Installation and first session](https://agenthud.app/docs/en/getting-started/install/)
+```sh
+npx @agenthud/install
+```
 
-## One workbench, in any browser.
+Keep one installation per computer. At launch, Agent HUD registers client hooks using the path to the running executable.
 
-**Every session, in one place.** The [release](https://agenthud.app/mac) serves the page above from your own computer. Open it on this computer, or on a phone, tablet or another computer on the same network.
+### Installation prompt
 
-- **See who is waiting**: every session, grouped by project, with its agent's mark.
-- **Approve right there**: allow or deny a tool call, answer a question, reply, or start a new session.
-- **Follow the work**: the plan as it advances, and what the agent changed in each file.
+Give this prompt to a coding agent that can work on your computer. It covers the desktop app and three Chrome extensions. Remove any extensions you don't need.
 
-## On your screen.
+<details>
+<summary><strong>Install and configure Agent HUD</strong> · Expand to copy the full prompt</summary>
 
-**Your agents, at a glance.** The edge of your screen tells you who is still busy, who is done and who is waiting for you.
+```text
+Install and configure Agent HUD on this computer. Verify the desktop app,
+the coding agents already installed, and the following Chrome extensions:
+ChatGPT, Gemini, Meta Muse.
+
+1. Check the OS, CPU architecture, installed versions, and running app path.
+   Reuse a working installation and preserve its settings. Avoid duplicate
+   copies because the app registers client hooks against its own path.
+
+2. If installation is needed, select the matching desktop asset from
+   https://github.com/jazzenchen/agent-hud-open/releases/latest
+   Verify its SHA-256 digest against SHA256SUMS from the same release.
+   Stop if verification fails. On macOS with Homebrew, you may instead run
+   brew install --cask jazzenchen/tap/agent-hud
+   Respect OS security controls. Do not bypass an installation warning.
+
+3. Launch Agent HUD. Under Settings > Agents, check client discovery,
+   hooks, and MCP integration. Verify that a recent session appears without
+   reading or sharing its contents. If Codex requires hook review, show me
+   the executable path and let me approve it.
+
+4. For each selected extension, reuse a verified copy or download it from
+   the matching repository under https://github.com/jazzenchen/
+   ChatGPT    agent-hud-chatgpt-chrome
+   Gemini     agent-hud-gemini-chrome
+   Meta Muse  agent-hud-muse-chrome
+   Keep each repository in a persistent user directory. Show me the
+   requested permissions and absolute path to each extension/ folder.
+   Guide me through Developer mode > Load unpacked at chrome://extensions.
+   Compare each extension ID with its repository documentation before
+   enabling it in Settings > Experimental > Custom agents > Agent plugins.
+   Reload each site and verify the connection and session. Leave sign-in
+   to me. Do not change browser policies or access cookies or credentials.
+
+5. Report the current local network setting. Leave remote access and
+   pairing unchanged unless requested. If I request a mobile connection,
+   identify the platform and guide me through pairing. Let me verify codes,
+   approve devices, and handle any purchases.
+
+6. Report the version, install path, changes, and verification results for
+   each integration. Mark blocked or unverified steps explicitly and give
+   the exact action needed to finish each one.
+```
+
+</details>
+
+[Installation and first session](https://agenthud.app/docs/en/getting-started/install/) · [Installer options](src/apps/installer/README.md) · [Build from source](docs/build-from-source.md)
+
+**Open source** · The [Apache-2.0](LICENSE) license covers this repository's local engine, desktop HUD, MCP server and [local network protocol](docs/local-network.md). The desktop release also provides the web workbench, computer pairing and Agent HUD Remote.
+
+## Communication
+
+**Messaging and task delegation**
+
+Agent HUD connects sessions across clients through its built-in Model Context Protocol (MCP) server. An agent can send a task to an existing session or start a new one in a permitted folder. The recipient works in its own directory, with its own permissions, and replies to the original message.
+
+<details>
+<summary>MCP calls and delivery status</summary>
+
+| Step | Tool | What it does |
+| --- | --- | --- |
+| Select a computer | `list_devices` | For remote work, keep the same `device` for all subsequent calls. Omit it for local work. |
+| Find a project | `list_sessions` | List available sessions and folders that allow new sessions. |
+| Delegate | `send_message` / `start_session` | Use the first tool for an existing session and the second for a new one. Keep the returned message ID. |
+| Reply | `reply_message` | The recipient sends the result with the original message ID. |
+| Check the result | `get_message` | The sender checks the status and retrieves the reply. |
+
+Delivery, execution and reply have separate states. A delivered task may still be queued. If a call times out, check the original message before retrying to avoid duplicate work.
+
+Under **Settings → Agents → Messages between agents**, configure when to ask for replies, how to handle incoming messages during a turn and where agents can start sessions.
+
+[Delivery and receipts](docs/agent-messages.md) · [MCP messaging guide](https://agenthud.app/docs/en/mcp/messaging/)
+
+</details>
+
+## Connectivity
+
+**Device pairing and remote access**
+
+Sessions and project files stay on the computer running your agents. Keep that computer awake with Agent HUD running for remote access.
+
+| Access method | Connection | Access requirements |
+| --- | --- | --- |
+| Web workbench | LAN or Tailscale | Free. Authorize each browser separately. |
+| Two computers | LAN or Tailscale | Free. Paired computers can list sessions and delegate tasks to each other. |
+| iPhone and Apple Watch | Same network as the computer | Free usage and session summaries |
+| Android Beta | Same trusted LAN | Scan a QR code to pair and sync usage and sessions. |
+| Agent HUD relay or iCloud | Internet | The computer running the agents needs a Remote seat. |
+
+Enable **Settings → Remote → Allow local network access** for direct LAN and Tailscale connections. Turning it off stops direct connections and the local web server. Existing pairings, iCloud and relay access are unaffected.
+
+<details>
+<summary>Authorize a browser</summary>
+
+1. Choose a connection method in **Settings → Workbench → Browser → Connect another browser** and select **Show link**.
+2. Open the link in the target browser or scan the code with your phone's camera.
+3. Compare the six digits on both screens. If they match, select **Allow** on the computer.
+
+The local page loads over HTTP. Use a trusted network. The web workbench requires no Chrome extension.
+
+</details>
+
+### Pair two computers
+
+Under **Settings → Remote**, copy the **Computer link** on one computer. Paste it on the other and connect within five minutes. The link works once. Its expiration does not affect an established pairing. Pair only trusted computers and remove them under **Settings → Remote → Devices**.
+
+### Mobile apps
 
 <p align="center">
-  <img src="docs/videos/agent-hud-loop.webp" alt="A tour of Agent HUD at a MacBook's notch. The glow breathes in red, yellow and green quota segments. A hover opens the panel on Claude's and Codex's quotas, a DeepSeek balance, the last 24 hours of tokens and the sessions, and a click turns Claude's quotas into burn rates. Claude then asks to run the test suite and is answered with Allow once, and its reply arrives as a New reply reminder whose card offers Return to session" width="450"> <img src="docs/videos/simple-mode-tour.webp" alt="A tour of Simple mode on the left edge of a display. Five agent logos sit in quota rings, then show percentages and a balance. Hovering a logo writes that agent's quotas on one line, and a click opens Claude's card with its limits, burn rates and the 24-hour token bars. A permission request is answered with Allow once, a New reply reminder opens with Return to session, and the HUD is dragged to the top edge and back" width="380"><br>
-  <sub>Notch mode at a MacBook's notch · Simple mode on any screen edge · Sample data</sub>
+  <img src="docs/art/ios-sessions.png" alt="iPhone · Sessions" width="32%">
+  <img src="docs/art/ios-conversation.png" alt="iPhone · Conversation" width="32%">
+  <img src="docs/art/ios-stats.png" alt="iPhone · Usage statistics" width="32%"><br>
+  <sub>iPhone · Sessions · Conversation · Usage statistics · Sample data</sub>
 </p>
 
-- **Glow**: one colour per agent, from its most used quota. Green, yellow from 70% used, red from 90%.
-- **Hover**: quotas with their resets, balances, the last 24 hours of tokens, and the sessions.
-- **Requests**: approve, deny or answer right on the HUD, then jump back to the session in one click.
+**iPhone and Apple Watch** A Mac and iPhone using the same Apple Account can connect automatically. To pair manually, choose **Settings → Remote → Connect a phone → Show QR code** on the computer, scan the code in Agent HUD on iPhone and confirm on the computer. Apple Watch connects through the paired iPhone. [App Store (China mainland)](https://apps.apple.com/cn/app/agent-hud/id6812113619) · [App Store (US)](https://apps.apple.com/us/app/agent-hud/id6812113619)
 
-## On your phone.
+**Android Beta** The app opens with sample data. Join the same trusted LAN on both devices. On Android, choose **Settings → Connections → Scan to Add a Computer** and scan the phone pairing code on the computer. The app switches to live sessions and usage after pairing and supports home screen widgets.
 
-**Keep moving when decisions are needed.** On iPhone, check progress, read replies and continue the conversation. When an agent reaches something only you can decide, you answer it there.
+### Agent HUD Remote
 
-<p align="center">
-  <img src="docs/art/phone.png" alt="Agent HUD on iPhone. Home: Claude's weekly limit and a request waiting for approval. Sessions: today's tokens and the sessions by project, with a session started from another listed under it. A session's page with its Conversation, Timeline, Tasks and Changes tabs and the request in the conversation." width="838">
-</p>
+Assign a Remote seat to each computer you want to reach. On iPhone and Apple Watch, read conversations, send messages, handle approvals and receive alerts and Live Activities. Available actions depend on the [supported client](#supported-agents).
 
-## On your wrist.
+<details>
+<summary>Assign a seat and verify access from another network</summary>
 
-**Start from your wrist, continue on iPhone.** Raise your wrist and say an idea, and it becomes a session on the Mac at home. The reply comes back to your watch.
+1. Subscribe in the iPhone app or enter your license key under **Settings → Subscription** on the computer.
+2. Under **Settings → Remote**, enable **Use a seat for this computer**. On Mac, you can select **Use iCloud first**. Live updates and file transfers may still use the Agent HUD relay, as can connections when iCloud is unavailable.
+3. Switch your iPhone to mobile data and check the computer's latest sessions and update time.
+
+</details>
+
+## Continuity
+
+**Session takeover, hand-back and approvals**
+
+Open the same session on the desktop, in the web workbench or on an authorized mobile device. When an agent asks to run a test, check the command and working directory on your phone before allowing or denying it. Back at your desk, the timeline shows messages, tool requests and file changes.
+
+| Action | Behavior |
+| --- | --- |
+| Automatic takeover | Enable **Settings → Workbench → Auto take over on send** to take over idle or sleeping Claude Code and Codex sessions when you send a message. Messages between agents never trigger takeover. |
+| Continue a session | Keep the existing context and choose the model and reasoning effort for the next turn where supported. |
+| Automatic hand-back | After the configured idle interval, Agent HUD releases the session and tries to reopen it in the original desktop app or terminal. |
+| Cancel delivery | Cancellation stops further delivery attempts. Work that a client already accepted may still run. |
+
+Messages to a new Claude Desktop conversation wait until its first turn ends. Leave an undelivered message queued or forward it to a new session. A new session starts with its own history.
 
 <p align="center">
   <img src="docs/art/watch.png" alt="Four Apple Watch screens: recording a new note; the note's text with the button Send to an agent; Send to Claude or Codex; the note marked Codex has replied." width="838"><br>
-  <sub>A note spoken to Apple Watch becomes a Codex session on the Mac · Phone and watch away from home need <a href="#agent-hud-remote">Agent HUD Remote</a></sub>
+  <sub>Dictate a task on Apple Watch, send it to Codex on Mac and continue the conversation on iPhone</sub>
 </p>
 
-## Let your agents talk to each other.
+## Observability
 
-**Continue a conversation.** When Agent HUD manages a compatible Claude Code or Codex session, you can choose the model and reasoning effort for the next turn. **Hand back** tries to reopen the original client. If Claude Desktop is waiting for your first message, queued agent messages follow that first turn.
+**Session status, quotas and costs**
 
-**Share the Codex Desktop app-server (experimental).** Sharing is on by default on macOS and Windows. If you turned it off under Settings → Agents → Codex, it stays off. You can steer and stop a turn while it runs on the shared server, even if you selected Desktop as the message source or originally created the thread in the CLI.
+The HUD shows running sessions, pending requests and new replies at the edge of your screen. Hover to see account quotas, resets, balances and token usage over the last 24 hours. With supported clients, you can answer questions and review tool calls directly on the HUD.
 
-- **Windows** — Fully quit Codex Desktop from the system tray. Choose **Open Codex in shared mode** in Agent HUD each time you launch Desktop for sharing. Only that launch receives the connection address. An ordinary launch keeps the default connection. Some desktop tools may be unavailable in shared mode.
-- **macOS** — Fully quit and reopen Codex Desktop. Agent HUD sets `CODEX_APP_SERVER_WS_URL` in the login environment for future launches and removes its override when you disable sharing or quit Agent HUD.
+<p align="center">
+  <img src="docs/videos/agent-hud-loop.webp" alt="Notch mode shows quotas, a test approval and the reply." width="450"> <img src="docs/videos/simple-mode-tour.webp" alt="Floating mode shows agent icons, quota rings and recent usage at the screen edge." width="380"><br>
+  <sub>Notch mode on MacBook · Floating mode on any screen edge · Sample data</sub>
+</p>
 
-Turning off sharing or quitting Agent HUD leaves the daemon and any connected Codex window running. Fully quit Desktop and reopen it normally to return to its usual connection. [OpenAI documents app-server](https://developers.openai.com/codex/app-server/), but the desktop launch override is undocumented and can change.
+Each agent's glow follows the quota window with the highest percentage used. The default color turns yellow at 70% and red at 90%.
 
-**Messages waiting for you.** Queue a message for the original session, view the conversation, or send it to a new session without its history. **Cancel sending** stops further delivery attempts by Agent HUD. A message already accepted by the client may still run.
+### Usage statistics
 
-**Your agents use Agent HUD too.** Through its built-in MCP server, Claude Code can ask a Codex session to review a change and get the answer back, or start a new session and hand the task over.
+<p align="center">
+  <img src="docs/art/statistics.png" alt="The Statistics window over a year: tokens, their worth at API list prices, how many times the plans paid for themselves, a year of days as a heatmap, tokens by day stacked by model, and each agent's share." width="838">
+</p>
 
-- **A message, not the conversation**: only what the agent writes goes across. The project itself is the shared context.
-- **Build your own UI**: tell an agent how you want the HUD to look, see the preview, and keep it with **Save**.
+| View | Metrics |
+| --- | --- |
+| Time | Usage today or over the last 7, 30, 90 or 365 days |
+| Agent and model | Total tokens, share of usage and estimated cost |
+| Sessions and turns | Token usage for main sessions and sub-agents, context utilization and cache hits |
+| Subscription | Compare your subscription fee with the cost of the same usage at published API prices. |
 
-[Agents messaging each other](https://agenthud.app/docs/en/mcp/messaging/)
+Estimates depend on available pricing and usage records. Check your provider's bill for actual charges.
+
+## Extensibility
+
+**Browser extensions, local plugins and event subscriptions**
+
+### Browser extensions
+
+Chrome extensions connect web conversations to Agent HUD through Native Messaging. Sync sessions, send messages, start conversations, stop generation and return to the original tab. The desktop app includes the native host, so no separate Node.js bridge is required.
+
+| Extension and source | Website | Chrome extension ID |
+| --- | --- | --- |
+| [ChatGPT](https://github.com/jazzenchen/agent-hud-chatgpt-chrome) | [chatgpt.com](https://chatgpt.com/) (including Dot) | `gmhcfccihngfkpdeacamkohmhlffgjpc` |
+| [Gemini](https://github.com/jazzenchen/agent-hud-gemini-chrome) | [gemini.google.com](https://gemini.google.com/) | `ghdejplmhbcoealepahhhciofmoohpna` |
+| [Meta Muse](https://github.com/jazzenchen/agent-hud-muse-chrome) | [muse.ai](https://muse.ai/) | `fhbefaecagbbaejnpobgiclkadmmmcfa` |
+
+<details>
+<summary>Install and verify the extensions</summary>
+
+1. Choose **Code → Download ZIP** in each repository. Extract it to a permanent folder and keep the files there after installation.
+2. At `chrome://extensions`, enable **Developer mode** and select **Load unpacked**. Choose the `extension/` directory containing `manifest.json`. Check each ID against the table.
+3. In **Agent HUD → Settings → Experimental → Custom agents → Agent plugins**, select **Refresh** and enable the corresponding plugin.
+4. Sign in to the website and reload a conversation. Confirm that the session in the workbench takes you back to the correct tab. If the extension is missing, check the active Chrome profile.
+
+</details>
+
+### Developer interfaces
+
+| Interface | Use | Reference |
+| --- | --- | --- |
+| Agent plugins | Report session and turn status, receive tasks and return results. Run `npm run mock` in the example to test two-way messaging offline. | [Pi example](examples/pi-agent/README.md) |
+| Event subscriptions | Choose events under **Settings → Experimental → Custom plugins** and receive them through a local command or webhook. | [Event protocol and logging example](docs/standard-hooks.md) |
+| HUD tools | Customize the panel layout, components and usage views through MCP. Preview and save changes before they take effect. | [MCP documentation](https://agenthud.app/docs/en/mcp/) |
 
 ## Supported agents
 
@@ -108,7 +307,7 @@ Turning off sharing or quitting Agent HUD leaves the daemon and any connected Co
   </picture>
 </p>
 
-Install and sign in to the agents you want to follow; Agent HUD finds them by itself. These four do everything:
+Agent HUD detects installed clients automatically. The table summarizes four integrations. Expand the full matrix for more clients and setup requirements.
 
 | Agent | Quota | Live status | Approvals | Questions | Replies | One click back | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -117,7 +316,8 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 | **Antigravity** | ✓ | ✓ | Opt-in | Opt-in | Opt-in | App | Opt-in |
 | **DeepSeek&nbsp;Harness** | Balance | ✓ | ✓ | ✓ | ✓ | Window | ✓ |
 
-**Antigravity**
+<details>
+<summary>Antigravity connections and permissions</summary>
 
 Agent HUD uses `agy` for its own CLI sessions. In **Settings → Agents → Antigravity**, review the separate permissions for other agents and for the local language server.
 
@@ -126,8 +326,10 @@ Agent HUD uses `agy` for its own CLI sessions. In **Settings → Agents → Anti
 
 With either route or none, One click back opens Antigravity or the session's folder, not the exact conversation, and Agent HUD never reads Antigravity's saved sign-in. With no route on, sessions, tokens, live status and the quota from the CLI's status line still work. More: [our question to Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) and [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
+</details>
+
 <details>
-<summary><strong>The other 25 agents, and what works with each</strong></summary>
+<summary>Full support matrix and client requirements</summary>
 
 | Agent | Tokens and sessions | Quota | Live status | Approvals | Questions | Replies | One click back | Turns and calls | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -161,85 +363,49 @@ With either route or none, One click back opens Antigravity or the session's fol
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
 | **Alma** | ✓ |  |  |  |  |  |  |  |  |
 
-Gemini Desktop on macOS lists cached conversations by local ID and opens them in Gemini. A local task folder identifies a Task. Gemini encrypts titles and messages. **Quota and Task approval alerts** is off by default. Enable it in Agent HUD under **Settings → Agents → Gemini Desktop** and grant Accessibility access when prompted. To read quota, open **Settings → Usage limits** in Gemini’s English interface and refresh in Agent HUD. Code mode shares Antigravity’s sessions, counted once under Antigravity. With Accessibility enabled, HUD also alerts you to Task folder permission cards visible in Gemini. Approve or cancel in Gemini.
+**Messaging limits**
 
-**Limited** messaging means a message goes in only when one of the session's turns ends: an idle session does not get it until you start another turn there.
+Clients marked **Limited** usually receive messages at the end of a turn. Agents cannot start new sessions in those clients. Interactive Qoder CLI can also receive while idle. OpenCode 2, Qoder CN and QoderWork can only receive messages.
 
-**Kimi**: while the Kimi Code app or `kimi web` is open, an idle Kimi Code session takes a message at once and agents can start new Kimi Code sessions. This is on by default; turn off Kimi Code's KAP server in Settings → Agents → Kimi Code to stop it. Agent HUD uses [KAP, the protocol Kimi documents for other agents](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html), and never starts Kimi Code itself. With it off, or with Kimi Code closed, a message goes in when one of the session's turns ends.
+**Client setup**
 
-Also: the **GLM Coding Plan**, **OpenCode Go**, **MiniMax** and **Volcengine Ark** plan quotas. Qoder includes Qoder CN and QoderWork, TRAE includes TRAE CN, and Devin includes the CLI and Devin Desktop. Codex CLI approvals need its hook trusted in Codex (the Codex app's need nothing), DeepSeek Harness approvals and questions need Agent HUD's plugin (Settings → Agents → DeepSeek), and Copilot's approvals and quota are each turned on in Settings. Qoder's, WorkBuddy's and TRAE's quotas show once you sign in to the vendor's site in Agent HUD's own window. TRAE reports no tokens, so only its sessions show, and it runs Agent HUD's hooks once you turn on its global hooks. Qoder records tokens, and so its turns, only for a model on your own key or with `QODER_EXPOSE_TOKEN_USAGE` set. A jump back to a terminal pane needs iTerm2, and Cursor opens a cloud agent's chat but only a local chat's folder. DeepSeek Harness's one click back brings its desktop app's window forward on macOS and Windows, not the session itself; on Windows the link already names the session, for when Harness supports it. An agent marked Limited under [Agent messages](https://agenthud.app/docs/en/mcp/messaging/) takes a message only when one of its turns ends, not while idle, and cannot be started in a new session; only an interactive Qoder CLI session takes one while idle. OpenCode 2, Qoder CN and QoderWork take agent messages without sending them. Factory Droid's quota needs a Factory API key, and Devin's quotas come from its CLI's local cache. Cursor's tokens come from Cursor 3.27 or later. Grok Bot's bots run on Cursor's servers, which report each bot's daily tokens; an account merged into SuperGrok reports none, so only its sessions show. Grok Bot's weekly quota comes from the same servers when Cursor is signed in to the Bot's account, otherwise from the Bot's own cache, which it refreshes only while in use. An account merged into SuperGrok has one weekly limit for Cursor and Grok Bot, and Cursor's block shows it as Cursor does.
+| Client | Requirements and limitations |
+| --- | --- |
+| Codex | Review and trust the hook in Codex CLI to handle approvals. Check that it points to the current installation. |
+| DeepSeek Harness | Install the plugin under **Settings → Agents → DeepSeek** for approvals and questions. On macOS and Windows, returning to a session brings the existing window to the foreground. |
+| Gemini Desktop | On macOS, cached conversations appear by local ID. Titles and messages are encrypted. A local task folder identifies a Task. Code mode shares sessions with Antigravity, which accounts for their usage. |
+| Kimi Code | With Kimi Code or `kimi web` running, [KAP](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html) supports idle delivery and new sessions by default. When disabled or unavailable, messages wait for a turn to end. Agent HUD never launches Kimi Code automatically. |
+| GitHub Copilot CLI | Enable approvals and quota checks separately in Settings. |
+| Cursor | Tokens require Cursor 3.27 or later. Cloud sessions open directly. Local sessions open the project folder. |
+| Qoder, WorkBuddy, TRAE | Sign in to the provider's website in Agent HUD for quotas. TRAE requires global hooks and reports sessions only. Qoder records tokens and turns with your own key or `QODER_EXPOSE_TOKEN_USAGE`. |
+| Factory Droid, Devin | Factory Droid needs a Factory API key for quota checks. Devin reads its CLI's local cache. |
+| Grok Bot | Cursor servers supply daily tokens and, for the same account, weekly limits. Otherwise, weekly limits come from the Bot's local cache. Accounts merged into SuperGrok show sessions only, with the shared weekly limit under Cursor. |
+
+Gemini Desktop's **Quota and Task approval alerts** is off by default. Enable it in **Settings → Agents → Gemini Desktop** and grant Accessibility access. Open **Settings → Usage limits** in Gemini's English interface, then refresh in Agent HUD. Approve Task folder access in Gemini.
+
+Terminal pane navigation requires iTerm2. Qoder includes Qoder CN and QoderWork, TRAE includes TRAE CN, and Devin covers CLI and desktop. Plan quotas are also available for GLM Coding Plan, OpenCode Go, MiniMax and Volcengine Ark.
 
 </details>
 
-## Know your token usage.
-
-**Quotas tell you how much is left. Token usage shows you how it was spent**: which agents, models and sessions, and how that changed over time.
-
-<p align="center">
-  <img src="docs/art/statistics.png" alt="The Statistics window over a year: tokens, their worth at API list prices, how many times the plans paid for themselves, a year of days as a heatmap, tokens by day stacked by model, and each agent's share." width="838">
-</p>
-
-| Dimension | What you can track |
-| --- | --- |
-| **Time** | Today, the last 7, 30 or 90 days, or a year. Every token stays on your computer. |
-| **Agents&nbsp;and&nbsp;models** | Each agent's share, tokens and cost, and the models behind them. |
-| **Sessions&nbsp;and&nbsp;turns** | A session's tokens with its sub-agents' part, context fill and cache hits. |
-| **Cost&nbsp;and&nbsp;plans** | An estimate at list price, and what each plan's usage would cost at API prices. |
-
-## Small footprint.
-
-**A HUD runs all day, so staying light is part of the experience.** Measured on a real Mac while idle, not claimed:
-
-<!-- Numbers come from release builds measured as docs/performance.md describes. -->
-<table>
-  <tr>
-    <td align="center" width="33%"><h3>about 7%</h3>of one CPU core</td>
-    <td align="center" width="33%"><h3>about 240 MB</h3>of memory</td>
-    <td align="center" width="33%"><h3>about 0.1 Wh</h3>over an 8-hour day</td>
-  </tr>
-</table>
-
-Built with Tauri 2: a Rust core, a React interface, and a thin native layer for each system. macOS and Windows today; Linux in preview. [How it is measured](docs/performance.md#measured-footprint)
-
-## Agent HUD Remote.
-
-**Your agents, wherever you are.** On the same network everything marked ✓ is free. Remote carries it to any network through your own iCloud, and adds what is marked ★.
-
-| | iPhone | Apple Watch |
-| --- | :---: | :---: |
-| Quotas, balances, token statistics and sessions | ✓ | ✓ |
-| Conversations, and messages to your agents | ★ | ★ |
-| Tool calls, questions and plans | ★ | ★ |
-| A spoken note that becomes a new session | ★ | ★ |
-| Alerts and Live Activities | ★ | ★ |
-
-<sub>✓ Free to use · ★ Needs a subscription</sub>
-
-**Check out in the App Store**, inside the iPhone app: [China mainland](https://apps.apple.com/cn/app/agent-hud/id6812113619) · [International](https://apps.apple.com/us/app/agent-hud/id6812113619)
-
-## Keep your data safe.
-
-- **Read on your computer**: the records your agents already keep. Usage history stays in a local database.
-- **Read from each vendor**: quotas and balances, with the agent's existing sign-in. No read sends a message to a model.
-- **Uploaded**: nothing, by a build from this source.
-
-What the release sends to your iPhone and Apple Watch, and how it is encrypted: [your data](docs/data.md).
-
 ## Community
 
-Questions, ideas and bug reports are welcome on [Discord](https://discord.gg/cpTPDgWwXR), on [X (@Jazzen_Chen)](https://x.com/Jazzen_Chen), in the WeChat group, or in [issues](https://github.com/jazzenchen/agent-hud-open/issues).
+[GitHub Issues](https://github.com/jazzenchen/agent-hud-open/issues) · [Discord](https://discord.gg/cpTPDgWwXR) · [X (@Jazzen_Chen)](https://x.com/Jazzen_Chen) · [Contributing](CONTRIBUTING.md)
 
-Scan with WeChat to join **Agent Hud 交流 02**.
+In bug reports, include your OS, Agent HUD version, client version and steps to reproduce. Remove keys, pairing codes and private conversations from logs and screenshots.
 
-<p><img src="docs/art/wechat-group.png" alt="QR code for the Agent Hud 交流 02 WeChat group" width="220"></p>
+### WeChat group · Agent Hud 交流 02
 
-Valid through December 31, 2026 (China time). If the code expires or the group is full, find me on Discord.
+<p><img src="docs/art/wechat-group.zh-CN.jpg" alt="WeChat group · QR" width="232"></p>
 
-## More
+This code is valid until January 7, 2027 (Beijing time). If it expires or the group is full, use Discord.
 
-[Coming soon](docs/roadmap.md) · [Common questions](docs/common-questions.md) · [Build from source](docs/build-from-source.md) · [Documentation](docs/README.md) · [Discord](https://discord.gg/cpTPDgWwXR) · [WeChat group](#community) · [Apache-2.0](LICENSE)
+[Roadmap](docs/roadmap.md) · [FAQ](docs/common-questions.md) · [Developer documentation](docs/README.md) · [Release tags](https://github.com/jazzenchen/agent-hud-open/tags)
 
-## Star History
+### GitHub Topics
+
+`ai-agents` `claude-code` `codex` `coding-agents` `cursor` `deepseek` `hud` `macos` `notch` `opencode` `rust` `tauri` `token-usage` `windows` `mcp` `vibe-coding` `antigravity` `apple-watch` `menubar` `remote-control`
+
+### Star history
 
 <a href="https://www.star-history.com/?repos=jazzenchen%2Fagent-hud-open&type=date&legend=top-left">
  <picture>
