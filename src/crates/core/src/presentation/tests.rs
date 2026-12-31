@@ -511,3 +511,103 @@ fn a_claude_session_is_in_the_program_that_has_it() {
     .unwrap();
     assert_eq!(surface(&mut core, &id), "cli:others");
 }
+
+#[test]
+fn anomalous_future_session_timestamp_does_not_outrank_current_sessions_or_pin_active_window() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let current_id = session_id();
+    let future_id = session_id();
+    transcript(home, &current_id, &["cli"]);
+
+    let future = (Utc::now() + chrono::Duration::days(30)).to_rfc3339();
+    let future_lines = [
+        json!({"sessionId":&future_id,"timestamp":&future,"type":"user","uuid":"u1","entrypoint":"cli","message":{"role":"user","content":"Corrupted clock prompt"}}).to_string(),
+        json!({"sessionId":&future_id,"timestamp":&future,"type":"assistant","entrypoint":"cli","message":{"id":"m1","role":"assistant","model":"claude-sonnet-4-6","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}],"usage":{"input_tokens":10,"output_tokens":5}}}).to_string(),
+    ]
+    .join("\n");
+    fs::write(
+        home.join(".claude/projects/work")
+            .join(format!("{future_id}.jsonl")),
+        future_lines + "\n",
+    )
+    .unwrap();
+
+    let mut core = core(home);
+    let snapshot = core.request("snapshot", json!({})).unwrap();
+    let snap_ids: Vec<&str> = snapshot["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert_eq!(snap_ids.first().copied(), Some(current_id.as_str()));
+    assert!(!snap_ids.contains(&future_id.as_str()));
+
+    let active = core
+        .request("sessions", json!({"scope": "active"}))
+        .unwrap();
+    let active_ids: Vec<&str> = active["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert_eq!(active_ids, vec![current_id.as_str()]);
+
+    let all = core.request("sessions", json!({"scope": "all"})).unwrap();
+    let all_rows = all["items"].as_array().unwrap();
+    let all_ids: Vec<&str> = all_rows.iter().filter_map(|s| s["id"].as_str()).collect();
+    assert_eq!(
+        all_ids,
+        vec![current_id.as_str(), future_id.as_str()],
+        "current session must sort ahead of anomalous future timestamp in scope=all"
+    );
+    let future_row = all_rows
+        .iter()
+        .find(|s| s["id"].as_str() == Some(future_id.as_str()))
+        .unwrap();
+    assert_eq!(future_row["state"].as_str(), Some("idle"));
+
+    // A session with valid current activity AND a corrupted future system/tool event
+    // must NOT disappear from active/snapshot lists, and must rank by its valid activity
+    // behind the newer `current_id` session rather than jumping ahead via the future event.
+    let mixed_id = session_id();
+    let valid_earlier = (Utc::now() - chrono::Duration::seconds(45)).to_rfc3339();
+    let mixed_lines = [
+        json!({"sessionId":&mixed_id,"timestamp":&valid_earlier,"type":"user","uuid":"u2","entrypoint":"cli","message":{"role":"user","content":"Normal active task"}}).to_string(),
+        json!({"sessionId":&mixed_id,"timestamp":&valid_earlier,"type":"assistant","entrypoint":"cli","message":{"id":"m2","role":"assistant","model":"claude-sonnet-4-6","content":[{"type":"text","text":"Still working"}],"stop_reason":"end_turn","usage":{"input_tokens":12,"output_tokens":6}}}).to_string(),
+        json!({"sessionId":&mixed_id,"timestamp":&future,"type":"system","subtype":"stop_hook_summary","entrypoint":"cli"}).to_string(),
+    ]
+    .join("\n");
+    fs::write(
+        home.join(".claude/projects/work")
+            .join(format!("{mixed_id}.jsonl")),
+        mixed_lines + "\n",
+    )
+    .unwrap();
+
+    let snapshot2 = core.request("snapshot", json!({})).unwrap();
+    let snap2_ids: Vec<&str> = snapshot2["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert_eq!(
+        snap2_ids,
+        vec![current_id.as_str(), mixed_id.as_str()],
+        "mixed valid+future session stays visible in snapshot and ranks behind newer current session"
+    );
+
+    let active2 = core
+        .request("sessions", json!({"scope": "active"}))
+        .unwrap();
+    let active2_ids: Vec<&str> = active2["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert_eq!(active2_ids, vec![current_id.as_str(), mixed_id.as_str()]);
+}

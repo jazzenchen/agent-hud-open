@@ -83,18 +83,23 @@ impl crate::AgentHudCore {
             );
         }
         if self.client_on(agent_hud_agents::split::CLAUDE_DESKTOP) {
-            sessions.extend(self.claude_project_rows().into_iter().filter(|row| {
-                row["lastMessageAt"]
-                    .as_str()
-                    .and_then(metering::date_ms)
-                    .is_some_and(|timestamp| timestamp >= presented_at - 86_400_000)
-            }));
+            sessions.extend(
+                self.claude_project_rows(presented_at)
+                    .into_iter()
+                    .filter(|row| {
+                        LogHead::within_recent_days(
+                            row["lastMessageAt"].as_str().and_then(metering::date_ms),
+                            presented_at,
+                            1,
+                        )
+                    }),
+            );
         }
         for session in &mut sessions {
             self.agent_projects.mark(session);
         }
         self.mark_replies_seen(&mut sessions);
-        presentation::sort_sessions(&mut sessions);
+        presentation::sort_sessions(&mut sessions, presented_at);
         sessions
     }
 

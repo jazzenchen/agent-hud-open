@@ -298,7 +298,8 @@ impl LogHead {
 
     pub fn session(&self, now: i64, subagents_at: Option<i64>) -> Value {
         let updated = self
-            .activity_at(subagents_at)
+            .plausible_activity_at(now, subagents_at)
+            .or_else(|| self.activity_at(subagents_at))
             .and_then(DateTime::<Utc>::from_timestamp_millis)
             .map(|at| at.to_rfc3339())
             .unwrap_or_else(|| self.updated.clone());
@@ -317,7 +318,8 @@ impl LogHead {
             session["prompted"] = json!(self.prompted);
         }
         session["lastMessageAt"] = json!(self
-            .last_message_at()
+            .plausible_message_at(now)
+            .or_else(|| self.last_message_at())
             .and_then(DateTime::<Utc>::from_timestamp_millis)
             .map(|at| at.to_rfc3339())
             .unwrap_or_else(|| self.updated.clone()));
@@ -361,8 +363,38 @@ impl LogHead {
         matches!(
             self.live.session_state(now, &self.source, child),
             "running" | "waiting"
-        ) || self
-            .activity_at(child)
-            .is_some_and(|at| at >= now - days * 86_400_000)
+        ) || Self::within_recent_days(self.plausible_activity_at(now, child), now, days)
+    }
+
+    pub(crate) fn plausible_activity_at(&self, now: i64, child: Option<i64>) -> Option<i64> {
+        let bucket = self
+            .buckets
+            .keys()
+            .rev()
+            .map(|sec| sec.saturating_mul(1000))
+            .find(|at| Self::plausible_at(Some(*at), now).is_some());
+        self.live
+            .plausible_last_event(now)
+            .into_iter()
+            .chain(Self::plausible_at(child, now))
+            .chain(Self::plausible_at(self.prompted.at, now))
+            .chain(Self::plausible_at(self.prompted.desktop_at, now))
+            .chain(Self::plausible_at(self.updated_at, now))
+            .chain(bucket)
+            .max()
+    }
+
+    pub(crate) fn plausible_message_at(&self, now: i64) -> Option<i64> {
+        Self::plausible_at(self.live.last_message_at, now)
+            .or_else(|| self.plausible_activity_at(now, None))
+    }
+
+    pub(crate) fn plausible_at(at: Option<i64>, now: i64) -> Option<i64> {
+        at.filter(|at| *at <= now.saturating_add(agent_hud_agents::transcript::MAX_FUTURE_SKEW_MS))
+    }
+
+    pub(crate) fn within_recent_days(at: Option<i64>, now: i64, days: i64) -> bool {
+        Self::plausible_at(at, now)
+            .is_some_and(|at| at >= now.saturating_sub(days.saturating_mul(86_400_000)))
     }
 }

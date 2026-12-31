@@ -78,3 +78,82 @@ fn a_codex_session_s_last_message_is_its_last_prompt_or_words() {
     log.parse(&json!({"type":"event_msg","timestamp":iso(now - 70_000),"payload":{"type":"task_complete","turn_id":"t1"}}));
     assert_eq!(log.live.last_message_at, Some(now - 90_000));
 }
+
+#[test]
+fn anomalous_future_timestamps_do_not_pin_running_or_schedule_future_wakeups() {
+    let now = Utc::now().timestamp_millis();
+    let future = now + 365 * 86_400_000;
+    let mut corrupted = Log::new(std::env::temp_dir().join("future-turn.jsonl"), "claude");
+    corrupted.parse(&json!({"type":"user","sessionId":"s-future","timestamp":iso(future),"uuid":"u1","message":{"role":"user","content":"Future skew"}}));
+    corrupted.parse(&json!({"type":"assistant","sessionId":"s-future","timestamp":iso(future + 1_000),"message":{"id":"m1","model":"claude-opus-4-5","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}));
+    assert_eq!(corrupted.live.session_state(now, "claude", None), "idle");
+    assert_eq!(corrupted.live.next_change(now, "claude", None), None);
+
+    // Small clock skew (5 s ahead) and the exact +60 s boundary still count as in flight,
+    // while +60.001 s does not.
+    let skew = now + 5_000;
+    let mut jitter = Log::new(std::env::temp_dir().join("jitter-turn.jsonl"), "claude");
+    jitter.parse(&json!({"type":"user","sessionId":"s-jitter","timestamp":iso(skew),"uuid":"u2","message":{"role":"user","content":"Slight clock drift"}}));
+    assert_eq!(jitter.live.session_state(now, "claude", None), "running");
+    assert_eq!(
+        jitter.live.next_change(now, "claude", None),
+        Some(skew + super::ABANDONED_MS)
+    );
+
+    let edge_ok = now + super::MAX_FUTURE_SKEW_MS;
+    let mut at_limit = Log::new(std::env::temp_dir().join("edge-ok.jsonl"), "claude");
+    at_limit.parse(&json!({"type":"user","sessionId":"s-edge-ok","timestamp":iso(edge_ok),"uuid":"u3","message":{"role":"user","content":"At 60s skew"}}));
+    assert_eq!(at_limit.live.session_state(now, "claude", None), "running");
+
+    let edge_over = now + super::MAX_FUTURE_SKEW_MS + 1;
+    let mut over_limit = Log::new(std::env::temp_dir().join("edge-over.jsonl"), "claude");
+    over_limit.parse(&json!({"type":"user","sessionId":"s-edge-over","timestamp":iso(edge_over),"uuid":"u4","message":{"role":"user","content":"Past 60s skew"}}));
+    assert_eq!(over_limit.live.session_state(now, "claude", None), "idle");
+
+    // Valid current activity + a single anomalous future event must keep the valid
+    // activity timestamp rather than breaking the live turn or pinning until the future date.
+    let mut mixed = Log::new(std::env::temp_dir().join("mixed-turn.jsonl"), "claude");
+    mixed.parse(&json!({"type":"user","sessionId":"s-mixed","timestamp":iso(now - 60_000),"uuid":"u5","message":{"role":"user","content":"Real prompt"}}));
+    mixed.parse(&json!({"type":"assistant","sessionId":"s-mixed","timestamp":iso(now - 50_000),"message":{"id":"m5","model":"claude-opus-4-5","role":"assistant","content":[{"type":"text","text":"Working..."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}));
+    mixed.parse(&json!({"type":"system","subtype":"stop_hook_summary","sessionId":"s-mixed","timestamp":iso(future)}));
+    assert_eq!(mixed.live.plausible_last_event(now), Some(now - 50_000));
+    assert_eq!(mixed.live.session_state(now, "claude", None), "running");
+    assert_eq!(
+        mixed.live.next_change(now, "claude", None),
+        Some(now - 50_000 + super::ABANDONED_MS)
+    );
+
+    // Legitimate future rate-limit reset (`limited_until`) remains intact in facts.
+    let reset_until = now + 7_200_000;
+    mixed
+        .live
+        .terminal(None, now - 40_000, Some("rate_limited"), Some(reset_until));
+    let facts = mixed
+        .live
+        .facts("s-mixed", "claude", now, None)
+        .expect("facts emitted");
+    assert_eq!(
+        facts["limitedUntil"].as_str(),
+        Some(iso(reset_until).as_str())
+    );
+}
+
+#[test]
+fn extreme_call_and_session_timestamps_do_not_overflow_signed_subtraction() {
+    use crate::transcript::call_timing::{CallTiming, RecentCall};
+    let call = RecentCall {
+        id: "c1".into(),
+        at: -10,
+        model: "claude-opus-4-5".into(),
+        tools: Vec::new(),
+        started: Some(i64::MAX),
+        ended: Some(-10),
+    };
+    assert_eq!(call.took(), None);
+
+    let timing = CallTiming {
+        request_at: [Some(i64::MAX), None],
+        replies: Vec::new(),
+    };
+    assert_eq!(timing.since_request(0, -10), None);
+}

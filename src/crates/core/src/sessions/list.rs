@@ -123,15 +123,10 @@ impl AgentHudCore {
             // A list's window is time alone: a turn that looks in flight
             // keeps no session in it (owner, 2026-10-26).
             let days = if scope == "active" { 1 } else { 7 };
-            scope == "all"
-                || presentation
-                    .activity_at(
-                        log,
-                        children
-                            .get(&(log.source.as_str(), log.id.as_str()))
-                            .copied(),
-                    )
-                    .is_some_and(|at| at >= now - days * 86_400_000)
+            let child = children
+                .get(&(log.source.as_str(), log.id.as_str()))
+                .copied();
+            scope == "all" || presentation.within_window(log, child, days)
         };
         let scoped = super::families::listed(&self.own_lists, &ids, &logs, window, |log| {
             // Internal Project executors remain available by id and for usage,
@@ -170,13 +165,10 @@ impl AgentHudCore {
             vec![]
         };
         if parent.is_none() && self.client_on(agent_hud_agents::split::CLAUDE_DESKTOP) {
-            let max_age = if scope == "active" { 1 } else { 7 };
-            extras.extend(self.claude_project_rows().into_iter().filter(|row| {
-                scope == "all"
-                    || row["lastMessageAt"]
-                        .as_str()
-                        .and_then(metering::date_ms)
-                        .is_some_and(|at| at >= now - max_age * 86_400_000)
+            let days = if scope == "active" { 1 } else { 7 };
+            extras.extend(self.claude_project_rows(now).into_iter().filter(|row| {
+                let at = row["lastMessageAt"].as_str().and_then(metering::date_ms);
+                scope == "all" || LogHead::within_recent_days(at, now, days)
             }));
         }
         let mut sources = scoped.iter().map(|l| l.source.clone()).collect::<Vec<_>>();
@@ -308,7 +300,10 @@ impl AgentHudCore {
             .drain(..)
             .map(|row| {
                 let state = state(&row);
-                let at = message_at(&row);
+                let at = match &row {
+                    Row::Log(log) => log.plausible_message_at(now),
+                    Row::Extra(_) => LogHead::plausible_at(message_at(&row), now),
+                };
                 (row, state, at)
             })
             .collect::<Vec<_>>();

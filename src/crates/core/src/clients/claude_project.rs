@@ -80,9 +80,10 @@ impl Local {
     }
 }
 
-fn unavailable(log: &LogHead) -> Value {
+fn unavailable(log: &LogHead, now: i64) -> Value {
     let at = log
-        .last_message_at()
+        .plausible_message_at(now)
+        .or_else(|| log.last_message_at())
         .and_then(chrono::DateTime::<chrono::Utc>::from_timestamp_millis)
         .map(|at| at.to_rfc3339())
         .unwrap_or_else(|| log.updated.clone());
@@ -121,7 +122,7 @@ impl AgentHudCore {
 
     /// One conversation row per exact Project/thread pair, including offline
     /// origins. The original worker logs remain selected for usage and details.
-    pub(crate) fn claude_project_rows(&self) -> Vec<Value> {
+    pub(crate) fn claude_project_rows(&self, now: i64) -> Vec<Value> {
         if !self.claude_projects_supported {
             return Vec::new();
         }
@@ -132,7 +133,7 @@ impl AgentHudCore {
             .filter(|log| self.is_claude_project_worker(log))
         {
             let Some((project, thread)) = origin(&self.own_lists.claude, log) else {
-                let mut row = unavailable(log);
+                let mut row = unavailable(log, now);
                 row["desktopProject"]["localWorkerCount"] = json!(1);
                 let mut local = Local::default();
                 local.add(log);
@@ -141,7 +142,7 @@ impl AgentHudCore {
             };
             let key = id(project, thread);
             let (row, local) = rows.entry(key.clone()).or_insert_with(|| {
-                let mut row = unavailable(log);
+                let mut row = unavailable(log, now);
                 row["id"] = json!(key);
                 row["project"] = json!(format!("claude-project:{project}"));
                 row["navigationTarget"] =
@@ -159,13 +160,16 @@ impl AgentHudCore {
                 .as_u64()
                 .unwrap_or(0);
             row["desktopProject"]["localWorkerCount"] = json!(count + 1);
-            // Use the newest worker delivery for conversation recency.
-            // A worker cannot establish the original conversation's status.
-            let worker_at = log.last_message_at();
+            // Use the newest plausible worker delivery for conversation recency
+            // so a corrupted future worker does not hide a valid Project thread.
+            let worker_at = log
+                .plausible_message_at(now)
+                .or_else(|| log.last_message_at());
             let parent_at = row["lastMessageAt"]
                 .as_str()
                 .and_then(crate::metering::date_ms);
-            if worker_at > parent_at {
+            let rank = |ts: Option<i64>| (LogHead::plausible_at(ts, now).is_some(), ts);
+            if rank(worker_at) > rank(parent_at) {
                 if let Some(at) =
                     worker_at.and_then(chrono::DateTime::<chrono::Utc>::from_timestamp_millis)
                 {
@@ -189,7 +193,7 @@ impl AgentHudCore {
             return None;
         }
         let session = self
-            .claude_project_rows()
+            .claude_project_rows(now)
             .into_iter()
             .find(|row| row["id"] == key)?;
         let children = self

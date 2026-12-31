@@ -1355,3 +1355,75 @@ fn a_session_started_through_agent_hud_names_its_starter() {
     assert_eq!(row["startedBy"], json!(starter));
     assert_eq!(row["startedBySource"], "claude");
 }
+
+#[test]
+fn claude_project_extras_bound_future_worker_timestamps_without_dropping_valid_threads() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let _valid_worker = project_worker_fixture(home, 1, true, true);
+    let poisoned_worker = project_worker_fixture(home, 2, true, true);
+    let future_unresolved = project_worker_fixture(home, 3, true, false);
+
+    let future = (Utc::now() + chrono::Duration::days(30)).to_rfc3339();
+    for (cli, thread) in [
+        (poisoned_worker.as_str(), "cmsg_syntheticproject_thread"),
+        (future_unresolved.as_str(), "cmsg_conflicting_project"),
+    ] {
+        let lines = [
+            json!({"sessionId":cli,"type":"user","uuid":"prompt","timestamp":&future,"entrypoint":"claude-desktop","projectsUserTurn":true,"textNotTyped":true,"promptSource":"sdk","isSidechain":false,"message":{"role":"user","content":format!("<wake reason=\"mention\"><project type=\"project\" id=\"chan_syntheticproject\"><thread ts=\"{thread}\"><message trigger=\"true\">Synthetic task</message></thread></project></wake>")}}),
+            json!({"sessionId":cli,"type":"assistant","uuid":"reply","timestamp":&future,"message":{"id":"reply","role":"assistant","model":"synthetic-model","content":[{"type":"text","text":"Future reply"}],"usage":{"input_tokens":10,"output_tokens":3}}}),
+        ];
+        fs::write(
+            home.join(".claude/projects/synthetic")
+                .join(format!("{cli}.jsonl")),
+            lines
+                .iter()
+                .map(Value::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+                + "\n",
+        )
+        .unwrap();
+    }
+
+    let mut core = fixture(home);
+    let key = "claude-project:chan_syntheticproject:cmsg_syntheticproject_thread";
+    let unresolved_key = format!("claude-project-worker:{future_unresolved}");
+
+    let snapshot = core.request("snapshot", json!({})).unwrap();
+    let snap_ids: Vec<&str> = snapshot["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert!(
+        snap_ids.contains(&key),
+        "Project thread with one valid worker and one future worker stays visible"
+    );
+    assert!(
+        !snap_ids.contains(&unresolved_key.as_str()),
+        "Project extra with only a +30d future timestamp leaves the 1-day snapshot"
+    );
+
+    for scope in ["active", "recent"] {
+        let page = core.request("sessions", json!({"scope": scope})).unwrap();
+        let ids: Vec<&str> = page["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["id"].as_str())
+            .collect();
+        assert!(ids.contains(&key));
+        assert!(!ids.contains(&unresolved_key.as_str()));
+    }
+
+    let all = core.request("sessions", json!({"scope": "all"})).unwrap();
+    let all_ids: Vec<&str> = all["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert_eq!(all_ids, vec![key, unresolved_key.as_str()]);
+}
