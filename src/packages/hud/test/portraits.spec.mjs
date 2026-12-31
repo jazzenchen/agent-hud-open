@@ -116,7 +116,16 @@ function features(locator) {
         y = best.cluster.reduce((sum, p) => sum + p[1], 0);
       }
     }
-    return { eyes, x: x / eyes, y: y / eyes, orange, grey, white, green };
+    return {
+      eyes,
+      x: x / eyes,
+      y: y / eyes,
+      darkPixels: dark.length,
+      orange,
+      grey,
+      white,
+      green,
+    };
   });
 }
 
@@ -220,7 +229,8 @@ test("an ignored question clears and Codex returns to its white logo without a p
   await expect(canvas).toBeVisible();
   await page.clock.runFor(750);
   const light = await features(canvas);
-  expect(light.eyes).toBeGreaterThan(40);
+  // Count every stroke of the dark logo on a light background.
+  expect(light.darkPixels).toBeGreaterThan(40);
   expect(light.white).toBe(0);
   expect(light.green).toBe(0);
 });
