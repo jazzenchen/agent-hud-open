@@ -1,10 +1,10 @@
 import type { StatisticsModel } from "@agent-hud/protocol";
 import { share } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { modelDisclosure } from "@agent-hud/ui/lib/measured-usage";
 import {
   compact,
   integer,
-  modelColor,
   number,
   row,
   truncate,
@@ -24,6 +24,18 @@ export function ModelLine({
 }) {
   const t = useT();
   const { language } = useFormat();
+  // "Auto" is the service withholding its route, and "Unknown" is a call that
+  // named none: neither reads as a model of its own, and neither is guessed at.
+  const disclosure =
+    model.provider === "trae-cn"
+      ? modelDisclosure(model.name || model.id)
+      : "named";
+  const name =
+    disclosure === "auto"
+      ? t("Auto (undisclosed route)")
+      : disclosure === "unknown"
+        ? t("Unknown")
+        : model.name;
   return (
     <div
       style={{ ...row, fontSize: 11 }}
@@ -31,14 +43,14 @@ export function ModelLine({
         "{{provider}} · {{model}}\n{{tokens}} selected tokens\n{{cost}} at API prices",
         {
           provider: model.provider,
-          model: model.name,
+          model: name,
           tokens: integer(model.selectedTokens),
           cost: costText(model.cost, language),
         },
       )}
     >
-      <Swatch color={modelColor(model.id)} />
-      <span style={truncate}>{model.name}</span>
+      <Swatch color={theme.modelColor(model.id)} />
+      <span style={truncate}>{name}</span>
       <span style={{ marginLeft: "auto", ...number }}>
         {compact(model.selectedTokens)}
       </span>
@@ -82,7 +94,7 @@ export function ModelBar({
           style={{
             flex: `${total > 0 ? model.selectedTokens / total : 0} 1 0`,
             minWidth: 0,
-            background: modelColor(model.id),
+            background: theme.modelColor(model.id),
             transition:
               "flex-grow 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease",
           }}
@@ -116,7 +128,19 @@ export function ModelList({
         <div
           style={{ ...row, fontSize: 11, color: theme.secondary }}
           title={rest
-            .map((model) => `${model.name} · ${compact(model.selectedTokens)}`)
+            .map((model) => {
+              const disclosure =
+                model.provider === "trae-cn"
+                  ? modelDisclosure(model.name || model.id)
+                  : "named";
+              const name =
+                disclosure === "auto"
+                  ? t("Auto (undisclosed route)")
+                  : disclosure === "unknown"
+                    ? t("Unknown")
+                    : model.name;
+              return `${name} · ${compact(model.selectedTokens)}`;
+            })
             .join("\n")}
         >
           <Swatch color="transparent" />

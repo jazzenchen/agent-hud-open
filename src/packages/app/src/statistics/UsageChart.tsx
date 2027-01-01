@@ -6,7 +6,6 @@ import {
   compact,
   dateLabel,
   integer,
-  modelColor,
   number,
   paintable,
   useAnimatedNumber,
@@ -46,9 +45,9 @@ export const UsageChart = memo(function UsageChart({
     () =>
       data.models.map((model) => ({
         id: model.id,
-        color: modelColor(model.id),
+        color: theme.modelColor(model.id),
       })),
-    [data.models],
+    [data.models, theme.modelColor],
   );
   const targetBars = useMemo(
     () => usageBars(data.buckets, plot, peak, chartModels),

@@ -10,10 +10,14 @@ use serde_json::json;
 mod byte_crypto;
 mod entitlements;
 mod parse;
+mod session_logs;
+mod session_records;
+mod usage;
 
 use byte_crypto::read_local_auth;
 use entitlements::{entitlements_local, entitlements_web};
 use parse::Summary;
+pub use usage::{read_session_usage, SessionUsage, TokenUsage};
 
 const GLOBAL_SITE: WebSite = WebSite {
     host: "trae.ai",
@@ -101,7 +105,12 @@ fn read_one(host: &dyn Host, api: &Api) -> Result<Reading, Unread> {
                     .as_deref()
                     .or(local.nickname.as_deref())
                     .unwrap_or(api.site.name);
-                return Ok(build_reading(api, summary, &id, label, "local"));
+                let mut reading = build_reading(api, summary, &id, label, "local");
+                if api.china {
+                    reading.session_records =
+                        session_records::collect(host, api, Utc::now().timestamp_millis());
+                }
+                return Ok(reading);
             }
             Err(why) => local_failure = Some(why),
         },
@@ -126,15 +135,12 @@ fn read_one(host: &dyn Host, api: &Api) -> Result<Reading, Unread> {
 
 fn build_reading(api: &Api, summary: Summary, id: &str, label: &str, sign_in: &str) -> Reading {
     let mut reading = Reading::empty(api.agent);
-    match summary.quota(api, api.site, id) {
-        Some(quota) => reading.quotas.push(quota),
-        None if summary.unlimited() => {}
-        None => {
-            reading.notice = Some(tr!(
-                "{{names}} reports no allowance for this account.",
-                names = api.site.name
-            ));
-        }
+    reading.quotas = summary.quotas(api, id);
+    if reading.quotas.is_empty() && !summary.unlimited() {
+        reading.notice = Some(tr!(
+            "{{names}} reports no allowance for this account.",
+            names = api.site.name
+        ));
     }
     let mut account = json!({
         "id": id,

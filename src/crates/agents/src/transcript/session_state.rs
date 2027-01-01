@@ -23,13 +23,13 @@ impl LiveLog {
                 "idle"
             };
         };
-        if self.activity.as_ref().is_some_and(|activity| {
-            !activity.async_questions.is_empty()
-                || activity
-                    .standing_question
-                    .as_ref()
-                    .is_some_and(|call| now - call.at < ABANDONED_MS)
-        }) {
+        if self.async_questions().next().is_some()
+            || self
+                .activity
+                .as_ref()
+                .and_then(|activity| activity.standing_question.as_ref())
+                .is_some_and(|call| now - call.at < ABANDONED_MS)
+        {
             return "waiting";
         }
         let turn = self.turns.back();
@@ -88,8 +88,11 @@ impl LiveLog {
     }
 
     fn async_questions(&self) -> impl Iterator<Item = &Call> {
+        // Older checkpoints retained unanswered questions after task_complete.
+        // A running child does not reopen its parent's completed turn.
         self.activity
             .iter()
+            .filter(|_| self.turns.back().is_some_and(|turn| turn.running))
             .flat_map(|activity| &activity.async_questions)
     }
 

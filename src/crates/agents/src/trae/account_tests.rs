@@ -1,4 +1,4 @@
-use super::parse::parse;
+use super::parse::{parse, parse_at};
 use super::*;
 use crate::account::cipher::aes_128_cbc_seal_for_test;
 use crate::account::fake::FakeHost;
@@ -282,4 +282,248 @@ fn bonus_tiers_unlimited_and_error_classifications_hold() {
         .answer(CN_TOKEN, token("t"))
         .answer(CN_LIST, Ok(json!({"code": 1001, "message": "not login"})));
     assert_eq!(read_china(&host).err().unwrap().kind(), "signedOut");
+}
+
+const CYCLE_NOW: i64 = 1_797_321_600;
+const CYCLE_RESET: i64 = 1_800_000_000;
+const CYCLE_END: i64 = CYCLE_RESET - 1;
+const CYCLE_RESET_TEXT: &str = "2027-01-15T08:00:00+00:00";
+const CREDIT_WINDOW_SECONDS: f64 = 2_678_400.0;
+
+fn credit_pack(kind: i64, limit: f64, end_time: i64) -> Value {
+    json!({"entitlement_base_info": {"product_type": kind, "end_time": end_time,
+           "quota": {"credits_limit": limit}},
+           "usage": {"credits_amount": 0}})
+}
+
+fn credits_with_packs(packs: Value) -> Value {
+    json!({
+        "code": 0, "is_credits_billing": true,
+        "usage_summary": {"total_amount": 1000.0, "consumed_amount": 0.0},
+        "user_entitlement_pack_list": packs,
+    })
+}
+
+fn credit_quota_at(body: &Value, now: i64) -> Value {
+    parse_at(body, now)
+        .unwrap()
+        .quota(&CHINA, CHINA.site, "trae-cn:cycle")
+        .unwrap()
+}
+
+fn category(kind: i64, quota: f64, left: f64) -> Value {
+    json!({"category": kind,"quota_credits": quota,"remaining_credits": left})
+}
+
+fn chinese_rows(body: &Value) -> Vec<Value> {
+    parse_at(body, CYCLE_NOW)
+        .unwrap()
+        .quotas(&CHINA, "trae-cn:fixture")
+}
+
+#[test]
+fn cn_rewards_are_one_window_and_only_the_subscription_resets() {
+    let grant = |group: i64, cap: f64, spent: Option<f64>, end: i64| {
+        let mut p = credit_pack(if group == 0 { 4 } else { 2 }, cap, end);
+        p["group_type"] = json!(group);
+        p["usage"] = spent.map_or(json!({}), |n| json!({"credits_amount":n}));
+        p
+    };
+    let mut body = credits_with_packs(json!([
+        grant(1, 150.0, Some(150.0), CYCLE_NOW + 5432),
+        grant(0, 2000.0, Some(371.2345), CYCLE_END),
+        grant(1, 150.0, None, CYCLE_NOW + 8765),
+        grant(3, 500.0, None, CYCLE_NOW + 34567)
+    ]));
+    body["usage_summary"] = json!({"total_amount":2800,"consumed_amount":521.23});
+    body["total_balance"] = json!(2278.77);
+    body["credit_category_summaries"] = json!([
+        {"category":4,"quota_credits":800,"remaining_credits":650,
+         "earliest_expiring_credits":150,"earliest_expire_time_ms":(CYCLE_NOW+8765)*1000},
+        category(1,2000.0,1628.77)
+    ]);
+    let rows = chinese_rows(&body);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["windowKey"], "trae-cn:credits:subscription");
+    assert_eq!(rows[0]["resetAt"], CYCLE_RESET_TEXT);
+    assert_eq!(rows[0]["windowDurationSeconds"], CREDIT_WINDOW_SECONDS);
+    assert!((rows[0]["nativeUsage"]["used"].as_f64().unwrap() - 371.2345).abs() < 1e-8);
+    assert_eq!(rows[1]["windowKey"], "trae-cn:credits:free");
+    assert_eq!(
+        rows[1]["nativeUsage"],
+        json!({"used":150.0,"capacity":800.0,"unit":"credits"})
+    );
+    assert_eq!(rows[1]["usedPercent"], 18.75);
+    assert!(rows[1]["resetAt"].is_null() && rows[1]["windowDurationSeconds"].is_null());
+    assert_eq!(parse(&body).unwrap().quotas(&GLOBAL, "global").len(), 1);
+    let host = signed_in("trae-cn", "trae.cn")
+        .answer(CN_TOKEN, token("fixture"))
+        .answer(CN_LIST, Ok(json!({"data":body})));
+    let reading = read_china(&host).unwrap();
+    assert_eq!(reading.quotas.len(), 2);
+    assert_ne!(reading.quotas[0]["id"], reading.quotas[1]["id"]);
+    assert_eq!(
+        reading.quotas[0]["accountId"],
+        reading.quotas[1]["accountId"]
+    );
+    assert_eq!(reading.account.unwrap()["plan"], "Pro+");
+}
+
+#[test]
+fn reported_credit_categories_stay_in_order_until_the_account_is_empty() {
+    for mask in 0..8 {
+        let mut body = credits(300.0, 300.0 - 25.0 * f64::from((mask as u32).count_ones()));
+        let left = |bit| if mask & bit != 0 { 25.0 } else { 0.0 };
+        body["credit_category_summaries"] = json!([
+            category(3, 100.0, left(4)),
+            category(4, 100.0, left(2)),
+            category(1, 100.0, left(1))
+        ]);
+        let rows = chinese_rows(&body);
+        if mask == 0 {
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["windowKey"], "trae-cn:credits:empty");
+            assert_eq!(rows[0]["accountExhausted"], true);
+            assert_eq!(rows[0]["usedPercent"], 100.0);
+            assert!(rows[0]["resetAt"].is_null());
+            continue;
+        }
+        let expected = [(1, "subscription"), (2, "free"), (4, "addon")];
+        assert_eq!(rows.len(), expected.len());
+        for (row, (bit, kind)) in rows.iter().zip(expected) {
+            assert_eq!(row["windowKey"], format!("trae-cn:credits:{kind}"));
+            assert_eq!(row["accountExhausted"], false);
+            assert_eq!(row["usedPercent"], 100.0 - left(bit));
+            assert_eq!(row["nativeUsage"]["used"], 100.0 - left(bit));
+            assert!(row["resetAt"].is_null());
+        }
+    }
+    let mut single = credits(80.0, 0.0);
+    single["credit_category_summaries"] = json!([category(1, 0.0, 0.0), category(3, 80.0, 80.0)]);
+    assert_eq!(chinese_rows(&single).len(), 1);
+    assert_eq!(
+        chinese_rows(&single)[0]["windowKey"],
+        "trae-cn:credits:addon"
+    );
+}
+
+#[test]
+fn invalid_or_ambiguous_category_data_keeps_the_legacy_total() {
+    for categories in [
+        json!(null),
+        json!([]),
+        json!([category(2, 100.0, 50.0)]),
+        json!([category(7, 100.0, 50.0)]),
+        json!([category(4, 50.0, 25.0), category(4, 50.0, 25.0)]),
+        json!([category(1, 75.0, 50.0)]),
+        json!([category(1, 100.0, 49.5)]),
+        json!([category(3, 100.0, -1.0)]),
+        json!([category(3, 100.0, 101.0)]),
+        json!([{"category":3,"quota_credits":100}]),
+    ] {
+        let mut body = credits(100.0, 50.0);
+        body["credit_category_summaries"] = categories;
+        let rows = chinese_rows(&body);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["id"], "trae-cn:fixture:credits");
+        assert_eq!(rows[0]["usedPercent"], 50.0);
+    }
+    let mut contradiction = credits(100.0, 50.0);
+    contradiction["credit_category_summaries"] = json!([category(4, 100.0, 50.0)]);
+    contradiction["total_balance"] = json!(20.0);
+    assert!(chinese_rows(&contradiction)[0]["windowKey"].is_null());
+}
+
+#[test]
+fn credits_reset_uses_only_a_paid_subscription_credit_pack() {
+    let body = credits_with_packs(json!([
+        credit_pack(1, 1000.0, CYCLE_END),
+        // Add-on/gift/check-in reward packs: other product types, earlier expiry.
+        credit_pack(2, 500.0, CYCLE_NOW + 5 * 86_400),
+        credit_pack(3, 50.0, CYCLE_NOW + 2 * 86_400),
+        // Legacy trial plan is not a paid subscription tier.
+        credit_pack(100, 100.0, CYCLE_NOW + 10 * 86_400),
+        // Membership-only pack with the final 372-day term, no credits grant.
+        json!({"entitlement_base_info": {"product_type": 6, "end_time": CYCLE_RESET + 371 * 86_400, "quota": {}}, "usage": {}}),
+    ]));
+    let quota = credit_quota_at(&body, CYCLE_NOW);
+    assert_eq!(quota["resetAt"], CYCLE_RESET_TEXT);
+    assert_eq!(quota["windowDurationSeconds"], CREDIT_WINDOW_SECONDS);
+    assert_eq!(quota["nativeUsage"]["capacity"], 1650.0);
+    assert_eq!(quota["nativeUsage"]["used"], 0.0);
+    assert_eq!(quota["nativeUsage"]["unit"], "credits");
+    assert_eq!(quota["usedPercent"], 0.0);
+}
+
+#[test]
+fn credits_reset_understands_seconds_and_milliseconds_and_rejects_bad_units() {
+    let ms = credits_with_packs(json!([credit_pack(1, 1000.0, CYCLE_END * 1000)]));
+    let quota = credit_quota_at(&ms, CYCLE_NOW);
+    assert_eq!(quota["resetAt"], CYCLE_RESET_TEXT);
+    assert_eq!(quota["windowDurationSeconds"], CREDIT_WINDOW_SECONDS);
+
+    for end in [
+        0,
+        -5,
+        CYCLE_NOW - 10,
+        CYCLE_END * 1_000_000,
+        CYCLE_END * 1_000_000_000,
+    ] {
+        let body = credits_with_packs(json!([credit_pack(1, 1000.0, end)]));
+        let quota = credit_quota_at(&body, CYCLE_NOW);
+        assert!(quota["resetAt"].is_null(), "end_time {end}");
+        assert!(quota["windowDurationSeconds"].is_null(), "end_time {end}");
+        assert_eq!(quota["nativeUsage"]["capacity"], 1000.0, "end_time {end}");
+    }
+}
+
+#[test]
+fn credits_reset_requires_one_consistent_finite_subscription_grant() {
+    let same = credits_with_packs(json!([
+        credit_pack(1, 1000.0, CYCLE_END),
+        credit_pack(9, 500.0, CYCLE_END),
+    ]));
+    let quota = credit_quota_at(&same, CYCLE_NOW);
+    assert_eq!(quota["resetAt"], CYCLE_RESET_TEXT);
+    assert_eq!(quota["windowDurationSeconds"], CREDIT_WINDOW_SECONDS);
+    assert_eq!(quota["nativeUsage"]["capacity"], 1500.0);
+
+    let conflict = credits_with_packs(json!([
+        credit_pack(1, 1000.0, CYCLE_END),
+        credit_pack(6, 500.0, CYCLE_END - 86_400),
+    ]));
+    let quota = credit_quota_at(&conflict, CYCLE_NOW);
+    assert!(quota["resetAt"].is_null());
+    assert!(quota["windowDurationSeconds"].is_null());
+    assert_eq!(quota["nativeUsage"]["capacity"], 1500.0);
+    assert_eq!(quota["usedPercent"], 0.0);
+
+    let unlimited = credits_with_packs(json!([
+        credit_pack(1, 1000.0, CYCLE_END),
+        credit_pack(6, -1.0, CYCLE_END),
+    ]));
+    let summary = parse_at(&unlimited, CYCLE_NOW).unwrap();
+    assert!(summary.unlimited());
+    assert!(summary.quota(&CHINA, CHINA.site, "trae-cn:cycle").is_none());
+
+    let final_only =
+        credits_with_packs(json!([credit_pack(6, 1000.0, CYCLE_RESET + 371 * 86_400)]));
+    let quota = credit_quota_at(&final_only, CYCLE_NOW);
+    assert!(quota["resetAt"].is_null());
+    assert!(quota["windowDurationSeconds"].is_null());
+    assert_eq!(quota["nativeUsage"]["capacity"], 1000.0);
+}
+
+#[test]
+fn credits_reset_window_is_the_31_day_credit_validity_not_the_membership_term() {
+    let at_boundary =
+        credits_with_packs(json!([credit_pack(1, 1000.0, CYCLE_NOW + 31 * 86_400 - 1)]));
+    let quota = credit_quota_at(&at_boundary, CYCLE_NOW);
+    assert_eq!(quota["resetAt"], CYCLE_RESET_TEXT);
+    assert_eq!(quota["windowDurationSeconds"], CREDIT_WINDOW_SECONDS);
+
+    let beyond = credits_with_packs(json!([credit_pack(1, 1000.0, CYCLE_NOW + 31 * 86_400)]));
+    let quota = credit_quota_at(&beyond, CYCLE_NOW);
+    assert!(quota["resetAt"].is_null());
+    assert!(quota["windowDurationSeconds"].is_null());
 }

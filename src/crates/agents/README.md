@@ -41,6 +41,12 @@ Origin events describe the source event and workspace. [Platform attribution](..
 
 Core's [`HookEvidence`](../core/src/hook_events.rs) overlays session metadata. It cannot create an actionable approval or add usage to the ledger. Cursor usage enters the ledger through the turn log described above.
 
+## TRAE CN session usage
+
+With local TRAE CN sign-in and account collection enabled, the [session reader](src/trae/account/session_records.rs) reads completion metadata from a bounded tail of renderer logs for sessions already known through hooks. It sends up to four completed message IDs per pass, one at a time, in the `session_id` field of `POST https://trae-api-cn.mchost.guru/api/v1/commercial/get_session_usage`. It sends no prompt text or log lines.
+
+The reader checks the returned ID and caches IDs, timestamps and measured input, output, cache read and cache write counts once per message in the HUD's `trae-cn-session-usage.json`. Recent turns fill in first. Failed lookups wait at least five minutes before retrying. Sessions can appear in the Usage filter before measurements arrive. Missing counts stay unknown. Subscription credits and their reset date are separate account readings.
+
 ## Source and validation
 
 Run the [golden test](tests/golden.rs) from the repository root. It compares request and response envelopes, configuration edits and events with [checked-in fixtures](tests/golden/hook_formats.json) without changing client settings.

@@ -218,6 +218,16 @@ impl ClaudeChannel {
         session: &str,
         now: SystemTime,
     ) -> Result<Option<(String, String)>, Refusal> {
+        self.take_next_for(session, None, now)
+    }
+
+    // A stop must not take a prompt tagged for another client sharing the same mailbox.
+    pub(crate) fn take_next_for(
+        &self,
+        session: &str,
+        target: Option<&str>,
+        now: SystemTime,
+    ) -> Result<Option<(String, String)>, Refusal> {
         if !valid_name(session) {
             return Err(Refusal::InvalidInput("identity".into()));
         }
@@ -245,6 +255,9 @@ impl ClaudeChannel {
         items.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
         let at = millis(now);
         for (_, id, path, mut value) in items {
+            if value.get("targetSession").is_some() && value["targetSession"].as_str() != target {
+                continue;
+            }
             if [
                 "cancelledAt",
                 "expiredAt",

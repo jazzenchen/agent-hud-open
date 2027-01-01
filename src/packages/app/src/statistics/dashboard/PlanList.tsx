@@ -1,3 +1,9 @@
+import { useTraePricing, yuan } from "@agent-hud/ui/components/trae-value";
+import {
+  referenceCost,
+  paybackMultiple,
+} from "@agent-hud/ui/lib/measured-usage";
+import type { StatisticsProvider } from "@agent-hud/protocol";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import { listCost, moneyShort } from "@agent-hud/ui/format";
@@ -23,6 +29,8 @@ import { Bar } from "./Placeholder";
 /** Each signed-in plan: its monthly price, what its calls on this Mac over
  * the last 30 days were worth at API list prices, and the multiple. */
 export function PlanList({
+  trae,
+  traePlan,
   data,
   agents,
   balances,
@@ -33,6 +41,8 @@ export function PlanList({
   theme,
   light,
 }: {
+  trae?: StatisticsProvider;
+  traePlan?: string | null;
   data: PlanValueResponse | null;
   agents: string[] | null;
   /** API balances, beside the plans as what is left to spend. */
@@ -60,12 +70,26 @@ export function PlanList({
     borderRadius: 8,
     border: `1px solid ${theme.divider}`,
   } as const;
-  const accounts = (data?.accounts ?? []).filter(
-    (account) =>
-      !agents ||
-      agents.includes(account.provider) ||
-      range?.use.some((use) => use.provider === account.provider),
-  );
+  // A local CNY comparison is kept separate from the API balance tiles.
+  const { plan, monthly, reference } = useTraePricing(traePlan);
+  const compare =
+    trae && (!agents || agents.includes("trae-cn")) && plan && monthly != null;
+  const equivalent = trae
+    ? trae.cost?.amounts?.CNY != null && !trae.cost.unpricedTokens
+      ? trae.cost.amounts.CNY
+      : referenceCost(trae.tokens, reference)
+    : null;
+  const multiple = paybackMultiple(equivalent, monthly, {
+    days: Math.max(1, range?.days ?? 30),
+  });
+  const accounts = (data?.accounts ?? [])
+    .filter((a) => !(compare && a.provider === "trae-cn"))
+    .filter(
+      (account) =>
+        !agents ||
+        agents.includes(account.provider) ||
+        range?.use.some((use) => use.provider === account.provider),
+    );
   return (
     <Panel
       area="plans"
@@ -99,7 +123,7 @@ export function PlanList({
         ) : undefined
       }
     >
-      {data && !accounts.length && !balances.length && (
+      {data && !compare && !accounts.length && !balances.length && (
         <span style={{ fontSize: 12, color: theme.secondary }}>
           {t("No signed-in plan for this agent")}
         </span>
@@ -118,6 +142,26 @@ export function PlanList({
               <Bar width="80%" height={9} theme={theme} />
             </div>
           ))}
+        {compare && equivalent != null && multiple != null && (
+          <div style={tile}>
+            <div style={{ ...row, justifyContent: "space-between", gap: 10 }}>
+              <span style={{ ...row, gap: 7, fontWeight: 600, fontSize: 13 }}>
+                <HUDLogo source="trae-cn" size={15} light={light} />
+                TRAE CN · {plan.name}
+              </span>
+              <span style={{ ...number, fontSize: 17, fontWeight: 600 }}>
+                {multiple > 0 && multiple < 0.005
+                  ? "<0.01"
+                  : multiple.toFixed(2)}
+                ×
+              </span>
+            </div>
+            <span style={{ fontSize: 11, color: theme.secondary }}>
+              {yuan(monthly)} / {t("31 days")} · {t("Estimated API value")} ≈
+              {yuan(equivalent)}
+            </span>
+          </div>
+        )}
         {accounts.map((account) => {
           const labels = planValueLabels(account, language);
           const use = range?.use.find(

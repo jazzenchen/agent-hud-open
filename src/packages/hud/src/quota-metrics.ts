@@ -34,12 +34,39 @@ export interface QuotaMetricReading {
   budgetPercent: number | null;
 }
 
+/** A window whose reset is weeks away: a month, or any cycle of four weeks
+ * or more. Its reset is a date the person plans by, not a weekday. */
+function longWindow(row: Quota) {
+  return (
+    row.windowKind === "month" ||
+    (row.windowDurationSeconds ?? 0) >= 28 * 86_400
+  );
+}
+
+/** A long window's reset as the local calendar day it falls on: "1月20日" /
+ * "Jan 20", never a weekday ("下下下周三"), a time or a year. */
+export function resetDayLabel(
+  instant: number,
+  calendar: FormatSettings["calendar"],
+  language: FormatSettings["language"],
+) {
+  return new Intl.DateTimeFormat(locale(language), {
+    timeZone: calendar.timeZone,
+    month: "short",
+    day: "numeric",
+  }).format(instant);
+}
+
 /** Open's AgentRow.resetLabel: "—" without a reset, "Pending update" once
- * it has passed with no reading to confirm it, "<1m" inside a minute. */
+ * it has passed with no reading to confirm it, "<1m" inside a minute. A
+ * long window names its day instead of counting down: a month's reset falls
+ * weeks away, where a weekday only reads as "下下下周三". */
 function rowResetLabel(row: Quota, now: number, settings: FormatSettings) {
   const resetAt = row.resetAt ? Date.parse(row.resetAt) : NaN;
   if (Number.isFinite(resetAt)) {
     if (resetAt <= now) return translate(settings.language, "Pending update");
+    if (longWindow(row))
+      return resetDayLabel(resetAt, settings.calendar, settings.language);
     if (resetAt - now < 60_000) return "<1m";
   }
   return resetLabel(

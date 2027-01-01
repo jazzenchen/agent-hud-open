@@ -3,6 +3,8 @@ import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import { share } from "@agent-hud/ui/format";
 import type { Session, SessionDetail } from "@agent-hud/protocol";
 import { presentKinds } from "../lib/sessions";
+import { cacheHit } from "../lib/metered-cache";
+import { modelIsAuto } from "@agent-hud/ui/lib/measured-usage";
 import { Tween, useTweens } from "../statistics/motion";
 import { percentAt, tokensAt, useBarReach } from "./SessionMotion";
 import {
@@ -112,6 +114,7 @@ export function ModelsCard({
 }) {
   const t = useT();
   const models = detail.models ?? [];
+  const trae = session.source === "trae-cn";
   const tokensOf = (model: (typeof models)[number]) =>
     model.tokens.total ??
     model.tokens.input +
@@ -132,7 +135,7 @@ export function ModelsCard({
             <span
               style={{ width: 64, textAlign: "right", whiteSpace: "nowrap" }}
             >
-              {t("Cache hits")}
+              {trae ? t("Metered cache hits") : t("Cache hits")}
             </span>
             <span
               style={{ width: 48, textAlign: "right", whiteSpace: "nowrap" }}
@@ -146,6 +149,7 @@ export function ModelsCard({
       {models.map((model, index) => {
         const tokens = tokensOf(model);
         const name = model.name ?? model.id ?? session.model ?? "—";
+        const hit = trae ? cacheHit(model.tokens) : model.cacheHitRate;
         return (
           <div
             key={`${model.id ?? name}:${index}`}
@@ -157,7 +161,11 @@ export function ModelsCard({
                 size={13}
                 light={theme.light}
               />
-              <span style={{ ...clipped, flex: 1 }}>{name}</span>
+              <span style={{ ...clipped, flex: 1 }}>
+                {trae && modelIsAuto(name)
+                  ? t("Auto (undisclosed route)")
+                  : name}
+              </span>
               <span
                 style={{
                   width: 64,
@@ -167,8 +175,8 @@ export function ModelsCard({
                   ...numeric,
                 }}
               >
-                {model.cacheHitRate != null ? (
-                  <Tween value={model.cacheHitRate * 100} format={percentAt} />
+                {hit != null ? (
+                  <Tween value={hit * 100} format={percentAt} />
                 ) : (
                   "—"
                 )}

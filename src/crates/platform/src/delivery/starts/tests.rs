@@ -1646,3 +1646,241 @@ fn start_receipts_keep_the_actual_channel_and_read_older_rows_without_one() {
         assert_eq!(saved.channel, Some(expected));
     }
 }
+
+fn trae_start_fixture() -> (StartFixture, PathBuf) {
+    let fixture = StartFixture::new();
+    let channel = fixture.root.join("hook-channel");
+    crate::os::private_directory(&channel.join("trae-start")).unwrap();
+    (fixture, channel)
+}
+
+fn write_trae_capability(
+    channel: &Path,
+    workspace: &Path,
+    sessions: &[&str],
+    at: i64,
+    allow: bool,
+) {
+    std::fs::write(
+        channel.join("trae-start/capability.json"),
+        serde_json::to_vec(&json!({
+            "version": 1,
+            "client": "trae-cn",
+            "allowStart": allow,
+            "workspace": workspace.to_string_lossy(),
+            "sessions": sessions,
+            "at": at
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+}
+
+fn trae_request(_fixture: &StartFixture, folder: String, request_id: String) -> StartRequest {
+    StartRequest {
+        provider: Provider::Trae,
+        request_id,
+        text: "the first ordinary HUD message".into(),
+        folder,
+        title: Some("first".into()),
+        model: None,
+        reasoning_effort: None,
+        app: None,
+        permission: None,
+    }
+}
+
+#[test]
+fn trae_start_offers_only_a_fresh_explicit_local_capability_for_its_bound_project() {
+    let (fixture, channel) = trae_start_fixture();
+    let workspace = fixture.home().join("project");
+    let mut starts = fixture.starts().with_trae_channel(Some(channel.clone()));
+    let has = |starts: &SessionStarts| {
+        starts
+            .offers_kept(&fixture.sessions(), By::Agent, &[])
+            .into_iter()
+            .find(|offer| offer.provider == Provider::Trae)
+    };
+    assert!(has(&starts).is_none(), "no channel capability, no offer");
+    let at = crate::hooks::now_ms();
+    let _ = starts.update_offers(&fixture.sessions());
+    write_trae_capability(&channel, &workspace, &["trae-cn:one"], at, false);
+    let _ = starts.update_offers(&fixture.sessions());
+    assert!(has(&starts).is_none(), "not explicitly enabled");
+    write_trae_capability(&channel, &workspace, &["trae-cn:one"], at - 60_000, true);
+    let _ = starts.update_offers(&fixture.sessions());
+    assert!(has(&starts).is_none(), "stale capability is not authority");
+    assert!(starts.launch_way(Provider::Trae, true, By::Agent).is_none());
+    write_trae_capability(&channel, &workspace, &["bad"], at, true);
+    let _ = starts.update_offers(&fixture.sessions());
+    assert!(has(&starts).is_none(), "malformed bound ids are refused");
+    write_trae_capability(&channel, &workspace, &["trae-cn:one"], at, true);
+    let _ = starts.update_offers(&fixture.sessions());
+    let offer = has(&starts).expect("explicit same-project capability offers start");
+    assert!(!offer.without_folder);
+    assert_eq!(offer.folders, ["~/project"]);
+    assert!(starts
+        .launch_way(Provider::Trae, false, By::Agent)
+        .is_none());
+    assert!(starts
+        .launch_way(Provider::Trae, true, By::Remote)
+        .is_none());
+    assert_eq!(offer.app, "desktop");
+    assert!(offer.permissions.is_empty());
+    let recent = [json!({"source": Provider::Trae.as_str(), "cwd": fixture.home()})];
+    let kept = [fixture.root.to_string_lossy().into_owned()];
+    let here = starts.offers_kept(&recent, By::Here, &kept);
+    assert_eq!(kept::folders(&here, Provider::Trae), ["~/project"]);
+    assert!(!starts
+        .remote_offers(&recent, Some(&here))
+        .iter()
+        .any(|offer| offer.provider == Provider::Trae));
+    assert!(
+        !starts
+            .offers_kept(&fixture.sessions(), By::Remote, &[])
+            .iter()
+            .any(|offer| offer.provider == Provider::Trae),
+        "a remote picker never gets the local capability"
+    );
+    write_trae_capability(
+        &channel,
+        &fixture.home().join("elsewhere"),
+        &["trae-cn:one"],
+        at,
+        true,
+    );
+    let _ = starts.update_offers(&fixture.sessions());
+    // The workspace must exist and be the offered project.
+    assert!(has(&starts).is_none());
+}
+
+#[test]
+fn trae_start_reuses_its_request_identity_and_accepts_only_a_new_registered_id() {
+    let (fixture, channel) = trae_start_fixture();
+    let workspace = fixture.home().join("project");
+    write_trae_capability(
+        &channel,
+        &workspace,
+        &["trae-cn:one"],
+        crate::hooks::now_ms(),
+        true,
+    );
+    let mut starts = fixture.starts().with_trae_channel(Some(channel.clone()));
+    let _ = starts.update_offers(&fixture.sessions());
+    let offers = starts.offers_kept(&fixture.sessions(), By::Agent, &[]);
+    let folder = offers
+        .iter()
+        .find(|offer| offer.provider == Provider::Trae)
+        .unwrap()
+        .folders[0]
+        .clone();
+    let request_id = uuid::Uuid::new_v4().to_string();
+    let result = channel
+        .join("trae-start/results")
+        .join(format!("{request_id}.json"));
+    crate::os::private_directory(result.parent().unwrap()).unwrap();
+    std::fs::write(
+        &result,
+        serde_json::to_vec(&json!({
+            "version": 1, "requestId": request_id, "ok": true,
+            "workspace": workspace.to_string_lossy(), "sessionId": "trae-cn:newtask",
+            "auto": true, "at": crate::hooks::now_ms()
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let request = trae_request(&fixture, folder, request_id.clone());
+    let started = starts
+        .start_as(request.clone(), &offers, By::Agent)
+        .unwrap();
+    assert_eq!(started.state, "started");
+    assert_eq!(started.session_id.as_deref(), Some("trae-cn:newtask"));
+    assert_eq!(started.channel, Some(agent_hud_agents::brand::Means::Hooks));
+    let asked: Value = serde_json::from_slice(
+        &std::fs::read(
+            channel
+                .join("trae-start/requests")
+                .join(format!("{request_id}.json")),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(asked["workspace"], workspace.to_string_lossy().as_ref());
+    assert!(
+        asked.get("text").is_none(),
+        "the body never enters start control files"
+    );
+    // Same request identity returns the saved receipt, without another start.
+    let again = starts.start_as(request, &offers, By::Agent).unwrap();
+    assert_eq!(again.session_id, started.session_id);
+    assert_eq!(again.request_id, request_id);
+
+    // A result naming an already bound task is reuse, never a new start.
+    let reuse_id = uuid::Uuid::new_v4().to_string();
+    let reuse_result = channel
+        .join("trae-start/results")
+        .join(format!("{reuse_id}.json"));
+    std::fs::write(
+        &reuse_result,
+        serde_json::to_vec(&json!({
+            "version": 1, "requestId": reuse_id, "ok": true,
+            "workspace": workspace.to_string_lossy(), "sessionId": "trae-cn:one",
+            "auto": true
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let reuse = trae_request(&fixture, "~/project".into(), reuse_id);
+    let reused = starts.start_as(reuse, &offers, By::Agent).unwrap();
+    assert_eq!(reused.state, "rejected");
+    assert_eq!(reused.session_id, None);
+    assert!(reused
+        .reason
+        .unwrap_or_default()
+        .contains("IdentityConflict"));
+
+    // A reported create/register failure is final and carries no guessed id.
+    let failed_id = uuid::Uuid::new_v4().to_string();
+    std::fs::write(
+        channel
+            .join("trae-start/results")
+            .join(format!("{failed_id}.json")),
+        serde_json::to_vec(&json!({
+            "version": 1, "requestId": failed_id, "ok": false,
+            "workspace": workspace.to_string_lossy(), "reason": "hook probe timed out"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let failed = trae_request(&fixture, "~/project".into(), failed_id);
+    let refused = starts.start_as(failed, &offers, By::Agent).unwrap();
+    assert_eq!(refused.state, "rejected");
+    assert_eq!(refused.session_id, None);
+    assert!(
+        refused
+            .reason
+            .as_deref()
+            .is_some_and(|reason| reason.contains("hook probe timed out")),
+        "{:?}",
+        refused.reason
+    );
+
+    // The same new id without the Auto confirmation is not accepted as a
+    // successful start: it is uncertain and names no task to receive a body.
+    let no_auto_id = uuid::Uuid::new_v4().to_string();
+    std::fs::write(
+        channel
+            .join("trae-start/results")
+            .join(format!("{no_auto_id}.json")),
+        serde_json::to_vec(&json!({
+            "version": 1, "requestId": no_auto_id, "ok": true,
+            "workspace": workspace.to_string_lossy(), "sessionId": "trae-cn:notauto"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let no_auto = trae_request(&fixture, "~/project".into(), no_auto_id);
+    let uncertain = starts.start_as(no_auto, &offers, By::Agent).unwrap();
+    assert_eq!(uncertain.state, "uncertain");
+    assert_eq!(uncertain.session_id, None);
+}

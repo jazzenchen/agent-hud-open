@@ -56,6 +56,8 @@ impl SessionStarts {
                 };
                 local
                     .iter()
+                    // A cached TRAE CN receiver offer is local to its bound IDE.
+                    .filter(|o| o.provider != Provider::Trae)
                     .filter(|o| check_open(self.access, o.provider, Use::Starts, asked).is_ok())
                     .cloned()
                     .collect()

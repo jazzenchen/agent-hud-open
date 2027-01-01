@@ -2046,3 +2046,82 @@ fn revoke_during_publication(before_save: bool) {
         .entries
         .contains_key("muse"));
 }
+
+#[test]
+fn trae_cn_live_usage_reads_every_fifteen_to_twentyfour_seconds_then_returns_to_its_pace() {
+    use agents::account::pace::pace as read_pace;
+    let live = |records: Value| {
+        let mut reading = AccountReading::empty("trae-cn");
+        reading.session_records = records.as_array().cloned().unwrap_or_default();
+        entry(reading, Some(&chrono::Utc::now().to_rfc3339()), false)
+    };
+    let running = || live(json!([{"state":"running","settling":false}]));
+    let mut state = control();
+    let item = running();
+    state.entries.insert("trae-cn", running());
+    let wait = due_after(facts("trae-cn"), &item, &state);
+    assert!(
+        wait <= Duration::from_secs(16) && wait >= Duration::from_secs(13),
+        "a live running turn reads on the 15 s clock: {wait:?}"
+    );
+
+    // A finalized reading awaiting its post-settle re-check stays live too.
+    let item = live(json!([{"state":"final","settling":true}]));
+    state
+        .entries
+        .insert("trae-cn", live(json!([{"state":"final","settling":true}])));
+    let wait = due_after(facts("trae-cn"), &item, &state);
+    assert!(
+        wait <= Duration::from_secs(16) && wait >= Duration::from_secs(13),
+        "a settling turn reads on the 15 s clock: {wait:?}"
+    );
+
+    // Once settled and confirmed, the normal pace (its 2-minute running step
+    // included) applies again.
+    let settled = || live(json!([{"state":"final","settling":false}]));
+    let item = settled();
+    state.entries.insert("trae-cn", settled());
+    let wait = due_after(facts("trae-cn"), &item, &state);
+    assert!(wait >= Duration::from_secs(119), "settled: {wait:?}");
+
+    // A hook-reported running turn uses the live clock before any reading.
+    let item = settled();
+    state.entries.insert("trae-cn", settled());
+    state.running.insert("trae-cn".into());
+    let wait = due_after(facts("trae-cn"), &item, &state);
+    assert!(
+        wait <= Duration::from_secs(16) && wait >= Duration::from_secs(13),
+        "hook running: {wait:?}"
+    );
+    state.running.clear();
+
+    // Spread still moves a live reading later, but only by at most 8 s.
+    let mut item = running();
+    item.spread = 60;
+    state.entries.insert("trae-cn", running());
+    let wait = due_after(facts("trae-cn"), &item, &state);
+    assert!(
+        wait <= Duration::from_secs(24) && wait >= Duration::from_secs(22),
+        "bounded spread: {wait:?}"
+    );
+
+    // Refresh only keeps its manual clock even while a turn runs.
+    state.paces.insert(
+        "trae-cn".into(),
+        read_pace(&json!({"trae-cn":{"every":"manual"}}), "trae-cn"),
+    );
+    let item = running();
+    state.entries.insert("trae-cn", running());
+    let wait = due_after(facts("trae-cn"), &item, &state);
+    assert!(wait > Duration::from_secs(86_400), "manual: {wait:?}");
+    state.paces.clear();
+
+    // A failed reading keeps its retry backoff: the live clock does not
+    // shorten it to 15 s.
+    let mut item = running();
+    item.failures = 1;
+    item.failure = None;
+    state.entries.insert("trae-cn", running());
+    let wait = due_after(facts("trae-cn"), &item, &state);
+    assert!(wait >= Duration::from_secs(59), "backoff: {wait:?}");
+}

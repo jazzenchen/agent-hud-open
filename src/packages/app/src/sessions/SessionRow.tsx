@@ -35,6 +35,18 @@ function ContextFigure({ session, theme }: { session: Session; theme: Theme }) {
         : null;
   // The bar and its figure move together, from empty when first drawn.
   const shown = useTween(fill ?? 0);
+  // Per-turn billing totals give no measurement for the latest context.
+  if (session.source === "trae-cn") {
+    return (
+      <span
+        title={t(
+          "TRAE CN reports turn totals. Current context usage is unknown.",
+        )}
+      >
+        {t("Context")} {t("Unknown")}
+      </span>
+    );
+  }
   if (fill === null) {
     return session.contextTokens != null ? (
       <span style={{ ...row, gap: 6, justifyContent: "flex-end" }}>

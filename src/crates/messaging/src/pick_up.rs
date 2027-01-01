@@ -18,6 +18,9 @@ pub(crate) struct Reply {
     id: String,
     from: Party,
     text: String,
+    /// Exact labelled push. Only the recipient reading the body can claim
+    /// this once, while the reply is still in memory.
+    queued: Option<Box<SendRequest>>,
     sent_at_ms: i64,
     /// A `get_message` gave it to its sender already: it is not given again
     /// unless the sender asks for it (`again`), so no reply is acted on twice.
@@ -31,12 +34,19 @@ pub(crate) struct Kept(Vec<Reply>);
 impl Kept {
     /// Only explicit replies are readable. Like pickup replies, pushed replies
     /// can be checked by the original sender for one hour, in memory only.
-    pub(super) fn remember(&mut self, parent: &Message, reply: &Message, text: &str) {
+    pub(super) fn remember(
+        &mut self,
+        parent: &Message,
+        reply: &Message,
+        text: &str,
+        queued: Option<Box<SendRequest>>,
+    ) {
         self.0.push(Reply {
             parent: parent.follows.clone().unwrap_or_else(|| parent.id.clone()),
             id: reply.id.clone(),
             from: reply.from.clone(),
             text: text.to_owned(),
+            queued,
             sent_at_ms: reply.sent_at_ms,
             read: false,
         });
@@ -47,6 +57,14 @@ impl Kept {
             .iter()
             .find(|reply| reply.id == id)
             .map(|reply| reply.text.as_str())
+    }
+
+    pub(super) fn claim_push(&mut self, id: &str, text: &str) -> Option<Box<SendRequest>> {
+        self.0
+            .iter_mut()
+            .find(|reply| reply.id == id && reply.text == text)?
+            .queued
+            .take()
     }
 }
 
@@ -100,7 +118,7 @@ impl Messaging {
             follows: None,
             pick_up: false,
         };
-        self.kept.remember(parent, &message, text);
+        self.kept.remember(parent, &message, text, None);
         self.journal.settle(&parent.id, &id);
         let answer = receipt(&message, false, language(host.snapshot));
         self.journal.add(message, text);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { heldUsed, liveWindow } from "../src/held-reading.ts";
+import { heldUsed, liveWindow, windowReading } from "../src/held-reading.ts";
 
 const now = Date.parse("2026-11-01T12:00:00Z");
 const window = (
@@ -11,6 +11,18 @@ const window = (
   usedPercent,
   status,
   resetAt,
+});
+
+test("a confirmed spendable account takes its number from the remaining grant", () => {
+  const spent = {
+    ...window(100, "critical", "2099-01-01T00:00:00Z"),
+    allModels: true,
+  };
+  const left = window(44, "normal", "2099-01-01T00:00:00Z");
+  assert.equal(windowReading([spent, left], now).used, 100);
+  const alternative = { ...spent, accountExhausted: false };
+  assert.equal(windowReading([alternative, left], now).used, 44);
+  assert.equal(windowReading([alternative], now).used, 100);
 });
 
 test("a failed read holds the tightest window that has not reset", () => {

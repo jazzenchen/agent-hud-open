@@ -55,6 +55,17 @@ export function sessionWhere(
   ].filter((part): part is string => Boolean(part));
 }
 
+/** TRAE CN can supply measured turns after its hook reported no usage. */
+export function usageUnavailable(session: object): boolean {
+  const row = session as {
+    usageStatus?: string | null;
+    tokens?: number;
+    source?: string;
+  };
+  if (row.usageStatus !== "unavailable") return false;
+  return row.source !== "trae-cn" || !((row.tokens ?? 0) > 0);
+}
+
 /**
  * When a session's last message was written (the person's prompt or the
  * agent's text reply), else its last event. Lists order, group and date

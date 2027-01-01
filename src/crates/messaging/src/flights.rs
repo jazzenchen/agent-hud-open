@@ -35,16 +35,24 @@ impl Messaging {
                 continue;
             };
             let live = &session["liveFacts"];
+            let archived = live["answers"]
+                .get(message.id.as_str())
+                .filter(|answer| answer.is_object());
             let began = live["turnStartedAt"]
                 .as_str()
                 .map(transcript::at)
                 .unwrap_or(0);
-            // Live facts that name this message as the turn that ended are
-            // final even while the session's next turn already runs.
-            let ours = live["delivered"].as_str() == Some(message.id.as_str());
+            // Live facts that name this message as the turn that ended, or
+            // the archived end of a message handed over before the next turn,
+            // are final even while the session's next turn already runs.
+            let ours =
+                live["delivered"].as_str() == Some(message.id.as_str()) || archived.is_some();
+            let ended = archived
+                .and_then(|answer| answer["endedAt"].as_str())
+                .or_else(|| live["endedAt"].as_str());
             if (!ours && session["state"] == "running")
-                || live["endedAt"].is_null()
-                || began < message.sent_at_ms - 5_000
+                || ended.is_none()
+                || (archived.is_none() && began < message.sent_at_ms - 5_000)
             {
                 continue;
             }

@@ -19,6 +19,9 @@ export interface Quota {
   shortLabel?: string;
   /** Whether this window covers every model, as the account reader reports. */
   allModels?: boolean;
+  /** Present only when the reader can confirm exhaustion across alternative
+   * grants. A spent grant alone need not stop the account. */
+  accountExhausted?: boolean;
   /** The pool of models the window limits, where its reader names one: an
    * account's windows of one pool stop together once one is spent. */
   pool?: string | null;

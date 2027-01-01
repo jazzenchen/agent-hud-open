@@ -42,8 +42,27 @@ fn compressed(session: &str) -> bool {
 
 /// A Codex that queues what it is given and remembers it.
 #[derive(Default)]
-struct Codex(Mutex<Vec<SendRequest>>);
+struct Codex(Mutex<Vec<SendRequest>>, AtomicUsize);
 impl CodexTransport for Codex {
+    fn consume_reply(
+        &self,
+        _data: &Path,
+        thread: &str,
+        id: &str,
+        text: &str,
+        _timeout: Duration,
+    ) -> bool {
+        self.1.fetch_add(1, AtomicOrdering::Relaxed);
+        let mut queue = self.0.lock().unwrap();
+        let Some(index) = queue.iter().position(|r| {
+            r.session_id == thread && format!("agent-hud:{}", r.request_id) == id && r.text == text
+        }) else {
+            return false;
+        };
+        queue.remove(index);
+        true
+    }
+
     fn deliver(
         &self,
         _data: &Path,
@@ -63,7 +82,7 @@ impl CodexTransport for Codex {
             request_id: request.request_id.clone(),
             client_request_id: format!("agent-hud:{}", request.request_id),
             turn_id: None,
-            channel: None,
+            channel: Some(agent_hud_agents::brand::Means::Queue),
             owner_client_id: None,
             state: DeliveryState::Queued,
             at_ms: 0,
@@ -517,6 +536,7 @@ impl World {
                     .with_deepseek_channel(clients.deepseek_channel())
                     .with_acp(clients.acp())
                     .with_kap(clients.kap())
+                    .with_trae_channel(Some(clients.data().join("hook-channel")))
                     .with_access(access)
             },
             Arc::new(move |receipt| follow.lock().unwrap().push(receipt)),
@@ -2081,6 +2101,132 @@ fn start_session_opens_in_the_callers_project_and_its_first_answer_is_read_like_
 }
 
 #[test]
+fn trae_start_session_lists_trae_cn_and_sends_only_the_new_task_a_journal_linked_first_message() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let mut world = World::on();
+    let channel = world.clients.data().join("hook-channel");
+    let start = channel.join("trae-start");
+    let requests = start.join("requests");
+    agent_hud_platform::delivery::private_dir(&start).unwrap();
+    let workspace = world.fixture.home().join("project");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    std::fs::write(
+        start.join("capability.json"),
+        serde_json::to_vec(&json!({
+            "version": 1, "client": "trae-cn", "allowStart": true,
+            "workspace": workspace.to_string_lossy(), "sessions": ["trae-cn:oldtask"], "at": now
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let thread_stop = stop.clone();
+    let thread_channel = channel.clone();
+    let thread_workspace = workspace.clone();
+    let thread_requests = requests.clone();
+    let extension = std::thread::spawn(move || {
+        for _ in 0..600 {
+            if let Ok(entries) = std::fs::read_dir(&thread_requests) {
+                for file in entries.flatten().map(|entry| entry.path()) {
+                    if file.extension().and_then(|ext| ext.to_str()) != Some("json") {
+                        continue;
+                    }
+                    let Ok(bytes) = std::fs::read(&file) else {
+                        continue;
+                    };
+                    let Ok(asked) = serde_json::from_slice::<Value>(&bytes) else {
+                        continue;
+                    };
+                    let Some(request_id) = asked["requestId"].as_str() else {
+                        continue;
+                    };
+                    let result = thread_channel
+                        .join("trae-start/results")
+                        .join(format!("{request_id}.json"));
+                    if result.exists()
+                        || asked["workspace"].as_str()
+                            != Some(thread_workspace.to_string_lossy().as_ref())
+                    {
+                        continue;
+                    }
+                    std::fs::create_dir_all(result.parent().unwrap()).unwrap();
+                    let body = serde_json::to_vec(&json!({
+                        "version": 1, "requestId": request_id, "ok": true,
+                        "workspace": thread_workspace.to_string_lossy(),
+                        "sessionId": "trae-cn:newtask000000000000000000",
+                        "auto": true, "at": now
+                    }))
+                    .unwrap();
+                    let tmp = result.with_extension("json.tmp");
+                    std::fs::write(&tmp, body).unwrap();
+                    std::fs::rename(&tmp, &result).unwrap();
+                }
+            }
+            if thread_stop.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    });
+    let listed = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
+    assert_eq!(
+        listed["startFolders"]["trae-cn"]["folders"],
+        json!(["~/project"]),
+        "{listed}"
+    );
+    assert!(
+        listed["startFolders"]["trae"].is_null(),
+        "never the international id: {listed}"
+    );
+    let wrong = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"trae","text":"Must never start the international edition"}),
+    );
+    assert_eq!(wrong["state"], "refused", "{wrong}");
+    let text = "Start only the new TRAE CN task";
+    let started = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"trae-cn","text":text}),
+    );
+    stop.store(true, Ordering::SeqCst);
+    extension.join().unwrap();
+    assert_eq!(started["state"], "started", "{started}");
+    assert_eq!(started["sessionId"], "trae-cn:newtask000000000000000000");
+    let id = started["id"].as_str().unwrap();
+    let kept = world.messaging.journal.find(id).unwrap();
+    assert_eq!(kept.to.client, "trae-cn");
+    assert_eq!(kept.to.session_id, "trae-cn:newtask000000000000000000");
+    assert_eq!(kept.state, "started");
+    let envelope: Value = serde_json::from_slice(
+        &std::fs::read(
+            channel
+                .join("prompts/trae--newtask000000000000000000")
+                .join(format!("{id}.json")),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(envelope["id"], id, "hook request id is the HUD journal id");
+    assert_eq!(envelope["targetSession"], started["sessionId"]);
+    assert!(envelope["text"].as_str().unwrap().contains(text));
+    let old = channel.join("prompts/trae--oldtask");
+    assert!(
+        !old.exists() || std::fs::read_dir(&old).unwrap().next().is_none(),
+        "the bound old task never receives the new task's first message"
+    );
+    assert_eq!(
+        std::fs::read_dir(&requests).unwrap().count(),
+        1,
+        "only the accepted trae-cn call reached the start channel"
+    );
+}
+
+#[test]
 fn start_session_takes_only_an_offered_folder() {
     let mut world = World::on();
     let refused = world.call(
@@ -3636,6 +3782,7 @@ mod calls;
 mod closed;
 mod codex_stopped;
 mod commit;
+mod consumed;
 mod exchanges;
 mod flying;
 mod harness_tools;
@@ -4099,6 +4246,14 @@ fn a_gemini_answer_goes_to_its_sender_once_even_when_words_repeat() {
             .push(turn("second", "RIGHT"));
         world.maintain(stamp + 3000);
         world.maintain(stamp + 4000);
+        // The answer went to its sender once, and only with the words the
+        // thread is meant to read.
+        {
+            let calls = world.codex.0.lock().unwrap();
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0].session_id, CODEX);
+            assert!(calls[0].text.contains("RIGHT") && !calls[0].text.contains("WRONG"));
+        }
         let outbox = world.call(
             Some(("codex", CODEX)),
             "list_messages",
@@ -4109,9 +4264,9 @@ fn a_gemini_answer_goes_to_its_sender_once_even_when_words_repeat() {
         assert_eq!(row["answer"], "RIGHT");
         assert_eq!(row["execution"]["state"], "completed");
         assert_eq!(row["execution"]["endedAtMs"], stamp + 1);
-        let calls = world.codex.0.lock().unwrap();
-        assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0].session_id, CODEX);
-        assert!(calls[0].text.contains("RIGHT") && !calls[0].text.contains("WRONG"));
+        // The sender read that answer's body itself: its one queued copy is
+        // taken, so the same words are not run as a second turn.
+        assert_eq!(row["reply"]["delivery"], "taken", "{row}");
+        assert!(world.codex.0.lock().unwrap().is_empty());
     });
 }

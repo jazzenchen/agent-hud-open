@@ -148,7 +148,16 @@ pub(super) fn bot_queue(snapshot: &Value, now: f64) -> Vec<QueueMark> {
                     quota["status"] != "stale"
                         && quota["usedPercent"].as_f64().unwrap_or(0.0) >= 99.5
                 })
-                .filter_map(|quota| time(&quota["resetAt"]))
+                .filter_map(|quota| {
+                    // Some readers can establish exhaustion across alternative
+                    // grants. Without a cycle, confirmed zero holds only until
+                    // the next reading. Other windows keep their reset rule.
+                    match quota["accountExhausted"].as_bool() {
+                        Some(false) => None,
+                        Some(true) => Some(time(&quota["resetAt"]).unwrap_or(f64::INFINITY)),
+                        None => time(&quota["resetAt"]),
+                    }
+                })
                 .reduce(f64::max);
             QueueMark {
                 key: vendor.key,

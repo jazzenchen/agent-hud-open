@@ -7,6 +7,7 @@ import { layHairline } from "./bot-hairline";
 import { group, reuseCanvas } from "./scratch";
 import { ownEyes } from "./bot-eyes";
 import { morph, drawHelper, drawBody } from "./bot-body";
+import { drawPortrait } from "./bot-portraits";
 const box: Box = [0, 0, 1, 1];
 export function botRenderLook(motion: BotMotion) {
   const f = motion.face,
@@ -36,7 +37,9 @@ function bare(
   motion: BotMotion,
   cache = false,
 ) {
-  if (form.spec.ownEyes) {
+  if (form.spec.portrait) {
+    drawPortrait(context, form.spec.portrait, form, motion);
+  } else if (form.spec.ownEyes) {
     context.globalAlpha = 1 - motion.morph;
     context.drawImage(form.artwork, ...box);
     if (motion.morph > 0) {

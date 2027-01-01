@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { vendorKey } from "@agent-hud/hud/model";
 import type { StatisticsTokenKind } from "@agent-hud/protocol";
 import { tokenKindOrder } from "../lib/sessions";
+import { modelColors } from "./model-colors";
 import {
   dateFormat,
   locale,
@@ -12,6 +13,7 @@ import {
 } from "@agent-hud/ui/format";
 
 export interface StatsTheme {
+  modelColor: (id: string) => string;
   light: boolean;
   language: Language;
   text: string;
@@ -53,15 +55,6 @@ export function kindLabel(
       return translate(lang, "Cache read");
   }
 }
-
-const palette = [
-  "#c084fc",
-  "#60a5fa",
-  "#2dd4bf",
-  "#fb923c",
-  "#f472b6",
-  "#a3e635",
-];
 
 /** TokenFormat.short: "48k", "1.3k", "2.4M". */
 export const compact = tokensShort;
@@ -127,9 +120,15 @@ export const raisedCard = (theme: StatsTheme): CSSProperties => ({
   pointerEvents: "none",
 });
 
-export function themeFor(light: boolean, lang: Language = "en"): StatsTheme {
+export function themeFor(
+  light: boolean,
+  lang: Language = "en",
+  catalog?: readonly { id: string }[],
+): StatsTheme {
+  const modelColor = modelColors(catalog);
   return light
     ? {
+        modelColor,
         light,
         language: lang,
         // A see-through window on a Mac turns these to the dark look's as
@@ -148,6 +147,7 @@ export function themeFor(light: boolean, lang: Language = "en"): StatsTheme {
         selected: "var(--statistics-selected, #fff)",
       }
     : {
+        modelColor,
         light,
         language: lang,
         ground: "#282828",
@@ -208,12 +208,6 @@ export function agentAccent(id: string): string | undefined {
       qwen: "#615ced",
     } as Record<string, string>
   )[vendorKey(id)];
-}
-
-export function modelColor(id: string) {
-  let hash = 0;
-  for (const char of id) hash = ((hash << 5) - hash + char.charCodeAt(0)) | 0;
-  return palette[(hash >>> 0) % palette.length];
 }
 
 /** The days of the week in `language`, Monday first ("Mon" in English). */

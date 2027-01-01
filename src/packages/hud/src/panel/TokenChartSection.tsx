@@ -11,6 +11,8 @@ import type {
   StatisticsResponse,
 } from "@agent-hud/protocol";
 import { Button } from "@agent-hud/ui/components/button";
+import { TraeValue } from "@agent-hud/ui/components/trae-value";
+import { isTurnAggregate } from "@agent-hud/ui/lib/measured-usage";
 import { HUD_METRICS, sourcesForMark } from "../model";
 import { usePanelQuery } from "../PanelContext";
 import { palette, tabular, type Logo, type Period } from "./theme";
@@ -22,6 +24,7 @@ import { orderedModels, visibleModelCounts } from "./model-visibility";
 import { ColumnDetail } from "./ColumnDetail";
 import { TokenBar } from "./TokenBar";
 import { TokenCount } from "./TokenCount";
+import { ledgerKnown } from "../usage-availability";
 
 const moving: Transition = {
   duration: HUD_METRICS.duration,
@@ -114,17 +117,19 @@ export function SourceTokenChart({
   const bucketMs =
     (query.data?.query.bucketMinutes ?? (period === "24h" ? 30 : 1440)) *
     60_000;
-  const known =
-    Boolean(query.data) ||
-    (!focusVendor &&
-      !layout.agents?.length &&
-      !layout.models?.length &&
-      !layout.hiddenModels?.length &&
-      snapshot.timeline.length > 0);
   const total = layout.hiddenModels?.length
     ? points.reduce((sum, p) => sum + p.tokens, 0)
     : (query.data?.totals.selectedTokens ??
       points.reduce((sum, p) => sum + p.tokens, 0));
+  // A client that reports no usage (TRAE and every other hook-only agent)
+  // leaves the ledger with nothing observed: its zero is unknown, not zero.
+  const known = query.data
+    ? ledgerKnown(query.data.coverage, total)
+    : !focusVendor &&
+      !layout.agents?.length &&
+      !layout.models?.length &&
+      !layout.hiddenModels?.length &&
+      snapshot.timeline.length > 0;
   const peak = Math.max(1, ...points.map((p) => p.tokens));
   const notice = query.error ?? query.data?.coverage.notice;
   // Still, everything is drawn at its value at once, with no frame to wait
@@ -331,6 +336,20 @@ export function SourceTokenChart({
           />
         )}
       </div>
+      {/* A service-metered client (TRAE CN) has real tokens but no disclosed
+          route or API charge: its estimate and payback are said to be
+          estimates, against the catalog's named reference price. */}
+      {isTurnAggregate(focusVendor) && (
+        <div style={{ padding: "6px 2px 2px" }}>
+          <TraeValue
+            compact
+            tokens={query.data?.totals.tokens ?? null}
+            meter={
+              query.data?.providers.find((p) => p.id === "trae-cn")?.turnMeter
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }

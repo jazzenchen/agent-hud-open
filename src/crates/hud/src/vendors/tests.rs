@@ -318,7 +318,10 @@ fn the_number_skips_a_spent_pool_for_one_the_agent_can_still_spend() {
         row("a", "claude-5h", None, true, 100.0),
         row("a", "sonnet-weekly", None, false, 30.0),
     ];
-    assert_eq!(read(all, false), ("100%".into(), "critical".into()));
+    assert_eq!(read(all.clone(), false), ("100%".into(), "critical".into()));
+    let mut alternatives = all;
+    alternatives[0]["accountExhausted"] = json!(false);
+    assert_eq!(read(alternatives, false), ("30%".into(), "critical".into()));
     // A window no pool is named for stops alone.
     let alone = vec![
         row("a", "opus-weekly", None, false, 100.0),

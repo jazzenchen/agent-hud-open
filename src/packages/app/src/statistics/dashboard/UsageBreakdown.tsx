@@ -1,14 +1,8 @@
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import type { StatisticsResponse } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
-import {
-  compact,
-  modelColor,
-  number,
-  row,
-  truncate,
-  type StatsTheme,
-} from "../StatsTheme";
+import { modelIsAuto } from "@agent-hud/ui/lib/measured-usage";
+import { compact, number, row, truncate, type StatsTheme } from "../StatsTheme";
 
 const AGENTS = 4;
 const MODELS = 3;
@@ -82,10 +76,14 @@ export function UsageBreakdown({
                     height: 6,
                     borderRadius: 3,
                     flex: "none",
-                    background: modelColor(id),
+                    background: theme.modelColor(id),
                   }}
                 />
-                <span style={truncate}>{catalog.get(id)?.name ?? id}</span>
+                <span style={truncate}>
+                  {agent === "trae-cn" && modelIsAuto(catalog.get(id)?.name)
+                    ? t("Auto (undisclosed route)")
+                    : (catalog.get(id)?.name ?? id)}
+                </span>
                 <span style={{ ...number, marginLeft: "auto" }}>
                   {compact(tokens)}
                 </span>

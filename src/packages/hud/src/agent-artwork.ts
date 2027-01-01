@@ -193,6 +193,7 @@ export interface AgentArtwork {
 export function agentArtwork(
   source: string,
   light = false,
+  usage: "brand" | "bot" = "brand",
 ): AgentArtwork | null {
   const key = agentArtworkKey(source);
   let vendor = vendors[key];
@@ -213,21 +214,22 @@ export function agentArtwork(
     file = `${file}-dark`;
     if (vendor === "OpenCode" || vendor === "Qoder") vendor = `${vendor}-dark`;
   }
-  const template = templates.has(vendor);
+  // The resting bot uses the HUD foreground. Lists keep ChatGPT's brand tint.
+  const template =
+    templates.has(vendor) || (usage === "bot" && vendor === "ChatGPT");
   return {
     key,
     vendor,
     file,
     url: asset(file),
     template,
-    tint:
-      vendor === "ChatGPT"
+    tint: template
+      ? light
+        ? "#1d1d1f"
+        : "#ffffff"
+      : vendor === "ChatGPT"
         ? "#10a37f"
-        : template
-          ? light
-            ? "#1d1d1f"
-            : "#ffffff"
-          : null,
+        : null,
   };
 }
 export const originalArtworkVendors = Object.keys(ORIGINAL_ARTWORK_FILES)
