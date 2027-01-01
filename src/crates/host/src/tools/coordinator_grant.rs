@@ -81,6 +81,12 @@ impl Grant {
         if targets.is_empty() || targets.len() > 20 {
             return Err("Choose between one and twenty sessions".into());
         }
+        if targets
+            .iter()
+            .any(|(source, id)| source.starts_with("custom-") || id.starts_with("custom-"))
+        {
+            return Err("Custom bridge sessions cannot be granted coordinator access".into());
+        }
         Ok(Self {
             token: format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple()),
             id: format!("external-coordinator:{}:{}", name, Uuid::new_v4().simple()),
@@ -170,12 +176,12 @@ impl Grant {
                     "arguments":{"to":to,"text":text,"delivery":"queue","require_reply":true,"expected_source":session["source"]}}),
                 )
             }
-            Some("get_replies") => {
+            Some("get_message" | "get_replies") => {
                 let id = args["id"]
                     .as_str()
                     .ok_or("Message receipt ID is required")?;
                 Ok(
-                    json!({"name":"get_replies","caller":caller,"arguments":{"id":id,"again":args["again"]==true}}),
+                    json!({"name":"get_message","caller":caller,"arguments":{"id":id,"again":args["again"]==true}}),
                 )
             }
             _ => Err("Coordinator operation not permitted".into()),
@@ -226,6 +232,13 @@ mod tests {
         assert!(replacement
             .authorize(&json!({"name":"list_sessions","token":g.token()}), &s, now)
             .is_err());
+    }
+    #[test]
+    fn custom_bridge_targets_are_denied() {
+        let now = Instant::now();
+        for (source, id) in [("custom-muse", "native"), ("claude", "custom-muse:native")] {
+            assert!(Grant::issue("Test", vec![(source.into(), id.into())], now).is_err());
+        }
     }
     #[test]
     fn list_only_granted_sessions() {

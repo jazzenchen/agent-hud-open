@@ -17,7 +17,7 @@ export function CoordinatorRow({
   const [selected, setSelected] = useState<string[]>([]);
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
-  const sessions = snapshot.sessions.filter((s) => !s.parentId && !s.archived);
+  const sessions = snapshot.sessions.filter((s) => !s.parentId && !s.archived && !s.source.startsWith("custom-") && !s.id.startsWith("custom-"));
   const issue = async () => {
     setPending(true);
     try {

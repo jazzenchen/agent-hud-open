@@ -188,6 +188,10 @@ pub(crate) fn dispatch_custom_bridge_with_flight(
     let name = params["name"].as_str()?;
     let args = &params["arguments"];
     let caller = &params["caller"];
+    // Coordinator calls must use the grant-scoped messaging journal.
+    if caller["client"] == "external-coordinator" {
+        return None;
+    }
     match name {
         "get_message" => {
             let id = args["id"].as_str().filter(|s| !s.is_empty())?;

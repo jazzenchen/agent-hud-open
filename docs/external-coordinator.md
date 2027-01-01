@@ -31,18 +31,21 @@ omit the real token:
 
 Reuse the same UUID only when retrying an uncertain send of the same text to
 the same session. A receipt means the request was accepted or held; it does
-not prove the target completed its work.
+not prove the target completed its work. A queued receipt has
+`delivered: false` until the recipient takes it; do not retry it blindly.
 
 ```json
-{"id":3,"method":"coordinator_call","params":{"token":"<private token>","name":"get_replies","arguments":{"id":"<message receipt ID>","again":true}}}
+{"id":3,"method":"coordinator_call","params":{"token":"<private token>","name":"get_message","arguments":{"id":"<message receipt ID>","again":true}}}
 ```
 
 The target must explicitly send a reply using the existing agent-message
-reply mechanism. The host retains it for the coordinator to read. Owner
+reply mechanism (`reply_message`). The host retains it for the coordinator to
+read in `reply.replies`. The former experimental `get_replies` request name
+is accepted as an alias of `get_message`, with the new receipt response. Owner
 settings still govern which coding clients accept messages and whether replies
 are requested. No session creation, steering, approval, model changes,
 permission changes, archive/restore, unrelated transcripts or other session
-IDs are granted.
+IDs are granted. Custom bridge sessions are excluded; coordinator calls always use the grant-scoped messaging journal.
 
 Revocation and grant replacement serialize with in-flight coordinator requests.
 Once revocation is acknowledged, the old token cannot submit another message,

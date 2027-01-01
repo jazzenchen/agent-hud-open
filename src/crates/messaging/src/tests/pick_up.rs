@@ -261,7 +261,7 @@ fn an_external_coordinator_queues_a_labelled_message_and_picks_up_its_reply() {
             "to":CODEX,"text":"Review this","require_reply":true,"delivery":"queue","expected_source":"codex"
         }),
     );
-    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_queued(&sent);
     assert_eq!(sent["replies"], "pickUp", "{sent}");
     let id = sent["id"].as_str().unwrap().to_owned();
     let text = world.codex.0.lock().unwrap()[0].text.clone();
@@ -271,19 +271,20 @@ fn an_external_coordinator_queues_a_labelled_message_and_picks_up_its_reply() {
     );
     let reply = world.raw(
         Some(("codex", CODEX)),
-        "send_message",
+        "reply_message",
         json!({"reply_to":id,"text":"Review complete"}),
     );
-    assert_eq!(reply["delivered"], true, "{reply}");
+    assert_eq!(reply["state"], "kept", "{reply}");
+    assert_eq!(reply["delivered"], false, "{reply}");
     let other = world.raw(
         Some((
             "external-coordinator",
             "external-coordinator:Other coordinator:grant-two",
         )),
-        "get_replies",
+        "get_message",
         json!({"id":id}),
     );
-    assert_eq!(other["messages"], json!([]), "{other}");
-    let own = world.raw(Some(coordinator), "get_replies", json!({"id":id}));
-    assert_eq!(own["messages"][0]["replies"][0]["text"], "Review complete");
+    assert_eq!(other["code"], "unknownMessage", "{other}");
+    let own = world.raw(Some(coordinator), "get_message", json!({"id":id}));
+    assert_eq!(own["reply"]["replies"][0]["text"], "Review complete");
 }

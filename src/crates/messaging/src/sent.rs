@@ -96,6 +96,22 @@ impl Messaging {
                 &words::no_such_sent(language(host.snapshot), id),
             ));
         };
+        // An external coordinator is granted its own receipts and explicit
+        // pickup replies, not transcript-derived answers or received messages.
+        if caller.client == "external-coordinator" {
+            if dir != "sent" || message.from.session_id != caller.session_id {
+                return Ok(refused_as(
+                    "unknownMessage",
+                    &words::no_such_sent(language(host.snapshot), id),
+                ));
+            }
+            let mut row = self.message_row(message, dir, host, false);
+            if message.pick_up {
+                let message = message.clone();
+                row["reply"] = self.pick_up(&message, args["again"] == true, host.snapshot);
+            }
+            return Ok(row);
+        }
         let mut row = self.message_row(message, dir, host, true);
         if dir == "sent" && message.pick_up {
             let message = message.clone();

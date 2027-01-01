@@ -1248,9 +1248,9 @@ fn coordinator_active_revoked_expired_and_replaced_queue() {
                 |operation| Ok(coordinator_operation(&mut world, operation)),
             )
             .unwrap();
-        assert_eq!(result["delivered"], true, "{scenario}: {result}");
+        assert_queued(&result);
         let id = result["id"].as_str().unwrap();
-        let lookup = json!({"token":token,"name":"get_replies","arguments":{"id":id}});
+        let lookup = json!({"token":token,"name":"get_message","arguments":{"id":id}});
         let later = if scenario == "expired" {
             now + Duration::from_secs(1801)
         } else {
@@ -1277,10 +1277,11 @@ fn coordinator_active_revoked_expired_and_replaced_queue() {
             assert!(words.contains("Review queued work"));
             let reply = world.raw(
                 Some(("claude", worker)),
-                "send_message",
+                "reply_message",
                 json!({"reply_to":id,"text":"Review complete"}),
             );
-            assert_eq!(reply["delivered"], true, "{reply}");
+            assert_eq!(reply["state"], "kept", "{reply}");
+            assert_eq!(reply["delivered"], false, "{reply}");
             let picked = grants
                 .dispatch(
                     &lookup,
@@ -1289,10 +1290,7 @@ fn coordinator_active_revoked_expired_and_replaced_queue() {
                     |operation| Ok(coordinator_operation(&mut world, operation)),
                 )
                 .unwrap();
-            assert_eq!(
-                picked["messages"][0]["replies"][0]["text"],
-                "Review complete"
-            );
+            assert_eq!(picked["reply"]["replies"][0]["text"], "Review complete");
         } else {
             assert!(grants
                 .dispatch(
@@ -1336,7 +1334,7 @@ fn coordinator_active_revoked_expired_and_replaced_queue() {
         .unwrap();
         assert_ne!(replacement.session_id(), caller);
         let replacement_req =
-            json!({"token":replacement.token(),"name":"get_replies","arguments":{"id":id}});
+            json!({"token":replacement.token(),"name":"get_message","arguments":{"id":id}});
         *grants.0.lock().unwrap() = Some(replacement);
         let operation = grants
             .dispatch(
@@ -1346,7 +1344,7 @@ fn coordinator_active_revoked_expired_and_replaced_queue() {
                 |operation| Ok(coordinator_operation(&mut world, operation)),
             )
             .unwrap();
-        assert_eq!(operation["messages"], json!([]));
+        assert_eq!(operation["code"], "unknownMessage");
     }
 }
 
@@ -1366,7 +1364,7 @@ fn coordinator_does_not_release_grant_gate_during_dispatch_or_leak_expired_read(
     let grants = CoordinatorGrants(Mutex::new(Some(grant)));
     let snapshot = World::on().snapshot;
     let clock = Cell::new(now);
-    let request = json!({"token":token,"name":"get_replies","arguments":{"id":"m-reply"}});
+    let request = json!({"token":token,"name":"get_message","arguments":{"id":"m-reply"}});
     let result = grants.dispatch(
         &request,
         &snapshot,
@@ -1420,7 +1418,7 @@ fn coordinator_revocation_does_not_claim_client_owned_queue_was_cancelled() {
         )
         .unwrap();
     let id = delivered["id"].as_str().unwrap();
-    assert_eq!(delivered["delivered"], true, "{delivered}");
+    assert_queued(&delivered);
     assert_eq!(world.record(id).state, "queued");
     let ordinary = world.send(("codex", CODEX), CLAUDE, "Unrelated request");
     let ordinary_id = ordinary["id"].as_str().unwrap();
@@ -1437,7 +1435,7 @@ fn coordinator_revocation_does_not_claim_client_owned_queue_was_cancelled() {
     assert_ne!(world.record(id).state, "cancelled");
     assert_eq!(world.record(ordinary_id).state, ordinary_state);
     assert_eq!(world.codex.0.lock().unwrap().len(), 1);
-    let lookup = json!({"token":token,"name":"get_replies","arguments":{"id":id}});
+    let lookup = json!({"token":token,"name":"get_message","arguments":{"id":id}});
     assert!(grants
         .dispatch(
             &lookup,

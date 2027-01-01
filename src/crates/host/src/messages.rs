@@ -927,6 +927,17 @@ mod tests {
             assert_eq!(collected["ok"], true);
             assert_eq!(collected["state"], "replied");
             assert_eq!(collected["reply"], "4 — and here is your cat!");
+            // A coordinator must not bypass its receipt ownership checks
+            // by guessing a custom bridge command ID.
+            assert!(dispatch_custom_bridge(
+                &hub,
+                &json!({
+                    "name": "get_message",
+                    "caller": {"client":"external-coordinator","sessionId":"external-coordinator:Test:grant"},
+                    "arguments": {"id": cmd_id}
+                }),
+                Duration::ZERO,
+            ).is_none());
             assert_eq!(
                 collected["files"][0]["path"],
                 "/Users/test/Downloads/agent-hud/custom-muse/default/cat.png"
