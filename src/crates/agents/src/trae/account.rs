@@ -135,15 +135,12 @@ fn read_one(host: &dyn Host, api: &Api) -> Result<Reading, Unread> {
 
 fn build_reading(api: &Api, summary: Summary, id: &str, label: &str, sign_in: &str) -> Reading {
     let mut reading = Reading::empty(api.agent);
-    match summary.quota(api, api.site, id) {
-        Some(quota) => reading.quotas.push(quota),
-        None if summary.unlimited() => {}
-        None => {
-            reading.notice = Some(tr!(
-                "{{names}} reports no allowance for this account.",
-                names = api.site.name
-            ));
-        }
+    reading.quotas = summary.quotas(api, id);
+    if reading.quotas.is_empty() && !summary.unlimited() {
+        reading.notice = Some(tr!(
+            "{{names}} reports no allowance for this account.",
+            names = api.site.name
+        ));
     }
     let mut account = json!({
         "id": id,

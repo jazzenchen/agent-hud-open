@@ -1,6 +1,39 @@
 use super::*;
 
 #[test]
+fn trae_cn_credit_badge_tracks_account_exhaustion_and_recovers() {
+    let now = 1_800_000_000.0;
+    let mut director = Director::new(now);
+    let mut read = |key: &str, used: f64, reset: Value, status: &str| {
+        let mut quotas = vec![
+            json!({"vendor":"trae-cn","windowKey":format!("trae-cn:credits:{key}"),
+            "accountExhausted":key == "empty","usedPercent":used,"resetAt":reset,"status":status}),
+        ];
+        if key == "subscription" {
+            quotas.push(
+                json!({"vendor":"trae-cn","windowKey":"trae-cn:credits:free",
+                "usedPercent":12,"resetAt":null,"status":"normal"}),
+            );
+        }
+        let snapshot =
+            json!({"quotas":quotas,"billing":[],"providers":[],"approvals":[],"sessions":[]});
+        director.read(&snapshot, now);
+        let wire = director.wire();
+        let marks = wire["directions"].as_object().unwrap();
+        assert_eq!(marks.len(), 1);
+        marks.values().next().unwrap()["state"]["badge"].clone()
+    };
+    let future = json!("2027-01-16T08:00:00Z");
+    assert!(read("subscription", 99.99, future.clone(), "critical").is_null());
+    assert!(read("subscription", 100.0, future.clone(), "critical").is_null());
+    assert_eq!(read("empty", 100.0, future, "critical"), "limited");
+    assert!(read("free", 0.0, Value::Null, "normal").is_null());
+    assert_eq!(read("empty", 100.0, Value::Null, "critical"), "limited");
+    assert!(read("empty", 100.0, Value::Null, "stale").is_null());
+    assert!(read("empty", 100.0, json!("2027-01-14T08:00:00Z"), "critical").is_null());
+}
+
+#[test]
 fn codex_question_returns_to_the_idle_mark_on_completion_and_relaunch() {
     use agent_hud_core::{AgentHudCore, SourceRoot};
     use std::{fs, io::Write};

@@ -141,6 +141,12 @@ fn open_windows<'a>(quotas: &[&'a Value], now_ms: i64) -> Vec<&'a Value> {
         .iter()
         .copied()
         .filter(|q| q["allModels"] != false || !spent.contains(&pool(q)))
+        // A spent alternative grant is not a limit on the entire account.
+        .filter(|q| {
+            !(q["accountExhausted"] == false
+                && live(q, now_ms)
+                && q["usedPercent"].as_f64().is_some_and(|used| used >= 100.0))
+        })
         .collect();
     if open.iter().any(|q| live(q, now_ms)) {
         open

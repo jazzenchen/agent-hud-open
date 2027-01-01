@@ -9,6 +9,7 @@ interface HeldWindow {
   accountId?: string | null;
   /** False when the window limits only some models. */
   allModels?: boolean;
+  accountExhausted?: boolean;
   /** The pool of models the window limits, where its reader names one. */
   pool?: string | null;
 }
@@ -114,9 +115,16 @@ export function openWindows<T extends HeldWindow>(
       )
       .map(poolOf),
   );
-  if (!spent.size) return quotas;
+  // A spent grant can cover every model while the account still has
+  // another grant. Keep it in the panel, but take the number from a live one.
   const open = quotas.filter(
-    (q) => q.allModels !== false || !spent.has(poolOf(q)),
+    (q) =>
+      (q.allModels !== false || !spent.has(poolOf(q))) &&
+      !(
+        q.accountExhausted === false &&
+        liveWindow(q, now) &&
+        q.usedPercent! >= 100
+      ),
   );
   return open.some((q) => liveWindow(q, now)) ? open : quotas;
 }

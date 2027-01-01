@@ -1,10 +1,12 @@
 //! Parsing TRAE and TRAE CN entitlement packs and usage summaries.
 use super::Api;
 use crate::account::{status, WebSite};
+use crate::l10n::tr;
 use serde_json::{json, Value};
 
 pub(super) struct Summary {
     allowance: Allowance,
+    categories: Option<[Allowance; 3]>,
     unit: Option<&'static str>,
     reset_at: Option<String>,
     window_seconds: Option<f64>,
@@ -15,6 +17,63 @@ pub(super) struct Summary {
 type Allowance = Option<(f64, f64)>;
 
 impl Summary {
+    pub(super) fn quotas(&self, api: &Api, id: &str) -> Vec<Value> {
+        let Some(categories) = self.categories.filter(|_| api.china) else {
+            return self.quota(api, api.site, id).into_iter().collect();
+        };
+        // Keep reported categories on the wire for display preferences.
+        // Only a confirmed zero across all grants collapses to one empty track.
+        let has_balance = categories
+            .iter()
+            .flatten()
+            .any(|(used, total)| used < total);
+        let mut rows = Vec::new();
+        for ((key, label), allowance) in [
+            ("subscription", tr!("Subscription credits")),
+            ("free", tr!("Free credits")),
+            ("addon", tr!("Add-on credits")),
+        ]
+        .into_iter()
+        .zip(categories)
+        {
+            let Some((used, total)) = allowance.filter(|(_, total)| has_balance && *total > 0.0)
+            else {
+                continue;
+            };
+            let share = used / total * 100.0;
+            let mut row = json!({
+                "id": format!("{id}:credits:{key}"), "windowKey": format!("trae-cn:credits:{key}"),
+                "vendor": api.agent, "accountId": id, "account": api.site.name,
+                "name": label, "shortLabel": label, "usedPercent": share,
+                "allModels": true, "status": status(share), "resetAt": null,
+                "accountExhausted": false,
+                "nativeUsage": {"used": used, "capacity": total, "unit": "credits"},
+            });
+            // Rewards and purchases expire in batches. The earliest expiry
+            // never resets the whole balance.
+            if key == "subscription" {
+                if let Some(seconds) = self.window_seconds {
+                    row["resetAt"] = json!(self.reset_at);
+                    row["windowDurationSeconds"] = json!(seconds);
+                }
+            }
+            rows.push(row);
+        }
+        if rows.is_empty() {
+            // No live category. Keep the account's confirmed zero for the
+            // normal empty track and Bot badge, not three spent windows.
+            if let Some(mut empty) = self.quota(api, api.site, id) {
+                empty["id"] = json!(format!("{id}:credits:empty"));
+                empty["windowKey"] = json!("trae-cn:credits:empty");
+                empty["accountExhausted"] = json!(true);
+                empty["name"] = json!(tr!("Credits"));
+                empty["shortLabel"] = empty["name"].clone();
+                rows.push(empty);
+            }
+        }
+        rows
+    }
+
     pub(super) fn quota(&self, api: &Api, site: &WebSite, id: &str) -> Option<Value> {
         let (used, total) = self.allowance.filter(|&(_, total)| total > 0.0)?;
         let share = (used / total * 100.0).clamp(0.0, 100.0);
@@ -111,8 +170,14 @@ pub(super) fn parse_at(raw: &Value, now: i64) -> Option<Summary> {
             None,
         )
     };
+    let categories = if unit == Some("credits") {
+        allowance.and_then(|totals| credit_categories(body, packs, totals))
+    } else {
+        None
+    };
     Some(Summary {
         allowance,
+        categories,
         unit,
         reset_at,
         window_seconds,
@@ -218,7 +283,83 @@ fn credit_reset(packs: &[Value], now: i64) -> Option<String> {
     found
 }
 
+/// TRAE CN dashboard display categories. These are not product_type,
+/// group_type or balance_summary.source. Category 2 is a legacy Coze plan.
+/// Only split complete readings. Unknown categories, duplicate rows and
+/// older responses keep their original single allowance.
+fn credit_categories(
+    body: &Value,
+    packs: &[Value],
+    (used, total): (f64, f64),
+) -> Option<[Allowance; 3]> {
+    let summaries = body["credit_category_summaries"].as_array()?;
+    if summaries.is_empty() || total <= 0.0 || used > total {
+        return None;
+    }
+    let mut categories = [None; 3];
+    let (mut capacity, mut remaining) = (0.0, 0.0);
+    for category in summaries {
+        let index = match category["category"].as_i64()? {
+            1 => 0, // TraeSubscription
+            4 => 1, // RewardCredits, including sign-in and monthly login
+            3 => 2, // AddOnCredits
+            _ => return None,
+        };
+        let limit = amount(&category["quota_credits"])?;
+        let left = amount(&category["remaining_credits"])?;
+        if left > limit || categories[index].is_some() {
+            return None;
+        }
+        capacity += limit;
+        remaining += left;
+        categories[index] = Some((limit - left, limit));
+    }
+    // Display categories are rounded to hundredths. Cross-check against
+    // the existing meter without counting any of the grants twice.
+    let tolerance = summaries.len() as f64 * 0.005 + 1e-8;
+    if (capacity - total).abs() > 1e-8 || (remaining - (total - used)).abs() > tolerance {
+        return None;
+    }
+    for (field, expected, delta) in [
+        (&body["total_quota"], total, 1e-8),
+        (&body["total_balance"], total - used, 0.00500001),
+        (&body["usage_summary"]["total_amount"], total, 1e-8),
+        (&body["usage_summary"]["consumed_amount"], used, 0.00500001),
+    ] {
+        if !field.is_null() && (amount(field)? - expected).abs() > delta {
+            return None;
+        }
+    }
+    // Retain the finer precision of the packs only for a whole matching
+    // group. Generic package products can contain paid and free credits.
+    for (index, entry) in categories.iter_mut().enumerate().take(2) {
+        let Some((rounded, limit)) = *entry else {
+            continue;
+        };
+        let matching = packs.iter().filter(|pack| {
+            matches!(
+                (index, pack["group_type"].as_i64()),
+                (0, Some(0)) | (1, Some(1..=5))
+            )
+        });
+        if let Some(Some((exact, quota))) = sum_credits(matching) {
+            if quota == limit && (rounded - exact).abs() <= 0.00500001 {
+                *entry = Some((exact, limit));
+            }
+        }
+    }
+    let exhausted = categories
+        .iter()
+        .flatten()
+        .all(|(spent, quota)| spent >= quota);
+    (exhausted == (used >= total)).then_some(categories)
+}
+
 fn credits(packs: &[Value]) -> Option<Allowance> {
+    sum_credits(packs.iter())
+}
+
+fn sum_credits<'a>(packs: impl Iterator<Item = &'a Value>) -> Option<Allowance> {
     let (mut total, mut left, mut unlimited, mut counted) = (0.0, 0.0, false, false);
     for pack in packs {
         match pack["entitlement_base_info"]["quota"]["credits_limit"].as_f64() {
