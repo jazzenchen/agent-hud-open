@@ -10,14 +10,13 @@ import type { IslandEvent, Session, Snapshot } from "@agent-hud/protocol";
 import { usePanelServices } from "../PanelContext";
 import {
   clientDisplayName,
-  compactDuration,
   completionLabel,
   endedBadly,
   newsTitle,
 } from "../IslandNews";
 import { ReminderMark } from "./ReminderMark";
 import { DismissButton } from "./AlertCardParts";
-import { dateFormat } from "@agent-hud/ui/format";
+import { dateFormat, waited } from "@agent-hud/ui/format";
 import { alertFill, alertInk, alertText, onAlertFill } from "../tokens";
 import { useGround } from "../ground";
 import { cardColumn } from "../card-column";
@@ -198,7 +197,7 @@ export function CompletionAlertView({
           )}
         </time>
         {Number.isFinite(started) && ended > started && (
-          <span>{compactDuration((ended - started) / 1000)}</span>
+          <span>{waited((ended - started) / 1000)}</span>
         )}
       </div>
       <div style={cardColumn(8)}>

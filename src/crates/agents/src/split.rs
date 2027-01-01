@@ -210,7 +210,9 @@ pub fn vendor(agent: &str) -> (String, String) {
         // xAI owns Cursor; its accounts can be merged into SuperGrok.
         "cursor" | "grok-cli" | "grok-bot" => group("xai", "xAI".into()),
         "zcode" | "glm" => group("zhipu", tr!("Zhipu AI")),
-        "codebuddy" | "codebuddy-cn" | "workbuddy" => group("tencent", tr!("Tencent")),
+        "codebuddy" | "codebuddy-cn" | "workbuddy" | "workbuddy-intl" => {
+            group("tencent", tr!("Tencent"))
+        }
         "qwen" | "qoder" | "qoder-cn" | "qoder-work" => group("alibaba", tr!("Alibaba")),
         "trae" | "trae-cn" | "ark" => group("bytedance", tr!("ByteDance")),
         "minimax" | "minimax-code" => group("minimax", "MiniMax".into()),

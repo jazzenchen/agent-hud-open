@@ -214,3 +214,69 @@ fn external_quota_save_returns_the_new_choice_without_the_previous_accounts() {
         );
     }
 }
+
+#[test]
+fn live_web_balance_disappears_in_the_request_that_revokes_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut runtime = isolated(dir.path());
+    let id = "workbuddy-intl";
+    let seed = |runtime: &mut Runtime| {
+        runtime.core.set_account_projection(AccountProjection {
+            billing: vec![json!({"id":"fixture","vendor":id,"amount":12.34,"currency":"credits"})],
+            accounts: vec![json!({"id":"fixture","provider":id,"label":"Fixture"})],
+            ..Default::default()
+        });
+        let view = runtime.request("request_snapshot", json!({})).unwrap();
+        assert_eq!(view["billing"][0]["amount"], 12.34);
+    };
+    let empty = |view: Value| {
+        assert_eq!(view["billing"], json!([]));
+        assert_eq!(view["accounts"], json!([]));
+    };
+    seed(&mut runtime);
+    // A different page can still hold an old copy of this provider's setting.
+    let view = runtime
+        .request(
+            "set_setting",
+            json!({"key":"quotaReading","provider":"workbuddy","value":{"workbuddy":"off",(id):"off"}}),
+        )
+        .unwrap();
+    assert_eq!(view["billing"][0]["amount"], 12.34);
+    for level in ["off", "full"] {
+        empty(
+            runtime
+                .request(
+                    "set_setting",
+                    json!({"key":"quotaReading","provider":id,"value":{(id):level}}),
+                )
+                .unwrap(),
+        );
+    }
+    seed(&mut runtime);
+    for enabled in [false, true] {
+        empty(
+            runtime
+                .request("set_provider", json!({"id":id, "enabled":enabled}))
+                .unwrap(),
+        );
+    }
+    // A real account service with no enabled readers and no saved sessions.
+    runtime.accounts = Some(
+        AccountService::new(
+            dir.path().join("home"),
+            dir.path().join("data"),
+            Default::default(),
+            runtime.collection_gate(),
+        )
+        .unwrap(),
+    );
+    seed(&mut runtime);
+    runtime
+        .request(
+            "web_sign_out",
+            json!({"provider":id,"host":"www.workbuddy.ai"}),
+        )
+        .unwrap();
+    empty(runtime.request("request_snapshot", json!({})).unwrap());
+    runtime.accounts.as_ref().unwrap().stop();
+}

@@ -71,6 +71,28 @@ test("a run that opens a cycle counts its first reading as spent since the reset
   assert.equal(days[1].level, 90, "the fuller of the day's two cycles");
 });
 
+test("only the first run after each reset counts its opening reading", () => {
+  const days = quotaDays(
+    window(86_400, {
+      resets: [at(0, 9), at(1, 9)],
+      segments: [
+        [[at(0, 10), 12]],
+        [
+          [at(0, 14), 13],
+          [at(0, 18), 20],
+        ],
+        [[at(1, 8), 21]],
+        [[at(1, 10), 5]],
+      ],
+    }),
+    first,
+    2,
+  );
+  assert.equal(days[0].value, 12 + (20 - 13));
+  assert.equal(days[1].value, 5);
+  assert.equal(days[1].level, 21);
+});
+
 test("a five-hour window's day is its highest reading, and the cycles that ran out", () => {
   const days = quotaDays(
     window(18_000, {

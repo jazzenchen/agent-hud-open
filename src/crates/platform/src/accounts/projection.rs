@@ -30,6 +30,10 @@ impl AccountService {
                 };
                 // A manual source can be selected before the first read.
                 status["quotaSources"] = json!(self.quota_sources(facts, &[]));
+                // The sign-in must be reachable even on a manual refresh schedule.
+                if facts.live_web_only {
+                    status["webSignIn"] = json!(web::status(&self.context, facts));
+                }
                 result.providers.insert(provider.into(), status);
                 continue;
             };

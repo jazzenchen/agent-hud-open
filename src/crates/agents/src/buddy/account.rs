@@ -1,7 +1,10 @@
-//! Separate account providers for Tencent's three AI coding clients:
+//! Separate account providers for Tencent's AI coding clients:
 //! - `WORKBUDDY` (`id: "workbuddy"`): reads local `workbuddy-desktop.info`
 //!   (`$wbEncrypted` unlocked via WorkBuddy's own Electron binary in Node mode),
 //!   with `www.workbuddy.cn` `WebSignIn` as fallback.
+//! - `WORKBUDDY_INTL` (`id: "workbuddy-intl"`): WorkBuddy International on
+//!   `www.workbuddy.ai`; its own web sign-in and session, with no local auth
+//!   files read and no fallback to the China site.
 //! - `CODEBUDDY` (`id: "codebuddy"`): reads `CodeBuddy` `state.vscdb` and
 //!   queries `https://www.codebuddy.ai`.
 //! - `CODEBUDDY_CN` (`id: "codebuddy-cn"`): reads `CodeBuddy CN` `state.vscdb`
@@ -31,6 +34,21 @@ pub static WORKBUDDY: Provider = Provider {
     work_sources: &["workbuddy"],
     web: Some(&WEB),
     ..Provider::new("workbuddy", read_workbuddy)
+};
+
+/// WorkBuddy International's web sign-in: only `www.workbuddy.ai`.
+static INTL_SITE: WebSignIn = WebSignIn {
+    sites: &[WebSite {
+        host: "www.workbuddy.ai",
+        name: "WorkBuddy International",
+        sign_in: "https://www.workbuddy.ai/profile/plans-usage",
+    }],
+};
+
+pub static WORKBUDDY_INTL: Provider = Provider {
+    web: Some(&INTL_SITE),
+    live_web_only: true,
+    ..Provider::new("workbuddy-intl", summary::read_workbuddy_intl)
 };
 
 pub static CODEBUDDY: Provider = Provider {

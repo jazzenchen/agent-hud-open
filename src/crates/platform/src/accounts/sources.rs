@@ -56,7 +56,16 @@ impl AccountService {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|value| value["detected"] == true && value["enabled"] == true)
+            // A web-only balance needs its first sign-in before there can be
+            // a reading. No local client is required or marked as detected.
+            .filter(|value| {
+                value["enabled"] == true
+                    && (value["detected"] == true
+                        || value["id"]
+                            .as_str()
+                            .and_then(agents::account_provider)
+                            .is_some_and(|p| p.live_web_only && p.web.is_some()))
+            })
             .filter_map(|value| value["id"].as_str().map(str::to_owned))
             .collect();
         for row in credentials::status(&self.context)["providers"]
@@ -172,6 +181,11 @@ impl AccountService {
             // A refresh asked for before an agent was turned off is not
             // made when it is turned on again.
             state.asked.retain(|provider| enabled.contains(provider));
+            for facts in agents::ACCOUNTS.iter().filter(|p| p.live_web_only) {
+                if state.enabled.contains(facts.id) && !enabled.contains(facts.id) {
+                    state.invalidate_reading(facts.id);
+                }
+            }
             state.enabled = enabled;
             state.running = running;
             state.finished = finished;
@@ -336,7 +350,7 @@ impl AccountService {
             // Pi's level governs Codex's reader too, Cursor's Grok Bot's:
             // they read those agents' sign-ins.
             for reader in agents::account::quota_reading::readers(&agent) {
-                state.entries.remove(reader);
+                state.invalidate_reading(reader);
                 state.force.insert(reader.to_owned());
             }
         }

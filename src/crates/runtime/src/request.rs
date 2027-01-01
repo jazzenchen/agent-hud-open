@@ -71,7 +71,13 @@ impl Runtime {
                 "add_relay_source" => accounts.add_relay_source(&params),
                 "set_relay_kind" => accounts.set_relay_kind(&params),
                 "remove_relay_source" => accounts.remove_relay_source(&params),
-                "web_sign_out" => accounts.web_sign_out(&params),
+                "web_sign_out" => {
+                    let reply = accounts.web_sign_out(&params)?;
+                    if let Some(provider) = reply["provider"].as_str() {
+                        self.core.forget_live_web(provider);
+                    }
+                    Ok(reply)
+                }
                 _ => accounts.remove_credentials(&params),
             };
         }

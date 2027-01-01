@@ -110,6 +110,23 @@ test("workbuddy credit balances show total, plan and reward credits as numbers",
   ]);
 });
 
+test("workbuddy international credits show total, plan and reward credits", () => {
+  const intl = {
+    vendor: "workbuddy-intl",
+    label: "可用积分",
+    currency: "credits",
+    amount: 450.37,
+    planCredits: 250.37,
+    rewardCredits: 200,
+    notice: null,
+  } as unknown as Parameters<typeof balanceColumns>[0];
+  assert.deepEqual(balanceColumns(intl, "day", "quota", "zh-Hans"), [
+    { name: "可用积分", value: "450.37" },
+    { name: "套餐积分", value: "250.37" },
+    { name: "奖励积分", value: "200" },
+  ]);
+});
+
 test("a balance without readings stays visible when another account changes the metric", () => {
   const standalone = { ...rows[1], standalone: true, label: "My relay" };
   assert.equal(hasBalanceMetrics(standalone), false);
@@ -158,4 +175,65 @@ test("a balance that knows no cost for the last 24 hours leaves the card to the 
   assert.equal(hasBalanceMetrics(active), true);
   assert.equal(knowsDayCost([active]), false);
   assert.equal(balanceColumns(active, "week", "cost", "en")[0].value, "¥0.00");
+});
+
+test("WorkBuddy marks and detail rows use each site's latest balance", () => {
+  const cn = "workbuddy";
+  const intl = "workbuddy-intl";
+  for (const [china, international] of [
+    [450, null],
+    [null, 620.37],
+    [450, 620.37],
+    [323, null],
+    [null, 323],
+  ] as const) {
+    const billing = [
+      [cn, china],
+      [intl, international],
+    ] as const;
+    const snapshot = {
+      language: "zh-Hans",
+      settings: {},
+      quotas: [],
+      sessions: [],
+      approvals: [],
+      providers: [cn, intl].map((id) => ({
+        id,
+        enabled: true,
+        detected: true,
+      })),
+      billing: billing.flatMap(([vendor, amount]) =>
+        amount === null
+          ? []
+          : [
+              {
+                vendor,
+                amount,
+                currency: "credits",
+                label: "可用积分",
+                notice: null,
+              },
+            ],
+      ),
+    } as unknown as Snapshot;
+    const marks = vendorsFromSnapshot(snapshot, "simple");
+    for (const [vendor, amount] of billing) {
+      const mark = marks.find((m) => m.key === vendor);
+      const rows = visibleBalances(
+        snapshot.billing.filter((b) => b.vendor === vendor),
+      );
+      if (amount === null) {
+        assert.equal(rows.length, 0);
+        assert.ok(!mark?.balance);
+      } else {
+        assert.ok(mark);
+        assert.equal(rows.length, 1);
+        const total = balanceColumns(rows[0], "day", "quota", "zh-Hans")[0]
+          .value;
+        assert.equal(total, String(amount));
+        assert.equal(mark.balance, total);
+        assert.equal(meterLabel(mark), String(Math.round(amount)));
+      }
+    }
+  }
 });

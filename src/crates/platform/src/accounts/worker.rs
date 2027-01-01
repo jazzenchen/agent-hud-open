@@ -25,6 +25,7 @@ enum Job {
         HashMap<String, Vec<PathBuf>>,
         /// Whether the person asked for it.
         bool,
+        Option<u64>,
     ),
     Page(&'static agents::account::StatusPage),
     HookReview(HashMap<String, Vec<PathBuf>>, HashSet<PathBuf>),
@@ -112,6 +113,7 @@ pub(super) fn run(
                             selected.1,
                             state.account_homes.clone(),
                             asked,
+                            state.web_versions.get(selected.0).copied(),
                         );
                     }
                     burst = None;
@@ -129,7 +131,9 @@ pub(super) fn run(
         };
         burst.get_or_insert_with(Instant::now);
         let selected = match selected {
-            Job::Account(provider, facts, homes, asked) => (provider, facts, homes, asked),
+            Job::Account(provider, facts, homes, asked, version) => {
+                (provider, facts, homes, asked, version)
+            }
             Job::HookReview(homes, already_read) => {
                 let answered = {
                     let _turn = gate.lock();
@@ -207,6 +211,13 @@ pub(super) fn run(
             if context.cancelled.load(Ordering::Acquire) {
                 return;
             }
+            if selected.1.live_web_only {
+                let mut state = shared.state.lock().unwrap_or_else(PoisonError::into_inner);
+                if state.web_versions.get(selected.0).copied() != selected.4 {
+                    state.asking = None;
+                    continue;
+                }
+            }
             let mut reading_context = context.clone();
             reading_context.account_homes = selected.2.clone();
             source = reading_context.quota_source(selected.0);
@@ -239,6 +250,10 @@ pub(super) fn run(
                 return;
             }
             state.asking = None;
+            // A sign-out or disable may have happened during the request.
+            if state.web_versions.get(selected.0).copied() != selected.4 {
+                continue;
+            }
             // A queued job may have lost consent or its home before taking the gate.
             if !state.enabled.contains(selected.0)
                 || state.account_homes.get(selected.0) != selected.2.get(selected.0)

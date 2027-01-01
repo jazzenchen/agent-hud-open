@@ -2,6 +2,14 @@
 
 Open: 13 files, 1,414 lines. Counts (70 rows): same 29 · deliberate 0 · better 1 · missing 7 · differs 30 · unclear 3.
 
+## Deliberate extension outside the audited rows
+
+Swift at 014524c lists WorkBuddy as one client (AgentClient.swift) and
+has no international credit reader. A separate web-only quota provider
+lets users sign in at www.workbuddy.ai without replacing a China login.
+The existing WorkBuddy source still owns all sessions, including those
+of the international desktop client. No audited row changes status.
+
 ## Check of the earlier audit
 - "WorkBuddy renamed-database metering": refuted (buddy.rs:303-347, ingestion.rs:973; also tries data/workbuddy.db).
 - "Credit attribution": confirmed as a display gap — computed, then discarded except used/size (ingestion.rs:974-980).

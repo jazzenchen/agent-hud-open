@@ -26,6 +26,22 @@ pub struct AccountProjection {
 }
 
 impl crate::AgentHudCore {
+    /// Requests can render again before the collector supplies its next
+    /// projection. A revoked live balance cannot wait for that pass.
+    pub fn forget_live_web(&mut self, provider: &str) {
+        if !agent_hud_agents::account_provider(provider).is_some_and(|p| p.live_web_only) {
+            return;
+        }
+        self.accounts
+            .billing
+            .retain(|row| row["vendor"] != provider);
+        self.accounts
+            .accounts
+            .retain(|row| row["provider"] != provider);
+        self.accounts.providers.remove(provider);
+        self.render.accounts = self.render.accounts.wrapping_add(1);
+    }
+
     pub fn set_account_projection(&mut self, accounts: AccountProjection) {
         if let Some(database) = &self.database {
             let mut changed = false;

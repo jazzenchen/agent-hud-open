@@ -318,6 +318,7 @@ fn vendor_name(source: &str) -> String {
         "codebuddy" => "CodeBuddy",
         "codebuddy-cn" => "CodeBuddy CN",
         "workbuddy" => "WorkBuddy",
+        "workbuddy-intl" => "WorkBuddy International",
         "qwen" => "Qwen",
         "qoder" => "Qoder",
         "qoder-cn" => "Qoder CN",
