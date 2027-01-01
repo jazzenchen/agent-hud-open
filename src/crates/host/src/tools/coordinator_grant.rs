@@ -1,12 +1,58 @@
 //! A grant for a local external coordinator. The grant is deliberately
 //! separate from caller metadata: knowing a session ID never grants access.
 use serde_json::{json, Value};
+use std::sync::{Mutex, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 pub(super) const CLIENT: &str = "external-coordinator";
 const MAX_TEXT: usize = 32_768;
 const LEASE: Duration = Duration::from_secs(30 * 60);
+
+/// Serializes grant replacement/revocation with coordinator authorization and
+/// dispatch. Revocation cannot acknowledge while an already-authorized call
+/// is still publishing an operation or reading a reply.
+#[derive(Default)]
+pub(crate) struct CoordinatorGrants(pub(super) Mutex<Option<Grant>>);
+
+impl CoordinatorGrants {
+    pub(crate) fn expire(&self, now: Instant) -> Option<String> {
+        let mut guard = match self.0.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => return None,
+        };
+        if guard.as_ref().is_some_and(|grant| now >= grant.expires) {
+            return guard.take().map(|grant| grant.id);
+        }
+        None
+    }
+
+    pub(super) fn dispatch(
+        &self,
+        request: &Value,
+        snapshot: &Value,
+        now: impl Fn() -> Instant,
+        run: impl FnOnce(&Value) -> Result<Value, String>,
+    ) -> Result<Value, String> {
+        let guard = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let grant = guard
+            .as_ref()
+            .ok_or("No owner-approved coordinator grant")?;
+        let operation = grant.authorize(request, snapshot, now())?;
+        let result = if request["name"] == "list_sessions" {
+            Ok(operation)
+        } else {
+            run(&operation)
+        };
+        // A slow read must not disclose reply/session content after expiry.
+        // A send already accepted by a recipient may not be retractable.
+        if request["name"] != "send_message" && now() >= grant.expires {
+            return Err("Coordinator grant expired".into());
+        }
+        result
+    }
+}
 
 pub(super) struct Grant {
     token: String,

@@ -8,7 +8,7 @@
 //! takes the place of what the person has from this sender, and one that is
 //! refused changes nothing.
 use super::*;
-use agent_hud_platform::delivery::TakenBack;
+use agent_hud_platform::delivery::{undelivered, TakenBack};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -224,5 +224,106 @@ impl Messaging {
             .iter()
             .map(|(id, outcome)| json!({"id": id, "outcome": outcome}));
         Value::Array(rows.collect())
+    }
+}
+
+/// Withdrawal plan for a revoked external coordinator. Holds no live lock,
+/// allowing the same provider-specific withdrawal protocol as replacements.
+pub struct CoordinatorWithdrawal(Replaces);
+
+impl CoordinatorWithdrawal {
+    pub fn withdraw(&self, clients: &LocalClients) {
+        self.0.withdraw(clients);
+    }
+}
+
+impl Messaging {
+    /// Invalidate only messages belonging to this exact grant. Parked work
+    /// cannot be resent; queued work is withdrawn where supported. Once an
+    /// external client has accepted a message, withdrawal is not guaranteed.
+    pub fn plan_coordinator_withdrawal(
+        &mut self,
+        grant: &str,
+        snapshot: &Value,
+    ) -> CoordinatorWithdrawal {
+        let language = language(snapshot);
+        let mut plan = Replaces::default();
+        let messages: Vec<_> = self
+            .journal
+            .messages()
+            .filter(|m| {
+                m.kind == Kind::Send
+                    && m.from.client == "external-coordinator"
+                    && m.from.session_id == grant
+                    && (matches!(m.state.as_str(), "queued" | "taken" | "held")
+                        || self.held.get(&m.id).is_some())
+            })
+            .cloned()
+            .collect();
+        for message in messages {
+            let id = &message.id;
+            let parked = self
+                .held
+                .get(id)
+                .is_some_and(|row| row.stage == held::Stage::Parked && !self.doubtful(row));
+            self.held.remove(id);
+            if parked {
+                self.journal.mark(
+                    id,
+                    "cancelled",
+                    Some(words::held_cancelled(language)),
+                    Some(undelivered::CANCELLED),
+                );
+                plan.known.push((id.clone(), outcome::WITHDRAWN));
+                continue;
+            }
+            // Stop Agent HUD from offering another send. Do not claim a
+            // cancellation unless the recipient's own protocol confirms it.
+            self.journal.mark(
+                id,
+                "uncertain",
+                Some(words::held_unsure(language)),
+                Some(undelivered::MAY_HAVE_RUN),
+            );
+            if let Some(provider) = Provider::parse(&message.to.client) {
+                plan.planned.push(Withdraw {
+                    id: id.clone(),
+                    provider,
+                    session: message.to.session_id,
+                    request: message.request_id,
+                });
+            } else {
+                plan.known.push((id.clone(), outcome::UNKNOWN));
+            }
+        }
+        CoordinatorWithdrawal(plan)
+    }
+
+    pub fn finish_coordinator_withdrawal(
+        &mut self,
+        plan: &CoordinatorWithdrawal,
+        snapshot: &Value,
+    ) -> Value {
+        let language = language(snapshot);
+        let mut outcomes = plan.0.known.clone();
+        outcomes.extend(
+            plan.0
+                .done
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone(),
+        );
+        for (id, result) in &outcomes {
+            if *result == outcome::WITHDRAWN {
+                self.journal.mark(
+                    id,
+                    "cancelled",
+                    Some(words::held_cancelled(language)),
+                    Some(undelivered::CANCELLED),
+                );
+            }
+        }
+        json!({"withdrawn":outcomes.iter().filter(|(_,result)| *result == outcome::WITHDRAWN).count(),
+            "mayStillRun":outcomes.iter().filter(|(_,result)| *result != outcome::WITHDRAWN).count()})
     }
 }

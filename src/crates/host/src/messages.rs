@@ -310,6 +310,17 @@ impl AgentMessages {
         }
     }
 
+    /// Best-effort withdrawal, with the messages lock released while the
+    /// recipient's cancellation protocol settles. The grant is already gone.
+    pub(crate) fn withdraw_coordinator(&self, grant: &str) -> Result<Value, String> {
+        let snapshot = self.snapshot()?;
+        let plan = self.lock().plan_coordinator_withdrawal(grant, &snapshot);
+        plan.withdraw(&self.clients);
+        let outcome = self.lock().finish_coordinator_withdrawal(&plan, &snapshot);
+        let _ = self.held(None, &|_| false);
+        Ok(outcome)
+    }
+
     fn lock(&self) -> MutexGuard<'_, Messaging> {
         self.messaging
             .lock()
@@ -343,6 +354,16 @@ impl AgentMessages {
     /// While a call holds the messages (a slow send, say), this round is
     /// skipped rather than waited for; the next comes 5 seconds later.
     fn look(self: &Arc<Self>) {
+        // Expired grants reject all new calls immediately; also attempt to
+        // withdraw work still pending in a local recipient queue.
+        use tauri::Manager;
+        if let Some(grant) = self
+            .app
+            .state::<crate::tools::CoordinatorGrants>()
+            .expire(Instant::now())
+        {
+            let _ = self.withdraw_coordinator(&grant);
+        }
         if let Some(own) = &self.own {
             let _ = own.clients.maintain(SystemTime::now());
             own.handoffs

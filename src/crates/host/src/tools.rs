@@ -23,8 +23,9 @@ mod coordinator_grant;
 mod coordinator_owner;
 mod devices;
 use caller::with_caller;
+pub(crate) use coordinator_grant::CoordinatorGrants;
 use coordinator_grant::CLIENT as COORDINATOR_CLIENT;
-pub(crate) use coordinator_owner::{coordinator_owner, CoordinatorGrants};
+pub(crate) use coordinator_owner::coordinator_owner;
 enum ChannelState {
     Disabled,
     Listening(Server),
@@ -177,21 +178,13 @@ fn handle(
     if method == "coordinator_call" {
         let snapshot = published.as_deref().ok_or("Application data is loading")?;
         let grants = app.state::<CoordinatorGrants>();
-        let operation = grants
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-            .ok_or("No owner-approved coordinator grant")?
-            .authorize(&params, snapshot, std::time::Instant::now())?;
-        if params["name"] == "list_sessions" {
-            return Ok(operation);
-        }
-        return owners
-            .messages
-            .get()
-            .ok_or("Application data is loading")?
-            .call(&operation, &|_| false);
+        return grants.dispatch(&params, snapshot, std::time::Instant::now, |operation| {
+            owners
+                .messages
+                .get()
+                .ok_or("Application data is loading")?
+                .call(operation, &|_| false)
+        });
     }
     if HOST_METHODS.contains(&method) {
         if method == "host_tools" {

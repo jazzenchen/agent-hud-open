@@ -38,9 +38,16 @@ export function CoordinatorRow({
   const revoke = async () => {
     setPending(true);
     try {
-      await action("coordinator_owner", { action: "revoke" });
+      const response = (await action("coordinator_owner", {
+        action: "revoke",
+      })) as { withdrawal: { withdrawn: number; mayStillRun: number } | null };
       setToken("");
-      toast.success("Coordinator access revoked");
+      const result = response.withdrawal;
+      toast.success("Coordinator access revoked", {
+        description: result
+          ? `${result.withdrawn} pending withdrawals confirmed; ${result.mayStillRun} may still run. Work already handed off may continue. No new requests or reply reads.`
+          : "Queue cleanup was not confirmed. Previously handed-off work may continue. No new requests or reply reads.",
+      });
     } catch (failure) {
       toast.error(String(failure));
     } finally {
@@ -51,7 +58,7 @@ export function CoordinatorRow({
     <>
       <Row
         title="External coordinator (experimental)"
-        subtitle="Choose sessions an external local assistant can read, queue messages to and receive replies from for 30 minutes. No approval, steering or session creation."
+        subtitle="Choose sessions an external local assistant can read, queue messages to and receive replies from for 30 minutes. No approval, steering or session creation. Revoking cannot undo work already handed off."
         detail={
           <>
             <input

@@ -1,11 +1,8 @@
 //! Owner-approved external coordinator grants, available only in native Settings.
-use super::coordinator_grant::Grant;
+use super::coordinator_grant::{CoordinatorGrants, Grant};
 use serde_json::{json, Value};
-use std::sync::{Mutex, PoisonError};
+use std::sync::PoisonError;
 use tauri::Manager;
-
-#[derive(Default)]
-pub(crate) struct CoordinatorGrants(pub(super) Mutex<Option<Grant>>);
 
 /// Owner-only, native Settings request; never exposed on the tools channel.
 pub(crate) fn coordinator_owner(
@@ -17,8 +14,15 @@ pub(crate) fn coordinator_owner(
     let mut grant = grants.0.lock().unwrap_or_else(PoisonError::into_inner);
     match params["action"].as_str() {
         Some("revoke") => {
-            *grant = None;
-            Ok(json!({"revoked":true}))
+            let revoked = grant.take();
+            drop(grant);
+            let withdrawal = revoked.and_then(|old| {
+                crate::held::messages(app)
+                    .ok()?
+                    .withdraw_coordinator(old.session_id())
+                    .ok()
+            });
+            Ok(json!({"revoked":true,"withdrawal":withdrawal}))
         }
         Some("issue") => {
             if snapshot["settings"]["agentMessages"] != true {
@@ -51,7 +55,12 @@ pub(crate) fn coordinator_owner(
             )?;
             let answer =
                 json!({"token":issued.token(),"id":issued.session_id(),"expiresInSeconds":1800});
-            *grant = Some(issued);
+            let previous = grant.replace(issued);
+            drop(grant);
+            if let Some(old) = previous {
+                let _ = crate::held::messages(app)
+                    .and_then(|messages| messages.withdraw_coordinator(old.session_id()));
+            }
             Ok(answer)
         }
         _ => Err("Unknown coordinator settings action".into()),

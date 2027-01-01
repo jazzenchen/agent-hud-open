@@ -93,9 +93,11 @@ impl Messaging {
         };
         let to = target["id"].as_str().unwrap_or_default();
         let client = target["source"].as_str().unwrap_or_default();
-        if caller.client == "external-coordinator" &&
-            (arguments["expected_source"].as_str() != Some(client)
-                || target["archived"] == true || steer || reply_to.is_some())
+        if caller.client == "external-coordinator"
+            && (arguments["expected_source"].as_str() != Some(client)
+                || target["archived"] == true
+                || steer
+                || reply_to.is_some())
         {
             return Err("External coordinator target or delivery is not authorized".into());
         }

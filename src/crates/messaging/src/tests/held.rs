@@ -1203,3 +1203,247 @@ fn a_reply_during_notice_batching_cancels_the_reminder() {
     assert!(world.notices(CLAUDE).is_empty());
     assert!(!world.messaging.waiting());
 }
+
+// Test the real host authorization/dispatch gate using the real messaging
+// service and its local queue, independently of the desktop UI.
+#[path = "../../../host/src/tools/coordinator_grant.rs"]
+mod coordinator_grant;
+
+fn coordinator_operation(world: &mut World, operation: &Value) -> Value {
+    let query = world.transcripts.query();
+    let host = Host {
+        snapshot: &world.snapshot,
+        query: &query,
+        conversations: None,
+    };
+    world.messaging.call(operation, &host, SENT).unwrap()
+}
+
+#[test]
+fn coordinator_active_revoked_expired_and_replaced_queue() {
+    use coordinator_grant::{CoordinatorGrants, Grant};
+    use std::time::Instant;
+    for scenario in ["active", "revoked", "expired", "replaced"] {
+        let mut world = World::on();
+        let worker = CLAUDE;
+        let now = Instant::now();
+        let grant = Grant::issue(
+            "Test coordinator",
+            vec![("claude".into(), worker.into())],
+            now,
+        )
+        .unwrap();
+        let token = grant.token().to_owned();
+        let caller = grant.session_id().to_owned();
+        let grants = CoordinatorGrants(Mutex::new(Some(grant)));
+        let send = json!({"token":token,"name":"send_message","arguments":{
+            "to":worker,"text":"Review queued work","request_id":"4f317254-c633-47f9-a79b-9bbe5738d65a"
+        }});
+        let snapshot = world.snapshot.clone();
+        let result = grants
+            .dispatch(
+                &send,
+                &snapshot,
+                || now,
+                |operation| Ok(coordinator_operation(&mut world, operation)),
+            )
+            .unwrap();
+        assert_eq!(result["delivered"], true, "{scenario}: {result}");
+        let id = result["id"].as_str().unwrap();
+        let lookup = json!({"token":token,"name":"get_replies","arguments":{"id":id}});
+        let later = if scenario == "expired" {
+            now + Duration::from_secs(1801)
+        } else {
+            now
+        };
+        if scenario == "revoked" {
+            *grants.0.lock().unwrap() = None;
+        } else if scenario == "expired" {
+            assert_eq!(grants.expire(later).as_deref(), Some(caller.as_str()));
+        } else if scenario == "replaced" {
+            *grants.0.lock().unwrap() = Some(
+                Grant::issue(
+                    "Test coordinator",
+                    vec![("claude".into(), worker.into())],
+                    later,
+                )
+                .unwrap(),
+            );
+        }
+        let queue = ClaudeChannel::new(world.channel.clone());
+        if scenario == "active" {
+            let (taken, words) = queue.take_next(worker, SystemTime::now()).unwrap().unwrap();
+            assert_eq!(taken, id);
+            assert!(words.contains("Review queued work"));
+            let reply = world.raw(
+                Some(("claude", worker)),
+                "send_message",
+                json!({"reply_to":id,"text":"Review complete"}),
+            );
+            assert_eq!(reply["delivered"], true, "{reply}");
+            let picked = grants
+                .dispatch(
+                    &lookup,
+                    &snapshot,
+                    || now,
+                    |operation| Ok(coordinator_operation(&mut world, operation)),
+                )
+                .unwrap();
+            assert_eq!(
+                picked["messages"][0]["replies"][0]["text"],
+                "Review complete"
+            );
+        } else {
+            assert!(grants
+                .dispatch(
+                    &lookup,
+                    &snapshot,
+                    || later,
+                    |_| panic!("unauthorized reply dispatch")
+                )
+                .is_err());
+            assert!(grants
+                .dispatch(
+                    &send,
+                    &snapshot,
+                    || later,
+                    |_| panic!("unauthorized send dispatch")
+                )
+                .is_err());
+            let plan = world
+                .messaging
+                .plan_coordinator_withdrawal(&caller, &snapshot);
+            plan.withdraw(&world.clients);
+            let result = world
+                .messaging
+                .finish_coordinator_withdrawal(&plan, &snapshot);
+            assert_eq!(result["withdrawn"], 1, "{scenario}: {result}");
+            assert_eq!(result["mayStillRun"], 0);
+            assert!(
+                queue
+                    .take_next(worker, SystemTime::now())
+                    .unwrap()
+                    .is_none(),
+                "{scenario}"
+            );
+            assert_eq!(world.record(id).state, "cancelled");
+        }
+        let replacement = Grant::issue(
+            "Test coordinator",
+            vec![("claude".into(), worker.into())],
+            later,
+        )
+        .unwrap();
+        assert_ne!(replacement.session_id(), caller);
+        let replacement_req =
+            json!({"token":replacement.token(),"name":"get_replies","arguments":{"id":id}});
+        *grants.0.lock().unwrap() = Some(replacement);
+        let operation = grants
+            .dispatch(
+                &replacement_req,
+                &snapshot,
+                || later,
+                |operation| Ok(coordinator_operation(&mut world, operation)),
+            )
+            .unwrap();
+        assert_eq!(operation["messages"], json!([]));
+    }
+}
+
+#[test]
+fn coordinator_does_not_release_grant_gate_during_dispatch_or_leak_expired_read() {
+    use coordinator_grant::{CoordinatorGrants, Grant};
+    use std::cell::Cell;
+    use std::time::Instant;
+    let now = Instant::now();
+    let grant = Grant::issue(
+        "Test coordinator",
+        vec![("claude".into(), CLAUDE.into())],
+        now,
+    )
+    .unwrap();
+    let token = grant.token().to_owned();
+    let grants = CoordinatorGrants(Mutex::new(Some(grant)));
+    let snapshot = World::on().snapshot;
+    let clock = Cell::new(now);
+    let request = json!({"token":token,"name":"get_replies","arguments":{"id":"m-reply"}});
+    let result = grants.dispatch(
+        &request,
+        &snapshot,
+        || clock.get(),
+        |_| {
+            assert!(matches!(
+                grants.0.try_lock(),
+                Err(std::sync::TryLockError::WouldBlock)
+            ));
+            clock.set(now + Duration::from_secs(1801));
+            Ok(json!({"messages":["private reply"]}))
+        },
+    );
+    assert!(result.is_err());
+    assert!(grants.expire(clock.get()).is_some());
+    assert!(grants
+        .dispatch(
+            &request,
+            &snapshot,
+            || clock.get(),
+            |_| panic!("expired dispatch")
+        )
+        .is_err());
+}
+
+#[test]
+fn coordinator_revocation_does_not_claim_client_owned_queue_was_cancelled() {
+    use coordinator_grant::{CoordinatorGrants, Grant};
+    use std::time::Instant;
+    let mut world = World::on();
+    let now = Instant::now();
+    let grant = Grant::issue(
+        "Test coordinator",
+        vec![("codex".into(), CODEX.into())],
+        now,
+    )
+    .unwrap();
+    let token = grant.token().to_owned();
+    let caller = grant.session_id().to_owned();
+    let grants = CoordinatorGrants(Mutex::new(Some(grant)));
+    let snapshot = world.snapshot.clone();
+    let send = json!({"token":token,"name":"send_message","arguments":{
+        "to":CODEX,"text":"Review queued work","request_id":"4f317254-c633-47f9-a79b-9bbe5738d65a"
+    }});
+    let delivered = grants
+        .dispatch(
+            &send,
+            &snapshot,
+            || now,
+            |operation| Ok(coordinator_operation(&mut world, operation)),
+        )
+        .unwrap();
+    let id = delivered["id"].as_str().unwrap();
+    assert_eq!(delivered["delivered"], true, "{delivered}");
+    assert_eq!(world.record(id).state, "queued");
+    let ordinary = world.send(("codex", CODEX), CLAUDE, "Unrelated request");
+    let ordinary_id = ordinary["id"].as_str().unwrap();
+    let ordinary_state = world.record(ordinary_id).state;
+    *grants.0.lock().unwrap() = None;
+    let plan = world
+        .messaging
+        .plan_coordinator_withdrawal(&caller, &snapshot);
+    plan.withdraw(&world.clients);
+    let result = world
+        .messaging
+        .finish_coordinator_withdrawal(&plan, &snapshot);
+    assert_eq!(result, json!({"withdrawn":0,"mayStillRun":1}));
+    assert_ne!(world.record(id).state, "cancelled");
+    assert_eq!(world.record(ordinary_id).state, ordinary_state);
+    assert_eq!(world.codex.0.lock().unwrap().len(), 1);
+    let lookup = json!({"token":token,"name":"get_replies","arguments":{"id":id}});
+    assert!(grants
+        .dispatch(
+            &lookup,
+            &snapshot,
+            || now,
+            |_| panic!("revoked reply dispatch")
+        )
+        .is_err());
+}

@@ -31,6 +31,7 @@ test("the active Agents page exposes owner-controlled coordinator grants", async
             ? `
         import React from "react";
         import {createRoot} from "react-dom/client";
+        import {Toaster} from "sonner";
         import {TooltipProvider} from "@agent-hud/ui/components/tooltip";
         import {AgentsPage} from "../src/settings/brands/AgentsPage";
         window.calls=[];
@@ -52,8 +53,11 @@ test("the active Agents page exposes owner-controlled coordinator grants", async
             if(method==="coordinator_owner"&&params.action==="issue"){
               return {token:"fixture-only-token"};
             }
+            if(method==="coordinator_owner"&&params.action==="revoke"){
+              return {revoked:true,withdrawal:{withdrawn:2,mayStillRun:1}};
+            }
           },[]);
-          return <TooltipProvider><AgentsPage snapshot={{mode,settings,sessions,clients:[],sources:[]}} action={action} layout={{}} onLayout={async()=>{}}/></TooltipProvider>;
+          return <TooltipProvider><Toaster/><AgentsPage snapshot={{mode,settings,sessions,clients:[],sources:[]}} action={action} layout={{}} onLayout={async()=>{}}/></TooltipProvider>;
         }
         createRoot(document.body).render(<Fixture/>);
         `
@@ -86,6 +90,11 @@ test("the active Agents page exposes owner-controlled coordinator grants", async
   await expect(page.getByRole("button", { name: "Copy token" })).toBeVisible();
   await page.getByRole("button", { name: "Revoke" }).click();
   await expect(page.getByLabel("Coordinator grant token")).toHaveCount(0);
+  await expect(
+    page.getByText("2 pending withdrawals confirmed; 1 may still run.", {
+      exact: false,
+    }),
+  ).toBeVisible();
   expect(await page.evaluate(() => window.calls)).toEqual([
     { method: "set_setting", params: { key: "agentMessages", value: true } },
     {

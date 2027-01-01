@@ -42,8 +42,24 @@ reply mechanism. The host retains it for the coordinator to read. Owner
 settings still govern which coding clients accept messages and whether replies
 are requested. No session creation, steering, approval, model changes,
 permission changes, archive/restore, unrelated transcripts or other session
-IDs are granted. Revocation stops new requests; it does not unsend a delivered
-message or cancel work already requested.
+IDs are granted.
+
+Revocation and grant replacement serialize with in-flight coordinator requests.
+Once revocation is acknowledged, the old token cannot submit another message,
+list sessions, or retrieve replies (including replies that arrive later).
+Expiry also denies new calls and refuses a read if the lease expires during it.
+A later grant has a distinct identity and cannot read receipts from an old grant.
+
+Revocation, replacement, and the host's periodic expiry check attempt to withdraw
+pending messages belonging to that grant from Agent HUD's own queues and
+supported client queues. Expiry cleanup is periodic, not instantaneous. A
+message that has already been accepted into a client-owned queue (for example
+Codex), has begun executing, or cannot be confirmed withdrawn may still run.
+Revocation cannot undo work already performed, and closing or crashing the app
+does not guarantee pending messages are removed. The Settings revoke result
+distinguishes confirmed withdrawals from outstanding uncertain deliveries;
+if cleanup cannot be checked, it says so. Do not treat revocation as an
+emergency stop for an already-authorized coding session.
 
 Native app integration and delivery need end-to-end Windows testing before
 this experimental feature is distributed.
