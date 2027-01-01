@@ -173,6 +173,7 @@ export type NativeMethod =
   | "sessions"
   | "refresh"
   | "reindex"
+  | "coordinator_owner"
   | "set_setting"
   /** The picture behind the app's windows, kept as a file beside settings:
    * `{image}` with a JPEG data URI to replace it, `{}` to take it away. */

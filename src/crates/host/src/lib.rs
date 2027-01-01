@@ -131,6 +131,7 @@ pub fn run_with_options(
         .manage(appearance::Appearance::load(demo))
         .manage(options.clone())
         .manage(AppState { demo })
+        .manage(tools::CoordinatorGrants::default())
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
                 requests::native_request,
