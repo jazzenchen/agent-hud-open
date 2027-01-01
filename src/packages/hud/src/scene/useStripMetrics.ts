@@ -22,6 +22,7 @@ export function useStripMetrics(
       config.ringWidth,
       config.showsNumbers,
       config.simpleStyle,
+      config.hideExhaustedMeters,
       config.panelLayout,
       config.notchWidth,
       config.notchHeight,

@@ -77,13 +77,21 @@ export function AgentMark({
 }) {
   const format = useFormat();
   const { quotaDisplay } = format;
+  const items = () =>
+    markItems(
+      vendor,
+      quotaDisplay,
+      config.panelLayout,
+      Date.now(),
+      config.hideExhaustedMeters,
+    );
   // A ring's figure is text: on a see-through ground, its level's see-through shade.
   const figureColor = useMarkLevelText(light);
   const parts =
     compact === undefined ? null : compactMark(compact, metrics, reduceMotion);
   const bars = config.mode === "simple" && metrics.bar > 0 && (
     <MarkBars
-      items={markItems(vendor, quotaDisplay, config.panelLayout)}
+      items={items()}
       length={metrics.bar}
       height={metrics.mark}
       size={clampedSize(config.simpleSize)}
@@ -158,7 +166,8 @@ export function AgentMark({
           isRingStyle(config.simpleStyle) && (
             <MarkRing
               style={config.simpleStyle}
-              items={markItems(vendor, quotaDisplay, config.panelLayout)}
+              items={items()}
+              showDots={config.segmentDots}
               size={metrics.mark}
               ringWidth={config.ringWidth}
               light={light}

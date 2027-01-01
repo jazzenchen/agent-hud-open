@@ -208,10 +208,13 @@ export function SmallHUDPreview({
                       {simple && isRingStyle(sample.simpleStyle) && (
                         <MarkRing
                           style={sample.simpleStyle}
+                          showDots={sample.segmentDots}
                           items={markItems(
                             vendor,
                             snapshot.settings.quotaDisplay,
                             sample.panelLayout,
+                            Date.now(),
+                            sample.hideExhaustedMeters,
                           )}
                           size={metrics.mark}
                           ringWidth={sample.ringWidth}
@@ -240,6 +243,8 @@ export function SmallHUDPreview({
                           vendor,
                           snapshot.settings.quotaDisplay,
                           sample.panelLayout,
+                          Date.now(),
+                          sample.hideExhaustedMeters,
                         )}
                         length={metrics.bar}
                         height={metrics.mark}

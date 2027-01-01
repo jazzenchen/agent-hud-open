@@ -1,4 +1,7 @@
 {
+  "Dots between segments": "Точки между сегментами",
+  "Hide exhausted windows": "Скрывать исчерпанные лимиты",
+  "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.": "Пока доступен другой лимит, скрывать кольца, сегменты и полосы исчерпанных лимитов. Числа и оповещения не меняются.",
   "External local quota file": "Внешний локальный файл квот",
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Внешний файл квот Claude отсутствует, недействителен или слишком стар. Сетевые запросы не используются.",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Внешние квоты Claude устарели. Ожидание локального источника; сетевые запросы не используются.",

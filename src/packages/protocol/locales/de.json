@@ -1,4 +1,7 @@
 {
+  "Dots between segments": "Punkte zwischen Segmenten",
+  "Hide exhausted windows": "Aufgebrauchte Kontingente ausblenden",
+  "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.": "Wenn ein anderes Kontingent noch verfügbar ist, werden verbrauchte Ringe, Segmente oder Balken ausgeblendet. Zahlen und Warnungen bleiben unverändert.",
   "External local quota file": "Externe lokale Kontingentdatei",
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Die externe Claude-Kontingentdatei fehlt, ist ungültig oder zu alt. Kein Rückgriff auf Netzwerkabfragen.",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Das externe Claude-Kontingent ist veraltet. Warte auf die lokale Datenquelle; kein Rückgriff auf Netzwerkabfragen.",

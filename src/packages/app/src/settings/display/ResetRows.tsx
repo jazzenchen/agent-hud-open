@@ -35,6 +35,8 @@ const styleKeys = [
   "simpleGapScale",
   "ringWidth",
   "simpleStyle",
+  "segmentDots",
+  "hideExhaustedMeters",
   "showsNumbers",
   "greyNumbers",
   "greyNumberOpacity",

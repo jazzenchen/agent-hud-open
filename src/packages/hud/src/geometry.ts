@@ -128,7 +128,15 @@ export function stripMetrics(
             "rings",
             Math.max(
               1,
-              ...vendors.map((v) => markWindows(v, config.panelLayout).length),
+              ...vendors.map(
+                (v) =>
+                  markWindows(
+                    v,
+                    config.panelLayout,
+                    Date.now(),
+                    config.hideExhaustedMeters,
+                  ).length,
+              ),
             ),
             simpleRingSpec(size, config.ringWidth),
           ),

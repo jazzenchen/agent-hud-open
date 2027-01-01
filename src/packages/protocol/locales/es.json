@@ -1,4 +1,7 @@
 {
+  "Dots between segments": "Puntos entre segmentos",
+  "Hide exhausted windows": "Ocultar cuotas agotadas",
+  "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.": "Si queda saldo en otra cuota, se ocultan los anillos, segmentos o barras de las cuotas agotadas. Las cifras y las alertas no cambian.",
   "External local quota file": "Archivo local de cuota externo",
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "El archivo de cuota externo de Claude falta, no es válido o es demasiado antiguo. No se recurre a la red.",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "La cuota externa de Claude está desactualizada. Se espera a la fuente local; no se recurre a la red.",

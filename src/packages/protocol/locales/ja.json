@@ -1,4 +1,7 @@
 {
+  "Dots between segments": "区切りに点を表示",
+  "Hide exhausted windows": "使い切った枠を非表示",
+  "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.": "ほかの枠に残量がある間は、使い切った枠のリング、区間、バーを隠します。数値と通知は変わりません。",
   "External local quota file": "外部のローカル使用量ファイル",
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "外部 Claude 使用量ファイルが見つからないか、無効または古すぎます。ネットワークへのフォールバックは行いません。",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "外部 Claude 使用量が古くなっています。ローカルのデータ提供元を待機中です。ネットワークへのフォールバックは行いません。",

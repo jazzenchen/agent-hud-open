@@ -199,6 +199,17 @@ export function UsageSection({
           (value) =>
             `${(config.simpleStyle === "bars" ? value + 0.5 : value).toFixed(1)} pt`,
         )}
+      {config.simpleStyle === "segments" &&
+        toggle("segmentDots", t("Dots between segments"))}
+      {config.simpleStyle !== "numbers" &&
+        config.simpleStyle !== "logos" &&
+        toggle(
+          "hideExhaustedMeters",
+          t("Hide exhausted windows"),
+          t(
+            "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.",
+          ),
+        )}
       {config.simpleStyle !== "numbers" &&
         config.simpleStyle !== "logos" &&
         toggle(

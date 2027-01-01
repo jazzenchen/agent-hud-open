@@ -1,4 +1,7 @@
 {
+  "Dots between segments": "Points entre les segments",
+  "Hide exhausted windows": "Masquer les quotas épuisés",
+  "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.": "Si un autre quota reste disponible, masquer les anneaux, segments ou barres des quotas épuisés. Les chiffres et les alertes restent inchangés.",
   "External local quota file": "Fichier local de quota externe",
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Le fichier de quota externe de Claude est manquant, invalide ou trop ancien. Aucun recours au réseau.",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Le quota externe de Claude est périmé. En attente de la source locale ; aucun recours au réseau.",

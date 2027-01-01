@@ -1,4 +1,7 @@
 {
+  "Dots between segments": "Dilimler arasında noktalar",
+  "Hide exhausted windows": "Tükenen kotaları gizle",
+  "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.": "Başka bir kotada kullanım hakkı kaldığında tükenen kotaların halkalarını, dilimlerini veya çubuklarını gizler. Sayılar ve uyarılar değişmez.",
   "External local quota file": "Harici yerel kota dosyası",
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Harici Claude kota dosyası eksik, geçersiz veya çok eski. Ağ üzerinden yedek sorgu yapılmaz.",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Harici Claude kota verisi güncel değil. Yerel kaynak bekleniyor; ağ üzerinden yedek sorgu yapılmaz.",
