@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { Card } from "@agent-hud/ui/components/card";
-import { countdown } from "@agent-hud/ui/format";
+import { waited } from "@agent-hud/ui/format";
 import type { SessionCall, SessionDetail } from "@agent-hud/protocol";
 import { presentKinds } from "../lib/sessions";
 import { SubagentTimeline } from "./SubagentTimeline";
@@ -47,7 +47,7 @@ export function TurnPanel({
     detail.turnCalls?.turn === entry.id ? detail.turnCalls.summary : undefined;
   const span =
     entry.end && Date.parse(entry.end) > Date.parse(entry.timestamp)
-      ? countdown((Date.parse(entry.end) - Date.parse(entry.timestamp)) / 1000)
+      ? waited((Date.parse(entry.end) - Date.parse(entry.timestamp)) / 1000)
       : null;
   const notes = turnNotes(entry, language);
   const facts = [
