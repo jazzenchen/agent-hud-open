@@ -1,4 +1,9 @@
 {
+  "External local quota file": "Внешний локальный файл квот",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Внешний файл квот Claude отсутствует, недействителен или слишком стар. Сетевые запросы не используются.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Внешние квоты Claude устарели. Ожидание локального источника; сетевые запросы не используются.",
+  "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.": "Читает только external-claude-quota.json в каталоге данных Agent HUD. Без входа в Claude и без сетевых запросов.",
+  "Changing sources leaves quota reading off until you enable it.": "При смене источника чтение квоты остаётся отключённым, пока вы его не включите.",
   " · worth {{worth}}": " · эквивалент {{worth}}",
   "(untitled session)": "(сессия без названия)",
   "+{{count}} resets_few": "+{{count, number}} сброса",
@@ -1445,6 +1450,7 @@
   "Session statistics": "Статистика сессий",
   "Session waiting": "Сессия ожидает",
   "Session was not found; refresh first": "Сессия не найдена; сначала обновите список",
+  "Workspaces": "Рабочие области",
   "Sessions": "Сессии",
   "Sessions already running take it after they restart.": "Уже запущенные сессии применят настройку после перезапуска.",
   "Sessions that used tokens; a sub-agent counts toward its session": "Сессии, расходовавшие токены; субагенты учитываются в своей сессии",

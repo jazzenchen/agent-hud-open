@@ -12,6 +12,7 @@ mod proxy;
 mod ws;
 
 use super::*;
+use agent_hud_core::requests::Requests;
 use process::StdioServer;
 use serde_json::{json, Value};
 use std::{
@@ -49,6 +50,7 @@ struct Share {
 // invalidates the probe, even when no connection has been published yet.
 #[derive(Default)]
 struct Sharing {
+    requests: Option<Requests>,
     active: Option<Arc<Share>>,
     revision: u64,
     // Shutdown leaves the saved switch on. A failed startup, unlike a
@@ -83,6 +85,7 @@ mod launch {
 }
 
 static SHARING: Mutex<Sharing> = Mutex::new(Sharing {
+    requests: None,
     active: None,
     revision: 0,
     stopped: false,
@@ -107,8 +110,65 @@ pub(in crate::delivery) fn connect(data: &Path, timeout: Duration) -> Option<Res
     Some(open(&share.data, timeout))
 }
 
+/// A user starting a turn may restart a lost daemon. Passive observation
+/// and controls on a previous turn must never spawn a new daemon.
+pub(in crate::delivery) fn for_turn(data: &Path, timeout: Duration) -> Option<Result<StdioServer>> {
+    let share = active(data)?;
+    Some(host::ready(&share.data, timeout).map_err(Failure::Io))
+}
+
 pub(in crate::delivery) fn loaded(data: &Path, thread: &str) -> bool {
     active(data).is_some_and(|s| s.seen.lock().is_ok_and(|seen| seen.loaded.contains(thread)))
+}
+
+/// The native queue belongs to Codex. Only an affirmative delete releases
+/// the input for reuse, even if a preceding list showed it waiting.
+pub(in crate::delivery) fn withdraw(data: &Path, thread: &str, message: &str) -> Result<TakenBack> {
+    let mut server = connect(data, Duration::from_secs(8)).ok_or_else(stale)??;
+    withdraw_on(&mut server, thread, message)
+}
+
+fn withdraw_on(server: &mut StdioServer, thread: &str, message: &str) -> Result<TakenBack> {
+    let mut cursor = None::<String>;
+    let mut found = None;
+    let mut cursors = BTreeSet::new();
+    loop {
+        let page = server.request(
+            "thread/queue/list",
+            json!({"threadId":thread,"cursor":cursor,"limit":100}),
+        )?;
+        let entries = page["data"]
+            .as_array()
+            .ok_or_else(|| Failure::Protocol("Codex queue".into()))?;
+        for entry in entries
+            .iter()
+            .filter(|e| e["clientUserMessageId"] == message)
+        {
+            let Some(id) = entry["id"].as_str().filter(|id| !id.is_empty()) else {
+                return Ok(TakenBack::Unknown);
+            };
+            if found.replace(id.to_owned()).is_some() {
+                return Ok(TakenBack::Unknown);
+            }
+        }
+        match &page["nextCursor"] {
+            Value::Null => break,
+            Value::String(next) if cursors.insert(next.clone()) => cursor = Some(next.clone()),
+            _ => return Err(Failure::Protocol("Codex queue cursor".into())),
+        }
+    }
+    let Some(id) = found else {
+        return Ok(TakenBack::Unknown);
+    };
+    let result = server.mutation(
+        "thread/queue/delete",
+        json!({"threadId":thread,"queuedSubmissionId":id}),
+    )?;
+    Ok(if result["deleted"] == true {
+        TakenBack::Yes
+    } else {
+        TakenBack::Unknown
+    })
 }
 
 pub(in crate::delivery) fn current(data: &Path, thread: &str) -> Option<String> {
@@ -119,6 +179,12 @@ pub(in crate::delivery) fn turns(data: &Path) -> BTreeMap<String, String> {
     active(data)
         .and_then(|s| s.seen.lock().ok().map(|v| v.turns.clone()))
         .unwrap_or_default()
+}
+
+/// The desktop host owns the request registry, including after a Settings
+/// toggle or a daemon reconnect. Metadata-only clients never subscribe.
+pub fn bind_codex_requests(requests: Requests) {
+    SHARING.lock().unwrap_or_else(|e| e.into_inner()).requests = Some(requests);
 }
 
 /// Only the desktop host restores sharing, after checking hooks and MCP.
@@ -157,7 +223,7 @@ fn configure(on: bool, startup: bool) -> std::result::Result<(), String> {
 }
 
 fn prepare(data: PathBuf, revision: u64) -> std::result::Result<(), String> {
-    let mut server = host::ready(&data)?;
+    let mut server = host::ready(&data, Duration::from_secs(5))?;
     let loaded = loaded_ids(&mut server).map_err(|e| e.to_string())?;
     let mut state = SHARING.lock().unwrap_or_else(|e| e.into_inner());
     if state.revision != revision || state.active.is_some() {
@@ -259,13 +325,18 @@ fn set_reachable(share: &Arc<Share>, reachable: bool) {
     }
 }
 
+#[path = "shared_requests.rs"]
+mod subscriptions;
+
 fn watch(share: Arc<Share>, mut server: StdioServer, mut ids: BTreeSet<String>) {
     let current = || active(&share.data).is_some_and(|s| Arc::ptr_eq(&share, &s));
+    let mut subscriptions = subscriptions::Subscriptions::default();
     while current() {
         let update = refresh(&mut server, std::mem::take(&mut ids));
         let failed = update.is_err();
         *share.seen.lock().unwrap_or_else(|e| e.into_inner()) = update.unwrap_or_default();
         if !failed {
+            subscriptions.follow(&share);
             // Thread status is broadcast even to clients that did not start
             // the turn. Reconcile periodically to cover missed events.
             let until = Instant::now() + Duration::from_secs(5);

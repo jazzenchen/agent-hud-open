@@ -1,13 +1,6 @@
 //! A new conversation starts on the selected GUI's language server.
 use super::*;
 
-pub(crate) const OPERATIONS: &[Operation] = &[
-    Operation::Automatic,
-    Operation::Start,
-    Operation::Steer,
-    Operation::Enqueue,
-    Operation::Interrupt,
-];
 pub(crate) const NOTICE: &str = "Connects to the running Antigravity local language server.";
 
 pub(super) fn start(body: Value, request: &StartRequest) -> Result<StartReceipt> {

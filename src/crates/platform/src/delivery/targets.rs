@@ -46,27 +46,16 @@ impl LocalClients {
         for capability in &mut capabilities {
             if let Some(rule) = closed_entirely(self.access, capability.provider, Use::Messages) {
                 capability.supported = false;
-                capability.operations.clear();
                 capability.notice = closed_notice(self.access, rule);
             } else if self.to_started_alone(capability.provider) {
                 // Its ACP server takes words alone, into what it started.
                 capability.supported = self.sends_to_started(capability.provider);
-                capability.operations = vec![Operation::Automatic];
                 capability.notice = "ACP serves sessions started here. Your message can also resume a closed terminal session.".into();
             }
-            // Stopping and steering a turn are offered as the agent's brand
-            // says for this system and the switches that are on.
-            let brand_says = |operation| super::way::offered(self, capability.provider, operation);
-            for operation in [Operation::Steer, Operation::Interrupt] {
-                let (Some(offered), true) = (brand_says(operation), capability.supported) else {
-                    continue;
-                };
-                capability.operations.retain(|one| *one != operation);
-                if offered {
-                    capability.operations.push(operation);
-                }
+            if capability.supported {
+                capability.operations = super::way::operations(self, capability.provider);
+                capability.supported = !capability.operations.is_empty();
             }
-            capability.operations.sort_by_key(|one| *one as u8);
         }
         capabilities
     }
@@ -76,7 +65,7 @@ impl LocalClients {
             Capability {
                 provider: Provider::Claude,
                 supported: true,
-                operations: vec![Operation::Automatic],
+                operations: Vec::new(),
                 plugin_preparation: true,
                 automatic_installation: false,
                 notice: "Requires this plugin loaded in the existing session. Input waits for idle, or as a steer goes into the turn in progress after the tool calls under way; slash commands are refused. Cancellation requires a plugin acknowledgement.".into(),
@@ -84,7 +73,7 @@ impl LocalClients {
             Capability {
                 provider: Provider::Codex,
                 supported: codex::SUPPORTED,
-                operations: codex::OPERATIONS.to_vec(),
+                operations: Vec::new(),
                 plugin_preparation: false,
                 automatic_installation: false,
                 notice: "The Codex instance holding the thread runs queued messages after the current turn. Without the desktop app, an idle thread with no owner runs in codex exec. The queue cannot steer or stop a turn. Uncertain submissions are never resent.".into(),
@@ -92,7 +81,7 @@ impl LocalClients {
             Capability {
                 provider: Provider::Gemini,
                 supported: gemini::available(None),
-                operations: vec![Operation::Automatic],
+                operations: Vec::new(),
                 plugin_preparation: false,
                 automatic_installation: false,
                 notice: "Gemini Desktop Chat and Task via macOS Accessibility. Keep the window open.".into(),
@@ -100,7 +89,7 @@ impl LocalClients {
             Capability {
                 provider: Provider::Antigravity,
                 supported: true,
-                operations: antigravity::OPERATIONS.to_vec(),
+                operations: Vec::new(),
                 plugin_preparation: false,
                 automatic_installation: false,
                 notice: antigravity::NOTICE.into(),
@@ -108,7 +97,7 @@ impl LocalClients {
             Capability {
                 provider: Provider::DeepSeek,
                 supported: self.deepseek.is_some(),
-                operations: vec![Operation::Automatic],
+                operations: Vec::new(),
                 plugin_preparation: true,
                 automatic_installation: false,
                 notice: "Requires Agent HUD's plugin loaded in the DeepSeek Harness host. Input joins the session's own queue; slash commands are refused. Cancellation requires a plugin acknowledgement.".into(),
@@ -122,19 +111,6 @@ impl LocalClients {
             hook_capability(Provider::Pi),
             hook_capability(Provider::OpenCode),
         ]
-    }
-    /// Whether Claude Code session `session_id` runs a plugin that puts words
-    /// into its turn in progress, in a Claude Code that takes them there.
-    pub fn claude_takes_steer(&self, session_id: &str) -> bool {
-        self.claude_sessions.owns(session_id)
-            || ClaudeChannel::new(self.paths.claude_channel.clone()).takes_steer(session_id)
-    }
-    /// Whether DeepSeek Harness session `session_id` runs a plugin that takes
-    /// a steer; an older one refuses it until Harness restarts.
-    pub fn deepseek_takes_steer(&self, session_id: &str) -> bool {
-        self.deepseek
-            .as_ref()
-            .is_some_and(|channel| channel.takes_steer(session_id))
     }
     /// Whether DeepSeek Harness session `session_id` has no Agent HUD tools,
     /// as its plugin says: Harness turned them off or could not load them,
@@ -333,13 +309,9 @@ pub(crate) fn hook_supported_on(provider: Provider, os: agent_hud_agents::Os) ->
 /// agent messages on `os`. Shared by `client_features`, delivery capabilities
 /// and `list_sessions` reachability so every OS gives one consistent answer.
 pub fn takes_messages_on(client: &str, os: agent_hud_agents::Os) -> bool {
-    let Some(provider) = Provider::parse(client) else {
-        return false;
-    };
-    if provider == Provider::Gemini {
-        return os == agent_hud_agents::Os::MacOs;
-    }
-    !provider.uses_hook_channel() || client_hook_supported_on(client, provider, os)
+    Provider::parse(client).is_some()
+        && agent_hud_agents::brand::by_id(client)
+            .is_some_and(|b| b.can_on(agent_hud_agents::brand::Can::TurnEnd, os))
 }
 
 fn hook_capability(provider: Provider) -> Capability {
@@ -361,7 +333,7 @@ fn hook_capability_on(provider: Provider, os: agent_hud_agents::Os) -> Capabilit
     Capability {
         provider,
         supported: true,
-        operations: vec![Operation::Automatic, Operation::Enqueue],
+        operations: Vec::new(),
         plugin_preparation: false,
         automatic_installation: true,
         notice: if provider.uses_observer() {
@@ -433,10 +405,8 @@ mod tests {
                     cap.automatic_installation, expected,
                     "{provider:?} on {os:?}"
                 );
-                if expected {
-                    assert_eq!(cap.operations, [Operation::Automatic, Operation::Enqueue]);
-                } else {
-                    assert!(cap.operations.is_empty(), "{provider:?} on {os:?}");
+                assert_eq!(takes_messages_on(provider.as_str(), os), expected);
+                if !expected {
                     assert!(cap.notice.contains("Windows"), "{}", cap.notice);
                 }
             }
@@ -452,7 +422,7 @@ mod tests {
                 let cap = hook_capability_on(provider, os);
                 assert!(cap.supported, "{provider:?} on {os:?}");
                 assert!(cap.automatic_installation, "{provider:?} on {os:?}");
-                assert_eq!(cap.operations, [Operation::Automatic, Operation::Enqueue]);
+                assert!(takes_messages_on(provider.as_str(), os));
             }
         }
     }
@@ -493,6 +463,11 @@ mod tests {
                 .unwrap();
             assert_eq!(cap.supported, expected, "{:?}", row.target.provider);
             assert_eq!(row.reachable, Some(expected), "{:?}", row.target.provider);
+            if expected {
+                assert_eq!(cap.operations, [Operation::Automatic, Operation::Enqueue]);
+            } else {
+                assert!(cap.operations.is_empty());
+            }
             if !expected {
                 assert!(
                     row.notice.contains(crate::hooks::system_name()),

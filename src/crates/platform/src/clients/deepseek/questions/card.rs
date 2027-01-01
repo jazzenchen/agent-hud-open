@@ -44,6 +44,7 @@ pub fn question_view(id: &str, session_id: &str, questions: &[QuestionItem]) -> 
         "allowsAlways": false,
         "questions": questions_json,
         "answersQuestion": true,
+        "allowsSkip": true,
         "answersPlan": false,
         "plan": null,
         "suggestions": [],

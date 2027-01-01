@@ -6,7 +6,8 @@ use crate::brand::hooked::{agents_switch, FILES};
 use crate::brand::{Brand, Can, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way};
 
 /// Turn-end delivery only. Cursor's Windows runner pipes JSON through PowerShell.
-static STOP: Way = Way::new(Means::Hooks, &[Can::TurnEnd, Can::Status]);
+static STOP: Way = Way::new(Means::Hooks, &[Can::TurnEnd, Can::Status])
+    .options(&[crate::brand::OptionKind::Enqueue]);
 const FITTINGS_WITH_TOOLS: &[Fit] = &[
     Fit::everywhere(Fitting::Hooks),
     Fit::everywhere(Fitting::Tools),

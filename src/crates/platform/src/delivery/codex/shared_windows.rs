@@ -39,8 +39,8 @@ fn program() -> Outcome<PathBuf> {
         .ok_or_else(|| tr!("Could not find the Codex CLI."))
 }
 
-pub(super) fn ready(data: &Path) -> Outcome<StdioServer> {
-    if let Ok(server) = open(data, TIMEOUT) {
+pub(super) fn ready(data: &Path, timeout: Duration) -> Outcome<StdioServer> {
+    if let Ok(server) = open(data, timeout) {
         return Ok(server);
     }
     let unavailable = || tr!("Could not connect to the Codex sharing service. Try again.");
@@ -54,7 +54,7 @@ pub(super) fn ready(data: &Path) -> Outcome<StdioServer> {
         })
         .map_err(|_| unavailable())?;
     proxy::check_start(&output)?;
-    open(data, TIMEOUT).map_err(|_| unavailable())
+    open(data, timeout).map_err(|_| unavailable())
 }
 
 /// Only the local Settings button calls this. Recheck the daemon before

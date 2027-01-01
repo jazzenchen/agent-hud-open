@@ -28,7 +28,7 @@ This app may differ from the Swift app only when the difference is deliberate (s
 
 Front-end packages import each other only by name, through what a package lists in its `exports`, and only packages they list in their own `package.json`; relative paths stay inside a package. `pnpm run check:packages` refuses anything else. Shared dependency versions live once in the `catalog` of `pnpm-workspace.yaml`.
 
-Code that names a client belongs in its folder under `src/crates/agents/src/`, as the contract in [docs/agent-contract.md](docs/agent-contract.md) describes. `pnpm run check:clients` reports what still names clients elsewhere while that move is under way.
+Code that names a client belongs in its folder under `src/crates/agents/src/`, as the contract in the [agent integration guide](https://agenthud.app/docs/en/developers/agent-integration/) describes. `pnpm run check:clients` reports what still names clients elsewhere while that move is under way.
 
 A source file's own code stays within 500 lines; its tests do not count. Below that, length alone is no reason to split: move a piece to its own file when it is a concern of its own (a component, a per-OS part, code others use), not to save a few lines, and keep a small helper with one caller beside it. `pnpm run check:file-size` refuses new ones. The few files with a reason to stay longer, such as one state machine, one timeline or a data table, are listed in `src/tooling/file-size-allowances.json` and may only shrink.
 
@@ -39,7 +39,7 @@ Two rules matter most:
 
 ## Working on one operating system
 
-Shared code never names an operating system. Each OS-dependent capability has a selector and one file per host; [platform architecture](docs/platform-architecture.md) maps them all. To improve Windows, for example, change the `windows` files only. A stub whose comment says "not implemented" is open work.
+Shared code never names an operating system. Each OS-dependent capability has a selector and one file per host; [platform architecture](https://agenthud.app/docs/en/developers/architecture/) maps them all. To improve Windows, for example, change the `windows` files only. A stub whose comment says "not implemented" is open work.
 
 Every text file is checked out with LF line endings on every OS (`.gitattributes`), so the format checks agree on Windows. A Windows clone made before that file still has CRLF files on disk; with no uncommitted work, `git rm --cached -r -q . && git reset --hard` checks them out again with LF.
 
@@ -54,16 +54,16 @@ pnpm run lint
 pnpm test
 ```
 
-For browser regressions, run `pnpm run test:browser` after the [Chromium setup](docs/development.md#run-the-workspace). CI runs this suite separately.
+For browser regressions, run `pnpm run test:browser` after the [Chromium setup](https://agenthud.app/docs/en/developers/build-and-release/). CI runs this suite separately.
 
 `pnpm run format` runs rustfmt and Prettier with the repository's settings, and CI refuses unformatted code. `pnpm run lint` is clippy with warnings as errors, as CI runs it on each operating system. Editors that read `.editorconfig`, `rustfmt.toml` and `.prettierrc.json` format the same way on save.
 
 Windows compilation and adapter tests run on GitHub's native Windows runner.
 Use the **Windows desktop** workflow and download its installer for real-machine
-acceptance; see [platform builds](docs/platform-builds.md). There is no requirement
+acceptance; see [build and release](https://agenthud.app/docs/en/developers/build-and-release/). There is no requirement
 to install a Windows cross compiler on macOS. State which checks ran in CI and
 which behaviors were actually tested on Windows.
 
 ## Tao
 
-The workspace takes `tao` from a fork with one macOS commit, pinned by rev. [The patch notes](docs/tao-panel-patch.md) explain why and how to upgrade it.
+The workspace takes `tao` from a patched fork pinned by rev. The [architecture reference](https://agenthud.app/docs/en/developers/architecture/) explains why and how to upgrade it.

@@ -13,7 +13,7 @@ import {
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { CircleHelp } from "lucide-react";
+import { ArrowLeft, CircleHelp } from "lucide-react";
 import { Toaster } from "sonner";
 import { Button } from "@agent-hud/ui/components/button";
 import { TooltipProvider } from "@agent-hud/ui/components/tooltip";
@@ -65,6 +65,8 @@ const MOVED: Record<string, string> = {
 };
 
 export type SessionsView = ComponentType<{
+  workspace: boolean;
+  onWorkspaceChange: (workspace: boolean) => void;
   theme: "dark" | "light";
   onSidebar: (width: number) => void;
   onReady: () => void;
@@ -153,7 +155,8 @@ export function SettingsWindow({
     element.toggleAttribute("data-collapsed", width === 0);
   }, []);
   const inSessions = mode === "sessions";
-  const select = (next: "settings" | "sessions") => {
+  const [workspace, setWorkspace] = useState(false);
+  const select = (next: "sessions" | "settings") => {
     setMode((current) => {
       const cold = current === "initial" || current === "opening";
       if (next === "sessions" && Sessions) return cold ? "opening" : "sessions";
@@ -182,6 +185,7 @@ export function SettingsWindow({
   // A page by id, or one agent's page; a product page that takes a built-in
   // page's place answers for it.
   const go = (id: string) => {
+    if (id === "sessions") setWorkspace(false);
     if (id === "sessions" || id === "settings") return select(id);
     select("settings");
     const [name = "", ...rest] = id.split("/");
@@ -241,6 +245,8 @@ export function SettingsWindow({
               data-tauri-drag-region
             >
               <Sessions
+                workspace={workspace}
+                onWorkspaceChange={setWorkspace}
                 theme={theme}
                 onSidebar={resizeSidebar}
                 onReady={sessionsReady}
@@ -249,9 +255,22 @@ export function SettingsWindow({
           )}
           <aside ref={sidebar} className="apple-sidebar">
             <div className="sidebar-drag-space" data-tauri-drag-region />
-            {Sessions && (
-              <SidebarMode inSessions={inSessions} select={select} />
-            )}
+            {Sessions &&
+              (inSessions ? (
+                <SidebarMode
+                  workspace={workspace}
+                  onWorkspaceChange={setWorkspace}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="sidebar-workbench"
+                  onClick={() => select("sessions")}
+                >
+                  <ArrowLeft size={15} />
+                  {t("Open workbench")}
+                </button>
+              ))}
             {!inSessions && (
               <SidebarSearch
                 value={filter}
@@ -311,6 +330,7 @@ export function SettingsWindow({
             </nav>
             {Sessions ? (
               <SidebarFooter
+                onSettings={inSessions ? () => select("settings") : undefined}
                 productName={productName}
                 version={runningVersion}
               />

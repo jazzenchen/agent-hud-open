@@ -1,6 +1,19 @@
 //! The mark an agent is drawn with, and the agents a resting HUD shows.
 use super::*;
 
+/// Only clients get placeholders before a reading (resting-agents.ts).
+pub(super) fn detected_clients(snapshot: &Value) -> impl Iterator<Item = &Value> {
+    snapshot["providers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|provider| {
+            provider["detected"] == true
+                && provider["enabled"] == true
+                && provider["quotaOnly"] != true
+        })
+}
+
 /// The mark an agent is drawn with (src/packages/hud/src/agent-artwork.ts
 /// `agentArtworkKey`): "Codex", "codex" and "ChatGPT" are one mark.
 pub fn mark(source: &str) -> String {
@@ -125,12 +138,7 @@ pub fn resting_agents(snapshot: &Value, mode: &str, now: i64) -> Vec<String> {
             }
         }
     }
-    for provider in snapshot["providers"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|provider| provider["detected"] == true && provider["enabled"] == true)
-    {
+    for provider in detected_clients(snapshot) {
         add(provider["id"].as_str().unwrap_or(""));
     }
     order

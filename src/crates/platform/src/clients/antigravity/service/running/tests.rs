@@ -48,6 +48,49 @@ fn shared_data_folder_does_not_make_the_ide_a_second_desktop_service() {
     );
 }
 
+/// The IDE's bundle starts `agy` from its plugin helper, with the desktop
+/// app's data folder: only the bundle around the helper tells the two apart.
+#[test]
+fn the_ide_bundle_owns_the_service_its_helper_starts() {
+    let mut ide = process(
+        1,
+        "/Users/test/.gemini/bin/agy",
+        "agy --hub --hub-port=1 --app_data_dir=antigravity --csrf_token fixture",
+    );
+    ide.parent_executable = Some(
+        "/Applications/Antigravity IDE.app/Contents/Frameworks/Antigravity IDE Helper (Plugin).app/Contents/MacOS/Antigravity IDE Helper (Plugin)"
+            .into(),
+    );
+    let mut desktop = process(
+        2,
+        "/Applications/Antigravity.app/Contents/Resources/bin/language_server",
+        "language_server --app_data_dir antigravity --csrf_token fixture",
+    );
+    desktop.parent_executable =
+        Some("/Applications/Antigravity.app/Contents/MacOS/Antigravity".into());
+    // Started from a terminal: its data folder still names it.
+    let mut terminal = process(
+        3,
+        "/Users/test/.local/bin/agy",
+        "agy --app_data_dir antigravity-cli --csrf_token fixture",
+    );
+    terminal.parent_executable = Some("/bin/zsh".into());
+
+    let mut found = parse_servers(vec![ide, desktop, terminal])
+        .iter()
+        .map(|server| (server.pid, server.client))
+        .collect::<Vec<_>>();
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        [
+            (1, "antigravity-ide"),
+            (2, "antigravity"),
+            (3, "antigravity-cli")
+        ]
+    );
+}
+
 #[test]
 fn discovers_all_authenticated_native_and_cli_servers() {
     let found = parse_servers(vec![

@@ -82,6 +82,9 @@ impl crate::AgentHudCore {
                 // reader works is not the person's concern (Open shows none).
                 let notice = Value::Null;
                 let mut row = json!({"id":id,"name":provider.name,"recent":recent.get(id).map(metering::Recent::json),"detected":detected,"enabled":self.agent_on(id),"notice":notice,"sessions":projection.counts.get(id).copied().unwrap_or_default(),"discovery":discovery,"dataStatus":if provider.sessions.is_some() {"supported"} else {"detection-only"}});
+                if agent_hud_agents::brand::by_id(id).is_some_and(|brand| brand.engines.is_empty()) {
+                    row["quotaOnly"] = json!(true);
+                }
                 // The quota reading levels Settings offers this agent, and its
                 // own (agents `quota_reading::choices`); none where it changes
                 // nothing.
@@ -117,6 +120,18 @@ impl crate::AgentHudCore {
                         row["detected"] = json!(true);
                         if provider.sessions.is_none() {
                             row["dataStatus"] = json!("account-only");
+                        }
+                    }
+                } else if detected && row["enabled"] == true && row["quotaPace"][0]["every"] == "manual" {
+                    // The first snapshot enables the worker. A manual reader
+                    // may never wake us again, so offer its sources now.
+                    use agent_hud_agents::account::ways;
+                    if let Some(facts) = agent_hud_agents::account_provider(id) {
+                        let level = quota_reading::level(&self.settings[quota_reading::SETTING], id);
+                        let choice = self.settings[ways::SETTING][id].as_str();
+                        if let Some(sources) = ways::status(facts, level, choice, &[]) {
+                            row["accountStatus"] = json!({"status":"unavailable","checkedAt":null,
+                                "notice":tr!("No quota or balance read yet"),"quotaSources":sources});
                         }
                     }
                 }

@@ -31,7 +31,7 @@ import {
 import { usePerform } from "../agents/use-perform";
 import { SmallButton } from "../SettingsControls";
 import { QuotaRefresh } from "./QuotaRefresh";
-import { Card, Row, Section } from "../SettingsPrimitives";
+import { Card, Notice, Row, Section } from "../SettingsPrimitives";
 
 export function BrandQuota({
   t,
@@ -55,7 +55,7 @@ export function BrandQuota({
   layout: PanelLayout;
   onLayout: (layout: PanelLayout) => Promise<unknown>;
 }) {
-  const { pending, perform } = usePerform();
+  const { pending, error, perform } = usePerform();
   const source = item.source;
   const from = origin(t, snapshot, item);
   // Each account once: one read through several clients is one row.
@@ -117,6 +117,12 @@ export function BrandQuota({
       >
         <div className="brand-group">
           <QuotaSource {...shared} flat />
+          {pending && <Notice>{t("Saving…")}</Notice>}
+          {error && (
+            <Notice tone="error">
+              {t("This setting could not be saved.")} {error}
+            </Notice>
+          )}
           <AgentQuotaReading
             t={t}
             snapshot={snapshot}

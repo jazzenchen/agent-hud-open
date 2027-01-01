@@ -10,6 +10,7 @@ mod desktop_token;
 mod desktop_usage;
 mod desktop_worktrees;
 mod engine_usage;
+pub mod external_quota;
 mod hooks;
 pub mod jobs;
 mod live;

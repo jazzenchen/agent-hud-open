@@ -55389,6 +55389,7 @@
       "view": {
         "added": null,
         "allowsAlways": false,
+        "allowsSkip": true,
         "alwaysAllowRule": null,
         "answersPlan": false,
         "answersQuestion": true,
@@ -62942,7 +62943,7 @@
         "allowsAlways": false,
         "alwaysAllowRule": null,
         "answersPlan": false,
-        "answersQuestion": true,
+        "answersQuestion": false,
         "createdAt": "2025-10-09T08:53:20+00:00",
         "cwd": "/Users/me/project",
         "deniesWithReply": false,
@@ -63564,6 +63565,7 @@
       "view": {
         "added": null,
         "allowsAlways": false,
+        "allowsSkip": true,
         "alwaysAllowRule": null,
         "answersPlan": false,
         "answersQuestion": true,
@@ -64033,6 +64035,7 @@
       "view": {
         "added": null,
         "allowsAlways": false,
+        "allowsSkip": true,
         "alwaysAllowRule": null,
         "answersPlan": false,
         "answersQuestion": true,
@@ -64521,6 +64524,7 @@
       "view": {
         "added": null,
         "allowsAlways": false,
+        "allowsSkip": true,
         "alwaysAllowRule": null,
         "answersPlan": false,
         "answersQuestion": true,
@@ -65214,6 +65218,7 @@
       "view": {
         "added": null,
         "allowsAlways": false,
+        "allowsSkip": true,
         "alwaysAllowRule": null,
         "answersPlan": false,
         "answersQuestion": true,
@@ -69146,6 +69151,7 @@
       "view": {
         "added": null,
         "allowsAlways": false,
+        "allowsSkip": true,
         "alwaysAllowRule": null,
         "answersPlan": false,
         "answersQuestion": true,
@@ -72060,7 +72066,7 @@
         "allowsAlways": false,
         "alwaysAllowRule": null,
         "answersPlan": false,
-        "answersQuestion": true,
+        "answersQuestion": false,
         "createdAt": "2025-10-09T08:53:20+00:00",
         "cwd": "/Users/me/project",
         "deniesWithReply": false,
@@ -72329,7 +72335,7 @@
         "allowsAlways": false,
         "alwaysAllowRule": null,
         "answersPlan": false,
-        "answersQuestion": true,
+        "answersQuestion": false,
         "createdAt": "2025-10-09T08:53:20+00:00",
         "cwd": "/Users/me/project",
         "deniesWithReply": false,
@@ -73714,7 +73720,7 @@
         "allowsAlways": false,
         "alwaysAllowRule": null,
         "answersPlan": false,
-        "answersQuestion": true,
+        "answersQuestion": false,
         "createdAt": "2025-10-09T08:53:20+00:00",
         "cwd": "/Users/me/project",
         "deniesWithReply": false,
@@ -82384,6 +82390,7 @@
       "view": {
         "added": null,
         "allowsAlways": false,
+        "allowsSkip": true,
         "alwaysAllowRule": null,
         "answersPlan": false,
         "answersQuestion": true,
@@ -88201,6 +88208,7 @@
       "view": {
         "added": null,
         "allowsAlways": false,
+        "allowsSkip": true,
         "alwaysAllowRule": null,
         "answersPlan": false,
         "answersQuestion": true,

@@ -50,7 +50,7 @@ pub(crate) use process::{
 };
 pub(crate) use secrets::{app_cookie, app_secret, stored_secret, unseal_safe_storage};
 pub(crate) use shell_path::{path_key, shell_reading};
-pub(crate) use shims::engine_command;
+pub(crate) use shims::{engine_command, incompatible_engine};
 pub(crate) const READS_PROCESS_ENVIRONMENT: bool = false;
 /// The desktop app's resume link for a background job is unverified here.
 pub(crate) const MOVES_CLAUDE_JOBS: bool = false;
@@ -195,6 +195,9 @@ pub(crate) fn legacy_quota_database(_home: &Path) -> Option<PathBuf> {
 }
 pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     antigravity::processes()
+}
+pub(crate) fn process_commands() -> Result<Vec<String>, String> {
+    Ok(processes()?.into_iter().map(|p| p.command).collect())
 }
 pub(crate) fn codex_processes() -> Result<Vec<ProcessInfo>, String> {
     processes_named(&["codex.exe"])

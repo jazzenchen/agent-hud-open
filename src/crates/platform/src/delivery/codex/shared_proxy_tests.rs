@@ -100,7 +100,54 @@ fn proxy_child() {
     };
     exchange("initialize", None, json!({}));
     exchange("initialized", None, Value::Null);
-    if mode == "controls" {
+    if mode == "drop-resume" || mode == "drop-start" {
+        let params = json!({"threadId":THREAD,"excludeTurns":true});
+        if mode == "drop-resume" {
+            let req: Value =
+                serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(req["method"], "thread/resume");
+            assert_eq!(req["params"], params);
+        } else {
+            exchange(
+                "thread/resume",
+                Some(params),
+                json!({"thread":{"id":THREAD}}),
+            );
+            let req: Value =
+                serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(req["method"], "turn/start");
+        }
+        socket.close(None).unwrap();
+    } else if mode == "queue" {
+        let first = json!({"threadId":THREAD,"cursor":null,"limit":100});
+        let mine = json!({"id":"q2","clientUserMessageId":"agent-hud:mine"});
+        let other = json!({"id":"q1","clientUserMessageId":"agent-hud:other"});
+        // Absent and ambiguous identities must not cause a delete.
+        for entries in [json!([other]), json!([mine, mine])] {
+            exchange(
+                "thread/queue/list",
+                Some(first.clone()),
+                json!({"data":entries}),
+            );
+        }
+        for deleted in [false, true] {
+            exchange(
+                "thread/queue/list",
+                Some(first.clone()),
+                json!({"data":[other],"nextCursor":"more"}),
+            );
+            exchange(
+                "thread/queue/list",
+                Some(json!({"threadId":THREAD,"cursor":"more","limit":100})),
+                json!({"data":[mine]}),
+            );
+            exchange(
+                "thread/queue/delete",
+                Some(json!({"threadId":THREAD,"queuedSubmissionId":"q2"})),
+                json!({"deleted":deleted}),
+            );
+        }
+    } else if mode == "controls" {
         exercise_controls(|method, params, result| exchange(method, Some(params), result));
     } else {
         // Span multiple reads of the child pipe, including UTF-8.
@@ -296,4 +343,46 @@ fn shared_proxy_controls_only_the_requested_live_turn_and_confirms_interrupt() {
     let after = refresh(&mut server, ids).unwrap();
     assert_eq!(after.loaded, seen.loaded);
     assert!(after.turns.is_empty());
+}
+
+#[test]
+fn shared_queue_releases_only_the_confirmed_submission() {
+    let temp = tempfile::tempdir().unwrap();
+    let frames = ws::connect(stand_in("queue", temp.path()), Proxy::set_deadline).unwrap();
+    let mut server = StdioServer::connected(frames, TIMEOUT).unwrap();
+    for expected in [
+        TakenBack::Unknown,
+        TakenBack::Unknown,
+        TakenBack::Unknown,
+        TakenBack::Yes,
+    ] {
+        assert_eq!(
+            withdraw_on(&mut server, THREAD, "agent-hud:mine").unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn reconnect_before_start_but_never_replay_an_unconfirmed_turn() {
+    let temp = tempfile::tempdir().unwrap();
+    let connect = |mode| {
+        let frames = ws::connect(stand_in(mode, temp.path()), Proxy::set_deadline)?;
+        StdioServer::connected(frames, TIMEOUT)
+    };
+    let mut server = connect("drop-resume").unwrap();
+    let params = json!({"threadId":THREAD, "excludeTurns":true});
+    let resumed = server
+        .resume_thread(params.clone(), |_| Some(connect("drop-start")))
+        .unwrap();
+    assert_eq!(resumed["thread"]["id"], THREAD);
+    assert_eq!(
+        server.mutation("turn/start", json!({"threadId":THREAD})),
+        Err(Failure::AcceptanceUncertain)
+    );
+    let mut server = connect("drop-resume").unwrap();
+    assert!(matches!(
+        server.resume_thread(params, |_| Some(connect("drop-resume"))),
+        Err(Failure::Io(_))
+    ));
 }

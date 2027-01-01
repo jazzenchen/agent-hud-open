@@ -11,7 +11,7 @@ impl LocalClients {
             paths,
             targets,
             Arc::new(NativeCodexTransport::default()),
-            Duration::from_secs(15),
+            crate::delivery::DELIVERY_TIMEOUT,
         )
     }
     pub fn with_transport(
@@ -35,6 +35,7 @@ impl LocalClients {
             claude_sessions: claude::managed::for_channel(&paths.claude_channel),
             manager_folders: manager_folders::for_channel(&paths.claude_channel),
             paths,
+            hosts: Default::default(),
             targets: Mutex::new(targets),
             gates: Mutex::new(HashMap::new()),
             codex,

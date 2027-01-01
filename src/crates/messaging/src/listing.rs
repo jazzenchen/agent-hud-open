@@ -88,19 +88,17 @@ impl Messaging {
             "idle" => return (false, words::steer_idle(language)),
             _ => {}
         }
-        let open = match provider {
-            Provider::Antigravity => self.clients.antigravity_takes_steer(id),
-            Provider::Claude => {
-                self.preferences.claude
-                    && loaded.contains(id)
-                    && self.clients.claude_takes_steer(id)
-            }
-            _ => {
-                self.preferences.deepseek
-                    && loaded.contains(id)
-                    && self.clients.deepseek_takes_steer(id)
-            }
+        let enabled = match provider {
+            Provider::Claude => self.preferences.claude && loaded.contains(id),
+            Provider::DeepSeek => self.preferences.deepseek && loaded.contains(id),
+            _ => true,
         };
+        let open = enabled
+            && self.preferences.takes_agents(client)
+            && self
+                .clients
+                .turn_controls_for(provider, id, By::Agent)
+                .steer;
         if open {
             (true, words::steer_ready(language))
         } else {

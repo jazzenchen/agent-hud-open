@@ -102,6 +102,8 @@ export interface Snapshot {
   customAgentIcons?: Record<string, string>;
   islandEvents?: { revision: number; items: IslandEvent[] };
   schemaVersion: 1;
+  /** The local development bridge can restart Core while the page stays open. */
+  engineGeneration?: number;
   generatedAt: string;
   /** The providers the person asked to read again (Refresh) that are not
    * read yet; the panel's refresh turns until none is left. */

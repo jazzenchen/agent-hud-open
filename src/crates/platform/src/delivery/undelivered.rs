@@ -142,6 +142,8 @@ pub fn code(receipt: &Receipt) -> Option<&'static str> {
                 "Unavailable" if reason.contains(REOPENED) || reason.contains(GEMINI_BUSY) => {
                     SESSION_BUSY
                 }
+                // Older builds stored transport failures as unavailable clients.
+                "Unavailable" if reason.starts_with("Unavailable(\"Codex daemon ") => APP_PROBLEM,
                 "Unavailable" => CLIENT_CLOSED,
                 "Rejected" => REFUSED,
                 "TimedOut" => TIMED_OUT,
@@ -174,6 +176,15 @@ mod tests {
             at_ms: 0,
             reason,
         }
+    }
+
+    #[test]
+    fn a_lost_daemon_is_not_a_closed_desktop_session() {
+        let old = Failure::Unavailable("Codex daemon disconnected".into());
+        assert_eq!(
+            code(&receipt(DeliveryState::Failed, Some(old.to_string()))),
+            Some(APP_PROBLEM)
+        );
     }
 
     #[test]

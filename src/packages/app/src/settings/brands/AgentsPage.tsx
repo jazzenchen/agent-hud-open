@@ -22,6 +22,7 @@ import {
   brandProblem,
   brandQuota,
   quotaOnly,
+  switchIds,
 } from "./agent-items";
 import { BrandMessages } from "./BrandMessages";
 import { BrandQuota, RefreshButton } from "./BrandQuota";
@@ -71,8 +72,9 @@ export function AgentsPage({
   const toggle = (item: BrandListItem, on: boolean) =>
     void perform(async () => {
       const row = rows.find((one) => one.id === item.id);
-      for (const engine of row?.engines ?? [])
-        await action("set_provider", { id: engine.id, enabled: on });
+      if (!row) return;
+      for (const id of switchIds(row))
+        await action("set_provider", { id, enabled: on });
     });
   // Each brand with something wrong, once; one alone says what, in its
   // own words.

@@ -24,17 +24,20 @@ use crate::{Discovery, Location};
 /// `/model` and `/effort` where the message names a model or thinking level,
 /// or puts it into the turn in progress (from Claude Code 2.1.333, which the
 /// plugin in the session says of itself).
-pub static PLUGIN: Way = Way::new(Means::Plugin, &[TurnEnd, Idle, Steer, Stop, Model])
-    .options(&[OptionKind::Effort, OptionKind::Slash]);
+pub static PLUGIN: Way = Way::new(Means::Plugin, &[TurnEnd, Idle, Steer, Stop, Model]).options(&[
+    OptionKind::Enqueue,
+    OptionKind::Effort,
+    OptionKind::Slash,
+]);
 /// A live stream-json session. Background jobs still use PLUGIN.
 pub static MANAGED: Way = Way::new(Means::Run, &[TurnEnd, Idle, Steer, Stop, Model])
-    .options(&[OptionKind::Effort])
+    .options(&[OptionKind::Enqueue, OptionKind::Effort])
     .from_version("2.1.353");
 /// A background job of the command line: a new session, in the model named
 /// for it, and in the permission mode it is given (`--permission-mode`).
 static RUN: Way = Way::new(Means::Run, &[Start, StartModel])
     .managed_start(&MANAGED)
-    .options(&[OptionKind::StartEffort])
+    .options(&[OptionKind::StartEffort, OptionKind::DesktopHandoff])
     .asks(Asks::Told);
 /// Its hooks: permission requests, and a session that waits for the person.
 static HOOKS: Way = Way::new(Means::Hooks, &[Answer, Status]);

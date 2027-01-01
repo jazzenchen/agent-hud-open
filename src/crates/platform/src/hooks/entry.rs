@@ -597,7 +597,7 @@ mod tests {
         ] {
             let req_id = format!("req-{source}");
             let text = format!("Follow up for {source}");
-            clients
+            let sent = clients
                 .send(SendRequest {
                     provider,
                     session_id: session_id.into(),
@@ -612,6 +612,11 @@ mod tests {
                     reasoning_effort: None,
                 })
                 .unwrap();
+            if !crate::delivery::takes_messages_on(source, crate::os::OS) {
+                assert_eq!(sent.state, DeliveryState::Failed, "{source}");
+                continue;
+            }
+            assert_eq!(sent.state, DeliveryState::Waiting, "{source}");
             let args = [
                 "agent-hud".to_owned(),
                 "--completion-hook".to_owned(),

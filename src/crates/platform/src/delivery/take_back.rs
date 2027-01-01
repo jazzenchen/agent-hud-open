@@ -72,6 +72,18 @@ impl LocalClients {
         true
     }
 
+    /// The shared daemon can remove a native submission by its queue id.
+    pub fn can_withdraw_codex(&self, receipt: &Receipt) -> bool {
+        receipt.provider == Provider::Codex
+            && receipt.state == DeliveryState::Queued
+            && receipt.channel == Some(agent_hud_agents::brand::Means::Queue)
+            && !receipt.client_request_id.is_empty()
+            && receipt
+                .thread_id
+                .as_deref()
+                .is_some_and(|thread| codex::shared::loaded(&self.paths.codex_data, thread))
+    }
+
     /// Takes back the message `request_id` left for `session_id`. `Yes` is
     /// the only answer after which the same words may be sent again: nothing
     /// took them, and nothing can any more. Its receipt then says cancelled.
@@ -100,19 +112,29 @@ impl LocalClients {
             write_attempt(&file, &attempt, false)?;
             return Ok(TakenBack::Yes);
         }
-        if !provider.queues_in_channel() {
-            return Err(Failure::Unsupported(
-                "The client's own queue has the message; it cannot be taken back".into(),
-            ));
-        }
-        // Agent HUD handed it over itself and cannot say how that went.
-        if attempt.as_ref().is_some_and(|attempt| attempt.settled) {
-            return Ok(TakenBack::Unknown);
-        }
-        let taken = match provider {
-            Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
+        let native = attempt
+            .as_ref()
+            .map(|a| &a.receipt)
+            .filter(|r| self.can_withdraw_codex(r));
+        let taken = match (provider, native) {
+            (Provider::Codex, Some(receipt)) => {
+                let thread = receipt
+                    .thread_id
+                    .as_deref()
+                    .ok_or_else(|| Failure::InvalidInput("Codex thread".into()))?;
+                codex::shared::withdraw(&self.paths.codex_data, thread, &receipt.client_request_id)?
+            }
+            _ if !provider.queues_in_channel() => {
+                return Err(Failure::Unsupported(
+                    "The client's own queue has the message; it cannot be taken back".into(),
+                ))
+            }
+            _ if attempt.as_ref().is_some_and(|attempt| attempt.settled) => {
+                return Ok(TakenBack::Unknown)
+            }
+            (Provider::Claude, _) => ClaudeChannel::new(self.paths.claude_channel.clone())
                 .take_back(session_id, request_id, false, now)?,
-            Provider::DeepSeek => self.deepseek()?.take_back(session_id, request_id, now)?,
+            (Provider::DeepSeek, _) => self.deepseek()?.take_back(session_id, request_id, now)?,
             _ => {
                 let key = hook_session_key(provider, session_id)
                     .ok_or_else(|| Failure::InvalidInput("identity".into()))?;

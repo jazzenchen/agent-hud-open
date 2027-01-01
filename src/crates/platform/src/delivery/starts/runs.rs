@@ -14,13 +14,13 @@ use agent_hud_agents::Location;
 /// How long a start waits for the client to save its new session: a run
 /// saves it before the model answers (OpenCode 1.19 after about 3 seconds,
 /// Pi 1.3 at once).
-const SAVED: Duration = Duration::from_secs(20);
+const SAVED: Duration = crate::delivery::DELIVERY_TIMEOUT;
 
 /// Where Pi keeps its sessions: `sessions` in its agent folder.
 const PI_SESSIONS: Location = Location::home(&["PI_CODING_AGENT_DIR"], &[".pi/agent"], "sessions");
 /// OpenCode's database, which has held its sessions since OpenCode 1.0's
 /// later releases; an older one's JSON files are not looked in.
-const OPENCODE_DATABASE: Location = Location::data_home(&["opencode"], "opencode.db");
+pub(super) const OPENCODE_DATABASE: Location = Location::data_home(&["opencode"], "opencode.db");
 
 impl SessionStarts {
     pub(super) fn start_pi(

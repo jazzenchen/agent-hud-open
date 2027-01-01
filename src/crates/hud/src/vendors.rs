@@ -49,7 +49,7 @@ fn reset_passed(q: &Value, now_ms: i64) -> bool {
 
 /// A window that reads live now: a number from the last read, and a reset
 /// still ahead (held-reading.ts `liveWindow`).
-fn live(q: &Value, now_ms: i64) -> bool {
+pub fn live(q: &Value, now_ms: i64) -> bool {
     q["usedPercent"].is_number() && q["status"] != "stale" && !reset_passed(q, now_ms)
 }
 

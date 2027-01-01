@@ -491,6 +491,7 @@ fn detected_clients_without_readings_keep_their_marks_and_unknown_meter() {
         "providers": [
             {"id":"codex", "detected":true, "enabled":true},
             {"id":"chatgpt", "detected":true, "enabled":true},
+            {"id":"glm", "detected":true, "enabled":true, "quotaOnly":true},
             {"id":"claude", "detected":true, "enabled":true},
             {"id":"kimi", "detected":true, "enabled":false},
             {"id":"cursor", "detected":false, "enabled":true}

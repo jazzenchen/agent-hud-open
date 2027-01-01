@@ -13,15 +13,21 @@
 //! interactive use and do not say whether turns another agent starts count
 //! as that, so messages from other agents have a switch of Kimi's own.
 use crate::brand::{
-    Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way, POSIX,
+    Brand, Can::*, Engine, Fit, Fitting, Kind, Means, OptionKind, Sessions, Switch, Way, POSIX,
 };
 use crate::l10n::tr;
 use crate::Discovery;
 
 /// Kimi's KAP server: into an idle session of either engine, and a new one.
 static KAP: Way = Way::new(Means::Kap, &[Idle, Start]);
+/// CLI-only hosts that have an ACP driver instead of the KAP driver.
+/// Installing a KAP driver rules this out, even if its server is down.
+static CLI_ACP: Way = Way::new(Means::Acp, &[Start, StartModel])
+    .options(&[OptionKind::Permission, OptionKind::StartEffort]);
 /// Its stop hook, which hands a waiting message over when a turn ends.
-static HOOKS: Way = Way::new(Means::Hooks, &[TurnEnd, Status]).on(POSIX);
+static HOOKS: Way = Way::new(Means::Hooks, &[TurnEnd, Status])
+    .on(POSIX)
+    .options(&[crate::brand::OptionKind::Enqueue]);
 /// The sessions both engines keep in `.kimi-code`.
 static FILES: Way = Way::new(Means::Files, &[Status]);
 
@@ -87,7 +93,7 @@ pub static BRAND: Brand = Brand {
             id: "kimi",
             name: "Kimi Code CLI",
             found: &CLI_FOUND,
-            ways: &[&KAP, &HOOKS, &FILES],
+            ways: &[&KAP, &CLI_ACP, &HOOKS, &FILES],
             fittings: FITTINGS,
         },
     ],

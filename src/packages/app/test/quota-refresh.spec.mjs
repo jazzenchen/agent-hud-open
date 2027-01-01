@@ -9,9 +9,7 @@ test.use({
   },
 });
 
-test("agent refresh keeps the sampled time and shows errors beside cached windows", async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   const entry = join(import.meta.dirname, "quota-fixture.jsx");
   const [bundle] = await build({
     configFile: false,
@@ -36,7 +34,8 @@ test("agent refresh keeps the sampled time and shows errors beside cached window
         import { provider, snapshotWith } from "@agent-hud/protocol/test-fixtures";
         import { translator } from "@agent-hud/ui/format";
         import { BrandQuota } from "../src/settings/brands/BrandQuota";
-        import { agentItems } from "../src/settings/brands/agent-items";
+        import { vendorsFromSnapshot } from "@agent-hud/hud/model";
+        import { agentItems, switchIds } from "../src/settings/brands/agent-items";
         import { quotaItems } from "../src/settings/agents/quota-rows";
         const root = createRoot(document.body);
         const id = "antigravity";
@@ -62,6 +61,15 @@ test("agent refresh keeps the sampled time and shows errors beside cached window
           root.render(<TooltipProvider><BrandQuota t={translator("en")} snapshot={snapshot} layout={{}}
             item={quotaItems(snapshot,{})[0]} action={action}/></TooltipProvider>);
         };
+        window.plan = (id, enabled) => {
+          const row = {id, name:id, quota:[id], engines:[], here:false};
+          const snapshot = snapshotWith({providers:[provider(id, {enabled, detected:enabled, quotaOnly:true})]});
+          return {
+            targets: switchIds(row),
+            item: agentItems(translator("en"), snapshot, {}, [row], null)[0],
+            hud: vendorsFromSnapshot(snapshot, "simple").map(v => v.key),
+          };
+        };
         window.show();
       `
             : null,
@@ -70,6 +78,32 @@ test("agent refresh keeps the sampled time and shows errors beside cached window
   });
   await page.setContent("<!doctype html><body></body>");
   await page.addScriptTag({ content: bundle.output[0].code });
+});
+
+test("standalone plans have independent switches before a reading and after disabling", async ({
+  page,
+}) => {
+  for (const id of ["glm", "minimax"]) {
+    expect(
+      await page.evaluate((id) => window.plan(id, true), id),
+    ).toMatchObject({
+      targets: [id],
+      item: { on: true, absent: false, dotLabel: "Nothing read yet" },
+      hud: [],
+    });
+    expect(
+      await page.evaluate((id) => window.plan(id, false), id),
+    ).toMatchObject({
+      targets: [id],
+      item: { on: false, absent: false, dotLabel: "Off" },
+      hud: [],
+    });
+  }
+});
+
+test("agent refresh keeps the sampled time and shows errors beside cached windows", async ({
+  page,
+}) => {
   // A reading keeps the row visible without claiming a local app is installed.
   expect(await page.evaluate(() => window.item(false))).toMatchObject({
     dotLabel: "Quota only",

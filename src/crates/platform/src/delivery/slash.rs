@@ -78,7 +78,7 @@ impl LocalClients {
         let channel = Channel::new(self.paths.claude_channel.clone());
         if by == By::Agent
             || !self
-                .conversation_way(Provider::Claude, session)
+                .conversation_way(Provider::Claude, session, by)
                 .is_some_and(|way| {
                     way.options
                         .contains(&agent_hud_agents::brand::OptionKind::Slash)
@@ -100,16 +100,6 @@ impl LocalClients {
                 ..command
             })
             .collect()
-    }
-
-    /// Whether `request` may set Claude Code's thinking level, which its
-    /// plugin runs first where it runs one; never a permission mode.
-    pub(super) fn claude_sets_effort(&self, request: &SendRequest, by: By) -> bool {
-        request.provider == Provider::Claude
-            && request.permission.is_none()
-            && self
-                .message_choices(Provider::Claude, &request.session_id, by)
-                .reasoning_effort
     }
 
     /// Refuses words that are a slash command `by` may not run here.

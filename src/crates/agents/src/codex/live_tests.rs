@@ -70,7 +70,8 @@ fn async_question_outlives_the_tool_result_and_following_work() {
     assert!(log.final_answer.is_none());
     assert_eq!(
         pending,
-        json!([{"id":format!("log:codex:s:{key}"),"kind":"question","sessionId":"s","at":iso(NOW+782)}])
+        json!([{"id":format!("log:codex:s:{key}"),"kind":"question","sessionId":"s","at":iso(NOW+782),"itemId":"call_1","questionItemId":key,"isBlocking":false,
+            "questions":[{"question":"Which route?","options":["A","B"],"itemId":"call_1"}]}])
     );
     response(
         &mut log,
@@ -86,7 +87,11 @@ fn async_question_outlives_the_tool_result_and_following_work() {
     assert_eq!(log.session_state(NOW + 194_000, "codex", None), "waiting");
     assert_eq!(requests(&log, 194_000), pending);
     assert!(log.asked_since(NOW));
-    let mut log: LiveLog = serde_json::from_value(serde_json::to_value(log).unwrap()).unwrap();
+    let encoded = serde_json::to_string(&log).unwrap();
+    assert!(!encoded.contains("Which route?"));
+    let mut restored: LiveLog = serde_json::from_str(&encoded).unwrap();
+    assert!(restored.keep_words(&log));
+    let mut log = restored;
     assert_eq!(requests(&log, 194_000), pending);
     reply(
         &mut log,
@@ -233,4 +238,29 @@ fn cancelled_turns_and_synchronous_tools_leave_no_async_question() {
         json!({"type":"turn_aborted","turn_id":"t","reason":"interrupted"}),
     );
     assert_eq!(requests(&log, 900), json!([]));
+}
+
+#[test]
+fn asynchronous_and_blocking_questions_keep_separate_lifetimes() {
+    let mut log = started();
+    ask(&mut log, "first", json!([{"title":"Continue?"}]));
+    response(
+        &mut log,
+        900,
+        json!({"type":"function_call","name":"request_user_input","call_id":"sync",
+        "arguments":json!({"questions":[{"question":"Pick","options":[{"label":"left"}]},{"question":"Private","isSecret":true}]}).to_string()}),
+    );
+    let both = requests(&log, 900);
+    assert_eq!(
+        both[0]["questions"],
+        json!([{"question":"Pick","options":["left"]}])
+    );
+    assert_ne!(both[0]["isBlocking"], false);
+    assert_eq!(both[1]["isBlocking"], false);
+    response(
+        &mut log,
+        1000,
+        json!({"type":"function_call_output","call_id":"sync"}),
+    );
+    assert_eq!(requests(&log, 1000), json!([both[1]]));
 }

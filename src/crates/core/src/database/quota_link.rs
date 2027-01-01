@@ -23,6 +23,10 @@ pub(crate) struct QuotaLink<'a> {
 impl<'a> QuotaLink<'a> {
     /// The row's link; None for a row no logged call can spend.
     pub(crate) fn of(row: &'a Value) -> Option<Self> {
+        // A restart copy from an older build may still carry a client link.
+        if crate::accounts::external_quota(row) {
+            return None;
+        }
         let strings = |value: &'a Value| -> Vec<&'a str> {
             match value {
                 Value::String(text) => vec![text.as_str()],

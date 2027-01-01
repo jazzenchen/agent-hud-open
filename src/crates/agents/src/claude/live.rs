@@ -218,6 +218,12 @@ impl LiveLog {
                     work: claude_work(name),
                     at,
                     request: request.map(str::to_owned),
+                    questions: if request.is_some() {
+                        crate::transcript::questions::parts(&call["input"])
+                    } else {
+                        vec![]
+                    },
+                    ..Default::default()
                 };
                 let input = call_input(value, id);
                 if let Some(ask) = claude_desktop_ask(name, input, id, response_id.clone(), at) {

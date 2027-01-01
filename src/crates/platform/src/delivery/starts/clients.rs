@@ -115,7 +115,15 @@ impl SessionStarts {
             if let Some(pool) = self.managed_claude_pool(&executable, Some(folder))? {
                 let id = uuid::Uuid::new_v4().to_string();
                 arguments.extend(claude::managed::arguments(&id, false));
-                pool.start(&id, &self.plan(&executable, arguments, Some(folder), 30))?;
+                pool.start(
+                    &id,
+                    &self.plan(
+                        &executable,
+                        arguments,
+                        Some(folder),
+                        DELIVERY_TIMEOUT.as_secs(),
+                    ),
+                )?;
                 let first = SendRequest {
                     provider: Provider::Claude,
                     session_id: id.clone(),
@@ -160,9 +168,12 @@ impl SessionStarts {
             arguments.extend(["--effort".into(), effort.clone()]);
         }
         arguments.extend(["--bg".into(), "--".into(), request.text.clone()]);
-        let output = self
-            .runner
-            .run(&self.plan(&executable, arguments, Some(folder), 30))?;
+        let output = self.runner.run(&self.plan(
+            &executable,
+            arguments,
+            Some(folder),
+            DELIVERY_TIMEOUT.as_secs(),
+        ))?;
         if output.timed_out {
             return Err(Failure::AcceptanceUncertain);
         }
@@ -220,6 +231,7 @@ impl SessionStarts {
         request: &StartRequest,
         project: Option<&codex::Project>,
         parent: Option<&str>,
+        register_project: bool,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
         let executable = self
@@ -236,9 +248,14 @@ impl SessionStarts {
             &executable,
             &self.config.codex_data,
             &environment(&self.config),
-            Duration::from_secs(20),
+            DELIVERY_TIMEOUT,
         )?;
-        let params = codex_params(folder, request, project, parent);
+        let registered = if register_project {
+            codex::remote_project(&mut server, folder)?
+        } else {
+            None
+        };
+        let params = codex_params(folder, request, registered.as_ref().or(project), parent);
         let value = server.mutation("thread/start", params)?;
         let id = value["thread"]["id"]
             .as_str()
@@ -289,7 +306,7 @@ impl SessionStarts {
                 &id,
                 &request.text,
                 &message_id,
-                Duration::from_secs(20),
+                DELIVERY_TIMEOUT,
             )
         })();
         Ok(StartReceipt {
@@ -320,6 +337,7 @@ impl SessionStarts {
         &self,
         folder: &Path,
         request: &StartRequest,
+        register_project: bool,
     ) -> Result<StartReceipt> {
         if request.app == Some(StartApp::Cli) {
             // Its command line's route: `agy acp`, which keeps the session
@@ -340,11 +358,16 @@ impl SessionStarts {
                     return started;
                 }
             }
-            let headless = self.start_antigravity_headless(folder, request);
+            let headless = self.start_antigravity_headless(folder, request, register_project);
             return self.without_acp(Provider::Antigravity, headless);
         }
         // Keep the selected route even if Desktop closes during the launch.
-        antigravity::start_cascade(folder, request)
+        antigravity::start_cascade(
+            folder,
+            request,
+            &self.antigravity_projects(&self.client_environment()),
+            register_project,
+        )
     }
     /// Whether a Harness session can start now: the plugin is installed, and
     /// a Harness host runs it or the Desktop app is there to open.
@@ -359,6 +382,7 @@ impl SessionStarts {
         &self,
         folder: &Path,
         request: &StartRequest,
+        register_project: bool,
     ) -> Result<StartReceipt> {
         let channel = self.deepseek.as_ref().ok_or_else(|| {
             Failure::Unavailable("Agent HUD's DeepSeek Harness plugin is not installed".into())
@@ -367,6 +391,7 @@ impl SessionStarts {
         channel.start(
             folder,
             request,
+            register_project,
             self.desktop(Provider::DeepSeek)
                 .then_some(&open as &dyn Fn(&str) -> Result<()>),
         )

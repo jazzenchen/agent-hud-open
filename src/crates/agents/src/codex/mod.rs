@@ -7,6 +7,7 @@ pub use hooks::SETUP;
 pub mod archived;
 mod limits;
 mod live;
+pub(crate) use live::question_words;
 mod pi_usage;
 pub mod plans;
 pub mod process;

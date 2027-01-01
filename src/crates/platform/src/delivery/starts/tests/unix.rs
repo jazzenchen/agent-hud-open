@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) const CODEX_WITHOUT_DESKTOP: Option<&str> = Some("cli");
 
-// The Unix start route does not read a project catalog.
+// Unix offers read the catalog directly from the isolated fixture home.
 pub(super) fn mock_empty_codex_projects(_fixture: &StartFixture, _starts: &mut SessionStarts) {}
 
 #[test]
@@ -42,6 +42,14 @@ for line in sys.stdin:
     log.flush()
     if message["method"] in ("thread/start", "thread/resume"):
         reply = {{"result": {{"thread": {{"id": "{THREAD}"}}}}}}
+    elif message["method"] == "project/list":
+        rows = [dict(id="parent", roots=[dict(path={parent:?})])]
+        for item in map(json.loads, open(log.name)):
+            if item["method"] == "project/create":
+                rows.append(dict(id="created", roots=item["params"]["roots"]))
+        reply = dict(result=dict(data=rows, nextCursor=None))
+    elif message["method"] == "project/create":
+        reply = dict(result=dict(project=dict(id="created", roots=message["params"]["roots"])))
     elif message["method"] == "turn/start":
         reply = {{"result": {{"turn": {{"id":"live"}}}}}}
     elif message["method"] == "turn/steer":
@@ -57,6 +65,7 @@ for line in sys.stdin:
     print(json.dumps(reply), flush=True)
 "#,
             log = log.to_string_lossy(),
+            parent = fixture.home().join("project").to_string_lossy(),
         ),
     )
     .unwrap();
@@ -85,7 +94,7 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
         let log = codex_app_server(&fixture);
         fixture.install("Codex.app", false, true);
         let mut starts = fixture.starts();
-        let offers = starts.update_offers(&[]);
+        let offers = starts.update_offers(&[json!({"source":"codex", "cwd":"~/project"})]);
         let request = StartRequest {
             provider: Provider::Codex,
             app: if managed {
@@ -94,7 +103,11 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
                 app.then_some(StartApp::Desktop)
             },
             model: (!app).then(|| "model".to_string()),
-            folder: String::new(),
+            folder: if managed {
+                "~/project".into()
+            } else {
+                String::new()
+            },
             ..fixture.request()
         };
         let launch = |request| {
@@ -112,6 +125,8 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
         assert_eq!(receipt.channel, Some(expected));
         assert_eq!(launch(request).unwrap().channel, receipt.channel);
         assert_eq!(requests(&log, "thread/start").len(), 1);
+        assert!(requests(&log, "project/list").is_empty());
+        assert!(requests(&log, "project/create").is_empty());
         let started = requests(&log, "thread/start");
         assert_eq!(started[0]["params"]["approvalPolicy"], "on-request");
         assert_eq!(started[0]["params"]["sandbox"], "workspace-write");
@@ -187,4 +202,78 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
             );
         }
     }
+}
+
+#[test]
+fn codex_registers_only_normal_remote_projects_and_reuses_the_exact_root() {
+    let fixture = StartFixture::new();
+    let log = codex_app_server(&fixture);
+    fixture.install("Codex.app", false, true);
+    let starts = fixture.starts();
+    let child = fixture.home().join("project/.claude/worktrees/新项目");
+    fs::create_dir_all(&child).unwrap();
+    let path = starts.offered_folder(child.to_str().unwrap()).unwrap();
+    let offers = starts.remote_offers_with_projects(&[], None, std::slice::from_ref(&path));
+    let request = || StartRequest {
+        provider: Provider::Codex,
+        request_id: uuid::Uuid::new_v4().to_string(),
+        app: Some(StartApp::Desktop),
+        folder: path.clone(),
+        ..fixture.request()
+    };
+    assert!(!log.exists());
+    let side = starts
+        .start_side_chat(request(), &offers, By::Remote, SESSION, false)
+        .unwrap();
+    assert_eq!(side.state, "started", "{:?}", side.reason);
+    assert!(requests(&log, "project/list").is_empty());
+    assert!(requests(&log, "project/create").is_empty());
+    let first = request();
+    for req in [first.clone(), first, request()] {
+        let receipt = starts.start_as(req, &offers, By::Remote).unwrap();
+        assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
+    }
+    assert_eq!(requests(&log, "project/list").len(), 2);
+    let created = requests(&log, "project/create");
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0]["params"]["roots"], json!([{"path":child}]));
+    assert_eq!(created[0]["params"]["name"], "新项目");
+    let threads = requests(&log, "thread/start");
+    assert_eq!(threads.len(), 3);
+    for thread in &threads[1..] {
+        assert_eq!(thread["params"]["projectId"], "created");
+        assert_eq!(thread["params"]["cwd"], json!(child));
+        assert_eq!(thread["params"]["runtimeWorkspaceRoots"], json!([child]));
+    }
+}
+
+#[test]
+fn codex_picker_prefers_live_sqlite_roots_to_the_pre_migration_catalog() {
+    let fixture = StartFixture::new();
+    let starts = fixture.starts();
+    let data = &starts.config.codex_data;
+    fs::create_dir_all(data).unwrap();
+    let saved = fixture.home().join("saved");
+    fs::create_dir_all(&saved).unwrap();
+    fs::write(
+        data.join(".codex-global-state.json"),
+        json!({"local-projects":{
+            "old":{"rootPaths":[fixture.home().join("project")]}
+        }})
+        .to_string(),
+    )
+    .unwrap();
+    let offered = || kept::folders(&starts.remote_offers(&[], None), Provider::Claude);
+    assert_eq!(offered(), ["~/project"]);
+    let db = rusqlite::Connection::open(data.join("state_5.sqlite")).unwrap();
+    db.execute("CREATE TABLE project_roots(path TEXT)", [])
+        .unwrap();
+    db.execute(
+        "INSERT INTO project_roots VALUES (?1)",
+        [saved.to_str().unwrap()],
+    )
+    .unwrap();
+    assert_eq!(offered(), ["~/saved"]);
+    db.execute("DELETE FROM project_roots", []).unwrap();
+    assert!(offered().is_empty());
 }

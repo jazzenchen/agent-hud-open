@@ -1,4 +1,9 @@
 {
+  "External local quota file": "Archivo local de cuota externo",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "El archivo de cuota externo de Claude falta, no es válido o es demasiado antiguo. No se recurre a la red.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "La cuota externa de Claude está desactualizada. Se espera a la fuente local; no se recurre a la red.",
+  "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.": "Solo lee external-claude-quota.json en el directorio de datos de Agent HUD. No usa el inicio de sesión de Claude ni recurre a la red.",
+  "Changing sources leaves quota reading off until you enable it.": "Al cambiar de fuente, la lectura de cuota permanece desactivada hasta que la actives.",
   " · worth {{worth}}": " · vale {{worth}}",
   "(untitled session)": "(sesión sin título)",
   "+{{count}} resets_one": "+{{count, number}} restablecimiento",
@@ -1014,6 +1019,7 @@
   "Session statistics": "Estadísticas de la sesión",
   "Session waiting": "Sesión en espera",
   "Session was not found; refresh first": "No se encontró la sesión; actualiza primero",
+  "Workspaces": "Espacios de trabajo",
   "Sessions": "Sesiones",
   "Sessions that used tokens; a sub-agent counts toward its session": "Sesiones que usaron tokens; un subagente cuenta para su sesión",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "Define FACTORY_API_KEY para leer los límites de uso de Factory Droid",

@@ -25,12 +25,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let id = request.get("id").cloned().unwrap_or(Value::Null);
                 match request["method"].as_str() {
                     Some(method) => {
-                        // A collection pass waits for an account reading in progress.
-                        let _turn = matches!(method, "snapshot" | "refresh" | "request_snapshot")
-                            .then(|| collection.lock());
-                        match runtime
-                            .request(method, request.get("params").cloned().unwrap_or(json!({})))
-                        {
+                        let params = request.get("params").cloned().unwrap_or(json!({}));
+                        let _turn = Runtime::collection_turn(&collection, method, &params);
+                        match runtime.request(method, params) {
                             Ok(result) => json!({"id":id,"result":result}),
                             Err(error) => {
                                 json!({"id":id,"error":{"code":"operation_failed","message":error}})

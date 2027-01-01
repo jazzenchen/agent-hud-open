@@ -135,6 +135,9 @@ fn shared_codex_bidirectional_fixture() {
     .unwrap();
     let controls = clients.turn_controls(Provider::Codex, thread);
     assert!(controls.steer && controls.stop);
+    assert!(clients.can_reply_in_turn(Provider::Codex, THREAD, "desktop-turn", By::Remote));
+    assert!(!clients.can_reply_in_turn(Provider::Codex, THREAD, "old-turn", By::Remote));
+    assert!(!clients.can_reply_in_turn(Provider::Codex, THREAD, "desktop-turn", By::Agent));
     let mut control = request(thread, turn);
     assert_eq!(
         clients.send(control.clone()).unwrap().state,
@@ -171,4 +174,140 @@ fn shared_codex_bidirectional_fixture() {
     assert!(launchctl(&["getenv", KEY]).unwrap().is_empty());
     assert!(connect(&home, TIMEOUT).is_none());
     assert!(open(&home, TIMEOUT).is_ok());
+}
+
+/// Desktop already runs this turn. No HUD writer, takeover, daemon start,
+/// login environment change, or real Codex profile participates.
+#[test]
+fn desktop_only_shared_turn_accepts_remote_steer_and_stop_without_takeover() {
+    use std::os::unix::net::UnixListener;
+    let temp = tempfile::tempdir_in("/private/tmp").unwrap();
+    let home = temp.path().join("profile");
+    let path = socket(&home);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let listener = UnixListener::bind(path).unwrap();
+    let serving = std::thread::spawn(move || {
+        let mut mutations = vec![];
+        for connection in 0..3 {
+            let (stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(TIMEOUT)).unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            while let Ok(Message::Text(text)) = ws.read() {
+                let req: Value = serde_json::from_str(&text).unwrap();
+                let params = &req["params"];
+                let result = match req["method"].as_str().unwrap() {
+                    "initialize" => json!({}),
+                    "initialized" => continue,
+                    "thread/loaded/list" => json!({"data":[THREAD]}),
+                    "thread/turns/list" => {
+                        assert_eq!(params["threadId"], THREAD);
+                        assert_eq!(params["itemsView"], "notLoaded");
+                        let status = if mutations.len() == 2 {
+                            "interrupted"
+                        } else {
+                            "inProgress"
+                        };
+                        json!({"data":[{"id":"desktop-turn","status":status}]})
+                    }
+                    "turn/steer" => {
+                        assert_eq!(connection, 1);
+                        assert_eq!(params["threadId"], THREAD);
+                        assert_eq!(params["expectedTurnId"], "desktop-turn");
+                        mutations.push("steer");
+                        json!({"turnId":"desktop-turn"})
+                    }
+                    "turn/interrupt" => {
+                        assert_eq!(connection, 2);
+                        assert_eq!(params, &json!({"threadId":THREAD,"turnId":"desktop-turn"}));
+                        mutations.push("stop");
+                        json!({})
+                    }
+                    other => panic!("unexpected RPC: {other}"),
+                };
+                ws.send(Message::Text(
+                    json!({"id":req["id"],"result":result}).to_string().into(),
+                ))
+                .unwrap();
+            }
+        }
+        mutations
+    });
+
+    let mut observer = open(&home, TIMEOUT).unwrap();
+    let ids = loaded_ids(&mut observer).unwrap();
+    let seen = refresh(&mut observer, ids).unwrap();
+    observer.finish();
+    let shared = Arc::new(Share {
+        data: home.clone(),
+        seen: Mutex::new(seen),
+        published: false,
+    });
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            SHARING.lock().unwrap().active = None;
+        }
+    }
+    {
+        let mut state = SHARING.lock().unwrap();
+        assert!(state.active.is_none());
+        state.active = Some(shared.clone());
+    }
+    let _guard = Guard;
+    let clients = LocalClients::new(
+        LocalClientPaths {
+            claude_channel: temp.path().join("claude"),
+            codex_data: home.clone(),
+            receipts: temp.path().join("receipts"),
+        },
+        vec![SessionTarget {
+            provider: Provider::Codex,
+            session_id: THREAD.into(),
+            thread_id: Some(THREAD.into()),
+            parent_id: None,
+        }],
+    )
+    .unwrap();
+    assert!(!clients.taken_over(Provider::Codex, THREAD));
+    assert_eq!(clients.codex_turn(THREAD).as_deref(), Some("desktop-turn"));
+    assert_eq!(clients.codex_turns()[THREAD], "desktop-turn");
+    let card = json!({"source":"codex","sessionId":THREAD,"computerUseTurnId":"desktop-turn"});
+    assert!(clients.can_answer_request(&card, By::Remote));
+    assert!(!clients.can_answer_request(&card, By::Agent));
+    let controls = clients.turn_controls(Provider::Codex, THREAD);
+    assert!(controls.steer && controls.stop);
+    assert!(clients.can_reply_in_turn(Provider::Codex, THREAD, "desktop-turn", By::Remote));
+    assert!(!clients.can_reply_in_turn(Provider::Codex, THREAD, "old-turn", By::Remote));
+    assert!(!clients.can_reply_in_turn(Provider::Codex, THREAD, "desktop-turn", By::Agent));
+    assert!(managed::control(&home, &request(THREAD, "old")).is_err());
+    let remote = Asked {
+        by: By::Remote,
+        agent: None,
+    };
+    let mut control = request(THREAD, "desktop-turn");
+    assert_eq!(
+        clients
+            .send_as(control.clone(), remote, SystemTime::now())
+            .unwrap()
+            .state,
+        DeliveryState::Steered
+    );
+    control.request_id = "stop".into();
+    control.operation = Operation::Interrupt;
+    control.text.clear();
+    assert_eq!(
+        clients
+            .send_as(control, remote, SystemTime::now())
+            .unwrap()
+            .state,
+        DeliveryState::Interrupted
+    );
+    assert_eq!(serving.join().unwrap(), ["steer", "stop"]);
+    shared.seen.lock().unwrap().turns.clear();
+    assert!(!clients.can_answer_request(&card, By::Remote));
+    assert!(!clients.can_reply_in_turn(Provider::Codex, THREAD, "desktop-turn", By::Remote));
+    assert_eq!(
+        clients.turn_controls(Provider::Codex, THREAD),
+        TurnControls::default()
+    );
 }

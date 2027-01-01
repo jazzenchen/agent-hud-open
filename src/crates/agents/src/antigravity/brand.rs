@@ -18,7 +18,8 @@
 //! Messages from other agents have a switch of Antigravity's own, since
 //! Google's answer is about one person using it interactively.
 use crate::brand::{
-    Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way, POSIX,
+    Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, OptionKind, Sessions, Switch, Way,
+    POSIX,
 };
 use crate::l10n::tr;
 use crate::{Discovery, Location};
@@ -59,6 +60,7 @@ static ACP: Way = Way::new(
 )
 .from_version(super::acp::OLDEST)
 .own_sessions()
+.options(&[OptionKind::Permission])
 .asks(Asks::Always);
 /// The language server: every session its apps have, a new one, its model
 /// with each message, a message into a turn in progress, its requests, and
@@ -67,10 +69,16 @@ static SERVICE: Way = Way::new(
     Means::LanguageServer,
     &[TurnEnd, Idle, Start, Steer, Answer, Stop, Model, StartModel],
 )
+.options(&[
+    OptionKind::RegisterProject,
+    OptionKind::StartTurn,
+    OptionKind::Enqueue,
+])
 .behind(&LANGUAGE_SERVER);
 /// A run of `agy`, where its server cannot be used: a new session of one
 /// turn, in which nothing can be approved.
-static RUN: Way = Way::new(Means::Run, &[Start, StartModel]);
+static RUN: Way =
+    Way::new(Means::Run, &[Start, StartModel]).options(&[OptionKind::RegisterProject]);
 /// Its hooks: a turn ended, where a session started.
 static HOOKS: Way = Way::new(Means::Hooks, &[Status]).on(POSIX);
 /// The conversations each engine keeps.

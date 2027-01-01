@@ -1,10 +1,12 @@
 # Parity ledger
 
-The native Swift app, [agent-hud-native-open](https://github.com/jazzenchen/agent-hud-native-open) (formerly agent-hud-open), is the behavioral reference for this port. Below, **Open** means that app and **Next** means this repository, agent-hud-open, as the port was called while the ledger was written. This ledger records, behavior by behavior, where Next matches it and where it does not. It replaces an earlier audit.
+This ledger compares the original [Swift application](https://github.com/jazzenchen/agent-hud-native-open) (**Open**) with the October 2026 port (**Next**, now `agent-hud-open`). The tables summarize the audit and its recorded follow-ups. File locations, feature gaps and launch defaults refer to those snapshots.
+
+For present-day behavior, see [supported agents](../../README.md#supported-agents), [MCP tools](../../src/apps/mcp/README.md) and [source build defaults](../build-from-source.md). For example, the port has since added a [Grok CLI credit reader](../../src/crates/agents/src/grok/credits.rs). The historical totals below come from the individual reports.
 
 ## Reference and method
 
-- **Reference:** agent-hud-native-open commit `014524c` (main after PR #135, 2026-10-20; tree `fb694cc`). Later changes to agent-hud-native-open are not tracked until Next catches up.
+- **Reference:** agent-hud-native-open commit `014524c` (main after PR #135, 2026-10-20; tree `fb694cc`). The comparison uses this fixed revision.
 - **Port:** this repository as of 2026-10-20, before its first commit. Next file and line references in the chunk reports point at that snapshot. The platform-adapter refactor of the same day moved some OS code (see [platform architecture](../platform-architecture.md)); behaviors did not change.
 - **Method:** every Open source file (68,700 lines in `Sources/`) was read in full and compared with the Next code that implements the same behavior. Each behavior is classified:
 
@@ -22,7 +24,7 @@ Deliberate differences:
 
 - TRAE and TRAE CN use a dark, animated face while working or hovered so that their gaze and idle logo transitions match the other agents. A build can opt into the orange monocle portrait for Codex before creating its first bot. The default build keeps the original Codex face.
 
-- On Windows an optional [TRAE CN receiver](../agent-messages.md#optional-trae-cn-receiver-on-windows) can deliver to an idle, explicitly bound Auto task while the IDE stays in the tray. The [usage reader](../accounts.md#trae-cn-session-usage) uses measured token counts for sessions with completion evidence. This keeps the Usage page independent of credit balances.
+- On Windows an optional [TRAE CN receiver](../../src/apps/mcp/README.md#optional-trae-cn-receiver-on-windows) can deliver to an idle, explicitly bound Auto task while the IDE stays in the tray. The [usage reader](../../src/crates/agents/README.md#trae-cn-session-usage) uses measured token counts for sessions with completion evidence. This keeps the Usage page independent of credit balances.
 
 - Claude Desktop Project workers on macOS share a card for their original Project conversation and return to its exact thread. Unknown origins disable navigation; standalone Local behavior is preserved. Identification uses local files only; the card shows unknown status and counts only its workers' local usage. See [Project workers](../development/claude-project-workers.md).
 
@@ -40,7 +42,7 @@ Deliberate differences:
   usage controls because the Swift reference has no personal Muse reader.
   This adds no session or task source. See [account usage](../accounts.md#personal-muse-usage-on-windows).
 - Decided 2026-10-20:
-  - during the preview, client hooks default off and install only with a delegated fixed executable, so a preview build never rewrites existing client hooks;
+  - the preview required a fixed executable before it could configure hooks. Current macOS and Windows builds can update hooks at launch.
   - the Settings window opens at launch with a Dock icon (since 2026-10-21 the HUD shows from the first run, as in Open; hiding it stays an extra choice);
   - Grok CLI and Grok Bot are two sources, not one Grok source with two clients;
   - sub-agent and child sessions nest under their parent. (This decision also said the parent counts only its own tokens; that part was reversed on 2026-10-21, below.)
@@ -94,15 +96,12 @@ These account for most rows. Fixing each once fixes many rows.
 
 ## Corrections to the earlier audit
 
-The earlier audit listed some gaps that are in fact implemented, and missed others:
+The October review corrected the following findings from the earlier audit.
 
 - Implemented: Cursor request-level billing sessions; Grok Bot spend, routine and billing associations; WorkBuddy renamed-database metering; WorkBuddy 429 ceilings.
-- Confirmed gaps: Grok Bot transcript replicas; Grok CLI online quota and wallet; GLM-plan deduplication; OpenClaw SQLite archives; OpenCode JSON over 2 MiB; credit attribution (computed, then discarded).
+- Gaps at the time of review: Grok Bot transcript replicas; Grok CLI online quota and wallet; GLM-plan deduplication; OpenClaw SQLite archives; OpenCode JSON over 2 MiB; credit attribution (computed, then discarded).
 - Not listed before: the Antigravity quota summary; Copilot, Kimi and Grok CLI titles; Kimi plans used without the Kimi CLI; quota-to-model linking for every source except Claude and Codex; the restart copy; the items above.
 
 ## Tests
 
-[Shared fixtures](../../src/fixtures/parity/README.md) pin behaviors with values computed by Open's own code. Rust and TypeScript run the same cases; `decisions.json` records known gaps and improvements.
-
-
-Most Open Core tests are data in, data out: JSON, JSONL or SQLite fixtures in, readings or sessions out. Each chunk report lists its tests and whether they can become shared fixtures. Those fixtures, run by both implementations, are how a fixed row stays fixed.
+Run `node src/tooling/parity-ledger.mjs --check` from the repository root to compare the summary with the reports. This check validates the counts. To check behavior, run the [shared fixture tests](../../src/fixtures/parity/README.md). Each contract has a Rust or TypeScript test runner. The Swift reference supplies the expected outputs and `decisions.json` records intentional differences and known gaps.

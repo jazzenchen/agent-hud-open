@@ -24,7 +24,7 @@ use std::{
 
 /// How long it has to listen, and then to do what it is asked.
 const LISTENS_WITHIN: Duration = Duration::from_secs(20);
-const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
+const ANSWERS_WITHIN: Duration = crate::delivery::DELIVERY_TIMEOUT;
 /// The first version whose daemon archives.
 const SINCE: &str = "0.20.0";
 /// The most sessions it takes at once.

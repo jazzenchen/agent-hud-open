@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
 import { vendorKey } from "@agent-hud/hud/model";
+import {
+  matchesQuotaWindow,
+  quotaAccountScope,
+} from "@agent-hud/hud/panel/quota-groups";
 import type {
   NativeMethod,
   Session,
@@ -87,6 +91,7 @@ export default function Statistics({
   const quotaDays = useQuotaSpan(range, end, snapshot.quotas, active);
   const overview = useOverview({
     action,
+    quotaScope: quotaAccountScope(snapshot),
     revision,
     active,
     span,
@@ -96,9 +101,8 @@ export default function Statistics({
     models,
     timeZone,
     planRevision: planValueRevision(snapshot),
-    quotaSpan: quotaDays.span,
+    quotaSpan: quotaDays,
     reading: Boolean(snapshot.indexing && !snapshot.indexing.complete),
-    rangeKey: range.id === "day" ? range.day : range.id,
   });
   const { data, year, error, loading, plans, quota, pending } = overview;
   const trendLook = usePendingLook(pending.range);
@@ -108,14 +112,15 @@ export default function Statistics({
   );
   const rows = useMemo(
     () =>
-      quotaRows(quota, quotaDays.first, quotaDays.count).filter(
+      quotaRows(quota, quotaDays.from, quotaDays.count).filter(
         (entry) =>
-          !providers ||
-          providers.some(
-            (id) => vendorKey(id) === vendorKey(entry.window.vendor),
-          ),
+          matchesQuotaWindow(entry.window, live) &&
+          (!providers ||
+            providers.some(
+              (id) => vendorKey(id) === vendorKey(entry.window.vendor),
+            )),
       ),
-    [quota, quotaDays.first, quotaDays.count, providers],
+    [quota, quotaDays.from, quotaDays.count, providers, live],
   );
   // The strip offers the agents the ledger measured (rows with tokens) and, as
   // candidates, the ones this machine has sessions for that it has not measured

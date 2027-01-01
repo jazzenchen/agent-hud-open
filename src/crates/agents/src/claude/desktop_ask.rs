@@ -3,7 +3,7 @@ use super::button_text::{sends_otherwise, shown};
 use crate::l10n::tr;
 use crate::transcript::live::{DesktopAsk, DesktopAskOption};
 use serde_json::{json, Value};
-use std::{fs, path::Path};
+use std::path::Path;
 
 pub(super) fn trimmed_str(value: &Value) -> Option<String> {
     value
@@ -145,17 +145,7 @@ pub fn claude_desktop_ask(
 /// most 64 KiB of the log are read. None when that line is gone, longer, or
 /// holds no such call (agent-hud-native-open ClaudeTranscriptStore.reworded).
 pub fn reworded_desktop_ask(path: &Path, ask: &DesktopAsk) -> Option<DesktopAsk> {
-    use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
-    let mut file = fs::File::open(path).ok()?;
-    file.seek(SeekFrom::Start(ask.offset?)).ok()?;
-    let mut line = Vec::new();
-    BufReader::new(file.take(64 << 10))
-        .read_until(b'\n', &mut line)
-        .ok()?;
-    if line.last() != Some(&b'\n') {
-        return None;
-    }
-    let value = serde_json::from_slice::<Value>(&line).ok()?;
+    let value = crate::transcript::questions::line(path, ask.offset?)?;
     let call = value["message"]["content"]
         .as_array()?
         .iter()

@@ -5,6 +5,11 @@ use crate::l10n::tr;
 use serde_json::Value;
 use std::collections::HashMap;
 
+/// An external observation cannot be attributed to this machine's logs.
+pub(crate) fn external_quota(row: &Value) -> bool {
+    row["readFrom"]["id"] == "external-file"
+}
+
 #[derive(Clone, Default, PartialEq)]
 pub struct AccountProjection {
     pub quotas: Vec<Value>,

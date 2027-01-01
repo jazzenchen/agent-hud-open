@@ -56,7 +56,9 @@ export interface HeldServices {
 export type PanelQueryMethod =
   "statistics" | "sessions" | "quota_history" | "plan_value";
 import {
+  canReplaceLatest,
   noAnswer,
+  rememberCachedQuery,
   settled,
   shownAnswer,
   type PanelAnswer,
@@ -88,6 +90,8 @@ export interface GlassMotion {
 }
 
 export interface PanelServices {
+  /** Follows the snapshot when a measuring copy renders after a Core restart. */
+  engineGeneration?: number;
   /** The product's own footer buttons. */
   footerActions?: FooterAction[];
   query(
@@ -154,7 +158,7 @@ export function PanelServicesProvider({
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export const usePanelServices = () => useContext(Context);
-/** Shared by the measuring and visible panel: one query per committed revision/key. */
+/** Shared by the measuring and visible panel: one query per committed epoch/revision/key. */
 const cache = new Map<string, Promise<unknown>>();
 /** The last answer to each question (its parameters without the time
  * window), whatever revision it came from and whichever panel asked it: a
@@ -163,7 +167,15 @@ const cache = new Map<string, Promise<unknown>>();
  * copy asks after the visible panel, at a newer revision when Core moved
  * on, so it measures the rows the visible panel shows rather than
  * "Loading" under them (Open #116). */
-const latest = new Map<string, unknown>();
+const latest = new Map<
+  string,
+  {
+    value: unknown;
+    epoch: number;
+    seq: number;
+  }
+>();
+let nextSeq = 0;
 const listeners = new Set<() => void>();
 const listen = (listener: () => void) => {
   listeners.add(listener);
@@ -178,42 +190,55 @@ export function usePanelQuery<T>(
   params: StatisticsQuery | SessionsQuery | QuotaHistoryQuery | PlanValueQuery,
   revision: number | string | undefined,
   enabled: boolean,
+  /** Answers may be shared across revisions, but never across accounts. */
+  scope?: string,
 ) {
   const services = usePanelServices();
-  const key = JSON.stringify([method, revision, params]);
+  const epoch = services?.engineGeneration ?? 0;
+  const key = JSON.stringify([epoch, method, scope, revision, params]);
   const base = JSON.stringify([
     method,
+    scope,
     { ...params, from: undefined, to: undefined },
   ]);
   const [answer, setAnswer] = useState<PanelAnswer<T>>(noAnswer);
   const last = useSyncExternalStore(
     listen,
-    () => latest.get(base) as T | undefined,
+    () => latest.get(base)?.value as T | undefined,
   );
   const asked = useRef(0);
+  const attached = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
-    if (!enabled || !services) return;
-    const order = ++asked.current;
+    if (!enabled || !services) {
+      attached.current = null;
+      return;
+    }
     let promise = cache.get(key);
     if (!promise) {
-      promise = services.query(
-        method,
-        params as unknown as Record<string, unknown>,
-      );
-      cache.set(key, promise);
-      while (cache.size > 32) cache.delete(cache.keys().next().value!);
-      promise.catch(() => cache.delete(key));
+      const seq = ++nextSeq;
+      // Publish once per request, including when its first reader has gone.
+      // A deferred reader reusing this promise must not republish its answer.
+      promise = services
+        .query(method, params as unknown as Record<string, unknown>)
+        .then((value) => {
+          if (canReplaceLatest(latest.get(base), { epoch, seq })) {
+            latest.delete(base);
+            latest.set(base, { value, epoch, seq });
+            while (latest.size > 32) latest.delete(latest.keys().next().value!);
+            listeners.forEach((listener) => listener());
+          }
+          return value;
+        });
+      rememberCachedQuery(cache, key, promise);
     }
+    if (attached.current === promise) return;
+    attached.current = promise;
+    const order = ++asked.current;
     promise.then(
-      (value) => {
-        latest.delete(base);
-        latest.set(base, value);
-        while (latest.size > 32) latest.delete(latest.keys().next().value!);
-        listeners.forEach((listener) => listener());
+      (value) =>
         setAnswer((current) =>
           settled(current, { key, base, order, data: value as T, error: null }),
-        );
-      },
+        ),
       (error) =>
         setAnswer((current) =>
           settled(current, {
@@ -225,7 +250,7 @@ export function usePanelQuery<T>(
           }),
         ),
     );
-  }, [key, base, enabled, services]);
+  }, [key, base, enabled, services, epoch]);
   return {
     ...shownAnswer(answer, key, base, last),
     available: Boolean(services),

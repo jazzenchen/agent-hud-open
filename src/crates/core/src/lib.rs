@@ -258,6 +258,7 @@ impl AgentHudCore {
             settings[switches][service] = json!(true);
         }
         agent_routes::engine_settings(&mut settings);
+        let quota_repaired = settings::preserve_local_quota_choice(&mut settings);
         if !guide::valid(&settings["guide"]) {
             settings["guide"] = guide::unseen(stored.is_null());
         }
@@ -290,7 +291,7 @@ impl AgentHudCore {
             .or((lost > 0).then_some(data_version::Run::Again));
         let requests = requests::Requests::default();
         requests.apply_settings(&settings);
-        Self {
+        let core = Self {
             requests,
             archive: archive::Archive::load(app_data.join("archived-sessions.json")),
             hook_events: hook_events::HookEvidence::default(),
@@ -349,7 +350,15 @@ impl AgentHudCore {
             workbuddy_metering: Default::default(),
             plan_value_cache: None,
             session_rows: Default::default(),
+        };
+        // A development build may have saved the source without the legacy
+        // guard. Repair it before a later downgrade can use that setting.
+        if quota_repaired {
+            if let Err(error) = core.save() {
+                eprintln!("Could not persist local quota preference: {error}");
+            }
         }
+        core
     }
 }
 

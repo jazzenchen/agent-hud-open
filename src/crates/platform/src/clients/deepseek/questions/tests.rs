@@ -55,6 +55,17 @@ fn deepseek_harness_discovery_frame_parsing_and_answer_receipt_match_source() {
     assert_eq!(pending.id, "deepseek:3080:rpc_77");
     assert_eq!(pending.session_id, "deepseek:sess_abc");
     assert_eq!(pending.view["answersQuestion"], true);
+    assert_eq!(pending.view["allowsSkip"], true);
+    let skipped = build_answer(&json!({"kind":"answer","answers":{}}), &pending)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        skipped["result"]["value"]["answer"]["answers"],
+        json!([{"id":"q_target","selected":[]}])
+    );
+    assert!(build_answer(&json!({"kind":"leave"}), &pending)
+        .unwrap()
+        .is_none());
 
     let decision = json!({
         "kind": "answer",
@@ -102,5 +113,21 @@ fn deepseek_harness_discovery_frame_parsing_and_answer_receipt_match_source() {
     assert_eq!(
         parse_receipt(&receipt_not_pending).unwrap(),
         Receipt::NotPending
+    );
+}
+
+#[test]
+fn web_ports_are_unique_and_sorted_without_process_names() {
+    let commands = [
+        "/bin/node /some path/bin.js --profile web --port 3199",
+        "dsh --profile=web",
+        "dsh --profile cli --port 5000",
+        "other --profile web --port 3091",
+        "dsh --profile=web --port=3199",
+        r#""/some path/dsh" --profile web --port="4000""#,
+    ];
+    assert_eq!(
+        observer::ports_in(commands.map(String::from)),
+        [3080, 3199, 4000]
     );
 }

@@ -26,8 +26,9 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 static FILES: Way = Way::new(Means::Files, &[Can::Status]).on(&[Os::MacOs]);
-static CHAT: Way =
-    Way::new(Means::Accessibility, &[Can::TurnEnd, Can::Idle, Can::Start]).on(&[Os::MacOs]);
+static CHAT: Way = Way::new(Means::Accessibility, &[Can::TurnEnd, Can::Idle, Can::Start])
+    .options(&[crate::brand::OptionKind::WithoutFolderOnly])
+    .on(&[Os::MacOs]);
 pub static BRAND: Brand = Brand {
     id: ID,
     name: NAME,

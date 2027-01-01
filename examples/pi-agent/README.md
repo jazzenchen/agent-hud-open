@@ -1,24 +1,65 @@
-# Pi Custom Agent Example for Agent HUD / Agent HUD Pi 自定义 Agent 示例
+# Pi custom agent for Agent HUD / Pi 自定义 Agent 示例
 
-A minimal, zero-build Node.js (>=20) reference example showing how to connect a **Pi** (`pi --mode rpc`) agent to **Agent HUD**'s Custom Bridge v1 protocol (`custom-pi-example`) with full **bidirectional** support:
+This example connects `pi --mode rpc` to Agent HUD as `custom-pi-example` using Custom Bridge v1. It requires Node.js 20 or later and runs directly from source. Use macOS or Linux for the live bridge. The [Windows host](../../src/crates/platform/src/hooks/custom_bridge/windows.rs) uses a named pipe, while this [Node client](src/hud-bridge.mjs) opens a Unix socket.
 
-- **Upstream (Pi → Agent HUD)**: reports session/turn lifecycle events (`session.created`, `session.turn.started`, `session.turn.completed`, `session.turn.failed`, `session.turn.interrupted`, `session.waiting`, `session.ended`, `session.context.compacted`, `session.request.opened`) over Agent HUD's port-free Unix domain socket (`<data_dir>/custom-bridge.sock`), with automatic fallback to `~/.agent-hud/bin/agent-hud hook custom-pi-example`.
-- **Multi-session headless Pi Agent Server (`src/session-pool.mjs`)**: starts with **0 idle `pi` child processes** in headless mode and spawns independent `PiRunner` (`pi --mode rpc`) sessions on demand in a `Map<sessionId, runner>` pool. Multiple sessions run concurrently without colliding; `interrupt` targets only the requested `session_id`; `SIGTERM`/`SIGINT` shuts down every session cleanly.
-- **Downstream (Agent HUD → Pi)**: receives `send_message`, `start_session`, and `interrupt` commands from Agent HUD (including `attachments` saved to `os.tmpdir()/agent-hud-pi-attachments/...` and passed into the prompt), starts the Pi turn asynchronously and returns `command_result` `{ ok: true, session_id }` **immediately**; replies flow back asynchronously via `session.turn.completed` (`message`).
-- **Reverse control (`hud_call` / `hud_result`)**: lets Pi call back into Agent HUD (`list_sessions`, `send_message`, `start_session`) directly from the REPL via `/hud list`, `/hud send <to> <text>`, and `/hud start <client> <text>`.
-- **Icon & smart socket discovery**: ships a transparent 48×48 PNG icon (`assets/pi-icon-48.png`) sent in `hello.icon` and `--register` (`custom-agents.json`), and on macOS automatically prefers whichever of `app.agenthud.mac` or `app.agenthud.next` has an active `custom-bridge.sock`.
-- **Offline `--mock` & `--smoke-test` modes**: test the entire bidirectional protocol without an LLM API key or local `pi` installation.
+本示例通过 Custom Bridge v1 将 `pi --mode rpc` 接入 Agent HUD，注册 ID 为 `custom-pi-example`。需要 Node.js 20 或更高版本，无需构建。示例使用 Unix 套接字，适用于 macOS 和 Linux。Windows 端使用命名管道，此示例尚未适配。
 
----
+## Quickstart / 快速开始
 
-这是一个零构建、纯 Node.js（>=20）的参考示例，演示如何将 **Pi**（`pi --mode rpc`）作为自定义 Agent（`custom-pi-example`）接入 **Agent HUD** 的 Custom Bridge v1 完整双向协议：
+### Test in isolation / 独立自测
 
-- **上行（Pi → Agent HUD）**：通过无端口 Unix Domain Socket（`<data_dir>/custom-bridge.sock`）上报标准事件（`session.created`、`session.turn.started`、`session.turn.completed`、`session.turn.failed`、`session.turn.interrupted`、`session.waiting`、`session.ended`、`session.context.compacted`、`session.request.opened`）；若 socket 未启动，则自动降级调用 `~/.agent-hud/bin/agent-hud hook custom-pi-example`。
-- **多会话无头 Pi Agent Server（`src/session-pool.mjs`）**：无头托管启动时保持 **0 个空闲 `pi` 子进程**，按需为每个 `start_session` / `send_message` 派生独立的 `PiRunner`（`pi --mode rpc`）实例并维护在 `Map<sessionId, runner>` 会话池中；多会话并发执行互不干扰，`interrupt` 仅中断目标会话，收到 `SIGTERM`/`SIGINT` 时统一清理所有会话。
-- **下行（Agent HUD → Pi）**：监听来自 Agent HUD 的 `send_message`、`start_session`、`interrupt` 控制指令（支持将 `attachments` 落盘到临时目录并传入提示词），按 `session_id` 异步启动 Pi 回合并**立即**返回 `command_result`（`{ ok: true, session_id }`）；模型回复在回合结束时通过 `session.turn.completed`（`message`）异步回传给 Agent HUD。
-- **反向调用（`hud_call` / `hud_result`）**：通过 REPL 命令 `/hud list`、`/hud send <to> <text>`、`/hud start <client> <text>` 反向调用 Agent HUD 的会话列表与跨 Agent 发送/启动能力。
-- **图标与智能目录发现**：内置透明背景 48×48 PNG 图标（`assets/pi-icon-48.png`），在 `hello.icon` 与 `--register` 中自动携带；macOS 下自动优先连接存在活跃 `custom-bridge.sock` 的 `app.agenthud.mac` 或 `app.agenthud.next`。
-- **离线 `--mock` 与 `--smoke-test` 模式**：无需配置 LLM API Key 或安装 `pi`，即可本地运行并验证完整双向协议。
+From the repository root, run the syntax checks and `--smoke-test`. The test uses a temporary registry, socket and two mock sessions. It checks delivery acknowledgements, replies, attachments, targeted interruption and a reverse call. It requires no desktop app, Pi installation or API key.
+
+在仓库根目录执行以下命令。自测使用临时注册表、套接字和两个模拟会话，验证投递确认、异步回复、附件、单会话中断及反向调用。无需启动 Agent HUD、安装 Pi 或配置密钥。
+
+```sh
+cd examples/pi-agent
+npm test
+```
+
+### Managed plugin / 托管插件
+
+1. Make `node` and `pi` available to the desktop app. Configure Pi for RPC use before starting a real session.
+2. In **Settings → Experimental → Custom agents**, find **Agent plugins**, choose **Add local Agent…** and select the `examples/pi-agent` directory containing [agent.json](agent.json).
+3. Review the name and choose **Add & Enable**. Check the connection status. The host starts `node ./src/index.mjs` with `AGENTHUD_DATA_DIR` set. In headless mode, the server waits for the first request before starting a Pi process.
+
+请先配置 Pi，确保桌面应用可以找到 `node` 和 `pi`。打开 **设置 → 实验性 → 自定义智能体**，在 **智能体插件** 中点击 **添加本地智能体…**，选择 `examples/pi-agent` 目录。确认名称后点击 **添加并启用**，检查连接状态。托管模式会自动传入数据目录，收到首个请求后才启动 Pi 子进程。
+
+The host also discovers `~/.agent-hud/agents/<name>/agent.json`. If you use this directory, choose **Refresh** and enable **Pi Example Agent**. Disable the managed plugin before running the same agent manually.
+
+也可以将示例目录放在 `~/.agent-hud/agents/` 下，刷新列表并启用 **Pi Example Agent**。切换到手动运行前，请先停用同一个托管插件。
+
+### Manual session / 手动运行
+
+Run from `examples/pi-agent` with Agent HUD open. `npm run register` writes the name and icon to `custom-agents.json` in the selected data directory. Choose one runtime command. `--mock` replaces Pi only. Its events and `/hud` calls still reach the real app.
+
+在 `examples/pi-agent` 目录中执行。`npm run register` 会将名称和图标写入所选数据目录的 `custom-agents.json`。注册后任选一种启动方式。`--mock` 只模拟 Pi，仍会向运行中的 Agent HUD 上报事件并执行 `/hud` 指令。
+
+```sh
+npm run register
+npm run mock
+```
+
+For a real session, run `npm start` instead of `npm run mock`. Use `node src/index.mjs --pi-bin /path/to/pi` for an explicit executable. To simulate an approval request, use `node src/index.mjs --mock --demo-approval`.
+
+真实会话用 `npm start` 启动。可通过 `--pi-bin` 指定 Pi 路径，模拟模式下可用 `--demo-approval` 生成审批请求。
+
+### Interactive commands / 交互命令
+
+With an interactive terminal, the example starts one session immediately. Use `/status` to check the bridge and `/sessions` to see the active session before sending a prompt.
+
+在交互式终端启动时，示例会立即创建一个会话。输入 `/status` 检查连接，用 `/sessions` 确认当前会话。
+
+- `/new [title]` — spawn a new Pi session (keeps existing sessions alive)
+- `/sessions` — list all active Pi sessions in the pool
+- `/use <session_id>` — switch the REPL's active Pi session
+- `/abort` — interrupt the active session's turn
+- `/approval` — emit a sample `session.request.opened` permission request
+- `/hud list` — list Agent HUD sessions via `hud_call` (`list_sessions`)
+- `/hud send <to> <text>` — send a message to another Agent HUD session via `hud_call` (`send_message`)
+- `/hud start <client> <text>` — start a session on another Agent HUD client via `hud_call` (`start_session`)
+- `/status` — inspect bridge connection, capabilities, and session pool status
+- `/quit` — emit `session.ended` for all sessions and exit
 
 ## Architecture / 架构
 
@@ -43,121 +84,38 @@ flowchart LR
         HookCLI --> Core
     end
 
-    Bridge <-->|"NDJSON: hello (+icon), event,<br/>command (+require_reply/attachments),<br/>command_result (+reply), hud_call/hud_result"| Sock
+    Bridge <-->|"NDJSON: hello (+icon), event,<br/>command (attachments),<br/>command_result, hud_call/hud_result"| Sock
     Bridge -.->|"Fallback if socket unavailable"| HookCLI
 ```
 
 ## Paths & Protocol / 路径与协议
 
-Data directory (`<data_dir>`) lookup order:
+`--data-dir` overrides `AGENTHUD_DATA_DIR` and its alias `AGENT_HUD_DATA_DIR`. Without an override, the example checks these locations.
 
-1. `AGENTHUD_DATA_DIR` (or `AGENT_HUD_DATA_DIR`) environment variable
-2. **macOS**: prefers whichever of `~/Library/Application Support/app.agenthud.mac` or `~/Library/Application Support/app.agenthud.next` has an active `custom-bridge.sock` (so both release builds and local dev builds work seamlessly)
-3. **Linux**: `${XDG_DATA_HOME:-~/.local/share}/app.agenthud.linux`
+- **macOS** — `~/Library/Application Support/app.agenthud.mac` and the legacy `app.agenthud.next`. It checks for `custom-bridge.sock` first, then for an existing directory. A socket file alone does not confirm a live connection.
+- **Linux** — `${XDG_DATA_HOME:-~/.local/share}/app.agenthud.linux`.
 
-Files used inside `<data_dir>`:
+Use `/status` to check connectivity. If the socket is unavailable, the example can forward [standard events](https://agenthud.app/docs/en/extensibility/event-subscriptions/) through `~/.agent-hud/bin/agent-hud hook custom-pi-example`. Set `AGENTHUD_CLI` to override the executable. Commands and `hud_call` require a live bridge.
 
-- **Bridge socket**: `<data_dir>/custom-bridge.sock`
-- **Custom agent registry**: `<data_dir>/custom-agents.json` (JSON map of `"custom-<slug>"` → `{"name": "Pi Example Agent", "icon": "data:image/png;base64,..."}`)
+数据目录优先使用 `--data-dir`，其次是环境变量，再按平台查找。可用 `/status` 检查连接。套接字不可用时，示例可通过命令行上报事件，接收控制指令和执行反向调用都需要桥接连接。
 
-NDJSON v1 frames:
+The bridge exchanges one JSON object per line. After `hello`, the host can send `start_session`, `send_message` and `interrupt`. A successful `command_result` acknowledges receipt. The reply arrives later in `session.turn.completed`. Attachments are written under `os.tmpdir()/agent-hud-pi-attachments/` and their paths are included in the prompt.
 
-```json
-// 1. Handshake (agent -> HUD)
-{"type":"hello","agent_id":"custom-pi-example","name":"Pi Example Agent","icon":"data:image/png;base64,...","version":1,"capabilities":{"send":true,"start":true,"interrupt":true,"focus":false,"quota":false,"hud_call":true,"files":true,"downloads":false}}
+每行传送一个 JSON 对象。`command_result` 表示已接受指令，回复稍后通过 `session.turn.completed` 返回。附件会写入系统临时目录，提示词中包含附件路径。
 
-// 2. Upstream standard event (agent -> HUD)
-{"type":"event","event":{"type":"session.turn.started","session_id":"s1","turn_id":"t1","prompt":"Run tests"}}
-
-// 3. Downstream control command with attachments (HUD -> agent)
-{"type":"command","id":"cmd-1","action":"send_message","session_id":"s1","text":"Summarize changes","attachments":[{"name":"notes.txt","mime":"text/plain","base64":"..."}]}
-
-// 4. Immediate delivery acknowledgement (agent -> HUD; reply arrives asynchronously via session.turn.completed)
+```jsonl
+{"type":"command","id":"cmd-1","action":"send_message","session_id":"s1","text":"Summarize changes"}
 {"type":"command_result","id":"cmd-1","ok":true,"session_id":"s1"}
-
-// 5. Reverse control call & result (agent <-> HUD)
 {"type":"hud_call","id":"hud-1","method":"list_sessions","arguments":{}}
-{"type":"hud_result","id":"hud-1","ok":true,"result":{"sessions":[...]}}
+{"type":"hud_result","id":"hud-1","ok":true,"result":{"sessions":[]}}
 ```
-
-## Quickstart / 快速开始
-
-### Option A (Recommended): Managed Local Agent Plugin (Zero Manual Terminal Launch)
-
-### 方式 A（推荐）：托管本地 Agent 插件（无需手动开终端启动）
-
-Agent HUD automatically discovers local agent manifests under `~/.agent-hud/agents/<name>/agent.json` and starts/stops them when enabled in Settings:
-
-Agent HUD 会自动发现 `~/.agent-hud/agents/<name>/agent.json`，并在 Settings 中启用后自动拉起与停止进程：
-
-```sh
-mkdir -p ~/.agent-hud/agents
-# Symlink (or `cp -r`) this example folder into ~/.agent-hud/agents/pi-agent:
-ln -s "$(pwd)/examples/pi-agent" ~/.agent-hud/agents/pi-agent
-```
-
-Then open **Agent HUD → Settings → Experimental → Custom agents**, click **Refresh**, and click **Enable** on **Pi Example Agent**. Agent HUD spawns `node ./src/index.mjs` in headless background mode (`stdin: null`, `AGENTHUD_DATA_DIR` set automatically) and stops it cleanly when disabled or on app exit.
-
-然后在 **Agent HUD → Settings → Experimental → Custom agents** 中点击 **Refresh** 并点击 **Enable** 启用 **Pi Example Agent**。Agent HUD 会以后台无头模式自动拉起进程并传入 `AGENTHUD_DATA_DIR`，禁用或退出应用时自动清理。
-
-### Option B: Manual CLI & Offline Testing / 方式 B：手动 CLI 与离线测试
-
-#### 1. Run the self-contained smoke test (no API key, does not touch user config)
-
-运行内置端到端自测（无需 API Key，不会修改真实用户配置）：
-
-```sh
-cd examples/pi-agent
-npm test
-```
-
-#### 2. Register `custom-pi-example` in Agent HUD
-
-在 `<data_dir>/custom-agents.json` 中注册 `custom-pi-example`（含图标；也可在 Agent HUD **Settings → Experimental → Custom agents → Advanced · Manual setup** 中手动添加）：
-
-```sh
-npm run register
-```
-
-#### 3. Run in `--mock` mode (instant offline demo)
-
-离线模拟模式（无需 API Key，支持本地输入与 Agent HUD 远程控制同时工作）：
-
-```sh
-npm run mock
-# Optional: emit a sample session.request.opened tool approval during mock turns
-node src/index.mjs --mock --demo-approval
-```
-
-#### 4. Run with real Pi (`pi --mode rpc`)
-
-使用本地安装的 `pi`（如 `@mariozechner/pi-coding-agent` / `@earendil-works/pi-coding-agent`）：
-
-```sh
-# Ensure `pi` is on PATH (or pass --pi-bin /path/to/pi)
-which pi
-npm start
-```
-
-While running interactively, you can type normal prompts in the terminal **or** send messages / start sessions / interrupt turns directly from Agent HUD. Local slash commands:
-
-- `/new [title]` — spawn a new Pi session (keeps existing sessions alive)
-- `/sessions` — list all active Pi sessions in the pool
-- `/use <session_id>` — switch the REPL's active Pi session
-- `/abort` — interrupt the active session's turn
-- `/approval` — emit a sample `session.request.opened` permission request
-- `/hud list` — list Agent HUD sessions via `hud_call` (`list_sessions`)
-- `/hud send <to> <text>` — send a message to another Agent HUD session via `hud_call` (`send_message`)
-- `/hud start <client> <text>` — start a session on another Agent HUD client via `hud_call` (`start_session`)
-- `/status` — inspect bridge connection, capabilities, and session pool status
-- `/quit` — emit `session.ended` for all sessions and exit
 
 ## Files / 目录结构
 
 - `agent.json` — Managed local Agent plugin manifest for `~/.agent-hud/agents/<name>/agent.json`
 - `package.json` — ESM package metadata & scripts (`start`, `mock`, `register`, `check`, `test`)
 - `assets/pi-icon-48.png` — Transparent 48×48 RGBA PNG icon (`π` + Agent HUD badge)
-- `src/hud-bridge.mjs` — `HudBridge` Unix socket client, smart macOS socket discovery, `hello` (+icon & full capabilities), `hudCall()` (`hud_call`/`hud_result`), `agent-hud hook` CLI fallback, and `custom-agents.json` `{ name, icon }` registration helper
+- `src/hud-bridge.mjs` — `HudBridge` Unix socket client, macOS socket discovery, `hello` (+icon & full capabilities), `hudCall()` (`hud_call`/`hud_result`), `agent-hud hook` CLI fallback, and `custom-agents.json` `{ name, icon }` registration helper
 - `src/session-pool.mjs` — `SessionPool` (`Map<sessionId, runner>`) managing concurrent on-demand Pi sessions
-- `src/pi-runner.mjs` — `PiRunner` (`pi --mode rpc` wrapper) and `MockPiRunner` (`--mock` offline engine) with `require_reply` and `attachments` materialization
+- `src/pi-runner.mjs` — `PiRunner` (`pi --mode rpc` wrapper) and `MockPiRunner` (`--mock` simulated engine) with attachment handling
 - `src/index.mjs` — Headless server / interactive TTY REPL entrypoint (including `/sessions`, `/use`, `/hud list|send|start`), `--register`, and multi-session `--smoke-test`

@@ -10,7 +10,7 @@ const OPEN_APP: &str = "dsh://open";
 /// How long the Desktop app may take to open and its host to check in.
 const HOST_WAIT: Duration = Duration::from_secs(30);
 /// How long a host may take to create the session and queue its message.
-const START_WAIT: Duration = Duration::from_secs(20);
+const START_WAIT: Duration = crate::delivery::DELIVERY_TIMEOUT;
 
 impl DeepSeekChannel {
     /// Starts a session in `folder` with `request`'s text as its first
@@ -23,6 +23,7 @@ impl DeepSeekChannel {
         &self,
         folder: &Path,
         request: &StartRequest,
+        register_project: bool,
         open: Option<&dyn Fn(&str) -> Result<()>>,
     ) -> Result<StartReceipt> {
         let mut host = self.0.hosts(SystemTime::now()).into_iter().next();
@@ -51,11 +52,12 @@ impl DeepSeekChannel {
             return Err(Failure::Unsupported("DeepSeek Harness must load the updated Agent HUD plugin to choose a reasoning effort at start".into()));
         }
         self.0
-            .ask_start(
+            .ask_start_in(
                 host.process,
                 &request.request_id,
                 folder,
                 &request.text,
+                register_project,
                 selection(
                     request.model.as_deref(),
                     request.reasoning_effort.as_deref(),

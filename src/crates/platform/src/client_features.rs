@@ -3,20 +3,20 @@
 //! between agents (`talk`) and HUD `tools`. Platform knows which clients
 //! take messages and HUD tools, so it says; a client split off an agent
 //! (`agents::split`) can do what its agent can.
-use agent_hud_agents::access::{Access, Use, Why};
-use agent_hud_agents::{split, Carries, ALL};
+use agent_hud_agents::access::Why;
+use agent_hud_agents::{split, ALL};
 use std::collections::HashMap;
 
 /// What each client can do now, by its id.
 pub fn client_features() -> HashMap<String, Vec<String>> {
-    features_on(crate::os::OS, Access::BUILT_IN)
+    features_on(crate::os::OS)
         .map(|(id, features)| (id, features.can))
         .collect()
 }
 
 /// What each client could do and Agent HUD has closed, with why, by its id.
 pub fn closed_features() -> HashMap<String, Vec<(&'static str, Why)>> {
-    features_on(crate::os::OS, Access::BUILT_IN)
+    features_on(crate::os::OS)
         .filter(|(_, features)| !features.closed.is_empty())
         .map(|(id, features)| (id, features.closed))
         .collect()
@@ -37,28 +37,16 @@ impl Features {
     }
 }
 
-fn features_on(
-    os: agent_hud_agents::Os,
-    access: Access,
-) -> impl Iterator<Item = (String, Features)> {
+fn features_on(os: agent_hud_agents::Os) -> impl Iterator<Item = (String, Features)> {
     ALL.iter().flat_map(move |agent| {
-        let features = agent_features(agent, os, access);
+        let features = agent_features(agent, os);
         split::ids(agent.id)
             .into_iter()
             .map(move |id| (id.to_owned(), features.clone()))
     })
 }
 
-fn agent_features(
-    agent: &agent_hud_agents::Agent,
-    os: agent_hud_agents::Os,
-    access: Access,
-) -> Features {
-    let why = |what| {
-        access
-            .closed_for_all(agent.id, what)
-            .map(|rule| access.why(rule))
-    };
+fn agent_features(agent: &agent_hud_agents::Agent, os: agent_hud_agents::Os) -> Features {
     let mut features = Features::default();
     // An agent with a brand: what its ways do on this system, and whether
     // the HUD tools are among what Agent HUD puts into it.
@@ -75,30 +63,6 @@ fn agent_features(
                 features.add(feature, None);
             }
         }
-        return features;
-    }
-    // Live status comes from its sessions, or from its hooks alone (TRAE,
-    // whose conversations are sealed).
-    if agent.sessions.is_some() || agent.hooks.is_some() {
-        features.add("live", None);
-    }
-    let hooks_ask = agent.hooks.is_some_and(|hooks| hooks.permission.is_some());
-    let channel_asks = agent
-        .channel
-        .is_some_and(|channel| channel.carries.contains(&Carries::Requests));
-    if hooks_ask || channel_asks {
-        features.add("answer", why(Use::Requests));
-    }
-    if crate::delivery::takes_messages_on(agent.id, os) {
-        features.add("talk", why(Use::Messages));
-    }
-    let tools = match agent.id {
-        "claude" => Some(crate::hud_tools::Client::ClaudeCode),
-        "trae-cn" => Some(crate::hud_tools::Client::TraeCn),
-        id => crate::hud_tools::Client::from_id(id),
-    };
-    if tools.is_some() {
-        features.add("tools", None);
     }
     features
 }
@@ -106,11 +70,10 @@ fn agent_features(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
     use agent_hud_agents::Os;
 
-    fn client_features_on(os: Os, access: Access) -> HashMap<String, Vec<String>> {
-        features_on(os, access)
+    fn client_features_on(os: Os) -> HashMap<String, Vec<String>> {
+        features_on(os)
             .map(|(id, features)| (id, features.can))
             .collect()
     }
@@ -119,15 +82,13 @@ mod tests {
     /// routes a rule names, on every one of its clients, with nothing closed.
     #[test]
     fn a_brands_features_are_what_its_ways_do() {
-        for route in [None, Some(&AGY), Some(&LANGUAGE_SERVER)] {
-            let all: HashMap<_, _> = features_on(Os::MacOs, Access::with_route(route)).collect();
-            for id in split::ids("antigravity") {
-                assert_eq!(all[id].can, ["live", "answer", "talk", "tools"], "{id}");
-                assert!(all[id].closed.is_empty(), "{id}");
-            }
-            // Closed to agents alone, so it is no switch of the person's.
-            assert!(all["kimi"].closed.is_empty());
+        let all: HashMap<_, _> = features_on(Os::MacOs).collect();
+        for id in split::ids("antigravity") {
+            assert_eq!(all[id].can, ["live", "answer", "talk", "tools"], "{id}");
+            assert!(all[id].closed.is_empty(), "{id}");
         }
+        // Closed to agents alone, so it is no switch of the person's.
+        assert!(all["kimi"].closed.is_empty());
     }
 
     /// The clients split off an agent can do what it can; one that takes
@@ -167,7 +128,7 @@ mod tests {
             "qoder-work",
         ];
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
-            let features = client_features_on(os, Access::BUILT_IN);
+            let features = client_features_on(os);
             let posix_supported = os != Os::Windows;
             for id in posix_only {
                 assert_eq!(

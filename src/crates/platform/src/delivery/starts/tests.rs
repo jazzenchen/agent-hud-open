@@ -12,6 +12,7 @@ mod codex_test_host;
 mod consent;
 mod kept;
 mod link_test;
+mod remote_projects;
 mod workspaces;
 use codex_test_host::{mock_empty_codex_projects, CODEX_WITHOUT_DESKTOP};
 
@@ -814,7 +815,7 @@ fn pi_and_opencode_are_offered_only_where_their_command_line_is() {
     let fixture = StartFixture::new();
     let offered = |starts: &SessionStarts| {
         starts
-            .offers_for(&run_sessions(&fixture))
+            .offers_by(&run_sessions(&fixture), By::Here)
             .into_iter()
             .map(|offer| offer.provider)
             .collect::<Vec<_>>()
@@ -830,8 +831,19 @@ fn pi_and_opencode_are_offered_only_where_their_command_line_is() {
         expected
     );
     let starts = run_starts(&fixture, &[Provider::Pi, Provider::OpenCode]);
-    let offers = starts.offers_for(&run_sessions(&fixture));
+    let offers = starts.offers_by(&run_sessions(&fixture), By::Here);
+    let agent_offers = starts.offers_by(&run_sessions(&fixture), By::Agent);
     for provider in [Provider::Pi, Provider::OpenCode] {
+        assert!(!agent_offers.iter().any(|o| o.provider == provider));
+        let request = StartRequest {
+            provider,
+            ..fixture.request()
+        };
+        assert!(matches!(
+            starts.start_as(request, &offers, By::Agent),
+            Err(Failure::Unsupported(_))
+        ));
+        assert!(fixture.fake.launches().is_empty());
         let offer = offers
             .iter()
             .find(|offer| offer.provider == provider)
@@ -863,7 +875,7 @@ fn pi_names(folder: &Path) -> Vec<String> {
 fn a_pi_start_runs_pi_with_its_first_message_on_standard_input() {
     let fixture = StartFixture::new();
     let mut starts = run_starts(&fixture, &[Provider::Pi]);
-    starts.update_offers(&run_sessions(&fixture));
+    starts.offers = starts.offers_by(&run_sessions(&fixture), By::Here);
     let sessions = fixture.root.join("pi-agent/sessions");
     // Pi saves the session under the id it was given, in the folder it runs in.
     *fixture.fake.on_launch.lock().unwrap() = Some(Box::new(move |plan, _| {
@@ -880,11 +892,15 @@ fn a_pi_start_runs_pi_with_its_first_message_on_standard_input() {
     }));
     let text = "@README.md says \"hi\" %PATH%\nand more";
     let receipt = starts
-        .start(StartRequest {
-            provider: Provider::Pi,
-            text: text.into(),
-            ..fixture.request()
-        })
+        .start_as(
+            StartRequest {
+                provider: Provider::Pi,
+                text: text.into(),
+                ..fixture.request()
+            },
+            &starts.offers,
+            By::Here,
+        )
         .unwrap();
     assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
     assert_eq!(receipt.session_id, Some(format!("pi:{REQUEST}")));
@@ -905,11 +921,15 @@ fn a_pi_start_runs_pi_with_its_first_message_on_standard_input() {
     assert_eq!(input, text);
     // Started once: the same request returns its receipt.
     let again = starts
-        .start(StartRequest {
-            provider: Provider::Pi,
-            text: text.into(),
-            ..fixture.request()
-        })
+        .start_as(
+            StartRequest {
+                provider: Provider::Pi,
+                text: text.into(),
+                ..fixture.request()
+            },
+            &starts.offers,
+            By::Here,
+        )
         .unwrap();
     assert_eq!(again.session_id, receipt.session_id);
     assert_eq!(fixture.fake.launches().len(), 1);
@@ -924,7 +944,7 @@ fn a_pi_start_runs_pi_with_its_first_message_on_standard_input() {
                 ..fixture.request()
             },
             &starts.offers,
-            By::default(),
+            By::Here,
             &parent,
             false,
         )
@@ -941,7 +961,7 @@ fn a_pi_start_runs_pi_with_its_first_message_on_standard_input() {
 fn a_run_that_ends_before_it_saves_a_session_is_refused_with_what_it_said() {
     let fixture = StartFixture::new();
     let mut starts = run_starts(&fixture, &[Provider::Pi]);
-    starts.update_offers(&run_sessions(&fixture));
+    starts.offers = starts.offers_by(&run_sessions(&fixture), By::Here);
     *fixture.fake.on_launch.lock().unwrap() = Some(Box::new(|_, _| {
         Some(ended(
             1,
@@ -949,11 +969,15 @@ fn a_run_that_ends_before_it_saves_a_session_is_refused_with_what_it_said() {
         ))
     }));
     let receipt = starts
-        .start(StartRequest {
-            provider: Provider::Pi,
-            folder: String::new(),
-            ..fixture.request()
-        })
+        .start_as(
+            StartRequest {
+                provider: Provider::Pi,
+                folder: String::new(),
+                ..fixture.request()
+            },
+            &starts.offers,
+            By::Here,
+        )
         .unwrap();
     assert_eq!(receipt.state, "rejected");
     assert!(receipt.session_id.is_none());
@@ -970,14 +994,18 @@ fn a_run_that_ends_before_it_saves_a_session_is_refused_with_what_it_said() {
 fn a_run_starts_in_the_clients_own_model() {
     let fixture = StartFixture::new();
     let mut starts = run_starts(&fixture, &[Provider::OpenCode]);
-    starts.update_offers(&run_sessions(&fixture));
+    starts.offers = starts.offers_by(&run_sessions(&fixture), By::Here);
     let receipt = starts
-        .start(StartRequest {
-            provider: Provider::OpenCode,
-            model: Some("anthropic/claude-sonnet".into()),
-            reasoning_effort: None,
-            ..fixture.request()
-        })
+        .start_as(
+            StartRequest {
+                provider: Provider::OpenCode,
+                model: Some("anthropic/claude-sonnet".into()),
+                reasoning_effort: None,
+                ..fixture.request()
+            },
+            &starts.offers,
+            By::Here,
+        )
         .unwrap();
     assert_eq!(receipt.state, "rejected");
     assert!(receipt.reason.unwrap().contains("model it chooses itself"));
@@ -989,7 +1017,7 @@ fn a_run_starts_in_the_clients_own_model() {
 fn an_opencode_start_finds_its_new_session_in_opencodes_database() {
     let fixture = StartFixture::new();
     let mut starts = run_starts(&fixture, &[Provider::OpenCode]);
-    starts.update_offers(&run_sessions(&fixture));
+    starts.offers = starts.offers_by(&run_sessions(&fixture), By::Here);
     let data = fixture.root.join("xdg-data/opencode");
     // OpenCode 1.19's table, as far as a start reads it: an older session in
     // the same folder, a task's child session and another folder's session
@@ -1026,11 +1054,15 @@ fn an_opencode_start_finds_its_new_session_in_opencodes_database() {
         None
     }));
     let receipt = starts
-        .start(StartRequest {
-            provider: Provider::OpenCode,
-            folder: String::new(),
-            ..fixture.request()
-        })
+        .start_as(
+            StartRequest {
+                provider: Provider::OpenCode,
+                folder: String::new(),
+                ..fixture.request()
+            },
+            &starts.offers,
+            By::Here,
+        )
         .unwrap();
     assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
     assert_eq!(receipt.session_id.as_deref(), Some("opencode:ses_new"));

@@ -233,6 +233,7 @@ impl Log {
                         work: Some(tool_work(name)),
                         at,
                         request: None,
+                        ..Default::default()
                     });
                 }
             }

@@ -1,7 +1,7 @@
 use super::*;
 
 const UNAVAILABLE: &str = "Sharing Codex Desktop is unavailable on this platform";
-pub(super) fn ready(_: &Path) -> std::result::Result<StdioServer, String> {
+pub(super) fn ready(_: &Path, _: Duration) -> std::result::Result<StdioServer, String> {
     Err(UNAVAILABLE.into())
 }
 pub(super) fn publish(_: &Path) -> std::result::Result<bool, String> {

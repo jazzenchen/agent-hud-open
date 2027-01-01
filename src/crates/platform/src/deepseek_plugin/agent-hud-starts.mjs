@@ -5,7 +5,7 @@ function sessionStarts({
 }) {
   // ---- New sessions the app asks this host for ----
   /** The Workspace whose folder is `cwd`, so the session joins its group. */
-  const workspaceAt = async (cwd) => {
+  const workspaceAt = async (cwd, register) => {
     try {
       const registry = service("workspaceRegistry");
       const list = registry?.list?.();
@@ -13,9 +13,10 @@ function sessionStarts({
       // which `path.relative` sees through.
       const target = path.resolve(cwd);
       // Harness 0.4 moved a Workspace's folder into its default environment.
+      const main = (w) => w?.path ?? registry.environments?.mainDirectory?.(w?.defaultEnvironmentId);
       const isHere = (w) => {
         try {
-          const dir = w?.path ?? registry.environments?.mainDirectory?.(w?.defaultEnvironmentId);
+          const dir = main(w);
           return typeof dir === "string" && path.isAbsolute(dir) && path.relative(dir, target) === "";
         } catch {
           return false;
@@ -29,11 +30,23 @@ function sessionStarts({
         if (typeof registry?.findByMainDirectory === "function")
           matches = await registry.findByMainDirectory(target);
         else if (typeof registry?.resolveByPath === "function")
-          matches = [await registry.resolveByPath(target)];
+          matches = [await registry.resolveByPath(target)].filter(Boolean);
       }
-      const found = Array.isArray(matches) && matches.length === 1 ? matches[0] : undefined;
+      // Only the remote person's explicit folder gets a new sidebar entry.
+      // A shared root or a host without a registry still starts by exact cwd.
+      if (!Array.isArray(matches) || matches.length > 1) return undefined;
+      let [found] = matches;
+      if (!found && register && Array.isArray(list) && typeof registry.create === "function")
+        found = await registry.create(target, path.basename(target) || target);
+      if (found && register && !isHere(found)) {
+        const dir = main(found);
+        if (!dir || !path.isAbsolute(dir) ||
+            path.relative(fs.realpathSync.native(dir), fs.realpathSync.native(target)) !== "")
+          throw new Error("DeepSeek Harness returned a different workspace directory");
+      }
       return typeof found?.id === "string" ? found.id : undefined;
-    } catch {
+    } catch (error) {
+      if (register) throw error;
       return undefined;
     }
   };
@@ -80,7 +93,7 @@ function sessionStarts({
     }
     let sessionId;
     try {
-      const workspaceId = await workspaceAt(request.cwd);
+      const workspaceId = await workspaceAt(request.cwd, request.registerWorkspace === true);
       const created = await controller.create(
         workspaceId === undefined ? { cwd: request.cwd } : { workspaceId },
       );
