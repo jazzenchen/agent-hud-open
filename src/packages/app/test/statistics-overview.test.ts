@@ -6,6 +6,7 @@ import {
   addDays,
   cacheHit,
   dayKey,
+  planPriceForDays,
   planPrices,
   planReturn,
   rangeSpan,
@@ -189,6 +190,11 @@ test("a provider's combined usage needs all of its subscription prices", () => {
     ]).get("codex"),
     20,
   );
+});
+
+test("a plan costs at least one day even early today", () => {
+  assert.equal(planPriceForDays(200, 9 / 24), 200 / 30);
+  assert.equal(planPriceForDays(200, 1.5), 10);
 });
 
 test("the plans' return prices the plans for as long as the range", () => {
