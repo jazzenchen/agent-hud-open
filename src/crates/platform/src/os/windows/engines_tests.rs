@@ -274,6 +274,21 @@ fn workbuddy_app_is_only_workbuddys_own_program() {
 }
 
 #[test]
+fn minimax_codes_installer_folder_is_looked_in_without_it_on_the_path() {
+    use crate::installs::{programs_given, Given, Source};
+    let tmp = tempdir().unwrap();
+    let home = tmp.path();
+    let bin = home.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let launcher = home.join(".minimax-code/mcode.cmd");
+    write(&launcher, "@ECHO off\r\n");
+    let env = Environment::from([("PATH".into(), bin.to_string_lossy().into_owned())]);
+    let found = programs_given(home, &env, "mcode", &Given::default());
+    assert_eq!(found.paths(), std::slice::from_ref(&launcher));
+    assert_eq!(found.found[0].source, Source::Folder);
+}
+
+#[test]
 fn scoop_shim_names_its_own_program_but_never_a_script_host_or_one_with_args() {
     let tmp = tempdir().unwrap();
     let home = tmp.path();

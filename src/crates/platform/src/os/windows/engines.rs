@@ -358,6 +358,10 @@ pub(crate) fn engine_places(
             carried.push(app.clone());
             paths.push(app);
         }
+        // MiniMax Code's installer puts its launcher in `.minimax-code` and
+        // adds that folder to the user's Path: an app already running, or one
+        // started with `MCODE_NO_MODIFY_PATH`, still finds it there.
+        "mcode" => paths.push(home.join(".minimax-code/mcode.cmd")),
         _ => {}
     }
 
