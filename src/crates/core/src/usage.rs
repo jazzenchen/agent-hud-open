@@ -1,7 +1,7 @@
 //! Token counts as the ledger keeps them, and the usage projection a snapshot
 //! is drawn from until a source write changes it.
 use crate::{directory::Directory, AgentHudCore, LogHead, TimelineBucket, Usage};
-use agent_hud_agents::split;
+use agent_hud_agents::{naming::session_title, split};
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use std::{
@@ -247,6 +247,7 @@ impl AgentHudCore {
             .flat_map(|log| {
                 log.titles
                     .iter()
+                    .filter(|(_, title)| !session_title::delivery_label_title(title))
                     .map(|(id, title)| (id.clone(), title.clone()))
             })
             .collect();

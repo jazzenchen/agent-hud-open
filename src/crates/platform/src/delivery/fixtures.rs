@@ -314,3 +314,43 @@ impl Drop for StartFixture {
         let _ = fs::remove_dir_all(&self.root);
     }
 }
+
+#[cfg(test)]
+impl LocalClients {
+    /// Wake tests start with a message already in the stop-hook mailbox.
+    /// Kimi has no Windows stop hook. Seed that prior state there without
+    /// claiming that a new Windows send can enqueue a message.
+    pub(crate) fn queue_for_wake(&self, request: SendRequest) -> Result<Receipt> {
+        use super::journal::{digest, write_attempt, Attempt};
+        assert_eq!(request.provider, Provider::Kimi);
+        if takes_messages_on(request.provider.as_str(), crate::os::OS) {
+            return self.send(request);
+        }
+        let now = SystemTime::now();
+        let key = hook_session_key(request.provider, &request.session_id).unwrap();
+        let file = self.attempt_path(request.provider, &request.session_id, &request.request_id);
+        let state = self
+            .hook_channel()
+            .leave_asked(&key, &request, By::Agent, now)?;
+        let attempt = Attempt {
+            trace: Some(lifecycle::Trace::new(&request.text, None, millis(now))),
+            fingerprint: digest(&serde_json::to_vec(&request).unwrap()),
+            receipt: Receipt {
+                provider: request.provider,
+                session_id: request.session_id,
+                client_request_id: format!("agent-hud:{}", request.request_id),
+                request_id: request.request_id,
+                thread_id: None,
+                turn_id: None,
+                channel: None,
+                owner_client_id: None,
+                state,
+                at_ms: millis(now),
+                reason: None,
+            },
+            settled: false,
+        };
+        write_attempt(&file, &attempt, true)?;
+        Ok(attempt.receipt)
+    }
+}

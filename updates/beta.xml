@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.25</title>
-      <pubDate>Wed, 30 Dec 2026 23:32:45 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.25</link>
-      <sparkle:version>542</sparkle:version>
-      <sparkle:shortVersionString>0.7.25</sparkle:shortVersionString>
+      <title>0.7.27</title>
+      <pubDate>Fri, 01 Jan 2027 01:35:31 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.27</link>
+      <sparkle:version>544</sparkle:version>
+      <sparkle:shortVersionString>0.7.27</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.25
+      <description sparkle:format="markdown"># Agent HUD 0.7.27
 
 ## Compatibility
 
@@ -64,13 +64,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-- Pair computers in Agent HUD to find sessions, start a conversation and follow replies on another computer. The HUD shows messages moving between agents and devices.
-- The Remote folder picker puts agent projects first, even when more recent sessions are in temporary folders. On Windows, it also includes saved Codex projects with no recent sessions.
-- Connect a custom agent through a local bridge. Plugins can show their own icon, handle multiple sessions and return text or files when a turn finishes. The open repository includes a Pi example.
-- MCP now separates sending a message, replying to the sender and checking delivery. Use list_sessions to find a session and get_message to follow a request.
-- Agent HUD checks hook and MCP registrations against the running app. On Windows, you can launch a shared Codex Desktop and see which controls are available.
+- Switch between Sessions and Workspaces in the desktop sidebar. Change the workbench font size and color scheme at the bottom, or open Settings from More options.
+- Follow child sessions with branch lines in the sidebar. Codex badges now reflect the app currently holding the thread, and delivery labels stay out of session titles.
+- If you already collect Claude quota, you can select External local quota file in Settings. After you save, Agent HUD reads quota only from that file, even when the data expires.
+- Switching date ranges no longer leaves usage cards loading. Older panel requests can no longer replace newer results.
+- On Windows, TRAE CN can report prompts, tool use and completed turns through hooks. On macOS, Agent HUD distinguishes Antigravity IDE from the desktop app and does fewer process scans when checking for DeepSeek questions.
+- Fixed a timing issue that could lose a reply when a hook was about to time out.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.25/Agent-HUD-0.7.25-arm64.dmg" length="67429100" type="application/octet-stream" sparkle:edSignature="hPWtUctXlg5OMjIhDZ/Il2uTigWrPyEaSizpkKQ8eSg1N/7RW4lFbSenJOVhuLfjkWzmJuBKtS0n0e6IkY5tDw==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.27/Agent-HUD-0.7.27-arm64.dmg" length="67671173" type="application/octet-stream" sparkle:edSignature="sq5NDR1IPnBpI0TQFzjRtB+AuPbUbF8nQORJ3R09XTg04wCLRTYLrcqc44OQfQrvhCX5MCwozTgs6lIauuFdBw==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>

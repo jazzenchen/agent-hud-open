@@ -7,7 +7,8 @@ use crate::brand::{Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, S
 
 /// ZCode's hooks, which launch from its `process` runner on Windows too, so
 /// they are there on every system.
-static ZCODE_HOOKS: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status]);
+static ZCODE_HOOKS: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status])
+    .options(&[crate::brand::OptionKind::Enqueue]);
 
 pub static AGENTS: Switch = agents_switch!(
     "zcode.agents",

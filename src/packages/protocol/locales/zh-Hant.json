@@ -1,4 +1,9 @@
 {
+  "External local quota file": "外部本機額度檔案",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "外部 Claude 額度檔案不存在、無效或過舊。不會回退至網路查詢。",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "外部 Claude 額度已過期。等待本機採集程式，不會回退至網路查詢。",
+  "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.": "僅讀取 Agent HUD 資料目錄中的 external-claude-quota.json。不使用 Claude 登入狀態，也不回退至網路查詢。",
+  "Changing sources leaves quota reading off until you enable it.": "切換回其他來源後，額度讀取仍保持關閉，直到你主動開啟。",
   " · worth {{worth}}": " · 折合 {{worth}}",
   "(untitled session)": "（未命名工作階段）",
   "+{{count}} resets_other": "+{{count, number}} 次重設",
@@ -1012,6 +1017,7 @@
   "Session statistics": "工作階段統計",
   "Session waiting": "主工作階段等待",
   "Session was not found; refresh first": "找不到這個工作階段，請先重新整理",
+  "Workspaces": "工作區",
   "Sessions": "工作階段",
   "Sessions that used tokens; a sub-agent counts toward its session": "用過 Token 的工作階段；子 Agent 計入它所屬的工作階段",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "設定 FACTORY_API_KEY 後才能讀取 Factory Droid 的用量上限",

@@ -6,6 +6,8 @@ export interface Provider {
   id: string;
   name: string;
   detected: boolean;
+  /** A standalone plan has no client to show before a quota or balance arrives. */
+  quotaOnly?: boolean;
   enabled: boolean;
   notice: string | null;
   sessions: number;

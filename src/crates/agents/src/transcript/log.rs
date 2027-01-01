@@ -239,6 +239,11 @@ impl Log {
         } else {
             self.parse_source(value);
         }
+        for call in self.live.question_calls_mut() {
+            if call.question_offset.is_none() && !call.questions.is_empty() {
+                call.question_offset = Some(self.meter_line_start);
+            }
+        }
     }
 
     /// Notes a prompt: its mark for the ledger and its stamp for where it was

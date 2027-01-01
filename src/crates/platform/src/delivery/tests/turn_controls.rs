@@ -33,6 +33,14 @@ fn pinned_codex_desktop_controls_only_the_persons_exact_live_turn() {
         )
     };
     let live = Some("live");
+    let resolve = |request: &SendRequest, by, turn: Option<&str>, ours| {
+        way::Route {
+            brand: &agent_hud_agents::codex::brand::BRAND,
+            ours,
+            codex_turn: turn.map(str::to_owned),
+        }
+        .resolve(Access::BUILT_IN, request, by, Choice::Desktop)
+    };
     let mut control = request(Provider::Codex);
     control.form = PromptForm::Own;
     for (operation, can) in [
@@ -44,24 +52,21 @@ fn pinned_codex_desktop_controls_only_the_persons_exact_live_turn() {
         control.operation = operation;
         control.expected_turn_id = Some("live".into());
         for by in [By::Here, By::Remote] {
-            assert_eq!(way::resolve(&pick, &control, by, live), Ok(Means::Run));
-            assert!(way::resolve(&pick, &control, by, None).is_err());
+            assert_eq!(resolve(&control, by, live, true), Ok(Means::Run));
+            assert!(resolve(&control, by, None, true).is_err());
         }
-        assert!(way::resolve(&pick, &control, By::Agent, live).is_err());
+        assert!(resolve(&control, By::Agent, live, true).is_err());
         let mut named = control.clone();
         named.model = Some("other".into());
-        assert!(way::resolve(&pick, &named, By::Here, live).is_err());
+        assert!(resolve(&named, By::Here, live, true).is_err());
         for turn in [Some("old".into()), None] {
             control.expected_turn_id = turn;
-            assert!(way::resolve(&pick, &control, By::Here, live).is_err());
+            assert!(resolve(&control, By::Here, live, true).is_err());
         }
     }
 
     let mut message = request(Provider::Codex);
     message.expected_turn_id = Some("live".into());
-    assert_eq!(
-        way::resolve(&desktop(Can::TurnEnd, false), &message, By::Here, live),
-        Ok(Means::Queue)
-    );
-    assert!(way::resolve(&desktop(Can::TurnEnd, true), &message, By::Here, live).is_err());
+    assert_eq!(resolve(&message, By::Here, None, false), Ok(Means::Queue));
+    assert!(resolve(&message, By::Here, None, true).is_err());
 }

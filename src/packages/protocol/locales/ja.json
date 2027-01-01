@@ -1,4 +1,9 @@
 {
+  "External local quota file": "外部のローカル使用量ファイル",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "外部 Claude 使用量ファイルが見つからないか、無効または古すぎます。ネットワークへのフォールバックは行いません。",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "外部 Claude 使用量が古くなっています。ローカルのデータ提供元を待機中です。ネットワークへのフォールバックは行いません。",
+  "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.": "Agent HUD のデータディレクトリ内の external-claude-quota.json のみ読み取ります。Claude へのログインやネットワークへのフォールバックは行いません。",
+  "Changing sources leaves quota reading off until you enable it.": "取得元を切り替えても、使用量の取得は明示的に有効にするまでオフのままです。",
   " · worth {{worth}}": " · 価値 {{worth}}",
   "(untitled session)": "（無題のセッション）",
   "+{{count}} resets_other": "+{{count, number}} 回リセット",
@@ -1004,6 +1009,7 @@
   "Session statistics": "セッション統計",
   "Session waiting": "セッション待機中",
   "Session was not found; refresh first": "セッションが見つかりませんでした。先に更新してください",
+  "Workspaces": "ワークスペース",
   "Sessions": "セッション",
   "Sessions that used tokens; a sub-agent counts toward its session": "トークンを使用したセッション。サブエージェントは所属するセッションに含めます",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "Factory Droid の使用量の上限を読み取るには FACTORY_API_KEY を設定してください",

@@ -41,6 +41,17 @@ impl LiveLog {
             self.final_answer = earlier.final_answer.clone();
             kept = true;
         }
+        if same_turn(self) == same_turn(earlier) {
+            for call in self.question_calls_mut().filter(|c| c.questions.is_empty()) {
+                if let Some(old) = earlier
+                    .question_calls()
+                    .find(|c| c.id == call.id && c.at == call.at && !c.questions.is_empty())
+                {
+                    call.questions.clone_from(&old.questions);
+                    kept = true;
+                }
+            }
+        }
         if let (Some(ask), Some(old)) = (
             self.activity
                 .as_mut()
@@ -69,6 +80,9 @@ impl LiveLog {
             .and_then(|turn| turn.message.as_ref())
             .hash(state);
         self.final_answer.hash(state);
+        for call in self.question_calls() {
+            call.questions.hash(state);
+        }
         if let Some(ask) = self
             .activity
             .as_ref()

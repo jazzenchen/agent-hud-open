@@ -137,12 +137,7 @@ pub(in crate::presentation) fn present_blocks(snapshot: &Value) -> Vec<Block> {
             }
         }
     }
-    for provider in snapshot["providers"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|provider| provider["detected"] == true && provider["enabled"] == true)
-    {
+    for provider in marks::detected_clients(snapshot) {
         if let Some(id) = provider["id"].as_str().filter(|id| !id.is_empty()) {
             let has_balance = snapshot["billing"]
                 .as_array()

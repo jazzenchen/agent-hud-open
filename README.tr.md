@@ -16,7 +16,7 @@
   <a href="#mobil-uygulamalar"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
   <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
   <a href="#tarayıcı-uzantıları"><img src="docs/badges/chrome.svg" alt="Chrome" height="22"></a>
-  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
+  <a href="https://agenthud.app/docs/en/developers/architecture/"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0" height="22"></a>
 </p>
 
@@ -25,7 +25,7 @@
   <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.svg" alt="Download for Windows" width="162" height="36"></a>
   <a href="https://apps.apple.com/app/id6812113619"><img src="docs/buttons/app-store.svg" alt="App Store: iPhone ve Apple Watch" width="138" height="36"></a>
   <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="Android Beta APK" width="149" height="36"></a>
-  <a href="docs/build-from-source.md"><img src="docs/buttons/source.svg" alt="Agent HUD'u kaynaktan derleyin" width="181" height="36"></a>
+  <a href="https://agenthud.app/docs/en/developers/build-and-release/"><img src="docs/buttons/source.svg" alt="Agent HUD'u kaynaktan derleyin" width="181" height="36"></a>
 </p>
 
 <p align="center">
@@ -132,9 +132,9 @@ ChatGPT, Gemini, Meta Muse.
 
 </details>
 
-[İlk kurulum](https://agenthud.app/docs/en/getting-started/install/) · [Yükleyici seçenekleri](src/apps/installer/README.md) · [Kaynaktan derleme](docs/build-from-source.md)
+[İlk kurulum](https://agenthud.app/docs/en/getting-started/install/) · [Yükleyici seçenekleri](src/apps/installer/README.md) · [Kaynaktan derleme](https://agenthud.app/docs/en/developers/build-and-release/)
 
-**Açık kaynak** · Yerel motor, masaüstü HUD’ı, MCP sunucusu ve [LAN](docs/local-network.md) protokolü [Apache-2.0](LICENSE) lisansı kapsamındadır. Dağıtılan masaüstü sürümü ayrıca web çalışma alanını, bilgisayar eşlemeyi ve Agent HUD Remote’u içerir.
+**Açık kaynak** · Yerel motor, masaüstü HUD’ı, MCP sunucusu ve [LAN](https://agenthud.app/docs/en/developers/local-network-protocol/) protokolü [Apache-2.0](LICENSE) lisansı kapsamındadır. Dağıtılan masaüstü sürümü ayrıca web çalışma alanını, bilgisayar eşlemeyi ve Agent HUD Remote’u içerir.
 
 ## Communication
 
@@ -157,7 +157,7 @@ Teslim, yürütme ve yanıt ayrı aşamalardır. Teslim edilen görev hâlâ sı
 
 **Ayarlar → Ajanlar → Ajanlar arası mesajlar** bölümünde yanıt isteğini, devam eden tura mesaj ekleme biçimini ve yeni oturum klasörlerini ayarlayın.
 
-[Teslim ve alındı bilgisi](docs/agent-messages.md) · [MCP kılavuzu](https://agenthud.app/docs/en/mcp/messaging/)
+[Teslim ve alındı bilgisi](https://agenthud.app/docs/en/mcp/messaging/) · [MCP kılavuzu](https://agenthud.app/docs/en/mcp/messaging/)
 
 </details>
 
@@ -295,7 +295,7 @@ Chrome Native Messaging ile web oturumlarını eşitleyin, mesaj gönderin, sohb
 | Arayüz | İşlev | Kaynak |
 | --- | --- | --- |
 | Ajan eklentileri | Oturum ve tur durumunu bildirir, görev alıp sonuç döndürür. Çevrimdışı test için `npm run mock` çalıştırın. | [Pi örneği](examples/pi-agent/README.md) |
-| Olaylar | **Ayarlar → Deneysel → Özel eklentiler** altında seçilen olayları yerel komut veya webhook ile alın. | [Protokol ve kayıt örneği](docs/standard-hooks.md) |
+| Olaylar | **Ayarlar → Deneysel → Özel eklentiler** altında seçilen olayları yerel komut veya webhook ile alın. | [Protokol ve kayıt örneği](https://agenthud.app/docs/en/extensibility/event-subscriptions/) |
 | HUD araçları | MCP ile düzeni, bileşenleri ve kullanım görünümlerini değiştirin. Önizleyip kaydedin. | [MCP belgeleri](https://agenthud.app/docs/en/mcp/) |
 
 ## Desteklenen ajanlar
@@ -399,7 +399,7 @@ Hata bildiriminde işletim sistemi, uygulama ve istemci sürümleriyle sorunu te
 
 Kod 7 Ocak 2027’ye kadar geçerlidir (Pekin saati). Süresi dolarsa veya grup doluysa Discord’u kullanın.
 
-[Yol haritası](docs/roadmap.md) · [Sık sorulan sorular](docs/common-questions.md) · [Geliştirici belgeleri](docs/README.md) · [Sürüm etiketleri](https://github.com/jazzenchen/agent-hud-open/tags)
+[Yol haritası](https://agenthud.app/docs/en/help/coming-soon/) · [Sık sorulan sorular](https://agenthud.app/docs/en/help/compare/) · [Geliştirici belgeleri](https://agenthud.app/docs/en/developers/architecture/) · [Sürüm etiketleri](https://github.com/jazzenchen/agent-hud-open/tags)
 
 ### GitHub Topics
 

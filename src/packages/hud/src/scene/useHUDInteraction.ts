@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   type MutableRefObject,
   type RefObject,
 } from "react";
@@ -108,11 +109,15 @@ export function useHUDInteraction({
     if (!open) setPinned(false);
   }, [open, setPinned]);
 
+  const layoutKey = `${config.mode}:${config.edge}:${config.separatesAgents}`;
+  const previousLayoutKey = useRef(layoutKey);
   useEffect(() => {
+    if (previousLayoutKey.current === layoutKey) return;
+    previousLayoutKey.current = layoutKey;
     collapse();
     setPinned(false);
     setHovered(null);
-  }, [config.mode, config.edge, config.separatesAgents]);
+  }, [layoutKey, collapse, setPinned, setHovered]);
 
   useAlertPresentation({
     config,

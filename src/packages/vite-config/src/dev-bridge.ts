@@ -53,9 +53,14 @@ export function devBridge(): Plugin {
           }
           const { method, params = {} } = JSON.parse(body);
           if (!methods.has(method)) throw new Error("Unknown engine command.");
-          response.end(
-            JSON.stringify({ result: await engine.request(method, params) }),
-          );
+          const pending = engine.request(method, params);
+          const engineGeneration = engine.generation;
+          const result = await pending;
+          // The page outlives a restarted engine. Stamp the snapshot before
+          // its visible and deferred copies can see different revisions.
+          if (result && typeof result === "object" && "schemaVersion" in result)
+            Object.assign(result, { engineGeneration });
+          response.end(JSON.stringify({ result }));
         } catch (error) {
           response.statusCode = 503;
           response.end(

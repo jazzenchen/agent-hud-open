@@ -1,6 +1,6 @@
 # Agent integrations
 
-`agent-hud-agents` defines the [client contract](../../../docs/agent-contract.md). Start with [`Agent` and the registries](src/agent.rs). `ALL` lists clients in Settings order. `ACCOUNTS` lists account providers in collection order. These lists differ because a plan can serve several clients and one client can have multiple account readers.
+`agent-hud-agents` defines the [client contract](https://agenthud.app/docs/en/developers/agent-integration/). Start with [`Agent` and the registries](src/agent.rs). `ALL` lists clients in Settings order. `ACCOUNTS` lists account providers in collection order. These lists differ because a plan can serve several clients and one client can have multiple account readers.
 
 | Responsibility | Start here |
 | --- | --- |
@@ -11,7 +11,7 @@
 
 ## Hook formats
 
-[`PERMISSION_SOURCES`, `COMPLETION_SOURCES` and `HOOK_FLAGS`](src/lib.rs) list the supported formats. A format can exist even if a client needs explicit opt-in or lacks a launcher on the current OS. Check [client hooks](../../../docs/client-hooks.md) for installation behavior. Core manages pending requests, expiry, withdrawal and presentation.
+[`PERMISSION_SOURCES`, `COMPLETION_SOURCES` and `HOOK_FLAGS`](src/lib.rs) list the supported formats. A format can exist even if a client needs explicit opt-in or lacks a launcher on the current OS. Check [client hooks](https://agenthud.app/docs/en/agents/hooks/) for installation behavior. Core manages pending requests, expiry, withdrawal and presentation.
 
 ## Request API
 

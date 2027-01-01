@@ -16,7 +16,7 @@
   <a href="#モバイルアプリ"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
   <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
   <a href="#ブラウザ拡張機能"><img src="docs/badges/chrome.svg" alt="Chrome" height="22"></a>
-  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
+  <a href="https://agenthud.app/docs/en/developers/architecture/"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0" height="22"></a>
 </p>
 
@@ -25,7 +25,7 @@
   <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.svg" alt="Download for Windows" width="162" height="36"></a>
   <a href="https://apps.apple.com/app/id6812113619"><img src="docs/buttons/app-store.svg" alt="App Store：iPhone と Apple Watch" width="138" height="36"></a>
   <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="Android Beta APK" width="149" height="36"></a>
-  <a href="docs/build-from-source.md"><img src="docs/buttons/source.svg" alt="ソースコードから Agent HUD をビルド" width="181" height="36"></a>
+  <a href="https://agenthud.app/docs/en/developers/build-and-release/"><img src="docs/buttons/source.svg" alt="ソースコードから Agent HUD をビルド" width="181" height="36"></a>
 </p>
 
 <p align="center">
@@ -132,9 +132,9 @@ ChatGPT, Gemini, Meta Muse.
 
 </details>
 
-[初期設定](https://agenthud.app/docs/en/getting-started/install/) · [インストーラーのオプション](src/apps/installer/README.md) · [ソースからビルド](docs/build-from-source.md)
+[初期設定](https://agenthud.app/docs/en/getting-started/install/) · [インストーラーのオプション](src/apps/installer/README.md) · [ソースからビルド](https://agenthud.app/docs/en/developers/build-and-release/)
 
-**公開範囲**　ローカルエンジン、デスクトップ HUD、MCP サーバー、[LAN プロトコル](docs/local-network.md) は [Apache-2.0](LICENSE) で公開しています。Web ワークベンチ、パソコン間のペアリング、Agent HUD Remote はデスクトップ配布版で利用できます。
+**公開範囲**　ローカルエンジン、デスクトップ HUD、MCP サーバー、[LAN プロトコル](https://agenthud.app/docs/en/developers/local-network-protocol/) は [Apache-2.0](LICENSE) で公開しています。Web ワークベンチ、パソコン間のペアリング、Agent HUD Remote はデスクトップ配布版で利用できます。
 
 ## Communication
 
@@ -157,7 +157,7 @@ ChatGPT, Gemini, Meta Muse.
 
 **設定 → エージェント → エージェント間のメッセージ** で返信の要否、実行中のターンへの割り込み、新規セッションの作成先を設定します。
 
-[配信と受領確認](docs/agent-messages.md) · [MCP ガイド](https://agenthud.app/docs/en/mcp/messaging/)
+[配信と受領確認](https://agenthud.app/docs/en/mcp/messaging/) · [MCP ガイド](https://agenthud.app/docs/en/mcp/messaging/)
 
 </details>
 
@@ -295,7 +295,7 @@ Chrome の Native Messaging で Web セッションを同期し、送信、新�
 | 種類 | 用途 | 資料 |
 | --- | --- | --- |
 | プラグイン | セッションやターンの状態を通知し、タスクを受けて結果を返します。`npm run mock` でオフライン検証できます。 | [Pi の例](examples/pi-agent/README.md) |
-| イベント購読 | **設定 → 試験的 → カスタムプラグイン** でイベントを選び、ローカルコマンドや Webhook で受信します。 | [仕様とログの例](docs/standard-hooks.md) |
+| イベント購読 | **設定 → 試験的 → カスタムプラグイン** でイベントを選び、ローカルコマンドや Webhook で受信します。 | [仕様とログの例](https://agenthud.app/docs/en/extensibility/event-subscriptions/) |
 | HUD ツール | MCP でレイアウト、部品、使用量表示を編集し、プレビュー後に保存して反映します。 | [MCP ガイド](https://agenthud.app/docs/en/mcp/) |
 
 ## 対応エージェント
@@ -399,7 +399,7 @@ Gemini Desktop の **使用枠と Task の承認通知** は初期状態では�
 
 有効期限は 2027 年 1 月 7 日まで（北京時間）です。期限切れまたは満員の場合は Discord をご利用ください。
 
-[ロードマップ](docs/roadmap.md) · [よくある質問](docs/common-questions.md) · [開発資料](docs/README.md) · [リリースタグ](https://github.com/jazzenchen/agent-hud-open/tags)
+[ロードマップ](https://agenthud.app/docs/en/help/coming-soon/) · [よくある質問](https://agenthud.app/docs/en/help/compare/) · [開発資料](https://agenthud.app/docs/en/developers/architecture/) · [リリースタグ](https://github.com/jazzenchen/agent-hud-open/tags)
 
 ### GitHub Topics
 

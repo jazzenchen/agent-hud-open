@@ -517,7 +517,16 @@ fn antigravity_targets_and_delivery_preserve_durable_identity() {
         .unwrap();
     assert!(capability.supported);
     // What its brand says of the language server, its switch on.
-    assert_eq!(capability.operations, antigravity::OPERATIONS);
+    assert_eq!(
+        capability.operations,
+        [
+            Operation::Automatic,
+            Operation::Start,
+            Operation::Steer,
+            Operation::Enqueue,
+            Operation::Interrupt
+        ]
+    );
     assert!(!capability
         .notice
         .to_ascii_lowercase()

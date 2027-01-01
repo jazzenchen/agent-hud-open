@@ -2,8 +2,8 @@
 //! what Agent HUD puts into them, and the words of their switch for other
 //! agents' messages.
 //!
-//! Their hooks run on macOS and Linux (Cursor's, WorkBuddy's, ZCode's and Qoder's
-//! also on Windows: `cursor::brand`, `buddy::brand`, `zcode::brand`, `qoder::brand`). A stop
+//! Their hooks run on macOS and Linux. Cursor, TRAE, WorkBuddy, ZCode and
+//! Qoder also have Windows hooks, as each client's brand describes. A stop
 //! hook hands a waiting message over when a turn ends, so an idle session
 //! takes one only after its next turn; none of them starts a session or
 //! stops a turn.
@@ -16,10 +16,13 @@
 //! automated or third-party use.
 use super::{Can::*, Fit, Fitting, Means, Way, POSIX};
 
-/// A stop hook, and what a session is doing.
-pub static STOP: Way = Way::new(Means::Hooks, &[TurnEnd, Status]).on(POSIX);
-/// That, and a permission hook.
-pub static STOP_ASK: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status]).on(POSIX);
+/// A stop hook and session status on every system.
+pub static STOP: Way =
+    Way::new(Means::Hooks, &[TurnEnd, Status]).options(&[crate::brand::OptionKind::Enqueue]);
+/// A stop hook, session status and a permission hook on macOS and Linux.
+pub static STOP_ASK: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status])
+    .on(POSIX)
+    .options(&[crate::brand::OptionKind::Enqueue]);
 /// The sessions the client keeps on disk.
 pub static FILES: Way = Way::new(Means::Files, &[Status]);
 /// Agent HUD's hooks in the client's settings.
@@ -27,13 +30,9 @@ pub const FITTINGS: &[Fit] = &[Fit {
     what: Fitting::Hooks,
     os: POSIX,
 }];
-/// Those, and the HUD tools as an MCP server, for a client Agent HUD can
-/// add its server to (owner, 2026-12-06: they go in by default).
+/// Hooks and the HUD tools as an MCP server on every system.
 pub const FITTINGS_WITH_TOOLS: &[Fit] = &[
-    Fit {
-        what: Fitting::Hooks,
-        os: POSIX,
-    },
+    Fit::everywhere(Fitting::Hooks),
     Fit::everywhere(Fitting::Tools),
 ];
 

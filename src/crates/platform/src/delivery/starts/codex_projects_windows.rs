@@ -74,12 +74,12 @@ impl ProjectCatalog {
         cached.map_or_else(|| Ok(Vec::new()), |(_, result)| result)
     }
 
-    pub(super) fn roots(&self, starts: &SessionStarts) -> Vec<String> {
+    pub(super) fn roots(&self, starts: &SessionStarts) -> Vec<PathBuf> {
         self.cached(&starts.config)
             .unwrap_or_default()
             .iter()
             .flat_map(codex::Project::roots)
-            .map(|path| starts.written(path))
+            .map(Path::to_path_buf)
             .collect()
     }
 
@@ -140,12 +140,27 @@ impl SessionStarts {
 /// Reads the catalog and keeps it, without holding the cache while Codex
 /// answers.
 fn read_into(cache: &Mutex<Cached>, config: &StartConfig) -> CatalogResult {
-    let result = codex::projects(config).map_err(|error| {
+    let result = read_catalog(config).map_err(|error| {
         Failure::Unavailable(format!("Could not list Codex Desktop projects: {error}"))
     });
     *cache
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) =
         Some((std::time::Instant::now(), result.clone()));
+    result
+}
+
+fn read_catalog(config: &StartConfig) -> CatalogResult {
+    let route = config
+        .codex_queue()
+        .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
+    let mut server = process::StdioServer::open(
+        &route.program()?,
+        &config.codex_data,
+        &route.environment,
+        Duration::from_secs(20),
+    )?;
+    let result = codex::projects(&mut server);
+    server.end();
     result
 }

@@ -22,7 +22,7 @@ mod launch_services;
 mod legacy_history;
 mod process;
 pub(crate) use super::unix::ending::{end_process, settle_terminal, ENDS_PROCESSES};
-pub(crate) use holder::{file_holder, file_holder_pid};
+pub(crate) use holder::{codex_writer_lookup, file_holder, file_holder_pid};
 mod secrets;
 pub(crate) use app_cookies::{app_cookie, app_secret, unseal_safe_storage};
 pub(crate) use apps::{activate_app, app_running, launch_app, ACTIVATES_APPS};
@@ -157,10 +157,20 @@ pub(crate) fn reveal_transcript(path: &Path) -> Result<(), String> {
 pub(crate) fn legacy_quota_database(home: &Path) -> Option<PathBuf> {
     legacy_history::quota_database(home)
 }
+const PROCESS_ARGUMENTS: &str = include_str!("../../../scripts/macos/process-arguments.sh");
+
+/// Command-only discovery needs no second ps for executable names.
+pub(crate) fn process_commands() -> Result<Vec<String>, String> {
+    let listing = super::unix::user_listing(PROCESS_ARGUMENTS)?;
+    Ok(super::unix::rows(&listing)
+        .into_values()
+        .map(str::to_owned)
+        .collect())
+}
 pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     super::unix::processes(
         include_str!("../../../scripts/macos/process-names.sh"),
-        include_str!("../../../scripts/macos/process-arguments.sh"),
+        PROCESS_ARGUMENTS,
     )
 }
 pub(crate) use processes as codex_processes;

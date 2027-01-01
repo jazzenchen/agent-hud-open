@@ -33,7 +33,10 @@ pub fn status(
         .map(|way| {
             let mut row = origin(way);
             row["level"] = json!(way.level.as_str());
-            row["allowed"] = json!(level != QuotaReading::Off && level.allows(way.level));
+            row["allowed"] = json!(
+                (level != QuotaReading::Off && level.allows(way.level))
+                    || (choice == way.id && super::local_only(facts, Some(choice)))
+            );
             row["engines"] = json!(way.engines);
             let said = tried.iter().find(|row| row["id"] == way.id);
             for key in ["state", "failure", "reason", "accounts", "windows"] {

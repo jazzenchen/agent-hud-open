@@ -133,7 +133,7 @@ impl Service {
     }
     fn ask(&self, endpoint: &Endpoint, method: &str, params: &Value) -> Result<Value, Unanswered> {
         check_open().map_err(Unanswered::NotSent)?;
-        let response = self
+        let request = self
             .http
             .post(format!(
                 "{}://127.0.0.1:{}/exa.language_server_pb.LanguageServerService/{method}",
@@ -141,17 +141,23 @@ impl Service {
             ))
             .header("Connect-Protocol-Version", "1")
             .header("X-Codeium-Csrf-Token", endpoint.csrf.clone())
-            .json(params)
-            .send()
-            .map_err(|error| {
-                let words = tr!("Antigravity local service request failed");
-                // No connection: nothing of the request reached the service.
-                if error.is_connect() {
-                    Unanswered::NotSent(words)
-                } else {
-                    Unanswered::Unconfirmed(words)
-                }
-            })?;
+            .json(params);
+        // A cold workspace can take longer than the local discovery and status reads.
+        let request = match method {
+            "StartCascade" | "SendUserCascadeMessage" | "SendAgentMessage" => {
+                request.timeout(crate::delivery::DELIVERY_TIMEOUT)
+            }
+            _ => request,
+        };
+        let response = request.send().map_err(|error| {
+            let words = tr!("Antigravity local service request failed");
+            // No connection: nothing of the request reached the service.
+            if error.is_connect() {
+                Unanswered::NotSent(words)
+            } else {
+                Unanswered::Unconfirmed(words)
+            }
+        })?;
         if !response.status().is_success() {
             return Err(Unanswered::Refused(service_error(response)));
         }

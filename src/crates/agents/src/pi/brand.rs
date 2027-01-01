@@ -9,7 +9,8 @@
 use crate::brand::{Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Way};
 
 /// Agent HUD's observer and its mailbox.
-static OBSERVER: Way = Way::new(Means::Observer, &[TurnEnd, Idle, Status]);
+static OBSERVER: Way = Way::new(Means::Observer, &[TurnEnd, Idle, Status])
+    .options(&[crate::brand::OptionKind::Enqueue]);
 /// A run of the command line that starts a session, for the person alone.
 static RUN: Way = Way::new(Means::Run, &[Start]).for_the_person();
 /// The sessions it keeps on disk.

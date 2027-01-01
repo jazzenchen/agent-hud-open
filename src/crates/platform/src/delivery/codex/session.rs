@@ -16,9 +16,13 @@ use super::*;
 
 /// The holder for a lock-holding program's name: the desktop app is named
 /// for its bundle (ChatGPT) or Codex; anything else is a terminal's Codex.
+pub(in crate::delivery) fn desktop_holder(name: &str) -> bool {
+    matches!(name, "ChatGPT" | "Codex")
+}
+
 fn holder(name: Option<&str>) -> Holder {
     match name {
-        Some("ChatGPT" | "Codex") => Holder::CodexApp,
+        Some(name) if desktop_holder(name) => Holder::CodexApp,
         _ => Holder::CodexCli,
     }
 }
@@ -40,9 +44,8 @@ fn resumes(command: &str, thread: &str) -> bool {
         })
 }
 
-fn cli_resumes(thread: &str) -> bool {
-    let processes = crate::os::codex_processes();
-    processes.into_iter().flatten().any(|p| {
+pub(in crate::delivery) fn cli_resumes(processes: &[crate::os::ProcessInfo], thread: &str) -> bool {
+    processes.iter().any(|p| {
         let name = p.executable.rsplit(['/', '\\']).next().unwrap_or_default();
         (name.eq_ignore_ascii_case("codex") || name.eq_ignore_ascii_case("codex.exe"))
             && resumes(&p.command, thread)
@@ -126,7 +129,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
         if noted {
             record::remove(&self.receipts, Provider::Codex, thread);
         }
-        if holder(name.as_deref()) == Holder::CodexApp && cli_resumes(thread) {
+        if holder(name.as_deref()) == Holder::CodexApp
+            && crate::os::codex_processes().is_ok_and(|ps| cli_resumes(&ps, thread))
+        {
             return Some(Hold::held(Holder::CodexCli, None));
         }
         Some(Hold::held(holder(name.as_deref()), name))

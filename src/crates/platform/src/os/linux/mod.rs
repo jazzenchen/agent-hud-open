@@ -234,11 +234,16 @@ pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
             .ok()
             .and_then(|p| p.into_os_string().into_string().ok())
             .unwrap_or_default();
+        // The parent's `comm` is such a name too, not the path of its image.
+        process.parent_executable = None;
     }
     processes.retain(|process| !process.executable.is_empty());
     Ok(processes)
 }
 pub(crate) use processes as codex_processes;
+pub(crate) fn process_commands() -> Result<Vec<String>, String> {
+    Ok(processes()?.into_iter().map(|p| p.command).collect())
+}
 /// This user's processes a DeepSeek Harness may run as
 /// (`deepseek_plugin::harness_runs`).
 pub(crate) fn harness_processes() -> Result<Vec<ProcessInfo>, String> {

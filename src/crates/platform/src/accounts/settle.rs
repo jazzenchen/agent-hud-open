@@ -1,6 +1,6 @@
 //! What a reading leaves in its provider's entry.
 use super::{date_ms, AccountReading, Entry, WINDOW_RETENTION_MS};
-use agent_hud_agents::account::{Provider, Unread};
+use agent_hud_agents::account::{ways, Provider, Unread};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashSet},
@@ -25,6 +25,7 @@ pub(super) fn settle(
     (attempted, attempted_ms): (Instant, i64),
     spread: u64,
 ) {
+    let local_only = ways::local_only(facts, source);
     let (record, result) = match result {
         Ok(mut reading) => match reading.failure.take() {
             Some(unread) => (Some(reading), Err(unread)),
@@ -34,7 +35,7 @@ pub(super) fn settle(
     };
     match result {
         Ok(mut reading) => {
-            if facts.keeps_unreported_windows {
+            if facts.keeps_unreported_windows && !local_only {
                 retain_windows(entries.get(facts.id), &mut reading, attempted_ms);
             }
             let notice = reading.notice.clone();
@@ -72,8 +73,19 @@ pub(super) fn settle(
                 retry_at: None,
             });
             if let Some(record) = record {
-                take_record(entry, record);
-                discard_shadowed_fallback(facts, &mut entry.reading);
+                // One local record describes exactly one account and the
+                // windows it reported. A stale record must not be merged with
+                // a previously selected account or an omitted old window.
+                if local_only && record.account.is_some() {
+                    entry.checked_at = record
+                        .account
+                        .as_ref()
+                        .and_then(|account| account["checkedAt"].as_str().map(str::to_owned));
+                    entry.reading = record;
+                } else {
+                    take_record(entry, record);
+                    discard_shadowed_fallback(facts, &mut entry.reading);
+                }
             }
             failed_reading(entry, source, unread, attempted, attempted_ms);
             entry.spread = spread;

@@ -52,7 +52,10 @@ fn leave(clients: &LocalClients, id: &str) {
         permission: None,
         reasoning_effort: None,
     };
-    assert_eq!(clients.send(request).unwrap().state, DeliveryState::Waiting);
+    assert_eq!(
+        clients.queue_for_wake(request).unwrap().state,
+        DeliveryState::Waiting
+    );
 }
 
 fn hook_takes(fixture: &StartFixture) -> Option<String> {

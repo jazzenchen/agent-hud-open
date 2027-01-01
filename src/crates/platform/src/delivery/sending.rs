@@ -2,7 +2,6 @@
 //! read back or withdrawn by its request identity.
 use super::driver::Seize;
 use super::journal::{digest, read_attempt, write_attempt, Attempt};
-use super::way::way_of;
 use super::*;
 use agent_hud_agents::brand::Means;
 use std::{fs, path::Path, sync::PoisonError};
@@ -103,17 +102,10 @@ impl LocalClients {
             ..asked
         };
         check_open(self.access, request.provider, Use::Messages, asked)?;
-        // A thinking or permission level goes only where its route applies
-        // one (Codex, which takes none, said so in `validate`): a permission
-        // mode alone into a session reached through its client's ACP server,
-        // which the next words set first (`acp::AcpDriver::want_mode`).
-        let acp_mode = request.reasoning_effort.is_none()
-            && request.permission.is_some()
-            && self.to_server(request.provider, &request.session_id);
         if request.sets_session()
-            && !acp_mode
-            && !taken
-            && !self.claude_sets_effort(&request, asked.by)
+            && !self
+                .message_choices(request.provider, &request.session_id, asked.by)
+                .allows(&request)
         {
             return Err(Failure::Unsupported(format!(
                 "A message to {} cannot set a thinking or permission level",
@@ -230,82 +222,118 @@ impl LocalClients {
         required: Option<Means>,
     ) -> Result<Receipt> {
         let mut receipt = attempt.receipt.clone();
-        // An agent with a brand goes the way its brand says, by what the
-        // message asks for; the others by their own arm below.
-        // A session Agent HUD started with the client's own server is
-        // that server's; a way behind a switch is on as the rules in use
-        // say (the saved switches, outside tests).
-        let codex_turn = if request.provider == Provider::Codex
-            && matches!(request.operation, Operation::Steer | Operation::Interrupt)
-        {
-            self.codex_turn(&request.session_id)
-        } else {
-            None
-        };
-        let ours = if let Some(route) = required {
-            // Ownership can have changed since the attempt was recorded.
-            self.managed_way(request) == Ok(route)
-        } else {
-            codex_turn.is_some()
-                || (request.provider == Provider::Codex
-                    && self.taken_over(Provider::Codex, &request.session_id))
-                || (request.provider == Provider::Claude
-                    && self.claude_sessions.owns(&request.session_id))
-                || self.to_server(request.provider, &request.session_id)
-        };
-        let service_on =
-            closed_entirely(self.access, Provider::Antigravity, Use::LocalService).is_none();
-        let on = |switch: &agent_hud_agents::brand::Switch| {
-            if switch.id == agent_hud_agents::antigravity::brand::LANGUAGE_SERVER.id {
-                service_on
-            } else {
-                crate::brand::switched_on(switch)
-            }
-        };
-        let way = way_of(request, ours, asked.by, codex_turn.as_deref(), &on);
-        let sent = match request.provider {
-            _ if required.is_some_and(|route| !ours || way != Some(Ok(route))) => {
+        // Re-select after taking the session gate. A hand-back, switch change
+        // or replacement turn must not redirect a prepared operation.
+        let way = self.way_of(request, asked);
+        let sent = match way {
+            Err(error) => Err(error),
+            Ok(route)
+                if required.is_some()
+                    && (Some(route) != required || self.managed_way(request) != Ok(route)) =>
+            {
                 Err(Failure::Unavailable("Managed route is unavailable".into()))
             }
-            Provider::Gemini => match way {
-                Some(Ok(Means::Accessibility))
-                    if request.model.is_none()
-                        && request.images.is_empty()
-                        && matches!(
-                            request.operation,
-                            Operation::Automatic | Operation::Enqueue
-                        ) =>
-                {
-                    gemini::submit(
-                        Some(&request.session_id),
-                        &request.text,
-                        request.expected_turn_id.as_deref(),
-                    )
-                    .map(|(_, turn)| {
-                        receipt.channel = Some(Means::Accessibility);
-                        receipt.state = DeliveryState::Started;
-                        receipt.turn_id = Some(turn);
-                        receipt.reason = None;
-                        receipt.clone()
-                    })
+            Ok(way) => match request.provider {
+                Provider::Gemini => match way {
+                    Means::Accessibility
+                        if request.model.is_none()
+                            && request.images.is_empty()
+                            && matches!(
+                                request.operation,
+                                Operation::Automatic | Operation::Enqueue
+                            ) =>
+                    {
+                        gemini::submit(
+                            Some(&request.session_id),
+                            &request.text,
+                            request.expected_turn_id.as_deref(),
+                        )
+                        .map(|(_, turn)| {
+                            receipt.channel = Some(Means::Accessibility);
+                            receipt.state = DeliveryState::Started;
+                            receipt.turn_id = Some(turn);
+                            receipt.reason = None;
+                            receipt.clone()
+                        })
+                    }
+                    _ => Err(Failure::Unsupported(
+                        "Gemini Desktop supports ordinary text only".into(),
+                    )),
+                },
+                Provider::Claude => match way {
+                    Means::Run => self
+                        .claude_sessions
+                        .send_in(request, Some(&self.manager_folders))
+                        .map(|(state, turn)| {
+                            receipt.state = state;
+                            receipt.turn_id = turn;
+                            receipt.channel = Some(Means::Run);
+                            receipt.reason = None;
+                            receipt.clone()
+                        }),
+                    Means::Plugin => ClaudeChannel::new(self.paths.claude_channel.clone())
+                        .leave(request, now)
+                        .map(|(state, turn)| {
+                            receipt.state = state;
+                            receipt.channel = Some(Means::Plugin);
+                            receipt.turn_id = turn;
+                            receipt.reason = None;
+                            receipt.clone()
+                        }),
+                    _ => Err(Failure::Unsupported("Claude has no such way".into())),
+                },
+                // Codex's transport is asked only where the brand has a way.
+                Provider::Codex => match way {
+                    Means::Run
+                        if matches!(request.operation, Operation::Steer | Operation::Interrupt) =>
+                    {
+                        codex::managed::control(&self.paths.codex_data, request).map(|turn| {
+                            receipt.turn_id = Some(turn);
+                            receipt.channel = Some(Means::Run);
+                            receipt.reason = None;
+                            receipt.state = if request.operation == Operation::Interrupt {
+                                DeliveryState::Interrupted
+                            } else {
+                                DeliveryState::Steered
+                            };
+                            receipt.clone()
+                        })
+                    }
+                    // Do not let a concurrent hand-back switch this send to the desktop queue.
+                    _ if required.is_some() => self.send_to_owned_codex(target, request),
+                    _ => self.send_to_codex(target, request),
+                },
+                // Its ACP server for the sessions Agent HUD started with it;
+                // its language server, while that switch is on, for the rest.
+                Provider::Antigravity if way == Means::Accessibility => {
+                    if request.model.is_some()
+                        || !request.images.is_empty()
+                        || !matches!(request.operation, Operation::Automatic | Operation::Enqueue)
+                    {
+                        Err(Failure::Unsupported(
+                            "Gemini Antigravity supports ordinary text only".into(),
+                        ))
+                    } else {
+                        crate::os::gemini::embedded::send(&request.session_id, &request.text).map(
+                            |()| {
+                                receipt.channel = Some(Means::Accessibility);
+                                receipt.state = DeliveryState::Started;
+                                receipt.reason = None;
+                                receipt.clone()
+                            },
+                        )
+                    }
                 }
-                _ => Err(Failure::Unsupported(
-                    "Gemini Desktop supports ordinary text only".into(),
-                )),
-            },
-            Provider::Claude => match way {
-                Some(Ok(Means::Run)) => self
-                    .claude_sessions
-                    .send_in(request, Some(&self.manager_folders))
-                    .map(|(state, turn)| {
-                        receipt.state = state;
-                        receipt.turn_id = turn;
-                        receipt.channel = Some(Means::Run);
-                        receipt.reason = None;
-                        receipt.clone()
-                    }),
-                Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
-                    .leave(request, now)
+                Provider::Antigravity => match way {
+                    Means::Acp => self.send_to_started(request, &receipt, asked),
+                    Means::LanguageServer => {
+                        self.antigravity.deliver(target, request, self.timeout)
+                    }
+                    _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
+                },
+                Provider::DeepSeek => self
+                    .deepseek()
+                    .and_then(|channel| channel.leave(request, now))
                     .map(|(state, turn)| {
                         receipt.state = state;
                         receipt.channel = Some(Means::Plugin);
@@ -313,100 +341,35 @@ impl LocalClients {
                         receipt.reason = None;
                         receipt.clone()
                     }),
-                Some(Err(why)) => Err(Failure::Unsupported(why)),
-                _ => Err(Failure::Unsupported("Claude has no such way".into())),
-            },
-            // Codex's transport is asked only where the brand has a way.
-            Provider::Codex => match way {
-                Some(Err(why)) => Err(Failure::Unsupported(why)),
-                Some(Ok(Means::Run))
-                    if matches!(request.operation, Operation::Steer | Operation::Interrupt) =>
-                {
-                    codex::managed::control(&self.paths.codex_data, request).map(|turn| {
-                        receipt.turn_id = Some(turn);
-                        receipt.channel = Some(Means::Run);
-                        receipt.reason = None;
-                        receipt.state = if request.operation == Operation::Interrupt {
-                            DeliveryState::Interrupted
-                        } else {
-                            DeliveryState::Steered
-                        };
-                        receipt.clone()
-                    })
-                }
-                // Do not let a concurrent hand-back switch this send to the desktop queue.
-                _ if required.is_some() => self.send_to_owned_codex(target, request),
-                _ => self.send_to_codex(target, request),
-            },
-            // Its ACP server for the sessions Agent HUD started with it;
-            // its language server, while that switch is on, for the rest.
-            Provider::Antigravity if self.gemini_antigravity(&request.session_id) => {
-                if request.model.is_some()
-                    || !request.images.is_empty()
-                    || !matches!(request.operation, Operation::Automatic | Operation::Enqueue)
-                {
-                    Err(Failure::Unsupported(
-                        "Gemini Antigravity supports ordinary text only".into(),
-                    ))
-                } else {
-                    crate::os::gemini::embedded::send(&request.session_id, &request.text).map(
-                        |()| {
-                            receipt.channel = Some(Means::Accessibility);
-                            receipt.state = DeliveryState::Started;
+                Provider::Cursor
+                | Provider::Trae
+                | Provider::WorkBuddy
+                | Provider::ZCode
+                | Provider::Qoder
+                | Provider::Kimi
+                | Provider::Pi
+                | Provider::OpenCode => {
+                    // Only the session's own completion hook takes it, when a turn
+                    // ends; nothing here reaches into the client.
+                    hook_session_key(request.provider, &request.session_id)
+                        .ok_or_else(|| Failure::InvalidInput("identity".into()))
+                        .and_then(|key| {
+                            self.hook_channel()
+                                .leave_asked(&key, request, asked.by, now)
+                        })
+                        .map(|state| {
+                            receipt.state = state;
                             receipt.reason = None;
                             receipt.clone()
-                        },
-                    )
+                        })
                 }
-            }
-            Provider::Antigravity => match way {
-                Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt, asked),
-                Some(Ok(Means::LanguageServer)) => {
-                    self.antigravity.deliver(target, request, self.timeout)
-                }
-                Some(Err(why)) => Err(Failure::Unsupported(why)),
-                _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
+                Provider::MiniMaxCode => self.send_to_minimax(request, asked.by).map(|()| {
+                    receipt.state = DeliveryState::Started;
+                    receipt.channel = Some(Means::Acp);
+                    receipt.reason = None;
+                    receipt.clone()
+                }),
             },
-            Provider::MiniMaxCode => self.send_to_minimax(request, asked.by).map(|()| {
-                receipt.state = DeliveryState::Started;
-                receipt.channel = Some(Means::Acp);
-                receipt.reason = None;
-                receipt.clone()
-            }),
-            Provider::DeepSeek => match way {
-                Some(Err(why)) => Err(Failure::Unsupported(why)),
-                _ => self.deepseek(),
-            }
-            .and_then(|channel| channel.leave(request, now))
-            .map(|(state, turn)| {
-                receipt.state = state;
-                receipt.channel = Some(Means::Plugin);
-                receipt.turn_id = turn;
-                receipt.reason = None;
-                receipt.clone()
-            }),
-            Provider::Cursor
-            | Provider::Trae
-            | Provider::WorkBuddy
-            | Provider::ZCode
-            | Provider::Qoder
-            | Provider::Kimi
-            | Provider::Pi
-            | Provider::OpenCode => {
-                // Only the session's own completion hook takes it, when a turn
-                // ends; nothing here reaches into the client.
-                hook_session_key(request.provider, &request.session_id)
-                    .ok_or_else(|| Failure::InvalidInput("identity".into()))
-                    .and_then(|key| {
-                        self.hook_channel()
-                            .leave_asked(&key, request, asked.by, now)
-                    })
-                    .map(|state| {
-                        receipt.state = state;
-                        receipt.reason = None;
-                        receipt.clone()
-                    })
-            }
         };
         match sent {
             Ok(value) => receipt = value,

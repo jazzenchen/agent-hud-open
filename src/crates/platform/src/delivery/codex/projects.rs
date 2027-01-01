@@ -16,21 +16,71 @@ impl Project {
     }
 }
 
-pub(crate) fn projects(config: &StartConfig) -> Result<Vec<Project>> {
-    let route = config
-        .codex_queue()
-        .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
-    let mut server = process::StdioServer::open(
-        &route.program()?,
-        &config.codex_data,
-        &route.environment,
-        Duration::from_secs(20),
+pub(crate) fn projects(server: &mut process::StdioServer) -> Result<Vec<Project>> {
+    read_projects(|cursor| server.request("project/list", json!({"cursor":cursor,"limit":100})))
+}
+
+/// Use the server that will start the thread. The launch receipt has already
+/// been claimed. An older server without projects still takes an exact cwd.
+pub(crate) fn remote_project(
+    server: &mut process::StdioServer,
+    folder: &Path,
+) -> Result<Option<Project>> {
+    let catalog = match projects(server) {
+        Err(Failure::Rejected(why))
+            if why.contains("unknown variant")
+                || why.contains("method not found")
+                || why.contains("not supported") =>
+        {
+            return Ok(None)
+        }
+        other => other?,
+    };
+    let canonical = folder.canonicalize()?;
+    let exact = |project: &Project| project.roots.iter().any(|(_, path)| path == &canonical);
+    if let Some(project) = project_for_folder(&catalog, folder)?.filter(|project| exact(project)) {
+        return Ok(Some(project.clone()));
+    }
+    // A parent project must not change the selected root or expand the
+    // writable workspace. Concurrent starts of this directory share a key.
+    let name = folder
+        .file_name()
+        .unwrap_or(folder.as_os_str())
+        .to_string_lossy();
+    let key = super::super::journal::digest(canonical.as_os_str().as_encoded_bytes());
+    let value = server.mutation(
+        "project/create",
+        json!({
+            "name":name, "roots":[{"path":folder}], "idempotencyKey":format!("agent-hud:{key}")
+        }),
     )?;
-    let result = read_projects(|cursor| {
-        server.request("project/list", json!({"cursor":cursor,"limit":100}))
-    });
-    server.end();
-    result
+    let project = parse_project(&value["project"])?;
+    if project.roots.len() != 1 || !exact(&project) {
+        return Err(Failure::Protocol(
+            "Codex created a different project root".into(),
+        ));
+    }
+    Ok(Some(project))
+}
+
+fn parse_project(row: &Value) -> Result<Project> {
+    let id = row["id"]
+        .as_str()
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| Failure::Protocol("Codex project identity".into()))?;
+    let roots = row["roots"]
+        .as_array()
+        .ok_or_else(|| Failure::Protocol("Codex project roots".into()))?
+        .iter()
+        .map(|root| {
+            root["path"]
+                .as_str()
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .ok_or_else(|| Failure::Protocol("Codex project root".into()))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(Project::new(id.to_owned(), roots))
 }
 
 fn read_projects(mut page: impl FnMut(Option<&str>) -> Result<Value>) -> Result<Vec<Project>> {
@@ -42,23 +92,7 @@ fn read_projects(mut page: impl FnMut(Option<&str>) -> Result<Value>) -> Result<
             .as_array()
             .ok_or_else(|| Failure::Protocol("Codex project list".into()))?;
         for row in rows {
-            let id = row["id"]
-                .as_str()
-                .filter(|id| !id.is_empty())
-                .ok_or_else(|| Failure::Protocol("Codex project identity".into()))?;
-            let roots = row["roots"]
-                .as_array()
-                .ok_or_else(|| Failure::Protocol("Codex project roots".into()))?
-                .iter()
-                .map(|root| {
-                    root["path"]
-                        .as_str()
-                        .map(PathBuf::from)
-                        .filter(|path| path.is_absolute())
-                        .ok_or_else(|| Failure::Protocol("Codex project root".into()))
-                })
-                .collect::<Result<Vec<_>>>()?;
-            projects.push(Project::new(id.to_owned(), roots));
+            projects.push(parse_project(row)?);
         }
         match &response["nextCursor"] {
             Value::Null => return Ok(projects),

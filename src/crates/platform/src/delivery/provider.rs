@@ -222,8 +222,9 @@ fn starts(
         .engines
         .iter()
         .flat_map(|engine| engine.ways(Can::Start));
-    let mut ways =
-        ways.filter(|way| way.runs_on(os) && (way.means != Means::Kap || client == Client::Cli));
+    let mut ways = ways.filter(|way| {
+        way.runs_on(os) && (!matches!(way.means, Means::Kap | Means::Acp) || client == Client::Cli)
+    });
     let first = ways.next()?;
     Some(first.person && ways.all(|way| way.person))
 }

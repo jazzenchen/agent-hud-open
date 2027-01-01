@@ -7,7 +7,7 @@
 //! plugins, MCP servers and hooks at their own risk, so every way is on,
 //! messages from other agents too, with no switch. It is not driven over
 //! ACP (owner, 2026-12-05).
-use crate::brand::{Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Way};
+use crate::brand::{Brand, Can::*, Engine, Fit, Fitting, Kind, Means, OptionKind, Sessions, Way};
 use crate::Discovery;
 
 /// Agent HUD's plugin in the Harness host: the session's own queue, a steer
@@ -19,7 +19,12 @@ static PLUGIN: Way = Way::new(
     &[
         TurnEnd, Idle, Start, Answer, Steer, Stop, Model, StartModel, Status,
     ],
-);
+)
+.options(&[
+    OptionKind::Enqueue,
+    OptionKind::StartEffort,
+    OptionKind::RegisterProject,
+]);
 /// The sessions the host writes.
 static FILES: Way = Way::new(Means::Files, &[Status]);
 

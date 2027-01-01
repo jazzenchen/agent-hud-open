@@ -573,7 +573,7 @@
 }
 .sidebar-search input {
   width: 100%;
-  height: 26px;
+  height: 32px;
   padding: 0 38px 0 25px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -1006,12 +1006,12 @@ html[data-colorblind="on"] .settings-notice.is-error {
     color-mix(in srgb, var(--background) 70%, transparent);
 }
 
-/* The embedded page measures its own resizable list. Only the mode menu
+/* The embedded page measures its own resizable list. Only the mode tabs
    and footer overlay it, leaving the list and its controls reachable. */
 .apple-app[data-main-view] .apple-sidebar {
   flex-basis: auto;
   width: 248px;
-  padding-inline: 10px;
+  padding: 0 10px;
 }
 .apple-app[data-main-view] .sidebar-drag-space {
   height: 44px;
@@ -1037,6 +1037,7 @@ html[data-colorblind="on"] .settings-notice.is-error {
   );
 }
 .sidebar-footer {
+  height: 44px;
   flex: none;
   margin-top: auto;
   display: flex;
@@ -1081,38 +1082,68 @@ html[data-colorblind="on"] .settings-notice.is-error {
   white-space: nowrap;
   user-select: text;
 }
-.sidebar-mode {
-  flex: none;
-  align-self: flex-start;
+.sidebar-workbench {
   display: flex;
   align-items: center;
-  gap: 7px;
-  max-width: calc(100% - 72px);
-  height: 36px;
-  margin: 4px 0;
-  padding: 0 6px;
-  border-radius: 8px;
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.4px;
-  color: color-mix(in srgb, var(--foreground) 86%, transparent);
-}
-.sidebar-mode span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sidebar-mode svg {
+  align-self: flex-start;
+  gap: 6px;
   flex: none;
+  min-height: 32px;
+  margin-block: 6px;
+  padding-inline: 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.sidebar-workbench svg {
+  flex: none;
+}
+.sidebar-mode {
+  flex: none;
+  height: 44px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sidebar-mode [role="tablist"] {
+  display: flex;
+  padding: 3px;
+  height: 32px;
+  gap: 2px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.sidebar-mode [role="tab"] {
+  flex: 1 1 0;
+  min-width: 0;
+  outline: none;
+  padding-inline: 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
   color: var(--muted-foreground);
 }
-.sidebar-mode:hover,
-.sidebar-mode[data-state="open"] {
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+.sidebar-workbench:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
   color: var(--foreground);
 }
-.sidebar-mode:focus-visible {
-  outline: 2px solid var(--primary);
+.sidebar-mode [role="tab"]:focus-visible {
+  font-weight: 600;
+}
+.sidebar-mode [role="tab"][data-state="active"] {
+  background: var(--popover);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 1px 3px #0002;
+}
+[data-theme="dark"] .sidebar-mode [role="tab"][data-state="active"] {
+  background: color-mix(in srgb, var(--foreground) 22%, transparent);
+  box-shadow:
+    inset 0 0 0 1px #ffffff24,
+    0 1px 3px #0003;
 }
 .sessions-surface,
 .sessions-surface iframe {

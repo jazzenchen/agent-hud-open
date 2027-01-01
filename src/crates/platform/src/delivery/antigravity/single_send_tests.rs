@@ -43,7 +43,7 @@ fn a_start_sends_project_then_prompt_on_one_endpoint() {
     })
     .unwrap();
     assert_eq!(calls, ["StartCascade", "SendUserCascadeMessage"]);
-    assert_eq!(receipt.session_id.as_deref(), Some(CASCADE));
+    assert_eq!(receipt.session_id, Some(format!("antigravity:{CASCADE}")));
     assert_eq!(receipt.state, "started");
 }
 
@@ -73,7 +73,7 @@ fn a_start_keeps_the_id_when_the_first_message_is_unconfirmed() {
     })
     .unwrap();
     assert_eq!(calls, ["StartCascade", "SendUserCascadeMessage"]);
-    assert_eq!(receipt.session_id.as_deref(), Some(CASCADE));
+    assert_eq!(receipt.session_id, Some(format!("antigravity:{CASCADE}")));
     assert_eq!(receipt.state, "uncertain");
 }
 

@@ -21,24 +21,13 @@ use windows_sys::Win32::{
     },
 };
 
-/// The hook's parent processes, nearest first, up to 16 or the first one that
-/// is not this user's, cannot be opened, started after its child (a reused
-/// PID) or whose image path or command line cannot be read.
-pub(crate) fn parent_processes() -> Vec<ProcessAncestor> {
-    let Some(me) = token_user(unsafe { GetCurrentProcess() }) else {
-        return Vec::new();
-    };
-    let Some(mut child_started) = i32::try_from(std::process::id())
-        .ok()
-        .and_then(process_start)
-    else {
-        return Vec::new();
-    };
+/// Process IDs and their parents from one snapshot of this machine.
+fn parent_ids() -> Option<HashMap<u32, u32>> {
     let mut parents = HashMap::new();
     // SAFETY: a process snapshot takes no pointers; the handle is closed below.
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
     if snapshot == INVALID_HANDLE_VALUE || snapshot.is_null() {
-        return Vec::new();
+        return None;
     }
     // SAFETY: PROCESSENTRY32W is plain data; dwSize is set before first use.
     let mut entry: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
@@ -52,6 +41,22 @@ pub(crate) fn parent_processes() -> Vec<ProcessAncestor> {
     }
     // SAFETY: the snapshot handle is owned here and closed once.
     unsafe { CloseHandle(snapshot) };
+    Some(parents)
+}
+
+/// The hook's parent processes, nearest first, up to 16 or the first one that
+/// is not this user's, cannot be opened, started after its child (a reused
+/// PID) or whose image path or command line cannot be read.
+pub(crate) fn parent_processes() -> Vec<ProcessAncestor> {
+    let Some(me) = token_user(unsafe { GetCurrentProcess() }) else {
+        return Vec::new();
+    };
+    let Some(mut child_started) = creation_ticks(unsafe { GetCurrentProcess() }) else {
+        return Vec::new();
+    };
+    let Some(parents) = parent_ids() else {
+        return Vec::new();
+    };
     let mut child = std::process::id();
     let mut seen = HashSet::new();
     let mut result = Vec::new();
@@ -68,7 +73,7 @@ pub(crate) fn parent_processes() -> Vec<ProcessAncestor> {
             break;
         }
         let handle = ProcessHandle(handle);
-        let Some(started) = creation_unix_seconds(handle.0) else {
+        let Some(started) = creation_ticks(handle.0) else {
             break;
         };
         // A parent that started after its child is a reused PID, not its parent.
@@ -101,6 +106,106 @@ pub(crate) fn parent_processes() -> Vec<ProcessAncestor> {
         child_started = started;
     }
     result
+}
+
+/// A running process of this user: its executable path and raw FILETIME
+/// creation ticks.
+fn same_user_program(pid: u32, me: &[u64]) -> Option<(PathBuf, u64)> {
+    use windows_sys::Win32::System::Threading::PROCESS_SYNCHRONIZE;
+
+    if pid <= 1 {
+        return None;
+    }
+    // SAFETY: Only query and check the wait state of this process.
+    let handle = unsafe {
+        OpenProcess(
+            PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
+            0,
+            pid,
+        )
+    };
+    if handle.is_null() {
+        return None;
+    }
+    let handle = ProcessHandle(handle);
+    let started = creation_ticks(handle.0)?;
+    let owner = token_user(handle.0)?;
+    // SAFETY: each call points at a SID inside a TOKEN_USER buffer it owns.
+    if unsafe { EqualSid(sid(&owner), sid(me)) } == 0 {
+        return None;
+    }
+    let executable = image_path(handle.0).filter(|path| !path.is_empty())?;
+    handle_runs(handle.0).then(|| (PathBuf::from(executable), started))
+}
+
+/// Walk parents while they run the same executable path as `start`, of which
+/// `process` gives the parent, path and raw FILETIME creation ticks. Stop at
+/// a different program, a later-started parent (a reused PID, even within one
+/// clock second), a cycle, a missing process or 16 ancestors.
+fn ancestors_of_same_program(
+    start: u32,
+    mut process: impl FnMut(u32) -> Option<(u32, PathBuf, u64)>,
+) -> Vec<u32> {
+    let Some((mut parent, start_path, mut child_started)) = process(start) else {
+        return Vec::new();
+    };
+    let program = super::path_key(&start_path).into_owned();
+    let mut seen = HashSet::new();
+    seen.insert(start);
+    let mut result = Vec::new();
+    while result.len() < 16 {
+        if parent <= 1 || seen.contains(&parent) {
+            break;
+        }
+        let Some((above, path, started)) = process(parent) else {
+            break;
+        };
+        if started > child_started || super::path_key(&path).as_ref() != program.as_str() {
+            break;
+        }
+        seen.insert(parent);
+        result.push(parent);
+        parent = above;
+        child_started = started;
+    }
+    result
+}
+
+/// The parents of `pid` that run the same executable of this user, nearest
+/// first. Only a windowed desktop program named by TRAE's or TRAE CN's
+/// discovery metadata is treated as an application: its window, helpers and
+/// MCP servers are separate processes of one executable, so a relay's parent
+/// can meet its session's hooks at the app process above both. Console hosts,
+/// interpreters and other applications never qualify. A different path, user
+/// or process start order ends the walk; nothing here identifies a session by
+/// itself.
+pub(crate) fn app_ancestors(pid: u32) -> Vec<u32> {
+    if pid <= 1 {
+        return Vec::new();
+    }
+    let Some(me) = token_user(unsafe { GetCurrentProcess() }) else {
+        return Vec::new();
+    };
+    let Some((start_path, start_ticks)) = same_user_program(pid, &me) else {
+        return Vec::new();
+    };
+    if !agent_hud_agents::trae::process::windows_desktop_application(&start_path)
+        || !super::apps::windowed(&start_path)
+    {
+        return Vec::new();
+    }
+    let Some(parents) = parent_ids() else {
+        return Vec::new();
+    };
+    ancestors_of_same_program(pid, |process| {
+        let parent = *parents.get(&process)?;
+        let (path, started) = same_user_program(process, &me)?;
+        // The relay's parent may have exited while its image was being checked.
+        if process == pid && (path != start_path || started != start_ticks) {
+            return None;
+        }
+        Some((parent, path, started))
+    })
 }
 
 /// Decode the command line using Windows' native quoting rules.
@@ -156,14 +261,15 @@ impl Drop for ProcessHandle {
     }
 }
 
-fn filetime_to_unix_seconds(ft: windows_sys::Win32::Foundation::FILETIME) -> Option<i64> {
-    let ticks = ((ft.dwHighDateTime as u64) << 32) | (ft.dwLowDateTime as u64);
+fn filetime_to_unix_seconds(ticks: u64) -> Option<i64> {
     let secs = ticks / TICKS_PER_SECOND;
     let unix = secs.checked_sub(WINDOWS_TO_UNIX_EPOCH_SECS)?;
     i64::try_from(unix).ok()
 }
 
-pub(super) fn creation_unix_seconds(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<i64> {
+/// The process's creation time as raw FILETIME ticks (100 ns), so ancestry
+/// comparisons can reject a reused PID even within one second.
+fn creation_ticks(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<u64> {
     use windows_sys::Win32::{Foundation::FILETIME, System::Threading::GetProcessTimes};
     let mut created = FILETIME {
         dwLowDateTime: 0,
@@ -183,9 +289,11 @@ pub(super) fn creation_unix_seconds(handle: windows_sys::Win32::Foundation::HAND
     };
     // SAFETY: `handle` is a valid process handle with PROCESS_QUERY_LIMITED_INFORMATION.
     let ok = unsafe { GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user) };
-    (ok != 0)
-        .then(|| filetime_to_unix_seconds(created))
-        .flatten()
+    (ok != 0).then_some(((created.dwHighDateTime as u64) << 32) | created.dwLowDateTime as u64)
+}
+
+pub(super) fn creation_unix_seconds(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<i64> {
+    filetime_to_unix_seconds(creation_ticks(handle)?)
 }
 
 fn handle_runs(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
@@ -332,23 +440,155 @@ mod tests {
         );
     }
 
+    fn same_program_ids(rows: &[(u32, u32, &str, u64)], start: u32) -> Vec<u32> {
+        let Some(program) = rows.iter().find(|row| row.0 == start).map(|row| row.2) else {
+            return Vec::new();
+        };
+        if !agent_hud_agents::trae::process::windows_desktop_application(std::path::Path::new(
+            program,
+        )) {
+            return Vec::new();
+        }
+        let processes = rows
+            .iter()
+            .map(|(pid, parent, path, started)| (*pid, (*parent, PathBuf::from(*path), *started)))
+            .collect::<HashMap<_, _>>();
+        ancestors_of_same_program(start, |pid| processes.get(&pid).cloned())
+    }
+
+    #[test]
+    fn app_ancestors_crosses_helpers_of_one_program_and_stops_at_the_app_boundary() {
+        let trae = r"C:\Apps\Trae CN\Trae CN.exe";
+        let rows = [
+            (80, 70, trae, 300),
+            (70, 50, trae, 200),
+            (50, 40, trae, 100),
+            (40, 30, r"C:\Windows\explorer.exe", 50),
+            (30, 0, r"C:\Windows\explorer.exe", 10),
+        ];
+        // An Electron helper above another helper reaches the app process,
+        // then stops at the program that launched the app.
+        assert_eq!(same_program_ids(&rows, 80), vec![70, 50]);
+        assert_eq!(same_program_ids(&rows, 70), vec![50]);
+    }
+
+    #[test]
+    fn app_ancestors_do_not_bridge_console_hosts_or_interpreters() {
+        for shell in [
+            r"C:\Windows\System32\cmd.exe",
+            r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            r"C:\Program Files\nodejs\node.exe",
+        ] {
+            let rows = [
+                (70, 50, shell, 200),
+                (50, 40, shell, 100),
+                (40, 0, shell, 50),
+            ];
+            assert!(same_program_ids(&rows, 70).is_empty(), "{shell}");
+        }
+    }
+
+    #[test]
+    fn app_ancestors_match_the_whole_executable_path_not_its_name() {
+        let rows = [
+            (20, 10, r"c:/apps/trae cn/TRAE CN.EXE", 200),
+            (10, 0, r"C:\APPS\Trae CN\trae cn.exe", 100),
+        ];
+        assert_eq!(same_program_ids(&rows, 20), vec![10]);
+
+        let other_folder = [
+            (20, 10, r"C:\Apps\Trae CN\Trae CN.exe", 200),
+            (10, 0, r"D:\Portable\Trae CN.exe", 100),
+        ];
+        assert!(same_program_ids(&other_folder, 20).is_empty());
+
+        let same_folder = [
+            (20, 10, r"C:\Apps\Trae CN\Trae CN.exe", 200),
+            (10, 0, r"C:\Apps\Trae CN\electron.exe", 100),
+        ];
+        assert!(same_program_ids(&same_folder, 20).is_empty());
+
+        let wrong_folder = [
+            (20, 10, r"D:\Portable\Trae CN.exe", 200),
+            (10, 0, r"D:\Portable\Trae CN.exe", 100),
+        ];
+        assert!(same_program_ids(&wrong_folder, 20).is_empty());
+    }
+
+    #[test]
+    fn app_ancestors_stop_at_reused_pids_cycles_missing_processes_and_sixteen() {
+        let trae = r"C:\Apps\Trae CN\Trae CN.exe";
+        // 100 ns apart: a reused PID created in the same clock second.
+        let reused = [(20, 10, trae, 10_000_000), (10, 0, trae, 10_000_001)];
+        assert!(same_program_ids(&reused, 20).is_empty());
+
+        let cycle = [(20, 10, trae, 200), (10, 20, trae, 100)];
+        assert_eq!(same_program_ids(&cycle, 20), vec![10]);
+        let own_parent = [(10, 10, trae, 100)];
+        assert!(same_program_ids(&own_parent, 10).is_empty());
+
+        let missing = [(20, 10, trae, 100)];
+        assert!(same_program_ids(&missing, 20).is_empty());
+        assert!(same_program_ids(&[], 20).is_empty());
+
+        let long = (0..25)
+            .map(|i| (200 - i, 199 - i, trae, 1000 - i as u64))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            same_program_ids(&long, 200),
+            (184..=199).rev().collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn app_ancestors_reads_the_same_program_parent_in_a_real_windows_process() {
+        if std::env::var_os("AGENT_HUD_TEST_APP_ANCESTOR_CHILD").is_some() {
+            let expected = std::env::var("AGENT_HUD_TEST_APP_ANCESTOR_PARENT")
+                .unwrap()
+                .parse::<u32>()
+                .unwrap();
+            let me = token_user(unsafe { GetCurrentProcess() }).unwrap();
+            let parents = parent_ids().unwrap();
+            let ancestors = ancestors_of_same_program(std::process::id(), |process| {
+                let parent = *parents.get(&process)?;
+                let (path, started) = same_user_program(process, &me)?;
+                Some((parent, path, started))
+            });
+            assert_eq!(ancestors.first(), Some(&expected), "{ancestors:?}");
+            return;
+        }
+        let name = format!(
+            "{}::app_ancestors_reads_the_same_program_parent_in_a_real_windows_process",
+            module_path!().split_once("::").unwrap().1
+        );
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", &name, "--nocapture"])
+            .env("AGENT_HUD_TEST_APP_ANCESTOR_CHILD", "1")
+            .env(
+                "AGENT_HUD_TEST_APP_ANCESTOR_PARENT",
+                std::process::id().to_string(),
+            )
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "child status: {}\nstdout:\n{}\nstderr:\n{}",
+            output.status,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
     #[test]
     fn filetime_converts_epoch_and_modern_timestamps() {
-        use windows_sys::Win32::Foundation::FILETIME;
-        let from_ticks = |ticks: u64| FILETIME {
-            dwLowDateTime: ticks as u32,
-            dwHighDateTime: (ticks >> 32) as u32,
-        };
-        assert_eq!(filetime_to_unix_seconds(from_ticks(0)), None);
+        assert_eq!(filetime_to_unix_seconds(0), None);
         assert_eq!(
-            filetime_to_unix_seconds(from_ticks(WINDOWS_TO_UNIX_EPOCH_SECS * TICKS_PER_SECOND)),
+            filetime_to_unix_seconds(WINDOWS_TO_UNIX_EPOCH_SECS * TICKS_PER_SECOND),
             Some(0)
         );
         let sample: u64 = 1_750_000_000;
         assert_eq!(
-            filetime_to_unix_seconds(from_ticks(
-                (WINDOWS_TO_UNIX_EPOCH_SECS + sample) * TICKS_PER_SECOND
-            )),
+            filetime_to_unix_seconds((WINDOWS_TO_UNIX_EPOCH_SECS + sample) * TICKS_PER_SECOND),
             Some(sample as i64)
         );
     }

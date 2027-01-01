@@ -1,7 +1,27 @@
-//! The command line the Claude desktop app keeps off PATH:
-//! `<data>\claude-code\<version>\<hash>\claude.exe`.
+//! Claude Code on Windows, including the command line the desktop app
+//! keeps off PATH: `<data>\claude-code\<version>\<hash>\claude.exe`.
 use super::{claude_desktop_bases, Environment};
 use std::path::{Path, PathBuf};
+
+/// An incomplete npm install can leave a shell script named
+/// `claude-code/bin/claude.exe`. Even a background --version probe can
+/// then block on a Windows compatibility dialog. Ask without starting it.
+pub(super) fn invalid_binary(path: &Path) -> bool {
+    use windows_sys::Win32::Storage::FileSystem::GetBinaryTypeW;
+    const SCS_32BIT_BINARY: u32 = 0;
+    const SCS_64BIT_BINARY: u32 = 6;
+    if !path
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("claude.exe"))
+    {
+        return false;
+    }
+    let file = super::acl::wide(path.as_os_str());
+    let mut kind = 0;
+    // SAFETY: file is NUL-terminated and kind is writable for the call.
+    let recognized = unsafe { GetBinaryTypeW(file.as_ptr(), &mut kind) };
+    recognized == 0 || !matches!(kind, SCS_32BIT_BINARY | SCS_64BIT_BINARY)
+}
 
 /// Its copies, newest first in each of the desktop app's data folders.
 pub(super) fn engines(home: &Path, env: &Environment) -> Vec<PathBuf> {

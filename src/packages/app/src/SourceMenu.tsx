@@ -1,14 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   ChartNoAxesColumn,
-  Check,
-  ChevronDown,
   CircleHelp,
-  MessagesSquare,
   MoreHorizontal,
   Power,
   Settings,
 } from "lucide-react";
+import { Tabs } from "radix-ui";
 import { toast } from "sonner";
 import { Button } from "@agent-hud/ui/components/button";
 import {
@@ -37,53 +35,41 @@ function showStatistics() {
 const startTour = () => void emit(guideEvents.open, "tour");
 const quit = () => void invoke("quit_app");
 
-/** One mode selector above both lists. */
 export function SidebarMode({
-  inSessions,
-  select,
+  workspace,
+  onWorkspaceChange,
 }: {
-  inSessions: boolean;
-  select: (view: "sessions" | "settings") => void;
+  workspace: boolean;
+  onWorkspaceChange: (workspace: boolean) => void;
 }) {
   const t = useT();
   const modes = [
-    { id: "sessions", name: t("Sessions"), Icon: MessagesSquare },
-    { id: "settings", name: t("Settings"), Icon: Settings },
+    { id: "sessions", name: t("Sessions") },
+    { id: "workspace", name: t("Workspaces") },
   ] as const;
-  const current = modes[inSessions ? 0 : 1];
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="sidebar-mode"
-          aria-label={current.name}
-        >
-          <span>{current.name}</span>
-          <ChevronDown size={14} />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-40">
-        {modes.map(({ id, name, Icon }) => (
-          <DropdownMenuItem
-            key={id}
-            onSelect={() => select(id)}
-            aria-current={current.id === id ? "page" : undefined}
-          >
-            <Icon />
+    <Tabs.Root
+      className="sidebar-mode"
+      value={workspace ? "workspace" : "sessions"}
+      onValueChange={(id) => onWorkspaceChange(id === "workspace")}
+    >
+      <Tabs.List aria-label="Agent HUD">
+        {modes.map(({ id, name }) => (
+          <Tabs.Trigger key={id} value={id} title={name}>
             {name}
-            {current.id === id && <Check className="ml-auto" />}
-          </DropdownMenuItem>
+          </Tabs.Trigger>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </Tabs.List>
+    </Tabs.Root>
   );
 }
 
 export function SidebarFooter({
+  onSettings,
   productName,
   version,
 }: {
+  onSettings?: () => void;
   productName: string;
   version: string | null;
 }) {
@@ -129,6 +115,12 @@ export function SidebarFooter({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="end" className="min-w-40">
+          {onSettings && (
+            <DropdownMenuItem onSelect={onSettings}>
+              <Settings />
+              {t("Settings…")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={startTour}>
             <CircleHelp />
             {t("Getting Started…")}

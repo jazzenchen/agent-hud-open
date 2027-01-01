@@ -374,7 +374,9 @@ mod wake {
     }
 
     fn leave(clients: &LocalClients, id: &str) {
-        let left = clients.send(request(id, "Look at the tests")).unwrap();
+        let left = clients
+            .queue_for_wake(request(id, "Look at the tests"))
+            .unwrap();
         assert_eq!(left.state, DeliveryState::Waiting);
         assert_eq!(left.channel, None);
     }
@@ -620,7 +622,7 @@ mod wake {
         let (mut woken, mut taken) = (0, 0);
         for n in 0..40 {
             let (id, text) = (format!("m-{n}"), format!("Message {n}."));
-            clients.send(request(&id, &text)).unwrap();
+            clients.queue_for_wake(request(&id, &text)).unwrap();
             let barrier = std::sync::Barrier::new(2);
             let (by_wake, by_hook) = std::thread::scope(|scope| {
                 let wake = scope.spawn(|| {
@@ -775,7 +777,7 @@ mod wake {
         assert!(clients.send(request("m-1", "/compact")).is_err());
         let folder = fixture.home().join("project");
         for (id, text) in [("m-2", " /compact"), ("m-3", "\n\t/compact now")] {
-            clients.send(request(id, text)).unwrap();
+            clients.queue_for_wake(request(id, text)).unwrap();
             let woken = clients
                 .wake(Provider::Kimi, SESSION, id, &folder, &PROMPTED)
                 .unwrap();
@@ -784,7 +786,7 @@ mod wake {
         }
         assert!(fake.log().is_empty(), "{:?}", fake.log());
         // A slash further on is no command.
-        clients.send(request("m-4", "Run a/b")).unwrap();
+        clients.queue_for_wake(request("m-4", "Run a/b")).unwrap();
         let woken = clients.wake(Provider::Kimi, SESSION, "m-4", &folder, &PROMPTED);
         assert_eq!(woken.unwrap().state, DeliveryState::Started);
         clients.stop();

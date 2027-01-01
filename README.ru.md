@@ -16,7 +16,7 @@
   <a href="#мобильные-приложения"><img src="docs/badges/android.svg" alt="Android 8.0+" height="22"></a><br>
   <a href="#communication"><img src="docs/badges/mcp.svg" alt="MCP" height="22"></a>
   <a href="#расширения-браузера"><img src="docs/badges/chrome.svg" alt="Chrome" height="22"></a>
-  <a href="docs/platform-architecture.md"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
+  <a href="https://agenthud.app/docs/en/developers/architecture/"><img src="docs/badges/rust-tauri.svg" alt="Rust · Tauri 2" height="22"></a>
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="Apache-2.0" height="22"></a>
 </p>
 
@@ -25,7 +25,7 @@
   <a href="https://agenthud.app/windows"><img src="docs/buttons/windows.svg" alt="Download for Windows" width="162" height="36"></a>
   <a href="https://apps.apple.com/app/id6812113619"><img src="docs/buttons/app-store.svg" alt="App Store: iPhone и Apple Watch" width="138" height="36"></a>
   <a href="https://github.com/jazzenchen/agent-hud-open/releases/tag/android-v0.1.0-beta.1"><img src="docs/buttons/android-beta.svg" alt="Android Beta APK" width="149" height="36"></a>
-  <a href="docs/build-from-source.md"><img src="docs/buttons/source.svg" alt="Собрать Agent HUD из исходного кода" width="181" height="36"></a>
+  <a href="https://agenthud.app/docs/en/developers/build-and-release/"><img src="docs/buttons/source.svg" alt="Собрать Agent HUD из исходного кода" width="181" height="36"></a>
 </p>
 
 <p align="center">
@@ -132,9 +132,9 @@ ChatGPT, Gemini, Meta Muse.
 
 </details>
 
-[Первые шаги](https://agenthud.app/docs/en/getting-started/install/) · [Параметры установки](src/apps/installer/README.md) · [Сборка из исходников](docs/build-from-source.md)
+[Первые шаги](https://agenthud.app/docs/en/getting-started/install/) · [Параметры установки](src/apps/installer/README.md) · [Сборка из исходников](https://agenthud.app/docs/en/developers/build-and-release/)
 
-**Открытый код** · Лицензия [Apache-2.0](LICENSE) распространяется на локальный движок, настольный HUD, сервер MCP и [протокол локальной сети](docs/local-network.md). Готовая сборка также включает веб-интерфейс, сопряжение компьютеров и Agent HUD Remote.
+**Открытый код** · Лицензия [Apache-2.0](LICENSE) распространяется на локальный движок, настольный HUD, сервер MCP и [протокол локальной сети](https://agenthud.app/docs/en/developers/local-network-protocol/). Готовая сборка также включает веб-интерфейс, сопряжение компьютеров и Agent HUD Remote.
 
 ## Communication
 
@@ -157,7 +157,7 @@ ChatGPT, Gemini, Meta Muse.
 
 В **Настройки → Агенты → Сообщения между агентами** задайте требования к ответам, порядок передачи сообщений во время работы и папки для новых сессий.
 
-[Доставка и подтверждение](docs/agent-messages.md) · [Руководство по MCP](https://agenthud.app/docs/en/mcp/messaging/)
+[Доставка и подтверждение](https://agenthud.app/docs/en/mcp/messaging/) · [Руководство по MCP](https://agenthud.app/docs/en/mcp/messaging/)
 
 </details>
 
@@ -295,7 +295,7 @@ ChatGPT, Gemini, Meta Muse.
 | Интерфейс | Назначение | Справка |
 | --- | --- | --- |
 | Плагины агентов | Сообщают состояние сессий и ходов, получают задачи и возвращают результаты. Локальный тест через `npm run mock`. | [Пример Pi](examples/pi-agent/README.md) |
-| События | Выберите события в **Настройки → Экспериментальное → Пользовательские плагины** и обработайте их локальной командой или вебхуком. | [Протокол и пример журнала](docs/standard-hooks.md) |
+| События | Выберите события в **Настройки → Экспериментальное → Пользовательские плагины** и обработайте их локальной командой или вебхуком. | [Протокол и пример журнала](https://agenthud.app/docs/en/extensibility/event-subscriptions/) |
 | Инструменты HUD | Настраивайте расположение, компоненты и статистику через MCP. Проверьте предпросмотр и сохраните изменения. | [Документация MCP](https://agenthud.app/docs/en/mcp/) |
 
 ## Поддерживаемые агенты
@@ -399,7 +399,7 @@ Agent HUD использует `agy` для собственных сессий 
 
 Код действует до 7 января 2027 года по пекинскому времени. Если срок истёк или группа заполнена, используйте Discord.
 
-[Планы](docs/roadmap.md) · [Частые вопросы](docs/common-questions.md) · [Документация для разработчиков](docs/README.md) · [Теги версий](https://github.com/jazzenchen/agent-hud-open/tags)
+[Планы](https://agenthud.app/docs/en/help/coming-soon/) · [Частые вопросы](https://agenthud.app/docs/en/help/compare/) · [Документация для разработчиков](https://agenthud.app/docs/en/developers/architecture/) · [Теги версий](https://github.com/jazzenchen/agent-hud-open/tags)
 
 ### GitHub Topics
 

@@ -29,8 +29,11 @@ impl View {
             .zip(duration)
             .filter(|(reset, duration)| now < *reset && now >= *reset - (*duration * 1000.0) as i64)
             .map(|(reset, duration)| (reset - (duration * 1000.0) as i64, reset, duration));
+        // A stale observation is still history. It cannot supply a current
+        // balance for the burn rate, budget or exhaustion forecast.
         let remaining = row["usedPercent"]
             .as_f64()
+            .filter(|_| row["status"] != "stale")
             .map(|v| (100.0 - v).clamp(0.0, 100.0));
         let link = QuotaLink::of(row);
         let mut rate = None;
@@ -159,7 +162,7 @@ impl View {
         let mut unavailable = serde_json::Map::new();
         let reason = if !complete {
             tr!("The local usage ledger is still indexing.")
-        } else if link.is_none() {
+        } else if link.is_none() && !crate::accounts::external_quota(row) {
             tr!("This provider's token usage isn't logged on this computer.")
         } else if !consumer {
             tr!("No logged models are linked to this account window.")

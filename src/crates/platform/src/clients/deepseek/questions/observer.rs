@@ -56,12 +56,16 @@ pub fn port_flag(command: &str) -> Option<u16> {
 }
 
 pub fn discover_ports() -> Vec<u16> {
+    ports_in(crate::os::process_commands().unwrap_or_default())
+}
+
+pub(super) fn ports_in(commands: impl IntoIterator<Item = String>) -> Vec<u16> {
     let mut ports = HashSet::new();
-    for proc in crate::os::processes().into_iter().flatten() {
-        if !is_harness(&proc.command) {
+    for command in commands {
+        if !is_harness(&command) {
             continue;
         }
-        ports.insert(port_flag(&proc.command).unwrap_or(DEFAULT_PORT));
+        ports.insert(port_flag(&command).unwrap_or(DEFAULT_PORT));
     }
     let mut sorted: Vec<u16> = ports.into_iter().collect();
     sorted.sort_unstable();

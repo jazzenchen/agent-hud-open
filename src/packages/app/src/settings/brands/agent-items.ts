@@ -1,7 +1,7 @@
 // The Agents page's list: one row per agent found, by what Agent HUD does
 // with it — messages and approvals through its engines, and its quota read —
 // with one dot for the worst of the two, its quota in a few words, and a
-// switch where it has engines to turn on or off.
+// switch for its engines or its standalone quota providers.
 import type {
   BrandRow,
   LaunchCheck,
@@ -14,13 +14,20 @@ import { pendingHookReview } from "../agents/steps";
 import { summary } from "../agents/QuotaList";
 import type { BrandListItem, Dot } from "./BrandSplit";
 
-/** Whether any of a brand's engines is on. */
+/** A plan without a client has its own provider switch. */
+export function switchIds(row: BrandRow) {
+  return row.engines.length
+    ? row.engines.map((engine) => engine.id)
+    : row.quota;
+}
+
 export function brandOn(snapshot: Snapshot, row: BrandRow) {
-  const ids = row.engines.map((engine) => engine.id);
-  const clients = (snapshot.clients ?? []).filter((one) =>
-    ids.includes(one.id),
-  );
-  return clients.length ? clients.some((one) => one.enabled) : true;
+  const ids = switchIds(row);
+  const sources = row.engines.length
+    ? (snapshot.clients ?? [])
+    : snapshot.providers;
+  const matches = sources.filter((one) => ids.includes(one.id));
+  return matches.length ? matches.some((one) => one.enabled) : true;
 }
 
 /** What is wrong with a brand's fittings, in the one row its page shows:
@@ -62,7 +69,18 @@ export function agentItems(
     const engines = row.engines.length > 0;
     // Nothing to send to and nothing to read: nothing for this page.
     if (!engines && row.quota.length === 0) return [];
-    const on = engines ? brandOn(snapshot, row) : true;
+    const on = brandOn(snapshot, row);
+    // Settings lists detected plans even before their first reading.
+    // Keep the switch in reach even when turning it off clears the reading.
+    const onlyQuota = quotaOnly(row, quota);
+    const present =
+      row.here ||
+      onlyQuota ||
+      (!engines &&
+        (!on ||
+          snapshot.providers.some(
+            (source) => row.quota.includes(source.id) && source.detected,
+          )));
     const hookReview =
       on && row.here && row.supportedOnOs !== false
         ? pendingHookReview(snapshot, check, row.id)
@@ -73,26 +91,28 @@ export function agentItems(
     const ended = quota?.source.accountStatus?.failure === "signedOut";
     const unreadable =
       ended || quota?.unread === "signedOut" || quota?.unread === "failed";
-    const onlyQuota = quotaOnly(row, quota);
     const unsupported = row.supportedOnOs === false;
     const unsupportedLabel = row.onlyOs
       ? t("{{os}} only", { os: row.onlyOs })
       : t("Not supported on this OS");
     const [dot, dotLabel]: [Dot, string] = unsupported
       ? ["gray", unsupportedLabel]
-      : !row.here
-        ? onlyQuota
+      : !present
+        ? ["gray", t("Not installed")]
+        : onlyQuota
           ? ["green", t("Quota only")]
-          : ["gray", t("Not installed")]
-        : !on
-          ? ["gray", t("Off")]
-          : fittings
-            ? ["orange", t("Needs attention")]
-            : unreadable
-              ? ["orange", ended ? t("Sign-in ended") : t("Could not be read")]
-              : !engines && (!quota || quota.unread)
-                ? ["gray", t("Nothing read yet")]
-                : ["green", t("Ready")];
+          : !on
+            ? ["gray", t("Off")]
+            : fittings
+              ? ["orange", t("Needs attention")]
+              : unreadable
+                ? [
+                    "orange",
+                    ended ? t("Sign-in ended") : t("Could not be read"),
+                  ]
+                : !engines && (!quota || quota.unread)
+                  ? ["gray", t("Nothing read yet")]
+                  : ["green", t("Ready")];
     return [
       {
         id: row.id,
@@ -100,14 +120,14 @@ export function agentItems(
         aliases: row.quota,
         name: row.name,
         // Read through the web with nothing installed still counts as here.
-        absent: unsupported || (!row.here && !onlyQuota),
-        on: !unsupported && engines && row.here ? on : undefined,
+        absent: unsupported || !present,
+        on: !unsupported && (!engines || row.here) ? on : undefined,
         dot,
         dotLabel,
         hookReview,
         value: unsupported
           ? unsupportedLabel
-          : !quota
+          : !on || !quota
             ? null
             : ended
               ? t("Sign-in ended")

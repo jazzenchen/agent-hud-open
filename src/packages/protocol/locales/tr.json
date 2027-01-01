@@ -1,4 +1,9 @@
 {
+  "External local quota file": "Harici yerel kota dosyası",
+  "External Claude quota file is missing, invalid or too old. No network fallback is used.": "Harici Claude kota dosyası eksik, geçersiz veya çok eski. Ağ üzerinden yedek sorgu yapılmaz.",
+  "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "Harici Claude kota verisi güncel değil. Yerel kaynak bekleniyor; ağ üzerinden yedek sorgu yapılmaz.",
+  "Reads only external-claude-quota.json in Agent HUD’s data directory. No Claude sign-in or network fallback.": "Yalnızca Agent HUD veri dizinindeki external-claude-quota.json dosyasını okur. Claude oturumu veya ağ üzerinden yedek sorgu kullanılmaz.",
+  "Changing sources leaves quota reading off until you enable it.": "Kaynak değiştiğinde, siz etkinleştirene kadar kota okuma kapalı kalır.",
   " · worth {{worth}}": " · değeri {{worth}}",
   "(untitled session)": "(adsız oturum)",
   "+{{count}} resets_one": "+{{count, number}} sıfırlama",
@@ -1014,6 +1019,7 @@
   "Session statistics": "Oturum istatistikleri",
   "Session waiting": "Oturum bekliyor",
   "Session was not found; refresh first": "Oturum bulunamadı; önce yenileyin",
+  "Workspaces": "Çalışma alanları",
   "Sessions": "Oturumlar",
   "Sessions that used tokens; a sub-agent counts toward its session": "Token kullanan oturumlar; bir alt ajan kendi oturumuna sayılır",
   "Set FACTORY_API_KEY to read Factory Droid's usage limits": "Factory Droid'in kullanım limitlerini okumak için FACTORY_API_KEY değerini ayarlayın",

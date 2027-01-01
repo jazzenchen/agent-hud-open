@@ -21,7 +21,7 @@ pub(super) fn wait_for_answer(
     if source.starts_with("custom-") {
         let ticket = super::custom::ask(data, source, payload, requests)?;
         let id = ticket.id.clone();
-        let answer = wait(requests, ticket, keep_waiting);
+        let answer = wait(requests, ticket, keep_waiting, now_ms);
         requests.settle_native(&id);
         return answer;
     }
@@ -41,12 +41,13 @@ pub(super) fn wait_for_answer(
     }
     reminders.record(source, flag, payload);
     let ticket = requests.register(request, now_ms());
-    wait(requests, ticket, keep_waiting)
+    wait(requests, ticket, keep_waiting, now_ms)
 }
 fn wait(
     requests: &Requests,
     ticket: agent_hud_core::requests::Ticket,
     keep_waiting: impl Fn() -> bool,
+    now_ms: impl Fn() -> i64,
 ) -> Option<serde_json::Value> {
     let response = loop {
         if !keep_waiting() {
@@ -59,13 +60,12 @@ fn wait(
             Ok(response) => break response,
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break None,
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                let Some(deadline) = requests.deadline(&ticket.id) else {
-                    break None;
-                };
                 let now = now_ms();
-                if now >= deadline {
+                // An answer can remove the card just after the poll timed
+                // out. Both answering and expiry send the result through
+                // the ticket, so keep reading it even if the card is gone.
+                if requests.deadline(&ticket.id).is_some_and(|end| now >= end) {
                     requests.expire(now);
-                    break None;
                 }
             }
         }
@@ -109,6 +109,32 @@ mod tests {
             payload[super::super::CLIENT_KEY] = json!(client);
         }
         payload
+    }
+
+    #[test]
+    fn an_answer_between_a_poll_timeout_and_the_deadline_check_reaches_the_hook() {
+        let requests = Requests::default();
+        let request = agent_hud_agents::parse_request("claude", &claude_asks(None))
+            .unwrap()
+            .unwrap();
+        let ticket = requests.register(request, 0);
+        let id = ticket.id.clone();
+        let reply = wait(
+            &requests,
+            ticket,
+            || true,
+            || {
+                // The poll timed out. Answer before the listener checks the
+                // deadline. The card is gone but its channel holds the reply.
+                requests.answer(&id, &json!({"kind":"allow"}), 1).unwrap();
+                assert_eq!(requests.deadline(&id), None);
+                2
+            },
+        );
+        assert_eq!(
+            reply.unwrap()["hookSpecificOutput"]["decision"]["behavior"],
+            "allow"
+        );
     }
 
     #[test]

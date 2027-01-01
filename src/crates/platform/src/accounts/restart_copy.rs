@@ -44,6 +44,18 @@ fn path(data_dir: &Path) -> PathBuf {
     data_dir.join(FILE)
 }
 
+/// An explicit local record is itself the durable copy. It is re-read
+/// when selected on startup. Never let a restart after a crash restore
+/// its rows under another source (especially automatic on manual pace).
+fn local_record(reading: &AccountReading) -> bool {
+    reading
+        .account
+        .iter()
+        .chain(&reading.additional_accounts)
+        .chain(&reading.quotas)
+        .any(|row| row["readFrom"]["id"] == "external-file")
+}
+
 /// The kept readings of the providers in `readers`, each with the time it was
 /// read. A missing, unreadable or foreign file restores nothing.
 pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
@@ -85,6 +97,10 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
                 unreviewed_hooks: vec![],
                 tried: rows(&saved["tried"]),
             };
+            // Earlier version 1 copies can contain these rows.
+            if local_record(&reading) {
+                return None;
+            }
             super::settle::discard_shadowed_fallback(facts, &mut reading);
             let failed = saved["failed"].as_bool().unwrap_or(false);
             let notice = if failed {
@@ -120,8 +136,7 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
     }
 }
 
-/// The copy of `entries`: every provider that has been read at least once,
-/// with its last good reading.
+/// Keep the last good reading of providers without their own durable copy.
 pub(super) fn copy(
     entries: &BTreeMap<&'static str, Entry>,
     account_homes: &HashMap<String, Vec<PathBuf>>,
@@ -131,6 +146,9 @@ pub(super) fn copy(
         .filter_map(|entry| {
             let checked_at = entry.checked_at.as_ref()?;
             let reading = &entry.reading;
+            if local_record(reading) {
+                return None;
+            }
             Some(json!({
                 "provider": reading.provider,
                 "checkedAt": checked_at,
