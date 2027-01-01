@@ -155,8 +155,12 @@ mod tests {
             let _ = std::io::BufReader::new(stdout).read_line(&mut line);
             let _ = sender.send(line);
         });
+        // PowerShell's cold start alone has measured over 10 s on a loaded
+        // machine, before `Start-Process` prints the grandchild's pid, so
+        // this line gets a wider budget; the waits below follow a kill and
+        // stay short.
         let pid: u32 = receiver
-            .recv_timeout(Duration::from_secs(10))
+            .recv_timeout(Duration::from_secs(30))
             .unwrap()
             .trim()
             .parse()
