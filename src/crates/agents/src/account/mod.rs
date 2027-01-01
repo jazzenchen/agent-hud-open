@@ -194,6 +194,9 @@ pub struct Provider {
     pub status: Option<&'static StatusPage>,
     /// A desktop usage page that requires separate, per-installation consent.
     pub usage_page: Option<UsagePage>,
+    /// A web balance with no stable user id must be read afresh. Never
+    /// retain it across failed reads, sign-in changes, disabling or restart.
+    pub live_web_only: bool,
     /// Where the user may sign in on the vendor's site, inside Agent HUD's own
     /// window, for a quota no client keeps (`WebSignIn`).
     pub web: Option<&'static WebSignIn>,
@@ -212,6 +215,7 @@ impl Provider {
             fallback_way: None,
             status: None,
             usage_page: None,
+            live_web_only: false,
             web: None,
             ways: &[],
         }

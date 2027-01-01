@@ -210,6 +210,9 @@ fn codebuddy_and_codebuddy_cn_read_separate_state_vscdb_providers() {
     );
 
     let cb = read_codebuddy(&host).unwrap();
+    // CodeBuddy reports usage windows. It must not supply a second balance.
+    assert!(cb.billing.is_empty());
+    assert!(cb.quotas[0].get("sharedPool").is_none());
     assert_eq!(cb.provider, "codebuddy");
     assert_eq!(cb.quotas[0]["vendor"], "codebuddy");
     assert_eq!(cb.quotas[0]["usedPercent"], 25.0);
@@ -261,4 +264,126 @@ fn workbuddy_web_plans_page_fallback_and_errors_still_hold() {
 
     let host = signed_in_web().answer(WB_WEB_SUMMARY, Err(HttpFailure::Status(401)));
     assert_eq!(read_workbuddy(&host).err().unwrap().kind(), "signedOut");
+}
+
+const INTL_SUMMARY: &str = "https://www.workbuddy.ai/billing/meter/get-user-resource-summary";
+
+fn both_sites() -> FakeHost {
+    let mut host = signed_in_web();
+    host.web_sessions.insert(
+        "workbuddy-intl|www.workbuddy.ai".into(),
+        WebSession {
+            host: "www.workbuddy.ai".into(),
+            cookie: INTL_SITE.sites[0].name.into(),
+            user_agent: crate::account::WEB_USER_AGENT.into(),
+        },
+    );
+    host
+}
+
+#[test]
+fn international_credits_stay_on_their_own_site_and_account() {
+    let mut fixture = summary_fixture();
+    fixture["data"]["TotalCredits"] = json!("450.374");
+    fixture["data"]["Packages"][0]["CycleRemainCapacity"] = json!("250.374");
+    let host = both_sites()
+        .answer(INTL_SUMMARY, Ok(fixture))
+        .answer(WB_WEB_SUMMARY, Ok(summary_fixture()));
+    let intl = (WORKBUDDY_INTL.read)(&host).unwrap();
+    assert_eq!(host.asked.borrow().len(), 1);
+    assert_eq!(host.asked.borrow()[0].0, INTL_SUMMARY);
+    assert_eq!(
+        host.sent.borrow()[0].0,
+        [("Cookie".into(), INTL_SITE.sites[0].name.into())]
+    );
+    let headers = host.headers.borrow()[0].clone();
+    assert!(headers.contains(&("Origin".into(), "https://www.workbuddy.ai".into())));
+    assert!(headers.contains(&("Referer".into(), INTL_SITE.sites[0].sign_in.into())));
+    assert_eq!(intl.billing.len(), 1);
+    assert!(intl.quotas.is_empty());
+    let row = &intl.billing[0];
+    assert_eq!(row["vendor"], "workbuddy-intl");
+    assert_eq!(row["accountId"], intl.account.unwrap()["id"]);
+    assert_eq!(row["amount"], 450.37);
+    assert_eq!(row["planCredits"], 250.37);
+    assert_eq!(row["rewardCredits"], 200.0);
+    assert!(row["resetAt"].is_null());
+    assert!(row.get("sharedPool").is_none());
+    let cn = read_workbuddy(&host).unwrap();
+    assert_ne!(cn.billing[0]["accountId"], row["accountId"]);
+    assert_eq!(cn.billing[0]["amount"], 450.0);
+    assert_ne!(host.sent.borrow()[1].0[0].1, host.sent.borrow()[0].0[0].1);
+}
+
+#[test]
+fn international_sign_in_never_falls_back_to_china() {
+    let mut mismatched = both_sites();
+    for session in mismatched.web_sessions.values_mut() {
+        session.host = WEB_HOST.into();
+    }
+    let mut blank = both_sites();
+    for session in blank.web_sessions.values_mut() {
+        session.cookie.clear();
+    }
+    for host in [FakeHost::new(&home()), signed_in_web(), mismatched, blank] {
+        let reading = (WORKBUDDY_INTL.read)(&host).unwrap();
+        assert!(reading.account.is_none() && reading.billing.is_empty());
+        assert!(host.asked.borrow().is_empty());
+    }
+}
+
+#[test]
+fn international_failures_and_empty_allowances_are_distinct() {
+    for (answer, kind) in [
+        (Err(HttpFailure::Status(401)), "signedOut"),
+        (Err(HttpFailure::Status(403)), "signedOut"),
+        (Err(HttpFailure::Unreachable), "transient"),
+        (Ok(json!({"code": 0, "data": {}})), "failed"),
+    ] {
+        let host = both_sites().answer(INTL_SUMMARY, answer);
+        assert_eq!((WORKBUDDY_INTL.read)(&host).err().unwrap().kind(), kind);
+        assert_eq!(host.asked.borrow().len(), 1);
+    }
+    let empty = json!({"code": 0, "data": {"Packages": [], "TotalCredits": 0}});
+    let host = both_sites().answer(INTL_SUMMARY, Ok(empty));
+    let reading = (WORKBUDDY_INTL.read)(&host).unwrap();
+    assert!(reading.account.is_some() && reading.billing.is_empty());
+    assert!(reading.notice.unwrap().contains("WorkBuddy International"));
+}
+
+#[test]
+fn either_workbuddy_site_can_refresh_after_the_other_signs_out() {
+    for (removed, remaining, url, initial) in [
+        (&WORKBUDDY, &WORKBUDDY_INTL, INTL_SUMMARY, 620.37),
+        (&WORKBUDDY_INTL, &WORKBUDDY, WB_WEB_SUMMARY, 450.0),
+    ] {
+        let mut overseas = summary_fixture();
+        overseas["data"]["Packages"][0]["CycleRemainCapacity"] = json!("420.37");
+        let mut host = both_sites()
+            .answer(WB_WEB_SUMMARY, Ok(summary_fixture()))
+            .answer(INTL_SUMMARY, Ok(overseas));
+        let second_key = format!("{}|{}", removed.id, removed.web.unwrap().sites[0].host);
+        let second = host.web_sessions.remove(&second_key).unwrap();
+        assert!((removed.read)(&host).unwrap().billing.is_empty());
+        let first = (remaining.read)(&host).unwrap();
+        host.web_sessions.insert(second_key.clone(), second);
+        assert_eq!(
+            (remaining.read)(&host).unwrap().billing[0]["amount"],
+            initial
+        );
+        assert_eq!(first.billing[0]["amount"], initial);
+        let other = (removed.read)(&host).unwrap();
+        assert_ne!(other.billing[0]["amount"], initial);
+
+        host.web_sessions.remove(&second_key);
+        let alone = (removed.read)(&host).unwrap();
+        assert!(alone.account.is_none() && alone.billing.is_empty());
+        let mut updated = summary_fixture();
+        updated["data"]["Packages"][0]["CycleRemainCapacity"] = json!("123");
+        let host = host.answer(url, Ok(updated));
+        let fresh = (remaining.read)(&host).unwrap();
+        assert_eq!(fresh.billing[0]["amount"], 323.0);
+        assert_eq!(fresh.billing[0]["accountId"], first.billing[0]["accountId"]);
+        assert!((removed.read)(&host).unwrap().billing.is_empty());
+    }
 }

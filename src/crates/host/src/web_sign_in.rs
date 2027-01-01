@@ -167,7 +167,10 @@ pub(crate) async fn web_sign_in(
     let (page, name) = desk
         .site(&provider, &host)
         .ok_or("This provider takes no sign-in on that site")?;
-    let label = label(&provider, &host);
+    let mut label = label(&provider, &host);
+    if let Some(version) = desk.version(&provider) {
+        label.push_str(&format!("-v{version}"));
+    }
     if let Some(window) = app.get_webview_window(&label) {
         crate::shell::window_opened(&window);
         let _ = window.show();
@@ -222,6 +225,10 @@ pub(crate) async fn web_sign_in(
                 let Some(window) = handle.get_webview_window(window.label()) else {
                     return;
                 };
+                if desk.site(&provider, &host).is_none() {
+                    let _ = window.close();
+                    return;
+                }
                 let Some(cookie) = site_cookie_header(&window, &site) else {
                     continue;
                 };

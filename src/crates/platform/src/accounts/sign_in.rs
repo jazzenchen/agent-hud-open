@@ -2,6 +2,7 @@
 //! homes and web sign-ins. A change reads the provider it touches again.
 use super::{credentials, homes, web, AccountContext, AccountService, CollectionGate, Shared};
 use agent_hud_agents as agents;
+use agents::account::{Host, QuotaReading};
 use serde_json::{json, Value};
 use std::sync::{Arc, PoisonError};
 
@@ -14,11 +15,33 @@ pub struct WebSignInDesk {
     context: AccountContext,
     shared: Arc<Shared>,
     gate: CollectionGate,
+    versions: std::collections::HashMap<&'static str, u64>,
 }
 
 impl WebSignInDesk {
+    fn allowed(&self, state: &super::Control, provider: &str) -> bool {
+        !agents::account_provider(provider).is_some_and(|p| p.live_web_only)
+            || (!state.stopped
+                && state.enabled.contains(provider)
+                && self.context.quota_reading(provider) != QuotaReading::Off
+                && self.versions.get(provider) == state.web_versions.get(provider))
+    }
+
+    /// A previously opened window belongs to the sign-in version it started with.
+    pub fn version(&self, provider: &str) -> Option<u64> {
+        self.versions.get(provider).copied()
+    }
+
     /// The page to open and the name to show for `provider` on `host`.
     pub fn site(&self, provider: &str, host: &str) -> Option<(&'static str, &'static str)> {
+        let state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if !self.allowed(&state, provider) {
+            return None;
+        }
         web::site(provider, host).map(|site| (site.sign_in, site.name))
     }
     /// Tries the cookies the window holds for `host` as `provider`'s session
@@ -40,8 +63,7 @@ impl WebSignInDesk {
         if !self.accepts(provider, &session) {
             return Ok(false);
         }
-        self.keep(provider, &session)?;
-        Ok(true)
+        self.keep(provider, &session)
     }
     /// Whether the provider's reader reads its quota with `session` and no
     /// other: the sign-in is done once it does.
@@ -49,29 +71,34 @@ impl WebSignInDesk {
         let Some(facts) = agents::account_provider(provider) else {
             return false;
         };
-        if web::site(provider, &session.host).is_none() {
-            return false;
-        }
         let mut context = self.context.clone();
         context.trial_web = Some((provider.to_owned(), session.clone()));
         let _turn = self.gate.lock();
+        if self.site(provider, &session.host).is_none() {
+            return false;
+        }
         (facts.read)(&context).is_ok_and(|reading| reading.account.is_some())
     }
     /// Keeps `session` for `provider` and reads the provider again now.
-    fn keep(&self, provider: &str, session: &agents::account::WebSession) -> Result<(), String> {
+    fn keep(&self, provider: &str, session: &agents::account::WebSession) -> Result<bool, String> {
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if !self.allowed(&state, provider) {
+            return Ok(false);
+        }
         web::save(&self.context, provider, session)?;
-        wake_provider(&self.shared, provider);
-        Ok(())
+        wake_provider(&self.shared, &mut state, provider);
+        Ok(true)
     }
 }
 
 /// Reads `provider` again at once and tells the snapshot.
-fn wake_provider(shared: &Shared, provider: &str) {
-    {
-        let mut state = shared.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state.entries.remove(provider);
-        state.force.insert(provider.into());
-    }
+fn wake_provider(shared: &Shared, state: &mut super::Control, provider: &str) {
+    state.invalidate_reading(provider);
+    state.force.insert(provider.into());
     shared.wake.notify_all();
 }
 
@@ -82,14 +109,26 @@ impl AccountService {
             context: self.context.clone(),
             shared: Arc::clone(&self.shared),
             gate: Arc::clone(&self.gate),
+            versions: self
+                .shared
+                .state
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .web_versions
+                .clone(),
         }
     }
     /// Forgets the web sign-in of `provider` on `host` and reads it again.
     pub fn web_sign_out(&self, params: &Value) -> Result<Value, String> {
         let provider = params["provider"].as_str().ok_or("provider is required")?;
         let host = params["host"].as_str().ok_or("host is required")?;
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         web::remove(&self.context, provider, host)?;
-        wake_provider(&self.shared, provider);
+        wake_provider(&self.shared, &mut state, provider);
         Ok(json!({"kind":"ack","provider":provider,"host":host,"signedIn":false}))
     }
     pub fn credentials_status(&self) -> Value {

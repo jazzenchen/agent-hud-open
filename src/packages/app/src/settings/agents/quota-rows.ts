@@ -74,6 +74,8 @@ export function quotaItems(snapshot: Snapshot, layout: PanelLayout) {
           ? "noKey"
           : status?.notice ||
               status?.quotaSources ||
+              (status?.webSignIn?.provider === "workbuddy-intl" &&
+                status.webSignIn.sites.length > 0) ||
               takesKey ||
               (source.enabled && source.detected && source.quotaPace?.length)
             ? "nothing"

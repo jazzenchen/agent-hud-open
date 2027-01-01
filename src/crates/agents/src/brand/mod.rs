@@ -56,6 +56,7 @@ pub static ALL: &[&Brand] = &[
     &crate::buddy::brand::CODEBUDDY,
     &crate::buddy::brand::CODEBUDDY_CN,
     &crate::buddy::brand::WORKBUDDY,
+    &crate::buddy::brand::WORKBUDDY_INTL,
     &crate::qoder::brand::BRAND,
     &crate::qoder::brand::BRAND_CN,
     &crate::qoder::brand::BRAND_WORK,
