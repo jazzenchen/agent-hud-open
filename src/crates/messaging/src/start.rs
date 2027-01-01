@@ -23,7 +23,11 @@ impl Messaging {
         if let Some(why) = self.closed(client, Use::Starts, By::Agent, language) {
             return Ok(refused_as(reason::CLOSED, &why).into());
         }
-        if !Provider::parse(client).is_some_and(|p| p.abilities().starts == Starts::Agents) {
+        let supported = Provider::parse(client).is_some_and(|p| {
+            p.abilities().starts == Starts::Agents
+                || (client == "trae-cn" && p == Provider::Trae && self.starts.starts_trae_cn())
+        });
+        if !supported {
             return Ok(refused_as(reason::UNSUPPORTED, &words::other_client(language)).into());
         }
         // "Send messages" off on the Harness plugin's row: the first message

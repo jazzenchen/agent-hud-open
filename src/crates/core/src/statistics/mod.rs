@@ -161,6 +161,17 @@ impl AgentHudCore {
                         .map(|newest| newest.to_string_lossy().into_owned())
                 },
             )?;
+            if let Some(trae) = response["providers"]
+                .as_array_mut()
+                .and_then(|items| items.iter_mut().find(|p| p["id"] == "trae-cn"))
+            {
+                // Count each native turn once, including only the same selected
+                // contributions, 15-minute buckets and models as the token view.
+                // Credits belong to a turn as a whole, regardless of token kind.
+                if let Ok(meter) = turn_meter(db, &query, &paths) {
+                    trae["turnMeter"] = meter;
+                }
+            }
             refresh_times(&mut response, &query, data, &context);
             if cache.responses.len() == 8 {
                 cache.responses.pop_front();
@@ -182,6 +193,45 @@ struct Spent {
     /// What sending context again cost, in pico units of the currency the
     /// client's API is priced in; None when nothing was sent again.
     recached: Option<(&'static str, i128)>,
+}
+
+fn turn_meter(
+    db: &rusqlite::Connection,
+    query: &Query,
+    paths: &[String],
+) -> rusqlite::Result<Value> {
+    let mut stmt = db.prepare_cached(
+        "SELECT e.model, count(*), count(x.credits), sum(x.credits), sum(x.state='running'),sum(x.state='unconfirmed')
+         FROM usage_meter_event e LEFT JOIN usage_meter_extra x
+           ON x.contribution=e.contribution AND x.event_key=e.event_key
+         WHERE e.source='trae-cn' AND e.at_ms>=?1 AND e.at_ms<?2
+           AND e.contribution IN (SELECT value FROM json_each(?3))
+         GROUP BY e.model",
+    )?;
+    let mut rows = stmt.query(rusqlite::params![
+        floor(query.from),
+        periods::ceil(query.to),
+        json!(paths).to_string()
+    ])?;
+    let mut unconfirmed = 0i64;
+    let (mut turns, mut known, mut credits, mut running) = (0i64, 0i64, 0f64, 0i64);
+    let mut models = BTreeMap::<String, i64>::new();
+    while let Some(row) = rows.next()? {
+        let model = row.get::<_, String>(0)?;
+        if query.keeps("trae-cn", &model) {
+            let n = row.get::<_, i64>(1)?;
+            *models.entry(model_id("trae-cn", &model)).or_default() += n;
+            turns += n;
+            known += row.get::<_, i64>(2)?;
+            credits += row.get::<_, Option<f64>>(3)?.unwrap_or(0.);
+            running += row.get::<_, Option<i64>>(4)?.unwrap_or(0);
+            unconfirmed += row.get::<_, Option<i64>>(5)?.unwrap_or(0);
+        }
+    }
+    Ok(
+        json!({"turns":turns, "models":models, "known":known,"running":running,"unconfirmed":unconfirmed,
+        "credits": (known > 0).then_some((credits * 10_000.).round()/10_000.)}),
+    )
 }
 
 /// What each client spent of its price on reading context back from the

@@ -76,8 +76,8 @@ pub struct Activity {
     pub retrying: bool,
     /// The desktop's explicit next-step question.
     pub standing_question: Option<Call>,
-    /// Delivered questions awaiting individual replies, even after a successful
-    /// turn. The next turn starts with a fresh activity.
+    /// Codex questions awaiting individual replies during the current turn.
+    /// They outlive the posting tool call, but not the turn itself.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub async_questions: Vec<Call>,
     #[serde(default)]
@@ -92,6 +92,7 @@ impl Activity {
     }
     pub fn end(&mut self) {
         self.calls.clear();
+        self.async_questions.clear();
         self.latest = None;
     }
     pub fn open(&mut self, call: Call) {

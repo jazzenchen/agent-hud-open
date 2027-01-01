@@ -21,6 +21,7 @@ import { useStatisticsEnd } from "./statistics/use-statistics-end";
 import { useProviderHighlight } from "./statistics/use-provider-highlight";
 import { quotaRows } from "./statistics/dashboard/QuotaRows";
 import { TokenUsage } from "./statistics/TokenUsage";
+import { localAgentChoices } from "./statistics/agent-choices";
 import { AgentCards } from "./statistics/AgentCards";
 import { FilterBar } from "./statistics/dashboard/FilterBar";
 import { Figures, spanDays } from "./statistics/dashboard/Figures";
@@ -121,13 +122,32 @@ export default function Statistics({
       ),
     [quota, quotaDays.from, quotaDays.count, providers, live],
   );
-  const agents = useMemo(
-    () =>
-      (year?.providers ?? [])
-        .filter((provider) => provider.selectedTokens > 0)
-        .map((provider) => ({ id: provider.id, name: provider.name })),
-    [year],
-  );
+  // The strip offers the agents the ledger measured (rows with tokens) and, as
+  // candidates, the ones this machine has sessions for that it has not measured
+  // yet (TRAE CN today). `available.providers` only says who can be offered —
+  // Core lists TRAE CN there even when the answer measured nothing.
+  const agents = useMemo(() => {
+    const measured = (year?.providers ?? [])
+      .filter((provider) => provider.selectedTokens > 0)
+      .map((provider) => ({ id: provider.id, name: provider.name }));
+    return [
+      ...measured,
+      ...localAgentChoices(
+        snapshot.sessions,
+        data?.available?.providers ?? snapshot.providers,
+        measured.map((agent) => agent.id),
+        (source) => source,
+      ),
+    ];
+  }, [year, data, snapshot.sessions, snapshot.providers]);
+  // A selection with no measured row in this answer has no figure: `data`
+  // rows are what the range actually measured, by exact id. A zero total is
+  // nobody's measurement, and must never turn into everyone else's usage.
+  const unmeasured =
+    Boolean(providers) &&
+    !(data?.providers ?? []).some((provider) =>
+      providers!.includes(provider.id),
+    );
   const names = useMemo(
     () =>
       new Map(
@@ -148,6 +168,12 @@ export default function Statistics({
         : span,
     [data, span],
   );
+  const traePlan =
+    snapshot.settings.quotaSource?.["trae-cn"] === "external-file"
+      ? null
+      : (snapshot.accounts?.find(
+          (a) => a.plan && a.provider === "trae-cn" && a.current !== false,
+        )?.plan ?? null);
   const returned = data ? planReturn(data, prices, shownSpan) : null;
   const highlightedVendor = useProviderHighlight(
     active,
@@ -198,20 +224,32 @@ export default function Statistics({
       )}
       <div className="stats-grid">
         <div className="stats-area-figures">
-          <Figures
-            data={data}
-            prices={prices}
-            plan={returned}
-            compared={compared}
-            days={spanDays(shownSpan)}
-            agentHasPlan={
-              !providers ||
-              providers.some((id) => prices.has(id)) ||
-              Boolean(data?.planUse.some((use) => prices.has(use.provider)))
-            }
-            pending={pending.range}
-            theme={theme}
-          />
+          {unmeasured ? (
+            // No row measured: say so instead of a zero, and never leave the
+            // figures waiting for an answer that has already arrived.
+            <div
+              className="stats-figures"
+              style={{ padding: "8px 0", fontSize: 12, color: theme.secondary }}
+            >
+              {t("No recorded usage")}
+            </div>
+          ) : (
+            <Figures
+              data={data}
+              prices={prices}
+              plan={returned}
+              compared={compared}
+              days={spanDays(shownSpan)}
+              agentHasPlan={
+                !providers ||
+                providers.some((id) => prices.has(id)) ||
+                Boolean(data?.planUse.some((use) => prices.has(use.provider)))
+              }
+              traePlan={traePlan}
+              pending={pending.range}
+              theme={theme}
+            />
+          )}
         </div>
         <ActivityCard
           year={year}
@@ -240,6 +278,9 @@ export default function Statistics({
             setModels={setModels}
             selectedProviders={providers}
             setProviders={setProviders}
+            // The same chips the top strip offers, so both filters list one
+            // set of agents: measured ones, then the local unmeasured ones.
+            localAgents={agents}
             theme={theme}
             light={light}
             chartHeight={150}
@@ -254,6 +295,10 @@ export default function Statistics({
         />
         <PlanList
           data={plans}
+          traePlan={traePlan}
+          trae={data?.providers.find(
+            (p) => p.id === "trae-cn" && p.selectedTokens > 0,
+          )}
           agents={providers}
           balances={billing}
           names={names}

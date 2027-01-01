@@ -24,6 +24,22 @@ mod send;
 
 pub(crate) use send::{exchange, send};
 
+/// A wake's one-use reference is the Windows channel's own (a TRAE CN
+/// completion hook that carries it). No other platform has that channel, so
+/// there is nothing to answer here: the hook goes on as any other one does.
+pub(super) fn wake_reference(
+    _data: &Path,
+    _source: &str,
+    _flag: &str,
+    _payload: &Value,
+    _called: (&str, &str),
+    _home: Option<&Path>,
+    _env: &std::collections::HashMap<String, String>,
+    _parents: &dyn Fn() -> Vec<crate::os::ProcessAncestor>,
+) -> Option<Value> {
+    None
+}
+
 fn identity(path: &Path) -> Option<(u64, u64)> {
     fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()))
 }

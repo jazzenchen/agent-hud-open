@@ -1,6 +1,5 @@
 import type {
   PanelLayout,
-  PlanValueAccount,
   PlanValueResponse,
   Snapshot,
 } from "@agent-hud/protocol";
@@ -8,6 +7,7 @@ import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { listCost, type Translate } from "@agent-hud/ui/format";
 import {
   planValueLabels,
+  planValueRatio,
   planValueRevision,
 } from "@agent-hud/ui/lib/plan-value";
 import { usePanelQuery } from "../PanelContext";
@@ -24,13 +24,14 @@ const ellipsis = {
 } as const;
 
 /** The value as a multiple of the plan's price, "≥" when it is a lower bound. */
-function ratioText(account: PlanValueAccount, t: Translate): string {
-  if (account.ratio == null) return "—";
-  const figure =
-    account.ratio < 10
-      ? account.ratio.toFixed(1)
-      : String(Math.round(account.ratio));
-  return `${account.partial ? "≥" : ""}${t("{{figure}}×", { figure })}`;
+function ratioText(
+  ratio: number | null,
+  partial: boolean,
+  t: Translate,
+): string {
+  if (ratio == null) return "—";
+  const figure = ratio < 10 ? ratio.toFixed(1) : String(Math.round(ratio));
+  return `${partial ? "≥" : ""}${t("{{figure}}×", { figure })}`;
 }
 
 /** The hover panel's plan value: each signed-in plan beside what the last 30
@@ -96,6 +97,8 @@ export function PlanValueSection({
       {accounts.map((account) => {
         const labels = planValueLabels(account, language);
         const value = account.value;
+        const ratio =
+          account.provider === "trae-cn" ? planValueRatio(account) : account;
         const worth = value
           ? `${listCost(value.amounts, language) || "—"}${value.unpricedTokens > 0 ? "+" : ""}`
           : null;
@@ -130,7 +133,7 @@ export function PlanValueSection({
                 )}
                 style={{ ...tabular, fontWeight: 600, color: colors.text }}
               >
-                {ratioText(account, t)}
+                {ratioText(ratio.ratio, ratio.partial, t)}
               </span>
             </div>
             <div

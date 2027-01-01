@@ -77,6 +77,61 @@ fn own_paths(own: &[&LogHead]) -> Vec<String> {
 }
 
 impl AgentHudCore {
+    /// The real credits and turn-aggregate facts reported beside the ledger's
+    /// events for these contributions in this range: (at, credits, aggregate).
+    fn metered_extras(
+        db: &Connection,
+        paths: &[String],
+        from: i64,
+        through: i64,
+    ) -> Result<Vec<(i64, Option<f64>, bool)>, rusqlite::Error> {
+        let selected = json!(paths).to_string();
+        let mut statement = db.prepare_cached(
+            "SELECT e.at_ms, x.credits, x.aggregate FROM usage_meter_extra x
+             JOIN usage_meter_event e ON e.contribution=x.contribution AND e.event_key=x.event_key
+             WHERE e.contribution IN (SELECT value FROM json_each(?1)) AND e.at_ms BETWEEN ?2 AND ?3
+             ORDER BY e.at_ms",
+        )?;
+        let rows = statement
+            .query_map(rusqlite::params![selected, from, through], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, Option<f64>>(1)?,
+                    row.get::<_, i64>(2)? != 0,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// The session's full metered turns and real credits over every ledger
+    /// event of these contributions, not only the newest `turns` the page
+    /// keeps: `turns` counts the metered events, `known` those that reported
+    /// credits, `running` those still running, and `credits` sums the reported
+    /// ones (None when none reported any; a reported zero stays zero). A
+    /// `known < turns` leaves the sum a lower bound, never a full total.
+    fn session_turn_meter(db: &Connection, paths: &[String]) -> Result<Value, rusqlite::Error> {
+        let selected = json!(paths).to_string();
+        let mut statement = db.prepare_cached(
+            "SELECT count(*), count(x.credits), sum(x.credits), sum(x.state='running')
+             FROM usage_meter_event e LEFT JOIN usage_meter_extra x
+               ON x.contribution=e.contribution AND x.event_key=e.event_key
+             WHERE e.source='trae-cn' AND e.contribution IN (SELECT value FROM json_each(?1))",
+        )?;
+        statement.query_row(rusqlite::params![selected], |row| {
+            let turns = row.get::<_, i64>(0)?;
+            let known = row.get::<_, i64>(1)?;
+            let credits = row.get::<_, Option<f64>>(2)?.unwrap_or(0.0);
+            let running = row.get::<_, Option<i64>>(3)?.unwrap_or(0);
+            Ok(json!({
+                "turns": turns,
+                "known": known,
+                "running": running,
+                "credits": (known > 0).then_some((credits * 10_000.).round() / 10_000.),
+            }))
+        })
+    }
+
     /// The currency of the DeepSeek balance this Mac's Harness calls are billed
     /// to, when one is linked and switched on.
     pub(crate) fn deepseek_account_currency(&self) -> Option<String> {
@@ -210,7 +265,14 @@ impl AgentHudCore {
             }
         }
         let value = match Self::session_usage(db, &segments, &subagents) {
-            Ok(Some((usage, _))) => usage.row(),
+            Ok(Some((usage, _))) => {
+                let mut row = usage.row();
+                if own.source == "trae-cn" {
+                    row["contextTokens"] = Value::Null;
+                    row["contextFill"] = Value::Null;
+                }
+                row
+            }
             Ok(None) => Value::Null,
             // A failed read is not kept; the next page tries again.
             Err(_) => return Value::Null,
@@ -235,6 +297,60 @@ impl AgentHudCore {
         let own_paths = own_paths(own);
         let failed = |_| tr!("Could not read session usage");
         let mut value = usage.json();
+        // Real per-turn credits and the turn-aggregate marker, only when a
+        // source reported them beside its tokens (TRAE CN): real values stay
+        // as reported, never derived, and a turn without them gets no field.
+        let summary_only = own.first().is_some_and(|log| log.source == "trae-cn");
+        if let (true, Some(first), Some(last)) = (
+            summary_only,
+            usage.turns.first().map(|turn| turn.start),
+            usage.turns.last().map(|turn| turn.end),
+        ) {
+            if let Ok(rows) = Self::metered_extras(db, &own_paths, first, last) {
+                for turn in usage
+                    .turns
+                    .iter()
+                    .rev()
+                    .take(value["turns"].as_array().map_or(0, Vec::len))
+                {
+                    let id = session_usage::SessionUsage::turn_id(turn);
+                    let Some(entry) = value["turns"].as_array_mut().and_then(|turns| {
+                        turns.iter_mut().find(|entry| entry["id"] == id.as_str())
+                    }) else {
+                        continue;
+                    };
+                    let mut amount = 0.0f64;
+                    let mut credited = false;
+                    let mut aggregate = false;
+                    for (_, credits, agg) in rows
+                        .iter()
+                        .filter(|(at, _, _)| *at >= turn.start && *at <= turn.end)
+                    {
+                        aggregate |= *agg;
+                        if let Some(value) = credits {
+                            amount += *value;
+                            credited = true;
+                        }
+                    }
+                    if aggregate {
+                        entry["aggregate"] = json!(true);
+                    }
+                    if credited {
+                        entry["credits"] = json!({
+                            "amount": amount,
+                            "text": format!("{:.2}", (amount * 100.0).round() / 100.0),
+                        });
+                    }
+                }
+            }
+        }
+        if summary_only {
+            // The list above keeps only the newest turns; the credit summary
+            // is over the whole session, so 201+ turns still add up in full.
+            if let Ok(meter) = Self::session_turn_meter(db, &own_paths) {
+                value["turnMeter"] = meter;
+            }
+        }
         // The session at its account's own prices (agent-hud-native-open
         // `UsageLedger` costs): a currency only when every priced log of the
         // session and its sub-agents has a price in it.
@@ -272,7 +388,14 @@ impl AgentHudCore {
                 .collect::<Vec<_>>();
             let summary = session_usage::turn_summary(&calls);
             let agents = turn_agents(own, subagents, &calls, Utc::now().timestamp_millis());
-            let calls = session_usage::turn_calls(&calls, previous);
+            let mut calls = session_usage::turn_calls(&calls, previous);
+            if summary_only {
+                for call in &mut calls {
+                    call["context"] = Value::Null;
+                    call["recached"] = Value::Null;
+                    call["aggregate"] = json!(true);
+                }
+            }
             let id = session_usage::SessionUsage::turn_id(turn);
             if let Some(entry) = value["turns"]
                 .as_array_mut()
@@ -280,8 +403,46 @@ impl AgentHudCore {
             {
                 entry["calls"] = json!(calls);
             }
-            value["turnCalls"] =
-                json!({"turn": id, "calls": calls, "summary": summary, "agents": agents});
+            value["turnCalls"] = if summary_only {
+                json!({"turn":id, "calls":calls})
+            } else {
+                json!({"turn": id, "calls": calls, "summary": summary, "agents": agents})
+            };
+        }
+        if summary_only {
+            // TRAE CN bills entire prompts. The common ledger also uses its
+            // event input as the context size, which here can span many calls.
+            let page = &mut value;
+            page["callCount"] = Value::Null;
+            page["contextFill"] = Value::Null;
+            for key in ["contextTokens", "contextWindow"] {
+                page[key] = Value::Null;
+                page["sessionUsage"][key] = Value::Null;
+            }
+            page["sessionUsage"]["calls"] = Value::Null;
+            for ptr in ["/turns", "/sessionUsage/turns"] {
+                if let Some(turns) = page.pointer_mut(ptr).and_then(Value::as_array_mut) {
+                    for entry in turns {
+                        entry["aggregate"] = json!(true);
+                        for key in [
+                            "context",
+                            "peakContext",
+                            "contextTokens",
+                            "peakContextTokens",
+                            "callCount",
+                            "recached",
+                            "recachedTokens",
+                        ] {
+                            if let Some(field) = entry.get_mut(key) {
+                                *field = Value::Null;
+                            }
+                        }
+                        if entry["calls"].is_number() {
+                            entry["calls"] = Value::Null;
+                        }
+                    }
+                }
+            }
         }
         Ok(Some(value))
     }

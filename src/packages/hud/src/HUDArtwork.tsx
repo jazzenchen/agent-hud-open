@@ -13,15 +13,17 @@ export interface HUDArtworkProps {
   source: string;
   size?: number;
   light?: boolean;
+  usage?: "brand" | "bot";
 }
 /** The source artwork and tinting used by both HUDLogo and BotMark's original logo. */
 export function HUDArtwork({
   source,
   size = 20,
   light = false,
+  usage,
 }: HUDArtworkProps) {
   useSyncExternalStore(subscribeCustomAgentIcons, getCustomAgentIconsVersion);
-  const artwork = agentArtwork(source, light);
+  const artwork = agentArtwork(source, light, usage);
   if (!artwork)
     return (
       <span

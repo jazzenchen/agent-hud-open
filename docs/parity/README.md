@@ -22,6 +22,10 @@ For present-day behavior, see [supported agents](../../README.md#supported-agent
 
 Deliberate differences:
 
+- TRAE and TRAE CN use a dark, animated face while working or hovered so that their gaze and idle logo transitions match the other agents. A build can opt into the orange monocle portrait for Codex before creating its first bot. The default build keeps the original Codex face.
+
+- On Windows an optional [TRAE CN receiver](../../src/apps/mcp/README.md#optional-trae-cn-receiver-on-windows) can deliver to an idle, explicitly bound Auto task while the IDE stays in the tray. The [usage reader](../../src/crates/agents/README.md#trae-cn-session-usage) uses measured token counts for sessions with completion evidence. This keeps the Usage page independent of credit balances.
+
 - Claude Desktop Project workers on macOS share a card for their original Project conversation and return to its exact thread. Unknown origins disable navigation; standalone Local behavior is preserved. Identification uses local files only; the card shows unknown status and counts only its workers' local usage. See [Project workers](../development/claude-project-workers.md).
 
 - Decided 2026-10-22 (issue #3): Settings → General → Usage display can show consumed (the default) or remaining quota. Percentages, rings and bars follow this choice, including the menu bar and reminders; source readings, warning levels, burn rates and exhaustion forecasts remain based on consumed usage.

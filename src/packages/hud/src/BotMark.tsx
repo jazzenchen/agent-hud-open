@@ -195,7 +195,9 @@ export function BotMark({
         if (props.current.hovered === undefined) send();
       }}
     >
-      {!ready && <HUDArtwork source={source} size={size} light={light} />}
+      {!ready && (
+        <HUDArtwork source={source} size={size} light={light} usage="bot" />
+      )}
       <canvas
         ref={canvasRef}
         aria-hidden="true"

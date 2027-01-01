@@ -9,7 +9,10 @@ impl Messaging {
         row.stage == Stage::Parked
             && self.preferences.enabled
             && !self.doubtful(row)
-            && Provider::parse(client).is_some_and(|p| p.abilities().starts == Starts::Agents)
+            && Provider::parse(client).is_some_and(|p| {
+                p.abilities().starts == Starts::Agents
+                    || (client == "trae-cn" && self.starts.starts_trae_cn())
+            })
             && self
                 .closed(client, Use::Starts, By::Agent, Language::En)
                 .is_none()

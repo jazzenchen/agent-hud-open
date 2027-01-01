@@ -33,7 +33,7 @@ pub(crate) use queries::{
 };
 pub(crate) use replies::{reply_rate, reply_span};
 pub(crate) use spend::Recent;
-pub(crate) use writes::{write, write_marks};
+pub(crate) use writes::{write, write_extras, write_marks, Extra};
 
 fn tools_text(tools: &[String]) -> Option<String> {
     (!tools.is_empty()).then(|| json!(tools).to_string())

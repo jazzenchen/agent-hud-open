@@ -1,3 +1,5 @@
+import { useTraePricing, yuan } from "@agent-hud/ui/components/trae-value";
+import { modelIsAuto, referenceCost } from "@agent-hud/ui/lib/measured-usage";
 import { useState } from "react";
 import type {
   StatisticsProvider,
@@ -35,6 +37,7 @@ export function AgentBreakdown({
   light: boolean;
 }) {
   const t = useT();
+  const { reference } = useTraePricing();
   const { language } = useFormat();
   const [open, setOpen] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -55,10 +58,27 @@ export function AgentBreakdown({
   const models = opened
     ? usedModels.slice(0, 6).map((model, index) => ({
         id: model.id,
-        name: model.name,
+        name:
+          opened.id === "trae-cn" && modelIsAuto(model.name)
+            ? t("Auto (undisclosed route)")
+            : model.name,
         value: model.selectedTokens,
         color: `color-mix(in srgb, ${agentColor(opened.id)} ${100 - index * 15}%, ${ground})`,
-        detail: costShort(model.cost, language),
+        detail:
+          opened.id === "trae-cn"
+            ? [
+                opened.turnMeter?.models?.[model.id]
+                  ? t("{{n}} turns", { n: opened.turnMeter.models[model.id] })
+                  : null,
+                model.cost?.pricedTokens && !model.cost.unpricedTokens
+                  ? costShort(model.cost, language)
+                  : t("API reference") +
+                    " ≈" +
+                    yuan(referenceCost(model.tokens, reference)),
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : costShort(model.cost, language),
       }))
     : [];
   const parts = opened
@@ -152,10 +172,16 @@ export function AgentBreakdown({
                 format={(value) => compact(Math.round(value))}
               />
             }
-            caption={costShort(
-              opened ? opened.cost : (data?.totals.cost ?? null),
-              language,
-            )}
+            caption={
+              opened?.id === "trae-cn" &&
+              opened.turnMeter &&
+              opened.turnMeter.turns > 0
+                ? t("{{n}} turns", { n: opened.turnMeter.turns })
+                : costShort(
+                    opened ? opened.cost : (data?.totals.cost ?? null),
+                    language,
+                  )
+            }
             theme={theme}
           />
           <div

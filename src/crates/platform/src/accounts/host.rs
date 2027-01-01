@@ -27,6 +27,25 @@ fn answer<T>(error: std::io::Error) -> Answer<T> {
     }
 }
 
+// Keep the previous TRAE history intact until the replacement is durable.
+// Moving within one directory avoids cross-volume copies. On Windows the
+// temporary handle must be closed before replacement.
+fn replace_trae_cache(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let tmp = path.with_file_name(format!(".trae-{}.tmp", uuid::Uuid::new_v4()));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    let result = written.and_then(|()| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
 impl AccountContext {
     /// Each consent gates one reader and is shared with reads in flight.
     pub(super) fn consents(&self) -> [(&'static str, &'static str, &AtomicBool); 2] {
@@ -72,6 +91,9 @@ impl Host for AccountContext {
     }
     fn account_reports(&self, agent: &str) -> Vec<Value> {
         crate::hooks::account_reports(&self.data_dir, agent, &self.account_homes(agent))
+    }
+    fn known_sessions(&self, agent: &str) -> Vec<String> {
+        crate::hooks::known_sessions(&self.data_dir, agent)
     }
     fn read_file(&self, path: &Path, limit: u64) -> Answer<Vec<u8>> {
         let mut bytes = Vec::new();
@@ -243,6 +265,13 @@ impl Host for AccountContext {
     }
     fn write_own(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
         fs::create_dir_all(&self.data_dir).map_err(|error| error.to_string())?;
+        if matches!(
+            name,
+            "trae-cn-session-usage.json" | "trae-cn-session-usage.backup.json"
+        ) {
+            return replace_trae_cache(&self.data_dir.join(name), bytes)
+                .map_err(|error| error.to_string());
+        }
         fs::write(self.data_dir.join(name), bytes).map_err(|error| error.to_string())
     }
     fn executable(&self, name: &str) -> Option<PathBuf> {
@@ -297,3 +326,27 @@ impl Host for AccountContext {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trae_cache_replacement_updates_a_file_and_cleans_up_after_a_failed_move() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("data");
+        crate::os::private_directory(&folder).unwrap();
+        let path = folder.join("cache.json");
+        replace_trae_cache(&path, b"old").unwrap();
+        replace_trae_cache(&path, b"new").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        let occupied = folder.join("occupied");
+        crate::os::private_directory(&occupied).unwrap();
+        assert!(replace_trae_cache(&occupied, b"invalid").is_err());
+        assert!(occupied.is_dir());
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows;

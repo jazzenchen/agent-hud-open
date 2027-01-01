@@ -478,6 +478,96 @@ mod tests {
     }
 
     #[test]
+    fn trae_cn_parallel_replies_bind_only_to_each_sessions_delivered_message() {
+        use agent_hud_runtime::deepseek_plugin::DeepSeekChannel;
+        let temp = tempfile::tempdir().unwrap();
+        let channel = DeepSeekChannel::new(temp.path().join("ds"));
+        let now = std::time::SystemTime::now();
+        let session = |id: &str, delivered: &str, state: &str| {
+            json!({
+                "id": id, "source": "trae-cn", "state": state, "parentId": null,
+                "liveFacts": {"delivered": delivered},
+                "hooks": {"pids": [7024, 7023, 5781, 5759], "state": state}
+            })
+        };
+        let snapshot = json!({"sessions": [
+            session("trae-cn:one", "m-one", "running"),
+            session("trae-cn:two", "m-two", "running"),
+        ]});
+        let call = |reply_to: &str| {
+            json!({"name": "reply_message", "arguments": {"reply_to": reply_to, "text": "done"},
+                   "caller": null, "parent": 5759})
+        };
+        let caller = |reply_to: &str| {
+            with_caller((&channel, None), Some(&snapshot), call(reply_to), now)["caller"].clone()
+        };
+        // Two simultaneously running chats: each reply resolves by its own
+        // Hook observation naming that exact delivered message.
+        assert_eq!(
+            caller("m-one"),
+            json!({"client": "trae-cn", "sessionId": "trae-cn:one", "turnId": null})
+        );
+        assert_eq!(
+            caller("m-two"),
+            json!({"client": "trae-cn", "sessionId": "trae-cn:two", "turnId": null})
+        );
+        // Unknown reply_to: no guessed running chat, anonymous refusal.
+        assert_eq!(caller("m-other"), Value::Null);
+        // A reply_to with no delivered evidence on either running chat.
+        let no_delivery = json!({"sessions": [
+            session("trae-cn:one", "m-old", "running"),
+            session("trae-cn:two", "m-two", "running"),
+        ]});
+        assert_eq!(
+            with_caller((&channel, None), Some(&no_delivery), call("m-other"), now)["caller"],
+            Value::Null
+        );
+        // Two chats claiming the same delivered message are ambiguous.
+        let duplicate = json!({"sessions": [
+            session("trae-cn:one", "m-same", "running"),
+            session("trae-cn:two", "m-same", "running"),
+        ]});
+        assert_eq!(
+            with_caller((&channel, None), Some(&duplicate), call("m-same"), now)["caller"],
+            Value::Null
+        );
+        // An idle chat's delivered id does not authorize a reply.
+        let idle = json!({"sessions": [
+            session("trae-cn:one", "m-one", "idle"),
+            session("trae-cn:two", "m-two", "running"),
+        ]});
+        assert_eq!(
+            with_caller((&channel, None), Some(&idle), call("m-one"), now)["caller"],
+            Value::Null
+        );
+        // A waiting (in-turn attention) chat with exact evidence still binds.
+        let waiting = json!({"sessions": [
+            session("trae-cn:one", "m-one", "running"),
+            session("trae-cn:two", "m-two", "waiting"),
+        ]});
+        assert_eq!(
+            with_caller((&channel, None), Some(&waiting), call("m-two"), now)["caller"]
+                ["sessionId"],
+            "trae-cn:two"
+        );
+        // A different process tree has no TRAE CN Hook evidence.
+        let elsewhere = json!({"name": "reply_message",
+            "arguments": {"reply_to": "m-one", "text": "done"}, "caller": null, "parent": 4242});
+        assert_eq!(
+            with_caller((&channel, None), Some(&snapshot), elsewhere, now)["caller"],
+            Value::Null
+        );
+        // send_message has no reply_to identity evidence: two running chats
+        // remain anonymous rather than guessing one.
+        let send = json!({"name": "send_message", "arguments": {"to": "codex:x", "text": "hi"},
+                          "caller": null, "parent": 5759});
+        assert_eq!(
+            with_caller((&channel, None), Some(&snapshot), send, now)["caller"],
+            Value::Null
+        );
+    }
+
+    #[test]
     fn cursor_requires_unique_call_note_and_never_falls_back_to_hook_caller() {
         use agent_hud_runtime::deepseek_plugin::DeepSeekChannel;
         let temp = tempfile::tempdir().unwrap();

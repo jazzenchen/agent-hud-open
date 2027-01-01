@@ -224,6 +224,7 @@ impl Waiter {
             super::now_ms(),
             &id,
             &text,
+            None,
         );
         Look::Hand(text)
     }

@@ -48,6 +48,12 @@ export interface SessionCall {
   currency?: string;
   /** From Core: what the call added: every kind but cache reads. */
   newTokens?: number;
+  /** From Core: this record is the service's metered turn, not one model call
+   * (TRAE CN meters by turn); its tokens are not a context fill. */
+  aggregate?: boolean;
+  /** From Core: the credits the service charged this record, where it reports
+   * them: the real figure and two decimals of it. Absent where unknown. */
+  credits?: { amount: number; text: string };
 }
 /** From Core: what a picked turn's calls add up to (agent-hud-native-open's line above them). */
 export interface SessionTurnSummary {
@@ -98,6 +104,17 @@ export interface SessionDetail {
   turnsBy?: "prompt" | "period";
   /** From Core: turns with calls, older ones than `turns` keeps (the newest 200) included. */
   turnCount?: number;
+  /** From Core: the whole session's metered turns and real credits over every
+   * ledger event, not only the newest 200 kept in `turns`. `known` counts the
+   * turns that reported credits; `credits` sums exactly those and is null when
+   * none reported any (never zero), while a reported zero stays zero. When
+   * `known < turns` the sum is a lower bound. */
+  turnMeter?: {
+    turns: number;
+    known: number;
+    running?: number;
+    credits: number | null;
+  };
   /** From Core: model calls recorded, sub-agents' included. */
   callCount?: number;
   /** From Core: the latest own call's prompt (fresh, cache writes, cache reads). */
@@ -199,6 +216,12 @@ export interface SessionDetail {
     subagents?: SessionTokens | null;
     /** From Core: the same part in the chart's `input`, `output` and `cache`, which the chart fades. */
     subagentParts?: { input: number; output: number; cache: number } | null;
+    /** From Core: the service metered this turn as one summary, not as single
+     * model calls (TRAE CN); its token count is not a context fill. */
+    aggregate?: boolean;
+    /** From Core: the credits the service charged this turn, where it reports
+     * them: the real figure and two decimals of it. Absent where unknown. */
+    credits?: { amount: number; text: string };
   }[];
   calls: unknown[];
 }

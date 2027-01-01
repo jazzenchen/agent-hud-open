@@ -41,6 +41,10 @@ export type Decor =
   | { kind: "fins"; fins: Fin[]; color: string }
   | { kind: "feelers"; lines: Point[][]; color: string; width: number };
 export interface BotSpec {
+  /** A full-colour face with its own eyes. Idle marks still use brand artwork.
+   * `monocle` is an optional style (see `portraitStyles`); the default build
+   * keeps every agent's own artwork. */
+  portrait?: "monocle" | "trae";
   radius: number;
   center: Point;
   reach: number;
@@ -86,6 +90,11 @@ const basic: BotSpec = {
 const spec = (
   value: Partial<Omit<BotSpec, "eye">> & { eye?: Partial<BotSpec["eye"]> },
 ): BotSpec => ({ ...basic, ...value, eye: { ...basic.eye, ...value.eye } });
+
+/** Optional portrait styles beyond each agent's own artwork. Off by default so
+ * the public HUD looks like upstream; a build or an embedding may turn one on
+ * (the dock test asks for `#monocle`). */
+export const portraitStyles = { monocle: false };
 const mono = (light: boolean, dark = "#ffffff") => (light ? "#1d1d1f" : dark);
 
 /** Numeric dimensions, outlines, eye placement and decoration from the original BotSpec.table. */
@@ -124,10 +133,22 @@ export function botSpecs(light: boolean): Record<string, BotSpec> {
         pixel: 0.5,
       },
     }),
-    openai: spec({
-      radius: 0.37,
-      shape: { kind: "outline", keep: 1.1, smooth: 5 },
-      spin: 7,
+    // Two bodies, one per style: the author's own robot (outline, radius .37,
+    // spin 7) stays the default; the opt-in monocle face is drawn on the round
+    // body it was checked on. A default build keeps the author's artwork.
+    openai: spec(
+      portraitStyles.monocle
+        ? { portrait: "monocle" as const, radius: 0.46, crossesEyes: true }
+        : {
+            radius: 0.37,
+            shape: { kind: "outline", keep: 1.1, smooth: 5 },
+            spin: 7,
+            crossesEyes: true,
+          },
+    ),
+    trae: spec({
+      portrait: "trae",
+      shape: { kind: "rect", width: 0.96, height: 0.72, round: 0.06 },
       crossesEyes: true,
     }),
     antigravity: spec({

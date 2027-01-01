@@ -64,6 +64,15 @@ export interface StatisticsSession extends StatisticsTotal {
   lastAt?: string | null;
 }
 export interface StatisticsProvider extends StatisticsTotal {
+  turnMeter?: {
+    turns: number;
+    models: Record<string, number>;
+    known: number;
+    running: number;
+    /** A native receipt without a matching end-of-stream notification. */
+    unconfirmed?: number;
+    credits: number | null;
+  };
   id: string;
   name: string;
   models: StatisticsModel[];

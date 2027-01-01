@@ -83,6 +83,10 @@ impl SessionStarts {
         desktop: bool,
         by: By,
     ) -> Option<&'static Way> {
+        if provider == Provider::Trae {
+            return (desktop && self.trae_offer(by).is_some())
+                .then_some(&agent_hud_agents::trae::brand::CN_RECEIVER_START);
+        }
         let brand = by_id(provider.as_str())?;
         let chosen = crate::brand::chosen(brand).kind();
         let kind = match (desktop, chosen) {
@@ -148,6 +152,11 @@ impl SessionStarts {
         self.start_routes(provider).1
     }
     pub(super) fn start_routes(&self, provider: Provider) -> (StartApp, Vec<StartApp>) {
+        // TRAE CN creates in the already open local IDE window; it has no CLI
+        // route, imported app catalog or selectable permission level here.
+        if provider == Provider::Trae {
+            return (StartApp::Desktop, Vec::new());
+        }
         if provider == Provider::Antigravity {
             return self.antigravity_apps();
         }

@@ -72,6 +72,19 @@ pub(crate) fn schema(db: &Connection) -> rusqlite::Result<()> {
         );
         CREATE INDEX IF NOT EXISTS usage_meter_event_order ON usage_meter_event(contribution, at_ms, event_key);
         CREATE INDEX IF NOT EXISTS usage_meter_event_date ON usage_meter_event(at_ms);
+        -- Facts a source reports beside a call's tokens: the real credits a
+        -- turn charged (TRAE CN's credits_float), whether the event is a turn
+        -- aggregate rather than one model call, and whether it is still live.
+        -- Absent rows mean no such fact was reported; nothing is inferred.
+        CREATE TABLE IF NOT EXISTS usage_meter_extra(
+            contribution TEXT NOT NULL,
+            event_key TEXT NOT NULL,
+            credits REAL,
+            aggregate INTEGER NOT NULL DEFAULT 0,
+            state TEXT NOT NULL DEFAULT '',
+            updated_at_ms INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(contribution, event_key)
+        );
         CREATE TABLE IF NOT EXISTS usage_meter_bucket(
             contribution TEXT NOT NULL,
             source TEXT NOT NULL,

@@ -146,7 +146,7 @@ pub(super) fn claim_prompt(data: &Path, event: &HookEvent) -> Option<Value> {
     let claimed = (carried < carry.most)
         .then(|| {
             crate::claude_plugin::ClaudeChannel::new(folder.clone())
-                .take_next(&key, SystemTime::now())
+                .take_next_for(&key, Some(&event.session_id), SystemTime::now())
                 .unwrap_or_else(|error| {
                     if !matches!(error, crate::claude_plugin::Refusal::InvalidInput(_)) {
                         super::failures::note(&folder, &key);
@@ -170,6 +170,7 @@ pub(super) fn claim_prompt(data: &Path, event: &HookEvent) -> Option<Value> {
         event.at_ms.saturating_add(1),
         &id,
         &text,
+        event.data["workspace"].as_str(),
     );
     // Only what its hook itself noted of this stop is built on. The app,
     // which can claim for a hook, notes none: it cannot tell who ran it.
@@ -189,6 +190,7 @@ pub(super) fn note_delivered(
     at_ms: i64,
     id: &str,
     text: &str,
+    workspace: Option<&str>,
 ) {
     let followup = HookEvent {
         kind: "session-observation".into(),
@@ -200,6 +202,7 @@ pub(super) fn note_delivered(
             "startedAtMs":at_ms,
             "prompt":bounded(text, PROMPT_LIMIT),
             "delivered":id,
+            "workspace":workspace,
         }),
     };
     let _ = super::record_event(data, &followup);

@@ -195,6 +195,9 @@ fn live_answer(live: &Value, message: &Message) -> Option<Found> {
         return None;
     }
     let saved_id = message.turn.as_ref().and_then(|t| t.id.as_deref());
+    let archived = live["answers"]
+        .get(message.id.as_str())
+        .filter(|answer| answer.is_object());
     let live_id = live["turnId"].as_str().filter(|s| !s.is_empty());
     let matches_saved = saved_id.is_some() && saved_id == live_id;
     // The stop hook that handed the message over names it (`delivered`).
@@ -203,13 +206,11 @@ fn live_answer(live: &Value, message: &Message) -> Option<Found> {
         || live["prompt"]
             .as_str()
             .is_some_and(|prompt| is_words(prompt, message));
-    if !matches_saved && !matches_prompt {
-        return None;
-    }
-    let ended_at = live.get("endedAt").filter(|v| !v.is_null()).cloned();
+    let source = archived.or_else(|| (matches_saved || matches_prompt).then_some(live))?;
+    let ended_at = source.get("endedAt").filter(|v| !v.is_null()).cloned();
     let done = ended_at.is_some();
     let answer = if done {
-        live["message"]
+        source["message"]
             .as_str()
             .filter(|s| !s.trim().is_empty())
             .map(str::to_owned)
@@ -218,8 +219,11 @@ fn live_answer(live: &Value, message: &Message) -> Option<Found> {
     };
     Some(Found {
         turn: Turn {
-            id: live_id
+            id: source["turnId"]
+                .as_str()
+                .filter(|s| !s.is_empty())
                 .map(str::to_owned)
+                .or_else(|| live_id.map(str::to_owned))
                 .or_else(|| saved_id.map(str::to_owned)),
             cursor: message.cursor.unwrap_or(0),
         },
@@ -423,5 +427,42 @@ mod tests {
         }))
         .unwrap();
         assert!(answer(&host, &message).is_none());
+    }
+
+    #[test]
+    fn an_archived_stop_answer_is_read_only_by_its_own_message_id() {
+        let message: Message = serde_json::from_value(json!({
+            "id": "m-first", "kind": "send", "chain": "m-first", "count": 1,
+            "from": {"client": "claude", "sessionId": "c", "title": "t"},
+            "to": {"client": "trae-cn", "sessionId": "trae-cn:c1", "title": "a"},
+            "form": "labelled", "replyTo": null, "requestId": "m-first",
+            "sentAtMs": 1, "fingerprint": "f", "state": "started"
+        }))
+        .unwrap();
+        let live = json!({
+            "delivered": "m-second", "prompt": "second words", "turnId": "c1",
+            "message": "second answer", "state": "running",
+            "answers": {"m-first": {"message": "first answer", "endedAt": "2027-01-01T00:00:02Z", "turnId": "stop-a"}}
+        });
+        let found = live_answer(&live, &message).unwrap();
+        assert!(found.done);
+        assert_eq!(found.answer.as_deref(), Some("first answer"));
+        assert_eq!(found.turn.id.as_deref(), Some("stop-a"));
+
+        // An empty archived answer fabricates nothing, even though the next
+        // turn's live message is present.
+        let empty = json!({
+            "delivered": "m-second", "prompt": "second words", "turnId": "c1",
+            "message": "second answer", "state": "running",
+            "answers": {"m-first": {"endedAt": "2027-01-01T00:00:02Z", "turnId": "stop-a"}}
+        });
+        let none = live_answer(&empty, &message).unwrap();
+        assert!(none.done);
+        assert_eq!(none.answer, None);
+
+        // A different message does not inherit the second turn's live words.
+        let mut other = message.clone();
+        other.id = "m-third".into();
+        assert!(live_answer(&empty, &other).is_none());
     }
 }
