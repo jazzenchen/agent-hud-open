@@ -23,6 +23,7 @@ import {
 } from "./StatsTheme";
 import { costHelp, costText } from "./cost-text";
 import { ModelList } from "./ModelList";
+import { isCount } from "../lib/metered-cache";
 import { Tween } from "./motion";
 import { Sparkline } from "./Sparkline";
 import { QuotaRows, type QuotaRow } from "./dashboard/QuotaRows";
@@ -102,8 +103,8 @@ export const ProviderCard = memo(function ProviderCard({
   ].map((kind) => [
     kindLabel(kind as StatisticsTokenKind, language),
     provider.id === "trae-cn" &&
-    kind === "reasoning" &&
-    !provider.tokens.reasoning ? (
+    ((kind === "reasoning" && !provider.tokens.reasoning) ||
+      !isCount(provider.tokens[kind as StatisticsTokenKind])) ? (
       "—"
     ) : (
       <Tween

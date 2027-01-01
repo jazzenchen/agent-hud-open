@@ -38,6 +38,15 @@ impl AgentHudCore {
                 continue;
             };
             if source == "trae-cn" {
+                // These four counters are mandatory on a TRAE receipt. An
+                // incomplete projection must not replace a booked value with
+                // zeros via the defaults used by other account readers.
+                if ["input", "output", "read", "write"]
+                    .iter()
+                    .any(|key| row[*key].as_u64().is_none())
+                {
+                    continue;
+                }
                 let native = id.strip_prefix("trae-cn:").unwrap_or("");
                 let hex = native.len() == 24
                     && native

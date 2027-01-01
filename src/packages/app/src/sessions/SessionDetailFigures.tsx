@@ -32,6 +32,12 @@ import {
   referenceCost,
 } from "@agent-hud/ui/lib/measured-usage";
 import { usageUnavailable } from "../lib/sessions";
+import {
+  cacheCounts,
+  cacheHit,
+  isCount,
+  meteredCacheHelp,
+} from "../lib/metered-cache";
 
 /** The session's figures in a row: each counts up when first drawn and moves to new values, written as it is at rest. */
 export function DetailFigures({
@@ -75,12 +81,17 @@ export function DetailFigures({
   // figures say so instead of counting a zero it never measured.
   const measured = !usageUnavailable(session);
   const unpriced = moneyHelp(money, language, unpricedModels);
-  // TRAE CN meters and bills on the service side: its model is undisclosed and
+  // TRAE CN meters by turn. Auto leaves the route undisclosed and
   // yuan is the currency its plan is sold in, so the session's real tokens are
   // read against a yuan list price and said to be an estimate. A dollar reading
   // is never mixed in.
   const source = detail?.session.source ?? session.source;
   const aggregate = isTurnAggregate(source);
+  const hit = aggregate
+    ? measured && detail?.usage
+      ? cacheHit(detail.usage)
+      : null
+    : detail?.cacheHitRate;
   const { reference, custom } = useTraePricing();
   const meter = detail?.turnMeter ?? null;
   const detailTurns = detail?.turns ?? [];
@@ -97,9 +108,15 @@ export function DetailFigures({
   const pointsPartial = meter
     ? meter.known < meter.turns
     : detailTurns.some((x) => x.credits?.amount == null);
+  const complete =
+    totals &&
+    isCount(totals.input) &&
+    isCount(totals.output) &&
+    isCount(totals.cacheRead) &&
+    isCount(totals.cacheWrite);
   const estimate =
-    aggregate && measured && totals && money.value === null
-      ? referenceCost(detail?.usage ?? session.usage ?? {}, reference)
+    aggregate && measured && complete && money.value === null
+      ? referenceCost(totals, reference)
       : null;
   // Real credits, at the add-on retail price: a second, separate reference.
   const retail = aggregate ? creditsRetailCNY(credits?.total) : null;
@@ -122,7 +139,9 @@ export function DetailFigures({
             ? t("Sub-agents {{tokens}}", {
                 tokens: compact(detail.subagents.total),
               })
-            : totals
+            : totals &&
+                isCount(totals.cacheRead) &&
+                totals.total >= totals.cacheRead
               ? t("Excl. cache reads {{tokens}}", {
                   tokens: compact(totals.total - totals.cacheRead),
                 })
@@ -259,7 +278,7 @@ export function DetailFigures({
     {
       title: t("Context"),
       value: aggregate ? (
-        "—"
+        t("Unknown")
       ) : percent != null ? (
         <Tween key="percent" value={percent} format={percentAt} />
       ) : context !== null ? (
@@ -273,9 +292,7 @@ export function DetailFigures({
           ? t("Of {{tokens}}", { tokens: compact(detail.contextWindow) })
           : t("Latest call"),
       help: aggregate
-        ? t(
-            "A turn's tokens are the service's whole-turn reading, not a context fill; no single call's context is recorded",
-          )
+        ? t("TRAE CN reports turn totals. Current context usage is unknown.")
         : t(
             "The latest model call's input: fresh, cache writes and cache reads",
           ),
@@ -283,22 +300,23 @@ export function DetailFigures({
         !aggregate && detail?.contextFill != null && detail.contextFill >= 0.8,
     },
     {
-      title: t("Cache hits"),
-      value:
-        detail?.cacheHitRate != null ? (
-          <Tween value={detail.cacheHitRate * 100} format={percentAt} />
-        ) : (
-          "—"
-        ),
-      note: detail?.usage
-        ? t("{{read}} read · {{write}} write", {
-            read: compact(detail.usage.cacheRead),
-            write: compact(detail.usage.cacheWrite),
-          })
-        : t("Of prompts, from cache"),
-      help: t(
-        "Cache reads as a share of every prompt: fresh input, cache writes and cache reads",
-      ),
+      title: aggregate ? t("Metered cache hits") : t("Cache hits"),
+      value: hit != null ? <Tween value={hit * 100} format={percentAt} /> : "—",
+      note: aggregate
+        ? measured && detail?.usage
+          ? cacheCounts(detail.usage, compact, t)
+          : t("Unknown")
+        : detail?.usage
+          ? t("{{read}} read · {{write}} write", {
+              read: compact(detail.usage.cacheRead),
+              write: compact(detail.usage.cacheWrite),
+            })
+          : t("Of prompts, from cache"),
+      help: aggregate
+        ? meteredCacheHelp(t)
+        : t(
+            "Cache reads as a share of every prompt: fresh input, cache writes and cache reads",
+          ),
     },
   ];
   return (
@@ -347,7 +365,7 @@ export function DetailFigures({
       {aggregate && (
         <Card style={{ ...card(theme, "8px 10px") }}>
           <TraeValue
-            tokens={detail?.usage ?? session.usage ?? null}
+            tokens={complete && measured ? totals : null}
             compact
             credits={credits}
             meter={meter}

@@ -85,7 +85,6 @@ export default function Statistics({
   const language = snapshotLanguage(snapshot);
   const indexing = indexingText(snapshot.indexing, language);
   const t = useT();
-  const theme = useMemo(() => themeFor(light, language), [light, language]);
   const kindsLabel = dimensionsLabel(selectedKinds, language);
   const span = useMemo(() => rangeSpan(range, end), [range, end]);
   const quotaDays = useQuotaSpan(range, end, snapshot.quotas, active);
@@ -105,6 +104,11 @@ export default function Statistics({
     reading: Boolean(snapshot.indexing && !snapshot.indexing.complete),
   });
   const { data, year, error, loading, plans, quota, pending } = overview;
+  const catalog = data?.available.models ?? year?.available.models;
+  const theme = useMemo(
+    () => themeFor(light, language, catalog),
+    [light, language, catalog],
+  );
   const trendLook = usePendingLook(pending.range);
   const live = useMemo(
     () => new Map(snapshot.quotas.map((entry) => [entry.id, entry])),

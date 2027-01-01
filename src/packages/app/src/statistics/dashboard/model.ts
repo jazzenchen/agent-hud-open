@@ -103,12 +103,7 @@ export function counted(
   return kinds.reduce((sum, kind) => sum + (tokens[kind] ?? 0), 0);
 }
 
-/** The share of input read back from the cache: cache reads ÷ (new input +
- * cache writes + cache reads); null without input. */
-export function cacheHit(tokens: StatisticsTokens): number | null {
-  const input = tokens.input + tokens.cacheWrite + tokens.cacheRead;
-  return input > 0 ? tokens.cacheRead / input : null;
-}
+export { cacheHit } from "../../lib/metered-cache.ts";
 
 /** Each model's agent, from the response's catalog. */
 export function modelAgents(data: StatisticsResponse): Map<string, string> {

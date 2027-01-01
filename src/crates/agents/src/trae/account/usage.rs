@@ -45,7 +45,8 @@ pub struct SessionUsage {
     /// name it reports agrees. TRAE CN's metering reports `"Auto"` when no
     /// concrete routed model is disclosed; that native value is kept as
     /// `"Auto"` with `model_disclosed == false`, never turned into a made-up
-    /// model id. A concrete backend model name sets `model_disclosed == true`.
+    /// model id. A named receipt identifies the billed label, not proof of
+    /// a manual selection or an individual backend invocation.
     pub model: Option<String>,
     pub model_disclosed: bool,
 }
@@ -126,8 +127,7 @@ fn model_of(value: &Value) -> Option<String> {
     None
 }
 
-/// Whether a reported model name is a concrete routed model rather than the
-/// native `Auto` label for an undisclosed route.
+/// Whether the receipt names a model beyond the native Auto label.
 pub fn model_is_disclosed(name: &str) -> bool {
     !name.eq_ignore_ascii_case("auto")
 }
@@ -183,7 +183,8 @@ fn usage_from_body(body: &Value, native: &str) -> Option<SessionUsage> {
         .iter()
         .map(|detail| detail.get("extra_info").unwrap_or(detail))
         .map(metric_usage)
-        .filter(TokenUsage::any)
+        // Retain empty groups for cardinality. Dropping one could turn a
+        // partial breakdown into an apparently complete single-group bill.
         .collect::<Vec<_>>();
     let extra = session
         .get("extra_info")
@@ -214,7 +215,7 @@ fn usage_from_body(body: &Value, native: &str) -> Option<SessionUsage> {
         None
     };
     let model_disclosed = model.as_deref().is_some_and(model_is_disclosed);
-    (extra.is_some() || !groups.is_empty()).then_some(SessionUsage {
+    (extra.is_some() || groups.iter().any(TokenUsage::any)).then_some(SessionUsage {
         groups,
         extra_info: extra,
         credits,

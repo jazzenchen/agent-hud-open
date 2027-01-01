@@ -5,7 +5,6 @@ import { modelDisclosure } from "@agent-hud/ui/lib/measured-usage";
 import {
   compact,
   integer,
-  modelColor,
   number,
   row,
   truncate,
@@ -50,7 +49,7 @@ export function ModelLine({
         },
       )}
     >
-      <Swatch color={modelColor(model.id)} />
+      <Swatch color={theme.modelColor(model.id)} />
       <span style={truncate}>{name}</span>
       <span style={{ marginLeft: "auto", ...number }}>
         {compact(model.selectedTokens)}
@@ -95,7 +94,7 @@ export function ModelBar({
           style={{
             flex: `${total > 0 ? model.selectedTokens / total : 0} 1 0`,
             minWidth: 0,
-            background: modelColor(model.id),
+            background: theme.modelColor(model.id),
             transition:
               "flex-grow 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease",
           }}

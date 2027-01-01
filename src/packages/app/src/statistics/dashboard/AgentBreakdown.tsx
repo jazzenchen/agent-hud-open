@@ -50,7 +50,8 @@ export function AgentBreakdown({
   const total = Math.max(1, data?.totals.selectedTokens ?? 0);
   const sessions = (count: number | undefined) =>
     count === undefined ? "" : ` · ${t("{{count}} sessions", { count })}`;
-  // An agent's models in its colour, a step lighter each, largest first.
+  // TRAE CN shares the token chart's model colours. Other agents retain
+  // their original tints, largest first.
   const ground = light ? "#fff" : "#2e2e2e";
   const usedModels = opened
     ? opened.models.filter((model) => model.selectedTokens > 0)
@@ -63,7 +64,10 @@ export function AgentBreakdown({
             ? t("Auto (undisclosed route)")
             : model.name,
         value: model.selectedTokens,
-        color: `color-mix(in srgb, ${agentColor(opened.id)} ${100 - index * 15}%, ${ground})`,
+        color:
+          opened.id === "trae-cn"
+            ? theme.modelColor(model.id)
+            : `color-mix(in srgb, ${agentColor(opened.id)} ${100 - index * 15}%, ${ground})`,
         detail:
           opened.id === "trae-cn"
             ? [
@@ -71,7 +75,7 @@ export function AgentBreakdown({
                   ? t("{{n}} turns", { n: opened.turnMeter.models[model.id] })
                   : null,
                 model.cost?.pricedTokens && !model.cost.unpricedTokens
-                  ? costShort(model.cost, language)
+                  ? t("API reference") + " ≈" + costShort(model.cost, language)
                   : t("API reference") +
                     " ≈" +
                     yuan(referenceCost(model.tokens, reference)),

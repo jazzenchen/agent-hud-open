@@ -120,6 +120,7 @@ export function TraeValue({
     turns: number;
     running?: number;
     unconfirmed?: number;
+    models?: Record<string, number>;
   } | null;
   settings?: boolean;
 }) {
@@ -245,7 +246,16 @@ export function TraeValue({
         )}
         {settings && (
           <span style={{ ...secondary, marginLeft: "auto" }}>
-            {t("API comparison only. Auto does not disclose the routed model.")}
+            {meter?.models &&
+            !Object.keys(meter.models).some(
+              (id) => id.toLowerCase() === "trae-cn-model:auto",
+            )
+              ? t(
+                  "Model labels come from TRAE CN usage receipts. API prices are estimates.",
+                )
+              : t(
+                  "API comparison only. Auto does not disclose the routed model.",
+                )}
           </span>
         )}
       </div>

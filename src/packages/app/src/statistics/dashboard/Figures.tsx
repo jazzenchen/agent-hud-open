@@ -14,6 +14,7 @@ import type { StatisticsResponse } from "@agent-hud/protocol";
 import { compact, type StatsTheme } from "../StatsTheme";
 import { cacheHit, change, DAY, type PlanReturn } from "./model";
 import { useTweens } from "../motion";
+import { cacheCounts, meteredCacheHelp } from "../../lib/metered-cache";
 import { Figure } from "./FigureTile";
 import type { Pending } from "./pending";
 
@@ -99,10 +100,23 @@ export function Figures({
     plan: tier,
     custom,
   } = useTraePricing(traePlan);
-  const trae =
-    data?.query.providers?.length === 1 && data.query.providers[0] === "trae-cn"
-      ? data.providers.find((p) => p.id === "trae-cn" && p.selectedTokens > 0)
-      : undefined;
+  const traeOnly =
+    data?.query.providers?.length === 1 &&
+    data.query.providers[0] === "trae-cn";
+  const trae = traeOnly
+    ? data.providers.find((p) => p.id === "trae-cn" && p.selectedTokens > 0)
+    : undefined;
+  const counts = data?.totals.tokens;
+  const cacheHelp = traeOnly
+    ? meteredCacheHelp(t)
+    : t("Cache reads ÷ (new input + cache writes + cache reads)");
+  const cacheComparison =
+    hit !== null && hitBefore !== null && compared
+      ? t("{{change}} pts vs {{compared}}", {
+          change: `${hit >= hitBefore ? "↑" : "↓"} ${Math.abs((hit - hitBefore) * 100).toFixed(1)}`,
+          compared,
+        })
+      : null;
   const comparedValue = trae && (unpriced || cost == null);
   const referenceName = custom ? t("Custom rates") : reference.name;
   const equivalent = trae
@@ -115,10 +129,12 @@ export function Figures({
   const costSeries = buckets.map((b) =>
     comparedValue ? referenceCost(b.tokens, reference) : (b.costCNY ?? 0),
   );
-  const basis = t(
-    "Comparison at {{model}} rates. Auto does not disclose the routed model.",
-    { model: referenceName },
-  );
+  const basis = comparedValue
+    ? t(
+        "Comparison at {{model}} rates. Auto does not disclose the routed model.",
+        { model: referenceName },
+      )
+    : t("Every token kind at the vendors' API list prices");
   return (
     <>
       <div className="stats-figures">
@@ -257,20 +273,25 @@ export function Figures({
         />
         <Figure
           loading={!data}
-          label={t("Cache hit rate")}
+          label={traeOnly ? t("Metered cache hit rate") : t("Cache hit rate")}
           value={hit === null ? "—" : percent1(hitNow * 100)}
-          hint={t("Cache reads ÷ (new input + cache writes + cache reads)")}
+          hint={
+            traeOnly && cacheComparison
+              ? cacheHelp + "\n" + cacheComparison
+              : cacheHelp
+          }
           line={
-            hit !== null && hitBefore !== null && compared
-              ? t("{{change}} pts vs {{compared}}", {
-                  change: `${hit >= hitBefore ? "↑" : "↓"} ${Math.abs((hit - hitBefore) * 100).toFixed(1)}`,
-                  compared,
-                })
-              : data
-                ? t("{{tokens}} read from cache", {
-                    tokens: compact(data.totals.tokens.cacheRead),
-                  })
-                : null
+            traeOnly &&
+            (!data.providers.some((p) => p.id === "trae-cn") || !counts)
+              ? t("No recorded usage")
+              : traeOnly && counts
+                ? cacheCounts(counts, compact, t)
+                : (cacheComparison ??
+                  (data && hit != null
+                    ? t("{{tokens}} read from cache", {
+                        tokens: compact(data.totals.tokens.cacheRead),
+                      })
+                    : null))
           }
           series={buckets.map((bucket) => cacheHit(bucket.tokens))}
           pending={pending}

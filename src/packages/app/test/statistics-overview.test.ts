@@ -122,6 +122,18 @@ test("weeks start on Monday", () => {
 test("the cache hit rate is cache reads over all input, and none without input", () => {
   assert.equal(cacheHit(tokens(1, 3)), 0.75);
   assert.equal(cacheHit(tokens(0)), null);
+  assert.equal(cacheHit(tokens(50, 0)), 0);
+  assert.equal(cacheHit(tokens(0, 3)), 1);
+  assert.equal(
+    cacheHit({ ...tokens(120, 60), cacheWrite: 20, output: 900 }),
+    0.3,
+  );
+  assert.equal(cacheHit({ input: 120, cacheRead: 60 }), null);
+  assert.equal(cacheHit({ input: 120, cacheWrite: 0 }), null);
+  assert.equal(cacheHit({ cacheRead: 60, cacheWrite: 0 }), null);
+  for (const n of [-1, NaN, 1.5, Infinity, null]) {
+    assert.equal(cacheHit(tokens(120, n as number)), null);
+  }
 });
 
 const use = (provider: string, usd: number, partial = false) => ({

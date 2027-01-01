@@ -6,7 +6,7 @@ import {
   referenceCost,
 } from "@agent-hud/ui/lib/measured-usage";
 import type { FilterChoice, StatisticsResponse } from "@agent-hud/protocol";
-import { compact, modelColor, type StatsTheme } from "./StatsTheme";
+import { compact, type StatsTheme } from "./StatsTheme";
 import { TotalSummary } from "./StatsParts";
 import { SectionFilter } from "./SectionFilter";
 import { selectionFilter } from "./section-filter";
@@ -92,7 +92,7 @@ export function TokenUsage({
                 ? t("Unknown")
                 : model.name,
           agent: model.provider,
-          color: modelColor(model.id),
+          color: theme.modelColor(model.id),
           figure: value ? compact(value.selectedTokens) : "—",
         };
       })}

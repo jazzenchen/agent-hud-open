@@ -286,10 +286,58 @@ fn trae_cn_real_credits_and_aggregate_marker_reach_the_turns_and_correct_on_repl
     assert_eq!(meter["models"]["trae-cn-model:Auto"], 1);
     assert_eq!(meter["known"], 1);
     assert_eq!(meter["running"], 0);
-    let mut outside = range;
+    let mut outside = range.clone();
     outside["models"] = json!(["trae-cn-model:unrelated"]);
     let excluded = core.request("statistics", outside).unwrap();
     assert!(excluded["providers"][0]["turnMeter"]["credits"].is_null());
+
+    // A named TRAE receipt keeps its own provider and does not remap Auto.
+    // Cache writes belong in the prompt denominator, output does not.
+    let mut named = record(120, 30, 2.0, "final");
+    named["key"] = json!("trae-usage:named2");
+    named["at"] = json!(now - 1_000);
+    named["model"] = json!("DeepSeek-V4.1-Flash");
+    named["modelDisclosed"] = json!(true);
+    named["read"] = json!(60);
+    named["write"] = json!(20);
+    for _ in 0..2 {
+        core.ingest_account_sessions(std::slice::from_ref(&named))
+            .unwrap();
+    }
+    let mut incomplete = named.clone();
+    incomplete.as_object_mut().unwrap().remove("read");
+    core.ingest_account_sessions(&[incomplete]).unwrap();
+    let detail = core.request("session_detail", json!({"id":id})).unwrap();
+    assert_eq!(detail["usage"]["total"], 2_500_000 + 15_000 + 230);
+    assert_eq!(detail["cacheHitRate"], 60.0 / (2_500_000.0 + 200.0));
+    assert!(detail["contextFill"].is_null());
+    assert!(detail["contextWindow"].is_null());
+    assert!(detail["sessionUsage"]["contextTokens"].is_null());
+    assert!(detail["turns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|t| t["context"].is_null()));
+    let name = "trae-cn-model:DeepSeek-V4.1-Flash";
+    let mut both = range.clone();
+    both["models"] = json!(["trae-cn-model:Auto", name]);
+    let stats = core.request("statistics", both.clone()).unwrap();
+    let meter = &stats["providers"][0]["turnMeter"];
+    assert_eq!(meter["turns"], 2);
+    assert_eq!(meter["models"][name], 1);
+    assert_eq!(meter["models"]["trae-cn-model:Auto"], 1);
+    assert_eq!(meter["credits"], 17.1);
+    both["models"] = json!([name]);
+    both["tokenKinds"] = json!(["input", "output", "cacheWrite"]);
+    let named = core.request("statistics", both).unwrap();
+    assert_eq!(named["totals"]["selectedTokens"], 170);
+    assert_eq!(named["totals"]["tokens"]["cacheRead"], 60);
+    assert_eq!(named["totals"]["tokens"]["cacheWrite"], 20);
+    assert_eq!(named["providers"][0]["turnMeter"]["credits"], 2.0);
+    assert_eq!(
+        core.request("statistics", range).unwrap()["providers"][0]["turnMeter"]["credits"],
+        15.1
+    );
 }
 
 #[test]

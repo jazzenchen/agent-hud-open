@@ -53,11 +53,11 @@ struct Stored {
     output: u64,
     read: u64,
     write: u64,
-    /// Real model the service named for this reading; absent means unknown.
+    /// Model label on the service receipt. Absent means unknown.
     #[serde(default)]
     model: Option<String>,
     /// False for the native `Auto` label (routing not disclosed) and for
-    /// legacy records; true only for a concrete routed model name.
+    /// legacy records; true only for a named service receipt.
     #[serde(default)]
     model_disclosed: bool,
     /// Real `credits_float` the service reported for this turn, never derived.
@@ -164,7 +164,7 @@ fn records_json(store: &Store, active: &HashSet<String>, backlog: bool) -> Vec<V
                 "source": "trae-cn",
                 "id": format!("trae-cn:{}", row.session),
                 // The service's own model label ("Auto" when routing is not
-                // disclosed, or a concrete routed model); never invented.
+                // disclosed, or an explicitly named label); never invented.
                 "model": row.model.clone().unwrap_or_else(|| "Unknown".to_owned()),
                 "modelDisclosed": row.model_disclosed,
                 "key": format!("trae-usage:{}", hash(&[user.as_str()])),
@@ -551,6 +551,58 @@ mod tests {
                 "usage_time": 0
             }}
         })
+    }
+
+    #[test]
+    fn receipt_counters_keep_zero_and_named_usage_but_never_book_a_partial_group() {
+        let (mut host, _) = fixture(&running(USER1));
+        let now = line_ms() + 1_000;
+        let set = |host: &mut FakeHost, body| {
+            host.web_for.insert((URL.into(), AUTH.into()), Ok(body));
+        };
+        set(&mut host, auto_body(100, 10, 1.0));
+        let first = collect(&host, &super::super::CHINA, now);
+        assert_eq!(first[0]["model"], "Auto");
+        assert_eq!(first[0]["read"], 0);
+        assert_eq!(first[0]["write"], 0);
+        let mut body = auto_body(120, 20, 2.0);
+        let bill = &mut body["data"]["user_usage_group_by_session"];
+        bill["model_name"] = json!("DeepSeek-V4.1-Flash");
+        bill["usage_group_details"][0]["model_display_name"] = bill["model_name"].clone();
+        bill["extra_info"]["cache_read_token"] = json!(60);
+        bill["extra_info"]["cache_write_token"] = json!(20);
+        bill["usage_group_details"][0]["extra_info"] = bill["extra_info"].clone();
+        set(&mut host, body.clone());
+        let next = collect(&host, &super::super::CHINA, now + RUNNING_INTERVAL_MS);
+        assert_eq!(next.len(), 1);
+        assert_eq!(next[0]["key"], first[0]["key"]);
+        assert_eq!(next[0]["model"], "DeepSeek-V4.1-Flash");
+        assert_eq!(next[0]["modelDisclosed"], true);
+        assert_eq!(next[0]["read"], 60);
+        assert_eq!(next[0]["write"], 20);
+        assert_eq!(next[0]["credits"], 2.0);
+
+        for missing in ["cache_read_token", "cache_write_token"] {
+            let mut partial = body.clone();
+            let bill = &mut partial["data"]["user_usage_group_by_session"];
+            bill["extra_info"].as_object_mut().unwrap().remove(missing);
+            bill["usage_group_details"] = json!([]);
+            set(&mut host, partial);
+            let usage = read_session_usage(&host, USER1).unwrap().unwrap();
+            assert_eq!(exact_usage(&usage), None);
+        }
+        let bill = &mut body["data"]["user_usage_group_by_session"];
+        bill["extra_info"] = Value::Null;
+        bill["usage_group_details"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"extra_info":{}}));
+        bill["usage_group_details"][0]["extra_info"]["cache_read_token"] = json!(0);
+        set(&mut host, body);
+        let usage = read_session_usage(&host, USER1).unwrap().unwrap();
+        assert_eq!(exact_usage(&usage), None);
+        let kept = collect(&host, &super::super::CHINA, now + 2 * RUNNING_INTERVAL_MS);
+        assert_eq!(kept[0]["read"], 60);
     }
 
     fn fixture(log: &str) -> (FakeHost, PathBuf) {

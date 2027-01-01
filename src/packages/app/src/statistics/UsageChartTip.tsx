@@ -6,13 +6,13 @@ import {
   card,
   dateLabel,
   integer,
-  modelColor,
   number,
   row,
   truncate,
   type StatsTheme,
 } from "./StatsTheme";
 import { Swatch } from "./StatsParts";
+import { modelIsAuto } from "@agent-hud/ui/lib/measured-usage";
 
 /** The usage chart's hover card for the inspected bucket: when it starts, its tokens, and each model's. */
 export function UsageChartTip({
@@ -72,9 +72,13 @@ export function UsageChartTip({
         .filter((model) => (inspected.models[model.id] ?? 0) > 0)
         .map((model) => (
           <div key={model.id} style={{ ...row, marginTop: 5 }}>
-            <Swatch color={modelColor(model.id)} />
+            <Swatch color={theme.modelColor(model.id)} />
             <HUDLogo source={model.provider} size={11} light={theme.light} />
-            <span style={truncate}>{model.name}</span>
+            <span style={truncate}>
+              {model.provider === "trae-cn" && modelIsAuto(model.name)
+                ? t("Auto (undisclosed route)")
+                : model.name}
+            </span>
             <span style={{ marginLeft: "auto", ...number }}>
               {integer(inspected.models[model.id])}
             </span>

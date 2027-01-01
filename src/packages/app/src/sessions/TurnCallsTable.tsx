@@ -36,7 +36,7 @@ export function TurnCallsTable({
   );
   const tools = calls.some((call) => (call.tools?.length ?? 0) > 0);
   // TRAE CN records one turn as the service metered it, not one model call:
-  // its route is undisclosed and its tokens are the turn's, not a context fill.
+  // the receipt can name a model, but never describes a context fill.
   const aggregate = calls.some((call) => isTurnAggregate(call.source));
   /** A recorded model as it may be shown: "Auto" withholds its route and an
    * unnamed call is unknown, and neither is written as a model of its own. */
@@ -159,14 +159,20 @@ export function TurnCallsTable({
               <td style={{ ...cell, fontWeight: 600 }}>
                 {call.newTokens != null ? compact(call.newTokens) : "—"}
               </td>
-              <td style={cell}>{compact(call.cacheWrite ?? 0)}</td>
+              <td style={cell}>
+                {call.cacheWrite == null && isTurnAggregate(call.source)
+                  ? "—"
+                  : compact(call.cacheWrite ?? 0)}
+              </td>
               <td style={cell}>{compact(call.input)}</td>
               {reasoning && (
                 <td style={cell}>{compact(call.reasoning ?? 0)}</td>
               )}
               <td style={cell}>{compact(call.output)}</td>
               <td style={{ ...cell, color: theme.secondary }}>
-                {compact(call.cacheRead ?? 0)}
+                {call.cacheRead == null && isTurnAggregate(call.source)
+                  ? "—"
+                  : compact(call.cacheRead ?? 0)}
               </td>
               {contexts && (
                 <td style={{ ...cell, color: theme.secondary }}>
