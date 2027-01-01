@@ -80,6 +80,23 @@ const snapshot = snapshotWith({
       amount: 8.85,
       currency: "CNY",
       level: "warning",
+      metrics: {
+        periods: {
+          day: {
+            from: "2026-11-03T10:00:00Z",
+            to: "2026-11-04T10:00:00Z",
+            hours: 24,
+            cost: { amount: 3.2, currency: "CNY" },
+            burnRate: null,
+            runsOutAt: null,
+            replyRate: null,
+            consumed: null,
+            tokensPerHour: null,
+            series: [],
+            coverage: { complete: true, notice: null },
+          },
+        },
+      },
     },
   ],
   accounts: [
@@ -246,10 +263,10 @@ test("placeholders read the item around them in its own format", () => {
   const [balance] = all.balances;
   assert.equal(
     fill(
-      "{balance.amount}",
+      "{balance.amount} / {balance.cost}",
       scope({ items: [{ name: "balance", item: balance }] }),
     ),
-    "¥8.85",
+    "¥8.85 / ¥3.20",
   );
   const [session] = all.sessions;
   assert.equal(
