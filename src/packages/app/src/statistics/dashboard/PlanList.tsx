@@ -14,6 +14,7 @@ import { vendorKey } from "@agent-hud/hud/model";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { number, row, truncate, type StatsTheme } from "../StatsTheme";
 import { adviceText } from "../plan-value-text";
+import { planPriceForDays } from "./model";
 import { Panel } from "./Panel";
 import type { Pending } from "./pending";
 import { Tween } from "../motion";
@@ -156,7 +157,7 @@ export function PlanList({
               : account.partial;
           const ratio =
             own !== null && effective && effective.amount > 0
-              ? own / ((effective.amount * range!.days) / 30)
+              ? own / planPriceForDays(effective.amount, range!.days)
               : account.ratio;
           const worth =
             own !== null
