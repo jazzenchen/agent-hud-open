@@ -304,7 +304,11 @@ mod wake {
         }
     }
 
+    // The send way is declared for Windows, so away from Windows the dispatch
+    // pick finds nothing and every send fails as unsupported. The scenario is
+    // only reachable where the way exists.
     #[test]
+    #[cfg(windows)]
     fn minimax_code_only_continues_the_existing_session_from_the_local_hud() {
         let fixture = StartFixture::new();
         let fake = Fake::new(Offers::default());
