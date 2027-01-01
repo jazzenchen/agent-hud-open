@@ -93,7 +93,8 @@ impl SessionStarts {
         let mut offers = self.client_offers(by);
         for offer in &mut offers {
             let provider = offer.provider;
-            if provider == Provider::Gemini {
+            // Gemini has no project and the TRAE CN receiver binds exactly one.
+            if matches!(provider, Provider::Gemini | Provider::Trae) {
                 continue;
             }
             let name = provider.as_str();

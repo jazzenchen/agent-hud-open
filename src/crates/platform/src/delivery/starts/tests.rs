@@ -1710,6 +1710,7 @@ fn trae_start_offers_only_a_fresh_explicit_local_capability_for_its_bound_projec
     write_trae_capability(&channel, &workspace, &["trae-cn:one"], at - 60_000, true);
     let _ = starts.update_offers(&fixture.sessions());
     assert!(has(&starts).is_none(), "stale capability is not authority");
+    assert!(starts.launch_way(Provider::Trae, true, By::Agent).is_none());
     write_trae_capability(&channel, &workspace, &["bad"], at, true);
     let _ = starts.update_offers(&fixture.sessions());
     assert!(has(&starts).is_none(), "malformed bound ids are refused");
@@ -1717,9 +1718,23 @@ fn trae_start_offers_only_a_fresh_explicit_local_capability_for_its_bound_projec
     let _ = starts.update_offers(&fixture.sessions());
     let offer = has(&starts).expect("explicit same-project capability offers start");
     assert!(!offer.without_folder);
-    assert_eq!(offer.folders.len(), 1);
+    assert_eq!(offer.folders, ["~/project"]);
+    assert!(starts
+        .launch_way(Provider::Trae, false, By::Agent)
+        .is_none());
+    assert!(starts
+        .launch_way(Provider::Trae, true, By::Remote)
+        .is_none());
     assert_eq!(offer.app, "desktop");
     assert!(offer.permissions.is_empty());
+    let recent = [json!({"source": Provider::Trae.as_str(), "cwd": fixture.home()})];
+    let kept = [fixture.root.to_string_lossy().into_owned()];
+    let here = starts.offers_kept(&recent, By::Here, &kept);
+    assert_eq!(kept::folders(&here, Provider::Trae), ["~/project"]);
+    assert!(!starts
+        .remote_offers(&recent, Some(&here))
+        .iter()
+        .any(|offer| offer.provider == Provider::Trae));
     assert!(
         !starts
             .offers_kept(&fixture.sessions(), By::Remote, &[])

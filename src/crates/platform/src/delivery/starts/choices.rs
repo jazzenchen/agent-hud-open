@@ -83,6 +83,10 @@ impl SessionStarts {
         desktop: bool,
         by: By,
     ) -> Option<&'static Way> {
+        if provider == Provider::Trae {
+            return (desktop && self.trae_offer(by).is_some())
+                .then_some(&agent_hud_agents::trae::brand::CN_RECEIVER_START);
+        }
         let brand = by_id(provider.as_str())?;
         let chosen = crate::brand::chosen(brand).kind();
         let kind = match (desktop, chosen) {

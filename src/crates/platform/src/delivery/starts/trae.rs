@@ -93,7 +93,15 @@ impl SessionStarts {
     /// One offer only: the project the receiver explicitly enabled, and only
     /// for a local agent or the person's own window (never a remote picker).
     pub(super) fn trae_offer(&self, by: By) -> Option<StartOffer> {
-        if !matches!(by, By::Agent | By::Here) {
+        if !matches!(by, By::Agent | By::Here)
+            || !way::permitted(
+                self.access,
+                "trae-cn",
+                by,
+                Use::Starts,
+                &agent_hud_agents::trae::brand::CN_RECEIVER_START,
+            )
+        {
             return None;
         }
         let capability = self.trae_capability()?;
