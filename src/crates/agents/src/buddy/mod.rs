@@ -85,6 +85,16 @@ static WORKBUDDY_DISCOVERY: Discovery = Discovery {
     apps: &["WorkBuddy"],
     ..Discovery::NONE
 };
+/// The international desktop build's own folder, as above. Only its presence
+/// is used to detect the international client; its sessions stay read as
+/// `workbuddy`, and the international provider reads no local auth from it.
+static WORKBUDDY_INTL_DISCOVERY: Discovery = Discovery {
+    storage: &[
+        Location::home(&[], &[".workbuddy-ai"], "projects"),
+        Location::home(&[], &[".workbuddy-ai"], "workbuddy.db"),
+    ],
+    ..Discovery::NONE
+};
 
 const SESSIONS: Sessions = Sessions {
     archived: said::ARCHIVES_NONE,
@@ -150,4 +160,20 @@ pub static WORKBUDDY: Agent = Agent {
     items: Some(&items::ITEMS),
     sources: crate::everywhere(&WORKBUDDY_SOURCES),
     discovery: &WORKBUDDY_DISCOVERY,
+};
+
+pub static WORKBUDDY_INTL: Agent = Agent {
+    id: "workbuddy-intl",
+    name: "WorkBuddy International",
+    sessions: None,
+    hooks: None,
+    observer: None,
+    channel: None,
+    program: None,
+    replies: None,
+    acp: None,
+    turns: None,
+    items: None,
+    sources: crate::everywhere(&[]),
+    discovery: &WORKBUDDY_INTL_DISCOVERY,
 };

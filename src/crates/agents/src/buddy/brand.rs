@@ -42,6 +42,16 @@ pub static WORKBUDDY: Brand = Brand {
     agents: Some(&WORKBUDDY_AGENTS),
     quota: &["workbuddy"],
 };
+/// WorkBuddy International: the international site's quota through Agent
+/// HUD's own web sign-in; it has no engine, no local files and no switch.
+pub static WORKBUDDY_INTL: Brand = Brand {
+    id: "workbuddy-intl",
+    name: "WorkBuddy International",
+    engines: &[],
+    sessions: Sessions::Apart,
+    agents: None,
+    quota: &["workbuddy-intl"],
+};
 pub static CODEBUDDY: Brand = Brand {
     id: "codebuddy",
     name: "CodeBuddy",

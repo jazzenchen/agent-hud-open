@@ -81,3 +81,16 @@ test("custom agent icons resolve validated PNG/WebP data URLs and reject unsafe 
   }
   assert.equal(agentArtwork("custom-muse"), null);
 });
+
+test("WorkBuddy International keeps its own name and key while sharing WorkBuddy's artwork", () => {
+  assert.equal(agentVendorName("workbuddy"), "WorkBuddy");
+  assert.equal(agentVendorName("workbuddy-intl"), "WorkBuddy International");
+  assert.equal(agentArtworkKey("workbuddy"), "workbuddy");
+  assert.equal(agentArtworkKey("workbuddy-intl"), "workbuddy-intl");
+  assert.notEqual(
+    agentArtworkKey("workbuddy-intl"),
+    agentArtworkKey("workbuddy"),
+  );
+  assert.equal(agentArtwork("workbuddy-intl")?.file, "workbuddy");
+  assert.equal(agentArtwork("WorkBuddy International")?.file, "workbuddy");
+});

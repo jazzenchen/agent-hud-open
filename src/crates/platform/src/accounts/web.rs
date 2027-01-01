@@ -214,6 +214,52 @@ mod tests {
     }
 
     #[test]
+    fn workbuddy_international_keeps_its_own_session_on_the_international_site() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = context(&dir.path().join("t"));
+        let provider = agents::account_provider("workbuddy-intl").unwrap();
+        let web = provider.web.unwrap();
+        assert_eq!(web.sites.len(), 1);
+        assert_eq!(web.sites[0].host, "www.workbuddy.ai");
+        assert_eq!(web.sites[0].name, "WorkBuddy International");
+        assert_eq!(
+            web.sites[0].sign_in,
+            "https://www.workbuddy.ai/profile/plans-usage"
+        );
+        assert!(save(&ctx, "workbuddy-intl", &session("www.workbuddy.cn")).is_err());
+        save(&ctx, "workbuddy-intl", &session("www.workbuddy.ai")).unwrap();
+        assert_eq!(
+            read(&ctx, "workbuddy-intl", "www.workbuddy.ai"),
+            Some(session("www.workbuddy.ai"))
+        );
+        assert!(read(&ctx, "workbuddy", "www.workbuddy.ai").is_none());
+        assert!(read(&ctx, "workbuddy-intl", "www.workbuddy.cn").is_none());
+        let intl_status = status(&ctx, provider).unwrap();
+        assert_eq!(intl_status["provider"], "workbuddy-intl");
+        assert_eq!(intl_status["sites"][0]["signedIn"], true);
+        assert!(
+            !intl_status
+                .to_string()
+                .contains(&session("www.workbuddy.ai").cookie),
+            "never the session"
+        );
+        save(&ctx, "workbuddy", &session("www.workbuddy.cn")).unwrap();
+        remove(&ctx, "workbuddy-intl", "www.workbuddy.ai").unwrap();
+        assert!(read(&ctx, "workbuddy-intl", "www.workbuddy.ai").is_none());
+        assert_eq!(
+            read(&ctx, "workbuddy", "www.workbuddy.cn"),
+            Some(session("www.workbuddy.cn"))
+        );
+        save(&ctx, "workbuddy-intl", &session("www.workbuddy.ai")).unwrap();
+        remove(&ctx, "workbuddy", "www.workbuddy.cn").unwrap();
+        assert!(read(&ctx, "workbuddy", "www.workbuddy.cn").is_none());
+        assert_eq!(
+            read(&ctx, "workbuddy-intl", "www.workbuddy.ai"),
+            Some(session("www.workbuddy.ai"))
+        );
+    }
+
+    #[test]
     fn only_a_declared_site_of_a_web_provider_is_kept() {
         let dir = tempfile::tempdir().unwrap();
         let ctx = context(&dir.path().join("t"));

@@ -72,6 +72,10 @@ pub(super) fn settle(
                 failing_since: None,
                 retry_at: None,
             });
+            if facts.live_web_only {
+                entry.reading = AccountReading::empty(facts.id);
+                entry.checked_at = None;
+            }
             if let Some(record) = record {
                 // One local record describes exactly one account and the
                 // windows it reported. A stale record must not be merged with

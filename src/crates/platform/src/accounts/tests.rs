@@ -45,6 +45,7 @@ fn control() -> Control {
         force: HashSet::new(),
         asked: HashSet::new(),
         asking: None,
+        web_versions: HashMap::new(),
         enabled: HashSet::new(),
         running: HashSet::new(),
         finished: HashMap::new(),
@@ -1666,6 +1667,202 @@ fn gemini_window_access_gates_scheduled_and_global_refresh() {
     assert!(!state.asked.contains("gemini"));
 }
 
+mod live_web {
+    use super::*;
+
+    const ID: &str = "workbuddy-intl";
+    const SITE: &str = "www.workbuddy.ai";
+
+    fn balance() -> AccountReading {
+        let mut reading = AccountReading::empty(ID);
+        reading.billing.push(json!({"vendor": ID, "amount": 12.34}));
+        reading.account = Some(json!({"id": "fixture"}));
+        reading
+    }
+
+    fn snapshot(enabled: bool, level: &str) -> Value {
+        json!({
+            "settings": {"quotaReading": {(ID): level}},
+            "providers": [{"id": ID, "enabled": enabled, "detected": true}],
+            "sessions": []
+        })
+    }
+
+    #[test]
+    fn fresh_install_offers_international_sign_in_without_a_client() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut core = agent_hud_core::AgentHudCore::new(vec![], dir.path().join("app"));
+        let service = AccountService::with_readers(
+            dir.path().join("home"),
+            dir.path().join("data"),
+            HashSet::new(),
+            CollectionGate::default(),
+            &[],
+        )
+        .unwrap();
+        let initial = core.request("request_snapshot", json!({})).unwrap();
+        service.update_sources(&initial);
+        assert!(service.web_sign_in_desk().site(ID, SITE).is_some());
+        assert!(!service.projection().providers.contains_key("workbuddy"));
+        let reader = agents::account_provider(ID).unwrap();
+        let reading = (reader.read)(&service.context).unwrap();
+        assert!(reading.account.is_none() && reading.billing.is_empty());
+        service
+            .shared
+            .state
+            .lock()
+            .unwrap()
+            .entries
+            .insert(ID, entry(reading, None, false));
+        core.set_account_projection(service.projection());
+        let snapshot = core.request("request_snapshot", json!({})).unwrap();
+        let row = snapshot["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == ID)
+            .unwrap();
+        assert_eq!(row["detected"], false);
+        let site = &row["accountStatus"]["webSignIn"]["sites"][0];
+        assert_eq!(site["host"], SITE);
+        assert_eq!(site["signedIn"], false);
+    }
+
+    #[test]
+    fn disabling_or_signing_out_invalidates_the_balance_and_open_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = AccountService::with_readers(
+            dir.path().join("home"),
+            dir.path().join("data"),
+            HashSet::new(),
+            CollectionGate::default(),
+            &[],
+        )
+        .unwrap();
+        let on = snapshot(true, "full");
+        for change in [
+            Some(snapshot(true, "off")),
+            Some(snapshot(false, "full")),
+            None,
+        ] {
+            service.update_sources(&on);
+            let desk = service.web_sign_in_desk();
+            let projection = service.projection();
+            assert_eq!(
+                projection.providers[ID]["webSignIn"]["sites"][0]["host"],
+                SITE
+            );
+            assert!(desk.site(ID, SITE).is_some());
+            assert!(desk.site(ID, "www.workbuddy.cn").is_none());
+            service
+                .shared
+                .state
+                .lock()
+                .unwrap()
+                .entries
+                .insert(ID, entry(balance(), Some("2026-10-20T10:00:00Z"), false));
+            assert_eq!(service.projection().billing.len(), 1);
+            if let Some(change) = change {
+                service.update_sources(&change);
+                assert!(service.web_sign_in_desk().site(ID, SITE).is_none());
+            } else {
+                service
+                    .web_sign_out(&json!({"provider": ID, "host": SITE}))
+                    .unwrap();
+            }
+            assert!(service.projection().billing.is_empty());
+            service.update_sources(&on);
+            assert!(desk.site(ID, SITE).is_none());
+            assert!(service.projection().billing.is_empty());
+        }
+        service.stop();
+    }
+
+    #[test]
+    fn a_live_balance_never_survives_failure_or_a_restart_copy() {
+        let mut entries = BTreeMap::new();
+        for failure in [
+            Unread::SignedOut("expired".into()),
+            Unread::transient("offline"),
+        ] {
+            entries.insert(ID, entry(balance(), Some("2026-10-20T10:00:00Z"), false));
+            let mut copy = restart_copy::copy(&entries, &HashMap::new());
+            assert_eq!(copy["providers"], json!([]));
+            // A copy written by a version that retained this provider.
+            copy["providers"] = json!([{
+                "provider": ID, "checkedAt": "2026-10-20T10:00:00Z", "billing": balance().billing
+            }, {
+                "provider": "workbuddy", "checkedAt": "2026-10-20T10:00:00Z"
+            }]);
+            let dir = tempfile::tempdir().unwrap();
+            let data = dir.path().join("data");
+            restart_copy::save(&data, &copy);
+            let restored = restart_copy::load(&data, agents::ACCOUNTS).readings;
+            assert_eq!(restored.len(), 1);
+            assert_eq!(restored[0].reading.provider, "workbuddy");
+            settle(
+                &mut entries,
+                facts(ID),
+                None,
+                Err(failure),
+                (Instant::now(), 0),
+                0,
+            );
+            assert!(entries[ID].reading.billing.is_empty());
+            assert!(entries[ID].reading.account.is_none());
+            assert!(entries[ID].failed);
+        }
+    }
+
+    #[test]
+    fn an_in_flight_read_cannot_republish_after_switching_off() {
+        static STARTED: AtomicBool = AtomicBool::new(false);
+        static RELEASE: AtomicBool = AtomicBool::new(false);
+        fn delayed(_: &dyn agents::Host) -> Result<AccountReading, Unread> {
+            STARTED.store(true, Ordering::Release);
+            wait(&RELEASE);
+            Ok(balance())
+        }
+        fn wait(flag: &AtomicBool) {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !flag.load(Ordering::Acquire) {
+                assert!(Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+        static READERS: [&Provider; 1] = [&READER];
+        static READER: Provider = Provider {
+            live_web_only: true,
+            ..Provider::new(ID, delayed)
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let service = AccountService::with_readers(
+            dir.path().join("home"),
+            dir.path().join("data"),
+            HashSet::new(),
+            CollectionGate::default(),
+            &READERS,
+        )
+        .unwrap();
+        let (send, receive) = std::sync::mpsc::channel();
+        service.set_waker(Arc::new(move || {
+            let _ = send.send(());
+        }));
+        service.update_sources(&snapshot(true, "full"));
+        wait(&STARTED);
+        service.update_sources(&snapshot(true, "off"));
+        RELEASE.store(true, Ordering::Release);
+        receive.recv_timeout(Duration::from_secs(5)).unwrap();
+        let state = service.shared.state.lock().unwrap();
+        assert!(state.entries[ID].reading.billing.is_empty());
+        assert_eq!(
+            state.entries[ID].reading.notice,
+            Some(agents::account::quota_reading::off_notice())
+        );
+        drop(state);
+        service.stop();
+    }
+}
 #[test]
 fn desktop_usage_reads_run_under_the_collection_gate() {
     fn collect(host: &dyn agents::Host) -> Result<AccountReading, Unread> {

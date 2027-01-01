@@ -130,6 +130,8 @@ struct Control {
     asked: HashSet<String>,
     /// The provider being read because the person asked, while it is.
     asking: Option<&'static str>,
+    /// Invalidate jobs and open sign-in windows even after an off/on cycle.
+    web_versions: HashMap<&'static str, u64>,
     enabled: HashSet<String>,
     /// Sources with a turn running that was heard from in the last 300 s.
     running: HashSet<String>,
@@ -142,6 +144,15 @@ struct Control {
     account_homes: HashMap<String, Vec<PathBuf>>,
     waker: Option<Waker>,
 }
+impl Control {
+    fn invalidate_reading(&mut self, provider: &str) {
+        if let Some(facts) = agents::account_provider(provider).filter(|p| p.live_web_only) {
+            *self.web_versions.entry(facts.id).or_default() += 1;
+        }
+        self.entries.remove(provider);
+    }
+}
+
 struct Shared {
     #[cfg(test)]
     before_publish: std::sync::OnceLock<Waker>,
@@ -237,6 +248,7 @@ impl AccountService {
                 force: HashSet::new(),
                 asked: HashSet::new(),
                 asking: None,
+                web_versions: HashMap::new(),
                 enabled,
                 running: HashSet::new(),
                 finished: HashMap::new(),
