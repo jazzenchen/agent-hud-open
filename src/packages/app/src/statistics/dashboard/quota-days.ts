@@ -67,6 +67,7 @@ export function quotaDays(
   for (const reset of window.resets)
     for (const day of touching(reset, reset + 1)) day.resets.push(reset);
   if (long) {
+    let previousStart = -Infinity;
     for (const run of window.segments) {
       if (!run.length) continue;
       const from = run[0][0];
@@ -74,8 +75,10 @@ export function quotaDays(
       // A run that opens a cycle counts its first reading as spent since the
       // reset; one that continues from before the stretch does not.
       const opens = window.resets.some(
-        (reset) => reset <= from && from - reset < 86_400_000,
+        (reset) =>
+          reset > previousStart && reset <= from && from - reset < 86_400_000,
       );
+      previousStart = from;
       for (const day of touching(from, to + 1)) {
         const begin = Math.max(day.start, from);
         const finish = Math.min(day.end, to);
