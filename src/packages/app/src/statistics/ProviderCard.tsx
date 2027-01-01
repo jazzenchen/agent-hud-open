@@ -1,3 +1,5 @@
+import { useTraePricing, yuan } from "@agent-hud/ui/components/trae-value";
+import { referenceCost } from "@agent-hud/ui/lib/measured-usage";
 import { memo, type ReactNode } from "react";
 import { Card } from "@agent-hud/ui/components/card";
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
@@ -54,6 +56,7 @@ export const ProviderCard = memo(function ProviderCard({
   const t = useT();
   const { language } = useFormat();
   const look = usePendingLook(...(pending ?? []));
+  const { reference } = useTraePricing();
   const animatedTokens = useAnimatedNumber(provider.selectedTokens);
   const shareTarget = total
     ? Math.round((provider.selectedTokens / total) * 100)
@@ -98,18 +101,33 @@ export const ProviderCard = memo(function ProviderCard({
     "cacheRead",
   ].map((kind) => [
     kindLabel(kind as StatisticsTokenKind, language),
-    <Tween
-      key={kind}
-      value={provider.tokens[kind as StatisticsTokenKind]}
-      format={(value) => compact(Math.round(value))}
-    />,
+    provider.id === "trae-cn" &&
+    kind === "reasoning" &&
+    !provider.tokens.reasoning ? (
+      "—"
+    ) : (
+      <Tween
+        key={kind}
+        value={provider.tokens[kind as StatisticsTokenKind]}
+        format={(value) => compact(Math.round(value))}
+      />
+    ),
   ]);
-  cells.push([
-    t("Cost"),
-    <span title={costHelp(provider.cost, language)}>
-      {costText(provider.cost, language)}
-    </span>,
-  ]);
+  if (
+    provider.id === "trae-cn" &&
+    (!provider.cost?.pricedTokens || provider.cost.unpricedTokens)
+  ) {
+    cells.push([
+      t("API reference"),
+      "≈" + yuan(referenceCost(provider.tokens, reference)),
+    ]);
+  } else
+    cells.push([
+      t("Cost"),
+      <span title={costHelp(provider.cost, language)}>
+        {costText(provider.cost, language)}
+      </span>,
+    ]);
   return (
     <Card
       id={`agent-${vendorKey(provider.id)}`}

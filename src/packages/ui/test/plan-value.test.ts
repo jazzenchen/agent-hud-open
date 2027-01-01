@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { listPrice } from "../src/format.ts";
-import { planValueLabels, planValueRevision } from "../src/lib/plan-value.ts";
+import {
+  planValueLabels,
+  planValueRatio,
+  planValueRevision,
+} from "../src/lib/plan-value.ts";
 
 test("a list price is written as pricing pages write it", () => {
   assert.equal(listPrice(20, "USD", "en"), "$20");
@@ -86,5 +90,91 @@ test("an anonymous CLI reading, an unpriced tier, a free tier and a priced plan 
       "en",
     ).price,
     "Free",
+  );
+});
+
+test("a plan is valued in its own currency, never across two", () => {
+  const cny = { currency: "CNY", amount: 148, origin: "custom" } as const;
+  const value = (amounts: Record<string, number>, unpricedTokens = 0) => ({
+    from: "2026-12-01T00:00:00Z",
+    tokens: 1_000_000,
+    amounts,
+    unpricedTokens,
+    indexing: false,
+  });
+  // A yuan plan against yuan worth: the like-for-like multiple, not Core's
+  // dollar ratio (9) that divides a dollar value by a yuan price.
+  assert.deepEqual(
+    planValueRatio({
+      plan: null,
+      monthlyPrice: cny,
+      ratio: 9,
+      partial: false,
+      value: value({ CNY: 296 }),
+    }),
+    { ratio: 2, partial: false },
+  );
+  // Worth also recorded in dollars makes the yuan reading a lower bound.
+  assert.deepEqual(
+    planValueRatio({
+      plan: null,
+      monthlyPrice: cny,
+      ratio: 9,
+      partial: false,
+      value: value({ CNY: 296, USD: 1.5 }),
+    }),
+    { ratio: 2, partial: true },
+  );
+  // Unpriced calls leave the multiple a floor rather than a figure.
+  assert.deepEqual(
+    planValueRatio({
+      plan: null,
+      monthlyPrice: cny,
+      ratio: 9,
+      partial: false,
+      value: value({ CNY: 296 }, 250_000),
+    }),
+    { ratio: 2, partial: true },
+  );
+  // Nothing recorded in yuan: unknown ("—"), not the dollar ratio and not zero.
+  assert.deepEqual(
+    planValueRatio({
+      plan: null,
+      monthlyPrice: cny,
+      ratio: 9,
+      partial: false,
+      value: value({ USD: 12 }),
+    }),
+    { ratio: null, partial: false },
+  );
+  assert.deepEqual(
+    planValueRatio({
+      plan: null,
+      monthlyPrice: cny,
+      ratio: 9,
+      partial: true,
+      value: null,
+    }),
+    { ratio: null, partial: true },
+  );
+  // A dollar plan keeps Core's dollar ratio, and a free plan has none.
+  assert.deepEqual(
+    planValueRatio({
+      plan: null,
+      ratio: 1.5,
+      partial: false,
+      value: value({ USD: 30 }),
+    }),
+    { ratio: 1.5, partial: false },
+  );
+  assert.equal(
+    planValueRatio({
+      plan: null,
+      monthlyPrice: { ...cny, amount: 0 },
+      ratio: null,
+      partial: false,
+      value: value({ CNY: 296 }),
+    }).ratio,
+    null,
   );
 });

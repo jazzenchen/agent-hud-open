@@ -1,4 +1,9 @@
 import { Card } from "@agent-hud/ui/components/card";
+import {
+  TraeValue,
+  useTraePricing,
+  yuan,
+} from "@agent-hud/ui/components/trae-value";
 import type { Session, SessionDetail } from "@agent-hud/protocol";
 import { Tween } from "../statistics/motion";
 import {
@@ -19,6 +24,13 @@ import {
   moneyHelp,
 } from "./SessionTheme";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { moneyAmount } from "@agent-hud/ui/format";
+import {
+  creditsRetailCNY,
+  sumTurnCredits,
+  isTurnAggregate,
+  referenceCost,
+} from "@agent-hud/ui/lib/measured-usage";
 import { usageUnavailable } from "../lib/sessions";
 
 /** The session's figures in a row: each counts up when first drawn and moves to new values, written as it is at rest. */
@@ -63,6 +75,34 @@ export function DetailFigures({
   // figures say so instead of counting a zero it never measured.
   const measured = !usageUnavailable(session);
   const unpriced = moneyHelp(money, language, unpricedModels);
+  // TRAE CN meters and bills on the service side: its model is undisclosed and
+  // yuan is the currency its plan is sold in, so the session's real tokens are
+  // read against a yuan list price and said to be an estimate. A dollar reading
+  // is never mixed in.
+  const source = detail?.session.source ?? session.source;
+  const aggregate = isTurnAggregate(source);
+  const { reference, custom } = useTraePricing();
+  const meter = detail?.turnMeter ?? null;
+  const detailTurns = detail?.turns ?? [];
+  const shown = detailTurns.length;
+  const turnCount = detail?.turnCount ?? shown;
+  // The page keeps only the newest 200 turns. The full-session credits come
+  // from Core's meter over every ledger event; summing the visible turns is
+  // only used when nothing was left out, and an unknown total stays null.
+  const points = meter
+    ? meter.credits
+    : aggregate && turnCount > shown
+      ? null
+      : sumTurnCredits(detailTurns);
+  const pointsPartial = meter
+    ? meter.known < meter.turns
+    : detailTurns.some((x) => x.credits?.amount == null);
+  const estimate =
+    aggregate && measured && totals && money.value === null
+      ? referenceCost(detail?.usage ?? session.usage ?? {}, reference)
+      : null;
+  // Real credits, at the add-on retail price: a second, separate reference.
+  const retail = aggregate ? creditsRetailCNY(credits?.total) : null;
   const listPriceHelp = t(
     "What the same calls cost at the vendor's API list price; not a charge",
   );
@@ -89,41 +129,50 @@ export function DetailFigures({
               : t("Excl. cache reads —"),
       help: t("All five kinds, cache reads included"),
     },
-    account
+    aggregate && estimate != null
       ? {
-          title: t("Cost"),
-          value: session.accountCost ? (
-            <Tween
-              value={session.accountCost.amount}
-              format={accountAt(session.accountCost, language)}
-            />
-          ) : (
-            "—"
-          ),
-          note: t("This session"),
-          help: t("This session's cost at the account's prices"),
+          title: t("Estimated API value"),
+          value: "≈" + yuan(estimate),
+          note: t("API reference"),
+          help: t("Reference {{model}}", {
+            model: custom ? t("Custom rates") : reference.name,
+          }),
         }
-      : {
-          title: t("Cost"),
-          value:
-            money.value === null ? (
-              "—"
+      : account
+        ? {
+            title: t("Cost"),
+            value: session.accountCost ? (
+              <Tween
+                value={session.accountCost.amount}
+                format={accountAt(session.accountCost, language)}
+              />
             ) : (
-              <Tween value={money.value} format={moneyAt(money, language)} />
+              "—"
             ),
-          note:
-            money.value === null
-              ? "—"
-              : isPartial(money)
-                ? t("Partial · at API prices")
-                : t("At API prices"),
-          help: unpriced
-            ? t("{{listPrice}}. {{unpriced}}", {
-                listPrice: listPriceHelp,
-                unpriced,
-              })
-            : listPriceHelp,
-        },
+            note: t("This session"),
+            help: t("This session's cost at the account's prices"),
+          }
+        : {
+            title: t("Cost"),
+            value:
+              money.value === null ? (
+                "—"
+              ) : (
+                <Tween value={money.value} format={moneyAt(money, language)} />
+              ),
+            note:
+              money.value === null
+                ? "—"
+                : isPartial(money)
+                  ? t("Partial · at API prices")
+                  : t("At API prices"),
+            help: unpriced
+              ? t("{{listPrice}}. {{unpriced}}", {
+                  listPrice: listPriceHelp,
+                  unpriced,
+                })
+              : listPriceHelp,
+          },
     ...(credits
       ? [
           {
@@ -135,7 +184,7 @@ export function DetailFigures({
                 })
               : t("Attributed to models"),
             help: t(
-              "Credits WorkBuddy's own metering charged the session; the part no one model could be pinned on shows as unattributed",
+              "Credits the client's own meter recorded for the session; the part no one model could be pinned on shows as unattributed",
             ),
           },
           ...(credits.used != null && credits.size != null
@@ -152,6 +201,28 @@ export function DetailFigures({
             : []),
         ]
       : []),
+    ...(aggregate && points != null
+      ? [
+          {
+            title: t("Credits"),
+            value: (pointsPartial ? "≥" : "") + points.toFixed(2),
+            note: t("Metered turns"),
+            help: t("Credits reported by TRAE CN"),
+          },
+        ]
+      : []),
+    ...(retail != null
+      ? [
+          {
+            title: t("Credits retail"),
+            value: `≈${moneyAmount(retail, "CNY", language, true)}`,
+            note: t("{{credits}} credits", { credits: credits?.text ?? "—" }),
+            help: t(
+              "Real credits at the add-on retail price (1,000 credits for 50 yuan). A separate reference: not an API price, not a charge.",
+            ),
+          },
+        ]
+      : []),
     breakdown
       ? {
           title: t("Turns"),
@@ -160,8 +231,12 @@ export function DetailFigures({
           ) : (
             "—"
           ),
-          note: t("{{count}} calls", { count: calls }),
-          help: t("Each prompt starts a turn"),
+          note: aggregate
+            ? t("Metered turns")
+            : t("{{count}} calls", { count: calls }),
+          help: aggregate
+            ? t("Each turn is one service-metered summary, not a model call")
+            : t("Each prompt starts a turn"),
         }
       : {
           title: t("Usage entries"),
@@ -171,7 +246,11 @@ export function DetailFigures({
             "—"
           ),
           note: detail
-            ? t("{{count}} calls loaded", { count: detail.calls.length })
+            ? aggregate
+              ? t("{{count}} turns metered by the service", {
+                  count: detail.turns.length,
+                })
+              : t("{{count}} calls loaded", { count: detail.calls.length })
             : "—",
           help: t(
             "Recorded usage changes; these are not assumed to be prompt-defined turns.",
@@ -179,22 +258,29 @@ export function DetailFigures({
         },
     {
       title: t("Context"),
-      value:
-        percent != null ? (
-          <Tween key="percent" value={percent} format={percentAt} />
-        ) : context !== null ? (
-          <Tween key="tokens" value={context} format={tokensAt} />
-        ) : (
-          "—"
-        ),
-      note:
-        detail?.contextWindow != null && detail.contextWindow > 0
+      value: aggregate ? (
+        "—"
+      ) : percent != null ? (
+        <Tween key="percent" value={percent} format={percentAt} />
+      ) : context !== null ? (
+        <Tween key="tokens" value={context} format={tokensAt} />
+      ) : (
+        "—"
+      ),
+      note: aggregate
+        ? t("Undisclosed")
+        : detail?.contextWindow != null && detail.contextWindow > 0
           ? t("Of {{tokens}}", { tokens: compact(detail.contextWindow) })
           : t("Latest call"),
-      help: t(
-        "The latest model call's input: fresh, cache writes and cache reads",
-      ),
-      warn: detail?.contextFill != null && detail.contextFill >= 0.8,
+      help: aggregate
+        ? t(
+            "A turn's tokens are the service's whole-turn reading, not a context fill; no single call's context is recorded",
+          )
+        : t(
+            "The latest model call's input: fresh, cache writes and cache reads",
+          ),
+      warn:
+        !aggregate && detail?.contextFill != null && detail.contextFill >= 0.8,
     },
     {
       title: t("Cache hits"),
@@ -216,44 +302,59 @@ export function DetailFigures({
     },
   ];
   return (
-    <Card
-      style={{
-        ...card(theme, "10px 8px"),
-        display: "grid",
-        gridTemplateColumns: `repeat(${items.length},minmax(0,1fr))`,
-        gap: 0,
-      }}
-    >
-      {items.map((item, index) => (
-        <div
-          key={item.title}
-          title={item.help}
-          style={{
-            padding: "0 7px",
-            minWidth: 0,
-            textAlign: "center",
-            borderLeft: index > 0 ? `1px solid ${theme.divider}` : 0,
-          }}
-        >
-          <div style={{ fontSize: 11, color: theme.secondary, ...clipped }}>
-            {item.title}
-          </div>
+    <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+      <Card
+        style={{
+          ...card(theme, "10px 8px"),
+          display: "grid",
+          // Narrow windows fit the figures on two or three rows instead of
+          // squeezing eight columns until the labels clip.
+          gridTemplateColumns: "repeat(auto-fit,minmax(92px,1fr))",
+          gap: 0,
+        }}
+      >
+        {items.map((item, index) => (
           <div
+            key={item.title}
+            title={item.help}
             style={{
-              fontSize: 17,
-              fontWeight: 600,
-              margin: "4px 0",
-              color: "warn" in item && item.warn ? theme.warning : undefined,
-              ...numeric,
+              padding: "0 7px",
+              minWidth: 0,
+              textAlign: "center",
+              borderLeft: index > 0 ? `1px solid ${theme.divider}` : 0,
             }}
           >
-            {item.value}
+            <div style={{ fontSize: 11, color: theme.secondary, ...clipped }}>
+              {item.title}
+            </div>
+            <div
+              style={{
+                fontSize: 17,
+                fontWeight: 600,
+                margin: "4px 0",
+                color: "warn" in item && item.warn ? theme.warning : undefined,
+                ...numeric,
+              }}
+            >
+              {item.value}
+            </div>
+            <div style={{ fontSize: 11, color: theme.secondary, ...clipped }}>
+              {item.note}
+            </div>
           </div>
-          <div style={{ fontSize: 11, color: theme.secondary, ...clipped }}>
-            {item.note}
-          </div>
-        </div>
-      ))}
-    </Card>
+        ))}
+      </Card>
+      {aggregate && (
+        <Card style={{ ...card(theme, "8px 10px") }}>
+          <TraeValue
+            tokens={detail?.usage ?? session.usage ?? null}
+            compact
+            credits={credits}
+            meter={meter}
+            turns={meter || turnCount <= shown ? detailTurns : null}
+          />
+        </Card>
+      )}
+    </div>
   );
 }

@@ -11,6 +11,8 @@ import type {
   StatisticsResponse,
 } from "@agent-hud/protocol";
 import { Button } from "@agent-hud/ui/components/button";
+import { TraeValue } from "@agent-hud/ui/components/trae-value";
+import { isTurnAggregate } from "@agent-hud/ui/lib/measured-usage";
 import { HUD_METRICS, sourcesForMark } from "../model";
 import { usePanelQuery } from "../PanelContext";
 import { palette, tabular, type Logo, type Period } from "./theme";
@@ -334,6 +336,20 @@ export function SourceTokenChart({
           />
         )}
       </div>
+      {/* A service-metered client (TRAE CN) has real tokens but no disclosed
+          route or API charge: its estimate and payback are said to be
+          estimates, against the catalog's named reference price. */}
+      {isTurnAggregate(focusVendor) && (
+        <div style={{ padding: "6px 2px 2px" }}>
+          <TraeValue
+            compact
+            tokens={query.data?.totals.tokens ?? null}
+            meter={
+              query.data?.providers.find((p) => p.id === "trae-cn")?.turnMeter
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }

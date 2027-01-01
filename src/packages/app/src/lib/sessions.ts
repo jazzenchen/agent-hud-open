@@ -55,14 +55,15 @@ export function sessionWhere(
   ].filter((part): part is string => Boolean(part));
 }
 
-/** A client that answers the HUD only through its hooks keeps no measured
- * usage: Core sends its rows `usageStatus: "unavailable"` with tokens 0 as a
- * wire sentinel (`hook_events.rs`). Its zero is not a measurement. The field
- * is on the wire but not in `Session` yet, so it is read as sent. */
+/** TRAE CN can supply measured turns after its hook reported no usage. */
 export function usageUnavailable(session: object): boolean {
-  return (
-    (session as { usageStatus?: string | null }).usageStatus === "unavailable"
-  );
+  const row = session as {
+    usageStatus?: string | null;
+    tokens?: number;
+    source?: string;
+  };
+  if (row.usageStatus !== "unavailable") return false;
+  return row.source !== "trae-cn" || !((row.tokens ?? 0) > 0);
 }
 
 /**

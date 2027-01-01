@@ -6,6 +6,46 @@ use chrono::Utc;
 use rusqlite::{params, Connection};
 use std::collections::BTreeMap;
 
+/// What a source reports beside a call's tokens: real credits charged for the
+/// turn, whether the event is a turn aggregate instead of one model call, and
+/// whether the reading is still running or finalized. None of these is ever
+/// derived from the token counts.
+#[derive(Clone, Default)]
+pub(crate) struct Extra {
+    pub key: String,
+    pub credits: Option<f64>,
+    pub aggregate: bool,
+    pub state: String,
+}
+
+/// Records a source's extra facts for events already written. Same-key
+/// updates replace them, so a running reading's credits are corrected by the
+/// finalized one and never added to it.
+pub(crate) fn write_extras(db: &Connection, path: &str, extras: &[Extra]) -> rusqlite::Result<()> {
+    let now_ms = Utc::now().timestamp_millis();
+    let mut statement = db.prepare_cached(
+        "INSERT INTO usage_meter_extra(contribution,event_key,credits,aggregate,state,updated_at_ms)
+         VALUES(?1,?2,?3,?4,?5,?6)
+         ON CONFLICT(contribution,event_key) DO UPDATE SET
+           credits=excluded.credits,
+           aggregate=excluded.aggregate,
+           state=excluded.state,
+           updated_at_ms=excluded.updated_at_ms
+         WHERE credits IS NOT excluded.credits OR aggregate != excluded.aggregate OR state != excluded.state",
+    )?;
+    for extra in extras {
+        statement.execute(params![
+            path,
+            extra.key,
+            extra.credits,
+            extra.aggregate as i64,
+            extra.state,
+            now_ms
+        ])?;
+    }
+    Ok(())
+}
+
 /// What a write adds to the ledger's 15-minute buckets and to the largest
 /// prompt of each model, summed so that each row is written once however many
 /// of its calls came together.

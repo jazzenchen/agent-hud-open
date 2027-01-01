@@ -10,6 +10,7 @@ use serde_json::json;
 mod byte_crypto;
 mod entitlements;
 mod parse;
+mod session_logs;
 mod session_records;
 mod usage;
 

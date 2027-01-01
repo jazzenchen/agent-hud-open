@@ -168,6 +168,12 @@ export default function Statistics({
         : span,
     [data, span],
   );
+  const traePlan =
+    snapshot.settings.quotaSource?.["trae-cn"] === "external-file"
+      ? null
+      : (snapshot.accounts?.find(
+          (a) => a.plan && a.provider === "trae-cn" && a.current !== false,
+        )?.plan ?? null);
   const returned = data ? planReturn(data, prices, shownSpan) : null;
   const highlightedVendor = useProviderHighlight(
     active,
@@ -239,6 +245,7 @@ export default function Statistics({
                 providers.some((id) => prices.has(id)) ||
                 Boolean(data?.planUse.some((use) => prices.has(use.provider)))
               }
+              traePlan={traePlan}
               pending={pending.range}
               theme={theme}
             />
@@ -288,6 +295,10 @@ export default function Statistics({
         />
         <PlanList
           data={plans}
+          traePlan={traePlan}
+          trae={data?.providers.find(
+            (p) => p.id === "trae-cn" && p.selectedTokens > 0,
+          )}
           agents={providers}
           balances={billing}
           names={names}

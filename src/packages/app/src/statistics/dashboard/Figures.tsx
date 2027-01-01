@@ -1,5 +1,15 @@
 import { moneyShort, percent1 } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import {
+  TraeValue,
+  useTraePricing,
+  yuan,
+} from "@agent-hud/ui/components/trae-value";
+import {
+  referenceCost,
+  paybackMultiple,
+  TRAE_CN_CYCLE_DAYS,
+} from "@agent-hud/ui/lib/measured-usage";
 import type { StatisticsResponse } from "@agent-hud/protocol";
 import { compact, type StatsTheme } from "../StatsTheme";
 import { cacheHit, change, DAY, type PlanReturn } from "./model";
@@ -25,6 +35,7 @@ export function Figures({
   compared,
   days,
   agentHasPlan,
+  traePlan = null,
   pending,
   theme,
 }: {
@@ -36,6 +47,8 @@ export function Figures({
   compared: string | null;
   days: number;
   agentHasPlan: boolean;
+  /** The plan TRAE CN reports for its account ("Pro+"), for its own card. */
+  traePlan?: string | null;
   /** The range's answer, while a filter change waits for it. */
   pending: Pending;
   theme: StatsTheme;
@@ -78,114 +91,211 @@ export function Figures({
   const money = (value: number) => moneyShort(value, main, language);
   const daily = (text: string) =>
     days > 1 ? t("≈ {{amount}} a day", { amount: text }) : null;
+  // Comparison uses the same interval as the selected provider. Never
+  // blend the Auto fallback into the "All agents" monetary totals.
+  const {
+    reference,
+    monthly: price,
+    plan: tier,
+    custom,
+  } = useTraePricing(traePlan);
+  const trae =
+    data?.query.providers?.length === 1 && data.query.providers[0] === "trae-cn"
+      ? data.providers.find((p) => p.id === "trae-cn" && p.selectedTokens > 0)
+      : undefined;
+  const comparedValue = trae && (unpriced || cost == null);
+  const referenceName = custom ? t("Custom rates") : reference.name;
+  const equivalent = trae
+    ? comparedValue
+      ? referenceCost(trae.tokens, reference)
+      : (amounts.CNY ?? null)
+    : null;
+  const intervalDays = Math.max(1, days);
+  const multiple = paybackMultiple(equivalent, price, { days: intervalDays });
+  const costSeries = buckets.map((b) =>
+    comparedValue ? referenceCost(b.tokens, reference) : (b.costCNY ?? 0),
+  );
+  const basis = t(
+    "Comparison at {{model}} rates. Auto does not disclose the routed model.",
+    { model: referenceName },
+  );
   return (
-    <div className="stats-figures">
-      <Figure
-        loading={!data}
-        label={t("Tokens")}
-        value={tokens === null ? "—" : compact(Math.round(tokensNow))}
-        line={
-          tokens === null
-            ? null
-            : (versus(change(tokens, previous?.selectedTokens ?? null)) ??
-              daily(compact(perDay(tokens))))
-        }
-        series={buckets.map((bucket) => bucket.selectedTokens)}
-        pending={pending}
-        theme={theme}
-      />
-      <Figure
-        loading={!data}
-        label={t("Worth at API prices")}
-        value={cost === null ? "—" : `${money(costNow)}${unpriced ? "+" : ""}`}
-        suffix={others || null}
-        hint={t("Every token kind at the vendors' API list prices")}
-        line={
-          cost === null
-            ? null
-            : (versus(change(cost, previous?.cost?.amounts[main] ?? null)) ??
-              daily(money(perDay(cost))))
-        }
-        series={buckets.map(
-          (bucket) => (main === "CNY" ? bucket.costCNY : bucket.costUSD) ?? 0,
-        )}
-        pending={pending}
-        theme={theme}
-      />
-      <Figure
-        loading={!data}
-        label={t("Subscriptions returned")}
-        value={
-          plan
-            ? `${plan.partial ? "≥" : ""}${ratioNow >= 10 ? Math.round(ratioNow) : ratioNow.toFixed(1)}×`
-            : "—"
-        }
-        hint={t(
-          "What the subscribed agents' calls were worth at API prices, against the plans' monthly prices for the days shown",
-        )}
-        line={
-          plan
-            ? t("{{value}} on {{price}} of plans", {
-                value: money(plan.value),
-                price: money(plan.price),
-              })
-            : data
-              ? agentHasPlan
-                ? t("No usage in this range")
-                : t("No priced plan for this agent")
-              : null
-        }
-        series={buckets.map((_, index) => {
-          if (!monthly) return null;
-          const value = (data?.planUse ?? [])
-            .filter((use) => prices.has(use.provider))
-            .reduce((sum, use) => sum + (use.series[index] ?? 0), 0);
-          return value / ((monthly * bucketDays) / 30);
-        })}
-        pending={pending}
-        theme={theme}
-      />
-      <Figure
-        loading={!data}
-        label={t("Sessions")}
-        value={
-          sessions === null ? "—" : Math.round(sessionsNow).toLocaleString()
-        }
-        hint={t(
-          "Sessions that used tokens; a sub-agent counts toward its session",
-        )}
-        line={
-          sessions === null
-            ? null
-            : (versus(change(sessions, previous?.sessionCount ?? null)) ??
-              daily(perDay(sessions).toFixed(1)))
-        }
-        series={buckets.map((bucket) => bucket.sessions ?? 0)}
-        pending={pending}
-        theme={theme}
-      />
-      <Figure
-        loading={!data}
-        label={t("Cache hit rate")}
-        value={hit === null ? "—" : percent1(hitNow * 100)}
-        hint={t("Cache reads ÷ (new input + cache writes + cache reads)")}
-        line={
-          hit !== null && hitBefore !== null && compared
-            ? t("{{change}} pts vs {{compared}}", {
-                change: `${hit >= hitBefore ? "↑" : "↓"} ${Math.abs((hit - hitBefore) * 100).toFixed(1)}`,
-                compared,
-              })
-            : data
-              ? t("{{tokens}} read from cache", {
-                  tokens: compact(data.totals.tokens.cacheRead),
+    <>
+      <div className="stats-figures">
+        <Figure
+          loading={!data}
+          label={t("Tokens")}
+          value={tokens === null ? "—" : compact(Math.round(tokensNow))}
+          line={
+            tokens === null
+              ? null
+              : (versus(change(tokens, previous?.selectedTokens ?? null)) ??
+                daily(compact(perDay(tokens))))
+          }
+          series={buckets.map((bucket) => bucket.selectedTokens)}
+          pending={pending}
+          theme={theme}
+        />
+        <Figure
+          loading={!data}
+          label={
+            comparedValue ? t("Estimated API value") : t("Worth at API prices")
+          }
+          value={
+            comparedValue && equivalent != null
+              ? "≈" + yuan(equivalent)
+              : cost === null
+                ? "—"
+                : `${money(costNow)}${unpriced ? "+" : ""}`
+          }
+          suffix={comparedValue ? null : others || null}
+          hint={
+            comparedValue
+              ? basis
+              : t("Every token kind at the vendors' API list prices")
+          }
+          line={
+            comparedValue
+              ? t("Reference {{model}}", { model: referenceName })
+              : cost === null
+                ? null
+                : (versus(
+                    change(cost, previous?.cost?.amounts[main] ?? null),
+                  ) ?? daily(money(perDay(cost))))
+          }
+          series={
+            comparedValue
+              ? costSeries
+              : buckets.map(
+                  (bucket) =>
+                    (main === "CNY" ? bucket.costCNY : bucket.costUSD) ?? 0,
+                )
+          }
+          pending={pending}
+          theme={theme}
+        />
+        <Figure
+          loading={!data}
+          label={
+            comparedValue
+              ? t("Estimated subscription return")
+              : t("Subscriptions returned")
+          }
+          value={
+            trae
+              ? multiple == null
+                ? "—"
+                : (multiple > 0 && multiple < 0.005
+                    ? "<0.01"
+                    : multiple.toFixed(2)) + "×"
+              : plan
+                ? `${plan.partial ? "≥" : ""}${ratioNow >= 10 ? Math.round(ratioNow) : ratioNow.toFixed(1)}×`
+                : "—"
+          }
+          hint={
+            trae
+              ? t("Subscription list price, prorated over 31 days") +
+                " · " +
+                basis
+              : t(
+                  "What the subscribed agents' calls were worth at API prices, against the plans' monthly prices for the days shown",
+                )
+          }
+          line={
+            trae
+              ? tier && price != null
+                ? t("{{tier}} · {{amount}} for period", {
+                    tier: tier.name,
+                    amount: yuan((price * intervalDays) / TRAE_CN_CYCLE_DAYS),
+                  })
+                : t("Choose plan")
+              : plan
+                ? t("{{value}} on {{price}} of plans", {
+                    value: money(plan.value),
+                    price: money(plan.price),
+                  })
+                : data
+                  ? agentHasPlan
+                    ? t("No usage in this range")
+                    : t("No priced plan for this agent")
+                  : null
+          }
+          series={
+            trae
+              ? costSeries.map((value) =>
+                  paybackMultiple(value, price, { days: bucketDays }),
+                )
+              : buckets.map((_, index) => {
+                  if (!monthly) return null;
+                  const value = (data?.planUse ?? [])
+                    .filter((use) => prices.has(use.provider))
+                    .reduce((sum, use) => sum + (use.series[index] ?? 0), 0);
+                  return value / ((monthly * bucketDays) / 30);
                 })
-              : null
-        }
-        series={buckets.map((bucket) => cacheHit(bucket.tokens))}
-        pending={pending}
-        theme={theme}
-      />
-    </div>
+          }
+          pending={pending}
+          theme={theme}
+        />
+        <Figure
+          loading={!data}
+          label={t("Sessions")}
+          value={
+            sessions === null ? "—" : Math.round(sessionsNow).toLocaleString()
+          }
+          hint={t(
+            "Sessions that used tokens; a sub-agent counts toward its session",
+          )}
+          line={
+            sessions === null
+              ? null
+              : (versus(change(sessions, previous?.sessionCount ?? null)) ??
+                daily(perDay(sessions).toFixed(1)))
+          }
+          series={buckets.map((bucket) => bucket.sessions ?? 0)}
+          pending={pending}
+          theme={theme}
+        />
+        <Figure
+          loading={!data}
+          label={t("Cache hit rate")}
+          value={hit === null ? "—" : percent1(hitNow * 100)}
+          hint={t("Cache reads ÷ (new input + cache writes + cache reads)")}
+          line={
+            hit !== null && hitBefore !== null && compared
+              ? t("{{change}} pts vs {{compared}}", {
+                  change: `${hit >= hitBefore ? "↑" : "↓"} ${Math.abs((hit - hitBefore) * 100).toFixed(1)}`,
+                  compared,
+                })
+              : data
+                ? t("{{tokens}} read from cache", {
+                    tokens: compact(data.totals.tokens.cacheRead),
+                  })
+                : null
+          }
+          series={buckets.map((bucket) => cacheHit(bucket.tokens))}
+          pending={pending}
+          theme={theme}
+        />
+      </div>
+      {trae && (
+        <div
+          style={{
+            marginTop: 10,
+            borderRadius: 10,
+            padding: "10px 16px",
+            background: theme.card,
+            border: "1px solid " + theme.border,
+          }}
+        >
+          <TraeValue
+            tokens={trae.tokens}
+            meter={trae.turnMeter}
+            settings
+            planLabel={traePlan}
+          />
+        </div>
+      )}
+    </>
   );
 }
 

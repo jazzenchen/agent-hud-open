@@ -214,10 +214,12 @@ export function Swatch({ color }: { color: string }) {
 }
 
 export function TotalSummary({
+  comparison,
   value,
   coverage,
   theme,
 }: {
+  comparison?: string;
   value: StatisticsTotal;
   coverage: StatisticsCoverage;
   theme: StatsTheme;
@@ -236,12 +238,13 @@ export function TotalSummary({
         {coverage.state === "unavailable" ? "—" : compact(animatedTokens)}
       </div>
       <div
-        title={costHelp(value.cost, language)}
+        title={comparison ?? costHelp(value.cost, language)}
         style={{ color: theme.secondary, fontSize: 11, marginTop: 2 }}
       >
-        {t("At API prices {{cost}}", {
-          cost: costText(value.cost, language),
-        })}
+        {comparison ??
+          t("At API prices {{cost}}", {
+            cost: costText(value.cost, language),
+          })}
       </div>
     </div>
   );

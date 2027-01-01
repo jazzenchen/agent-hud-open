@@ -263,7 +263,9 @@ impl AgentHudCore {
                 result["messageNotice"] = json!(error);
             }
         }
-        if let Some(database) = &self.database {
+        // TRAE CN exposes a prompt receipt only. Keep the per-turn display
+        // above, without offering these same rows as a second raw call log.
+        if let Some(database) = self.database.as_ref().filter(|_| source != "trae-cn") {
             let offset = params
                 .get("callOffset")
                 .map(|v| v.as_u64().ok_or("callOffset must be nonnegative"))

@@ -17,6 +17,9 @@ impl AgentHudCore {
             return Ok(());
         }
         let mut logs = HashMap::<PathBuf, Log>::new();
+        // Real facts reported beside the tokens (credits, turn-aggregate,
+        // live state), by the log contribution they belong to.
+        let mut extras = HashMap::<PathBuf, Vec<metering::Extra>>::new();
         let mut superseded = HashSet::<PathBuf>::new();
         let mut mappings = Vec::<(String, String, PathBuf, Option<String>)>::new();
         for row in records {
@@ -121,6 +124,21 @@ impl AgentHudCore {
                 log.model = clean_model;
             }
             log.count_source(event_key.to_owned(), model, at, usage, false);
+            let credits = row["credits"]
+                .as_f64()
+                .filter(|value| value.is_finite() && *value >= 0.0);
+            let aggregate = row["aggregate"].as_bool().unwrap_or(false);
+            if credits.is_some() || aggregate {
+                extras
+                    .entry(key.clone())
+                    .or_default()
+                    .push(metering::Extra {
+                        key: metering::event_key(event_key),
+                        credits,
+                        aggregate,
+                        state: row["state"].as_str().unwrap_or("").to_owned(),
+                    });
+            }
             mappings.push((
                 source.to_owned(),
                 id.to_owned(),
@@ -156,6 +174,10 @@ impl AgentHudCore {
                 &log.meter_events.values().cloned().collect::<Vec<_>>(),
             )
             .map_err(|_| "Could not write account usage ledger")?;
+            if let Some(extra) = extras.get(&log.path) {
+                metering::write_extras(&transaction, &log_path, extra)
+                    .map_err(|_| "Could not write account usage credits")?;
+            }
             if log.source == "trae-cn" {
                 // Each fetched turn is one prompt mark so the session detail
                 // draws per-turn bars; replay ignores marks already recorded.

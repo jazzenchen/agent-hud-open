@@ -8,11 +8,16 @@ import type { Session, StatisticsCoverage } from "@agent-hud/protocol";
 
 /** A session row: its counted tokens, and the note Core puts on a client it
  * cannot meter. */
-export type MeteredSession = { tokens: number; usageStatus?: string };
+export type MeteredSession = {
+  tokens: number;
+  usageStatus?: string;
+  source?: string;
+};
 
-/** Whether the session's client reports no token usage at all. */
+/** TRAE CN can supply measured turns after its hook reported no usage. */
 export function usageUnavailable(session: MeteredSession): boolean {
-  return session.usageStatus === "unavailable";
+  if (session.usageStatus !== "unavailable") return false;
+  return session.source !== "trae-cn" || !(session.tokens > 0);
 }
 
 /** The tokens a row may write: null where its client reports none, so a

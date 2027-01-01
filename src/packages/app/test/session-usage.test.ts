@@ -20,3 +20,35 @@ test("a measured session keeps its count, zero included", () => {
   );
   assert.equal(usageUnavailable({ usageStatus: "recorded", tokens: 0 }), false);
 });
+
+test("a TRAE CN row that counted its own turn is measured, not hidden", () => {
+  // The flag marks a client the ledger cannot meter; the count comes from the
+  // client's own meter, so it is shown rather than replaced by a dash.
+  assert.equal(
+    usageUnavailable({
+      source: "trae-cn",
+      usageStatus: "unavailable",
+      tokens: 2_100_000,
+    }),
+    false,
+  );
+  assert.equal(
+    usageUnavailable({
+      source: "trae-cn",
+      usageStatus: "unavailable",
+      tokens: 0,
+    }),
+    true,
+  );
+});
+
+test("other clients retain their reported availability", () => {
+  assert.equal(
+    usageUnavailable({
+      source: "other",
+      usageStatus: "unavailable",
+      tokens: 120,
+    }),
+    true,
+  );
+});

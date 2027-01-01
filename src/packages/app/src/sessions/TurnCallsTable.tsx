@@ -10,6 +10,10 @@ import {
   type Theme,
 } from "./SessionTheme";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import {
+  isTurnAggregate,
+  modelDisclosure,
+} from "@agent-hud/ui/lib/measured-usage";
 
 /** An MCP tool by its own name, without its server's (Open's SessionCharts.toolName). */
 function toolName(name: string): string {
@@ -27,8 +31,22 @@ export function TurnCallsTable({
   const t = useT();
   const { language } = useFormat();
   const reasoning = calls.some((call) => (call.reasoning ?? 0) > 0);
-  const contexts = calls.some((call) => call.context != null);
+  const contexts = calls.some(
+    (call) => !isTurnAggregate(call.source) && call.context != null,
+  );
   const tools = calls.some((call) => (call.tools?.length ?? 0) > 0);
+  // TRAE CN records one turn as the service metered it, not one model call:
+  // its route is undisclosed and its tokens are the turn's, not a context fill.
+  const aggregate = calls.some((call) => isTurnAggregate(call.source));
+  /** A recorded model as it may be shown: "Auto" withholds its route and an
+   * unnamed call is unknown, and neither is written as a model of its own. */
+  const modelLabel = (call: SessionCall) => {
+    const name = call.modelName || call.model;
+    const disclosure = modelDisclosure(name);
+    if (disclosure === "auto") return t("Auto (undisclosed route)");
+    if (disclosure === "unknown") return t("Unknown");
+    return name;
+  };
   const cell = { padding: "5px 6px", textAlign: "right" as const };
   const head = {
     padding: "4px 6px",
@@ -43,6 +61,17 @@ export function TurnCallsTable({
         paddingTop: 4,
       }}
     >
+      {aggregate && (
+        <div
+          style={{
+            fontSize: 10,
+            color: theme.secondary,
+            padding: "2px 0 4px",
+          }}
+        >
+          {t("Turn aggregate (the service meters by turn, not per model call)")}
+        </div>
+      )}
       <table
         style={{
           width: "100%",
@@ -101,9 +130,7 @@ export function TurnCallsTable({
               </td>
               <td style={{ ...cell, textAlign: "left", maxWidth: 160 }}>
                 <span style={{ ...row, gap: 5 }}>
-                  <span style={clipped}>
-                    {call.modelName || call.model || "—"}
-                  </span>
+                  <span style={clipped}>{modelLabel(call)}</span>
                   {call.subagent && (
                     <span
                       style={{

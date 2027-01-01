@@ -8,6 +8,7 @@ use super::CHINA;
 use crate::account::{Host, HttpFailure, Unread};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 
 const USAGE_PATH: &str = "/api/v1/commercial/get_session_usage";
 const AGENT_HOST: &str = "https://trae-api-cn.mchost.guru";
@@ -31,10 +32,22 @@ impl TokenUsage {
 /// Values exactly as the service reports them per usage group and, when
 /// present, in a top-level `extra_info`. The caller prefers the top level and
 /// never adds the top level and a group together.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+///
+/// `credits` is the real `credits_float` the service reports for this one
+/// userMessageId (read, never estimated from tokens, context or characters).
+/// It is kept beside the token readings, not turned into tokens.
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SessionUsage {
     pub groups: Vec<TokenUsage>,
     pub extra_info: Option<TokenUsage>,
+    pub credits: Option<f64>,
+    /// The model name the service reports for this reading, only when every
+    /// name it reports agrees. TRAE CN's metering reports `"Auto"` when no
+    /// concrete routed model is disclosed; that native value is kept as
+    /// `"Auto"` with `model_disclosed == false`, never turned into a made-up
+    /// model id. A concrete backend model name sets `model_disclosed == true`.
+    pub model: Option<String>,
+    pub model_disclosed: bool,
 }
 
 fn checked_native(native: &str) -> Result<&str, Unread> {
@@ -71,6 +84,52 @@ fn metric_usage(value: &Value) -> TokenUsage {
         cache_read_token: value.get("cache_read_token").and_then(count),
         cache_write_token: value.get("cache_write_token").and_then(count),
     }
+}
+
+fn credits_of(value: &Value) -> Option<f64> {
+    let credits = value.get("credits_float")?.as_f64()?;
+    (credits.is_finite() && credits >= 0.0).then_some(credits)
+}
+
+/// A model name as the service reports it, only from explicit model fields.
+/// `"Auto"` is kept as the service's own label (undisclosed routing); empty,
+/// `"unknown"` and similar non-names are not a reading.
+fn model_of(value: &Value) -> Option<String> {
+    for key in [
+        "model_name",
+        "model",
+        "model_id",
+        "model_display_name",
+        "model_code",
+    ] {
+        let Some(text) = value.get(key).and_then(Value::as_str) else {
+            continue;
+        };
+        let name = text.trim();
+        if name.is_empty() || name.len() > 64 {
+            continue;
+        }
+        if !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-./:+ ".contains(&b))
+        {
+            continue;
+        }
+        if matches!(
+            name.to_ascii_lowercase().as_str(),
+            "default" | "unknown" | "none" | "null" | "mixed"
+        ) {
+            continue;
+        }
+        return Some(name.to_owned());
+    }
+    None
+}
+
+/// Whether a reported model name is a concrete routed model rather than the
+/// native `Auto` label for an undisclosed route.
+pub fn model_is_disclosed(name: &str) -> bool {
+    !name.eq_ignore_ascii_case("auto")
 }
 
 fn business_code(body: &Value) -> Option<i64> {
@@ -132,9 +191,35 @@ fn usage_from_body(body: &Value, native: &str) -> Option<SessionUsage> {
         .or_else(|| body.get("extra_info"))
         .map(metric_usage)
         .filter(TokenUsage::any);
+    let credits = credits_of(session);
+    let mut names = BTreeSet::new();
+    for detail in details {
+        if let Some(name) = model_of(detail).or_else(|| detail.get("extra_info").and_then(model_of))
+        {
+            names.insert(name);
+        }
+    }
+    if let Some(name) = model_of(session) {
+        names.insert(name);
+    }
+    // Different names for one reading are never merged under one model
+    // (case-insensitive agreement on one name is still one model).
+    let names = names
+        .into_iter()
+        .map(|name| (name.to_ascii_lowercase(), name))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let model = if names.len() == 1 {
+        names.into_values().next()
+    } else {
+        None
+    };
+    let model_disclosed = model.as_deref().is_some_and(model_is_disclosed);
     (extra.is_some() || !groups.is_empty()).then_some(SessionUsage {
         groups,
         extra_info: extra,
+        credits,
+        model,
+        model_disclosed,
     })
 }
 
@@ -212,6 +297,9 @@ mod tests {
         assert_eq!(usage.groups.len(), 1);
         assert_eq!(usage.groups[0].input_token, Some(1_200));
         assert_eq!(usage.groups[0].cache_write_token, Some(0));
+        assert_eq!(usage.credits, None);
+        assert_eq!(usage.model, None);
+        assert!(!usage.model_disclosed);
 
         for wrong in [
             json!({"code": 0, "data": {"user_usage_group_by_session": {
@@ -226,6 +314,84 @@ mod tests {
             }}}),
         ] {
             assert!(usage_from_body(&wrong, ID).is_none());
+        }
+    }
+
+    #[test]
+    fn a_real_model_is_kept_only_when_named_and_never_taken_from_auto() {
+        let tokens = json!({"input_token": 10, "output_token": 2, "cache_read_token": 0, "cache_write_token": 0});
+        let body = |name: &str| {
+            json!({"code": 0, "data": {"user_usage_group_by_session": {
+                "session_id": ID,
+                "model_name": name,
+                "extra_info": tokens.clone(),
+                "usage_group_details": [{"model_name": name, "extra_info": tokens.clone()}]
+            }}})
+        };
+        let concrete = usage_from_body(&body("claude-sonnet-4-5"), ID).unwrap();
+        assert_eq!(concrete.model.as_deref(), Some("claude-sonnet-4-5"));
+        assert!(concrete.model_disclosed);
+        // The service's own Auto label is kept as "Auto", flagged undisclosed.
+        for auto in ["Auto", "auto"] {
+            let reading = usage_from_body(&body(auto), ID).unwrap();
+            assert_eq!(reading.model.as_deref(), Some(auto));
+            assert!(!reading.model_disclosed);
+        }
+        for strategy in ["default", "unknown", ""] {
+            assert_eq!(
+                usage_from_body(&body(strategy), ID).unwrap().model,
+                None,
+                "{strategy}"
+            );
+        }
+        // Two different real model names in one reading are not merged.
+        let mixed = json!({"code": 0, "data": {"user_usage_group_by_session": {
+            "session_id": ID,
+            "extra_info": tokens.clone(),
+            "usage_group_details": [
+                {"model_name": "claude-sonnet-4-5", "extra_info": tokens.clone()},
+                {"model_name": "gpt-5.5", "extra_info": tokens.clone()}
+            ]
+        }}});
+        let mixed = usage_from_body(&mixed, ID).unwrap();
+        assert_eq!(mixed.model, None);
+        assert!(!mixed.model_disclosed);
+    }
+
+    #[test]
+    fn real_turn_credits_are_read_as_reported_and_never_derived_from_tokens() {
+        let same = json!({
+            "input_token": 100,
+            "output_token": 20,
+            "cache_read_token": 0,
+            "cache_write_token": 0
+        });
+        let body = json!({"code": 0, "data": {"user_usage_group_by_session": {
+            "session_id": ID,
+            "credits_float": 9.5,
+            "extra_info": same,
+            "usage_group_details": [{"extra_info": same}]
+        }}});
+        let usage = usage_from_body(&body, ID).unwrap();
+        assert_eq!(usage.credits, Some(9.5));
+        assert_eq!(usage.extra_info.as_ref().unwrap().input_token, Some(100));
+
+        // Credits beside no token reading are still credits, never token zeros.
+        let credits_only = json!({"code": 0, "data": {"user_usage_group_by_session": {
+            "session_id": ID,
+            "credits_float": 2.0
+        }}});
+        assert!(usage_from_body(&credits_only, ID).is_none());
+
+        // Negative or non-numeric credits are not real readings.
+        for bad in [json!(-1.0), Value::Null, json!("9.5")] {
+            let body = json!({"code": 0, "data": {"user_usage_group_by_session": {
+                "session_id": ID,
+                "credits_float": bad,
+                "extra_info": {"input_token": 1, "output_token": 1, "cache_read_token": 0, "cache_write_token": 0}
+            }}});
+            let usage = usage_from_body(&body, ID).unwrap();
+            assert_eq!(usage.credits, None);
         }
     }
 

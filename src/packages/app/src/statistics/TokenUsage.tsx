@@ -1,5 +1,10 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useT } from "@agent-hud/ui/format-context";
+import { useTraePricing, yuan } from "@agent-hud/ui/components/trae-value";
+import {
+  modelDisclosure,
+  referenceCost,
+} from "@agent-hud/ui/lib/measured-usage";
 import type { FilterChoice, StatisticsResponse } from "@agent-hud/protocol";
 import { compact, modelColor, type StatsTheme } from "./StatsTheme";
 import { TotalSummary } from "./StatsParts";
@@ -38,7 +43,17 @@ export function TokenUsage({
   chartHeight?: number;
 }) {
   const t = useT();
+  const { reference } = useTraePricing();
   const available = data?.available;
+  const comparison =
+    data?.query.providers?.length === 1 &&
+    data.query.providers[0] === "trae-cn" &&
+    data.totals.selectedTokens > 0 &&
+    (!data.totals.cost?.pricedTokens || data.totals.cost.unpricedTokens)
+      ? t("API reference") +
+        " ≈" +
+        yuan(referenceCost(data.totals.tokens, reference))
+      : undefined;
   // `available.providers` says who can be offered, not who was measured: Core
   // lists an agent there even when this answer measured nothing of it. The
   // answered rows are the measurement.
@@ -62,9 +77,20 @@ export function TokenUsage({
       agents={providerChoices}
       models={modelChoices.map((model) => {
         const value = data?.models.find((entry) => entry.id === model.id);
+        // An undisclosed "Auto" reading and an unnamed call are offered under
+        // the same words the list uses, never as a model of their own.
+        const disclosure =
+          model.provider === "trae-cn"
+            ? modelDisclosure(model.name || model.id)
+            : "named";
         return {
           id: model.id,
-          name: model.name,
+          name:
+            disclosure === "auto"
+              ? t("Auto (undisclosed route)")
+              : disclosure === "unknown"
+                ? t("Unknown")
+                : model.name,
           agent: model.provider,
           color: modelColor(model.id),
           figure: value ? compact(value.selectedTokens) : "—",
@@ -105,6 +131,7 @@ export function TokenUsage({
         </div>
         {data && !unmeasured ? (
           <TotalSummary
+            comparison={comparison}
             value={data.totals}
             coverage={data.coverage}
             theme={theme}

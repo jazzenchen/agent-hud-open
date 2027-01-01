@@ -20,7 +20,13 @@ import { useFormat, useT } from "@agent-hud/ui/format-context";
 export function turnNotes(entry: Entry, language: Language): string[] {
   const t = translator(language);
   const notes: string[] = [];
-  if (entry.callCount != null)
+  // A service-metered turn (TRAE CN) is one summary, not a call count and not
+  // a context fill: those figures are not recorded per turn.
+  if (entry.aggregate)
+    notes.push(
+      t("Turn aggregate (the service meters by turn, not per model call)"),
+    );
+  else if (entry.callCount != null)
     notes.push(t("{{count}} calls", { count: entry.callCount }));
   if (entry.subagentNew)
     notes.push(
@@ -34,7 +40,7 @@ export function turnNotes(entry: Entry, language: Language): string[] {
         tokens: compact(entry.recached),
       }),
     );
-  if (entry.context != null)
+  if (entry.context != null && !entry.aggregate)
     notes.push(
       entry.peakContext != null
         ? t("Context {{tokens}} · peak {{peak}}", {
@@ -103,6 +109,9 @@ export function TurnHover({ entry, theme }: { entry: Entry; theme: Theme }) {
           </span>
         </span>
       ))}
+      {entry.credits && (
+        <span>{t("Credits {{credits}}", { credits: entry.credits.text })}</span>
+      )}
       {turnNotes(entry, language).map((note) => (
         <span key={note} style={{ color: theme.secondary }}>
           {note}

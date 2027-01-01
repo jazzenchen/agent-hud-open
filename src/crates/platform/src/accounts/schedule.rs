@@ -27,6 +27,25 @@ const NEVER: Duration = Duration::from_secs(365 * 86_400);
 /// are read once.
 const SETTLE_MS: i64 = 5_000;
 
+/// TRAE CN's metering is read through its account reading: while one of its
+/// turns is live (the hook heard it running, or the last reading still
+/// carries a running turn or one awaiting its post-settle check) its clock is
+/// 15 s, at most ~23 s with the bounded spread, and never closer than 12 s.
+/// A provider set to Refresh only keeps its manual clock, and a failed reading
+/// keeps its backoff: neither is overridden here.
+const TRAE_LIVE_INTERVAL: Duration = Duration::from_secs(15);
+const TRAE_LIVE_SPACING: Duration = Duration::from_secs(12);
+const TRAE_LIVE_SPREAD_SECS: u64 = 8;
+
+/// Whether TRAE CN has a live turn to show: its session hook says one runs,
+/// or the account reading itself still reports a running or settling turn.
+fn trae_live(entry: &Entry, state: &Control) -> bool {
+    state.running.contains("trae-cn")
+        || entry.reading.session_records.iter().any(|row| {
+            row["state"] == "running" || row["settling"] == true || row["backfillPending"] == true
+        })
+}
+
 /// A missing restart copy must not trigger an unsolicited manual reading.
 pub(super) fn next_read(facts: &Provider, state: &Control) -> Duration {
     if let Some(entry) = state.entries.get(facts.id) {
@@ -60,6 +79,7 @@ pub(super) fn waits_for_refresh(facts: &Provider, state: &Control) -> bool {
 pub(super) fn due_after(facts: &Provider, entry: &Entry, state: &Control) -> Duration {
     let provider = facts.id;
     let pace = pace_of(&state.paces, provider, &entry.reading);
+    let live = provider == "trae-cn" && trae_live(entry, state);
     let forced = state.force.contains(provider);
     let manual = pace.interval().is_none();
     if entry.restored && !(manual && !forced) {
@@ -74,7 +94,12 @@ pub(super) fn due_after(facts: &Provider, entry: &Entry, state: &Control) -> Dur
     let spacing = if state.asked.contains(provider) {
         Duration::ZERO
     } else {
-        pace.spacing().saturating_sub(elapsed)
+        let floor = if live {
+            pace.spacing().min(TRAE_LIVE_SPACING)
+        } else {
+            pace.spacing()
+        };
+        floor.saturating_sub(elapsed)
     };
     if manual && !forced {
         return NEVER;
@@ -128,13 +153,20 @@ pub(super) fn due_after(facts: &Provider, entry: &Entry, state: &Control) -> Dur
     if forced {
         return spacing.max(asked);
     }
-    let every = if running {
+    let every = if live {
+        Some(TRAE_LIVE_INTERVAL)
+    } else if running {
         pace.running()
     } else {
         pace.interval()
     }
     .unwrap_or(NEVER);
-    let mut pause = (every + Duration::from_secs(entry.spread)).saturating_sub(elapsed);
+    let spread = if live {
+        entry.spread.min(TRAE_LIVE_SPREAD_SECS)
+    } else {
+        entry.spread
+    };
+    let mut pause = (every + Duration::from_secs(spread)).saturating_sub(elapsed);
     if let Some(after) = after_finish {
         pause = pause.min(after);
     }

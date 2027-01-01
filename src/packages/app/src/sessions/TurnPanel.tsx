@@ -53,6 +53,10 @@ export function TurnPanel({
   const facts = [
     // The calls first, as Open's line starts.
     ...(entry.callCount != null ? notes.slice(0, 1) : []),
+    // The service's own credits for this turn, where it reported them.
+    entry.credits
+      ? t("Credits {{credits}}", { credits: entry.credits.text })
+      : null,
     span,
     summary && summary.subagentCalls > 0
       ? t("{{calls}} by {{count}} sub-agents", {

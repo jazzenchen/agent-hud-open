@@ -25,6 +25,18 @@ test("a client the ledger reads keeps its own count, zero included", () => {
   assert.equal(knownTokens({ tokens: 1234, usageStatus: "recorded" }), 1234);
 });
 
+test("a hook-only client's own turn reading is a measurement, not a sentinel", () => {
+  // TRAE CN now reports its own metered turn: the flag still marks the client
+  // as one the ledger cannot meter, but the counted tokens are real and shown.
+  const measured = {
+    source: "trae-cn",
+    tokens: 2_100_000,
+    usageStatus: "unavailable",
+  };
+  assert.equal(usageUnavailable(measured), false);
+  assert.equal(knownTokens(measured), 2_100_000);
+});
+
 test("the sessions heading counts the sessions that work now", () => {
   assert.equal(
     runningSessions([
@@ -77,5 +89,12 @@ test("a ledger total of zero is unknown when nothing was ever observed", () => {
       0,
     ),
     true,
+  );
+});
+
+test("another client with an unavailable count keeps its status", () => {
+  assert.equal(
+    knownTokens({ source: "other", usageStatus: "unavailable", tokens: 120 }),
+    null,
   );
 });
