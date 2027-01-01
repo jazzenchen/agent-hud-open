@@ -361,6 +361,7 @@ fn settings(fixture: &StartFixture) -> Value {
 
 fn without_project(request_id: &str) -> StartRequest {
     StartRequest {
+        images: Vec::new(),
         provider: Provider::Claude,
         request_id: request_id.into(),
         text: "Plan a trip".into(),
@@ -385,7 +386,7 @@ fn codex_refuses_either_start_selection_before_creating_a_receipt() {
         let request = StartRequest {
             provider: Provider::Codex,
             app: Some(StartApp::Desktop),
-            model: model.map(str::to_owned),
+            model: model.map(Into::into),
             reasoning_effort: effort.map(str::to_owned),
             ..without_project(REQUEST)
         };
@@ -1237,6 +1238,7 @@ fn a_closed_client_starts_nothing_and_lists_no_models() {
     let starts =
         SessionStarts::with_runner(config, fixture.receipts(), fixture.fake.clone()).unwrap();
     let request = StartRequest {
+        images: Vec::new(),
         provider: Provider::Antigravity,
         request_id: REQUEST.into(),
         text: "Look at the failing test".into(),

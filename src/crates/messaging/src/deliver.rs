@@ -281,6 +281,9 @@ impl Messaging {
             }
             Delivered::Started(receipt) => match receipt {
                 Ok(receipt) => {
+                    if receipt.channel == Some(agent_hud_platform::brand::model::Means::AgentHost) {
+                        message.to.client = receipt.provider.as_str().into();
+                    }
                     message.to.session_id = receipt.session_id.clone().unwrap_or_default();
                     let state = match receipt.state.as_str() {
                         "started" => "started",

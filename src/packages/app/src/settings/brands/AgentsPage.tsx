@@ -8,7 +8,7 @@
  * The check at launch says in a line whether everything Agent HUD adds to
  * the agents is in place. */
 import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMessagesRow } from "../agent-plugins/AgentMessagesRow";
 import { usePerform } from "../agents/use-perform";
@@ -20,7 +20,8 @@ import {
   agentItems,
   brandOn,
   brandProblem,
-  brandQuota,
+  brandQuotas,
+  fittingSources,
   quotaOnly,
   switchIds,
 } from "./agent-items";
@@ -79,8 +80,10 @@ export function AgentsPage({
   // Each brand with something wrong, once; one alone says what, in its
   // own words.
   const problems = rows.flatMap((row) => {
-    const problem = brandProblem(launch.check, row.id);
-    return problem ? [problem] : [];
+    const problem = [row.id, ...fittingSources(row)]
+      .map((source) => brandProblem(launch.check, source))
+      .find(Boolean);
+    return problem ? [{ ...problem, name: row.name }] : [];
   });
   const reviews = items.filter((item) => item.hookReview);
   const failing = problems.map((problem) => problem.name);
@@ -90,8 +93,14 @@ export function AgentsPage({
     ...new Set(
       (launch.check?.rows ?? [])
         .filter((row) => row.state === "off")
-        .filter((row) => rows.some((one) => one.id === row.brand))
-        .map((row) => row.name),
+        .flatMap((off) =>
+          rows
+            .filter(
+              (row) =>
+                row.id === off.brand || fittingSources(row).has(off.brand),
+            )
+            .map((row) => row.name),
+        ),
     ),
   ];
   const approval = t("When an agent needs approval");
@@ -215,7 +224,8 @@ export function AgentsPage({
           const row = rows.find((one) => one.id === id);
           if (!row) return null;
           const hookReview = items.find((item) => item.id === id)?.hookReview;
-          const quota = brandQuota(snapshot, layout, row);
+          const quotas = brandQuotas(snapshot, layout, row);
+          const [quota] = quotas;
           const unsupported = row.supportedOnOs === false;
           return (
             <>
@@ -285,16 +295,27 @@ export function AgentsPage({
                   settings.geminiWindowAccess === true) && (
                   <>
                     <h3 className="brand-part">{t("Quota")}</h3>
-                    {quota ? (
-                      <BrandQuota
-                        t={t}
-                        snapshot={snapshot}
-                        action={action}
-                        item={quota}
-                        brand={row}
-                        layout={layout}
-                        onLayout={onLayout}
-                      />
+                    {quotas.length ? (
+                      quotas.map((item) => (
+                        <Fragment key={item.id}>
+                          {row.quota.length > 1 && (
+                            <h4>
+                              {row.engines.find(
+                                (engine) => engine.source === item.id,
+                              )?.name ?? item.source.name}
+                            </h4>
+                          )}
+                          <BrandQuota
+                            t={t}
+                            snapshot={snapshot}
+                            action={action}
+                            item={item}
+                            brand={row}
+                            layout={layout}
+                            onLayout={onLayout}
+                          />
+                        </Fragment>
+                      ))
                     ) : (
                       <Notice>
                         {row.here

@@ -15,6 +15,92 @@ fn here<'a>(record: &'a [Install]) -> Here<'a> {
     }
 }
 
+#[test]
+fn grok_settings_join_build_and_cli_without_sharing_sessions_or_the_bot() {
+    let record = [
+        found("cursor", Kind::Ide),
+        found("grok-build", Kind::Ide),
+        found("grok-cli", Kind::Cli),
+        found("grok-bot", Kind::Desktop),
+    ];
+    let rows = rows::rows(&here(&record), &|_, _| true);
+    let row = |name| rows.iter().find(|r| r.name == name).unwrap();
+    let order: Vec<_> = rows.iter().map(|brand| brand.id).collect();
+    assert!(order
+        .windows(4)
+        .any(|group| group == ["deepseek", "grok-cli", "grok-bot", "kimi"]));
+    let grok = row("Grok");
+    assert_eq!(grok.id, "grok-cli");
+    assert_eq!(
+        grok.engines
+            .iter()
+            .map(|e| (e.id, e.name, e.here))
+            .collect::<Vec<_>>(),
+        [
+            ("grok-build", "Grok Build", true),
+            ("grok-cli", "Grok CLI", true)
+        ]
+    );
+    assert_eq!(
+        grok.engine_choices,
+        [Choice::Smart, Choice::Ide, Choice::Cli]
+    );
+    assert_eq!(grok.engines[0].source, "cursor");
+    assert_eq!(grok.engines[1].source, "grok-cli");
+    assert_eq!(grok.quota, ["grok-cli", "cursor"]);
+    assert!(!rows.iter().any(|r| r.id == "cursor"));
+    let legacy = rows::rows(&here(&[found("cursor", Kind::Ide)]), &|_, _| true);
+    let cursor = legacy.iter().find(|row| row.id == "cursor").unwrap();
+    let messages = cursor.agents.as_ref().unwrap();
+    assert_eq!(grok.switches.len(), 1);
+    assert_eq!(grok.switches[0].id, messages.id);
+    assert_eq!(grok.switches[0].on, messages.on);
+    assert!(grok.switches[0].name.contains("Grok Build"));
+    assert_ne!(grok.switches[0].line, messages.line);
+    assert!(grok.agents.is_none());
+    assert_eq!(cursor.engines.len(), 1);
+    assert_eq!(cursor.engines[0].id, "cursor");
+    assert_eq!(row("Grok Bot").engines.len(), 1);
+    assert_eq!(row("Grok Bot").quota, ["grok-bot"]);
+    let how = |engine, can, ours| {
+        grok.abilities
+            .iter()
+            .find(|a| a.engine == engine && a.can == can && a.ours == ours)
+            .and_then(|a| a.receipt.means)
+    };
+    assert_eq!(how(None, Can::Start, true), Some(Means::Acp));
+    assert_eq!(
+        how(Some("grok-build"), Can::TurnEnd, false),
+        Some(Means::AgentHost)
+    );
+    assert_eq!(how(Some("grok-build"), Can::Steer, false), None);
+    assert_eq!(how(Some("grok-cli"), Can::Steer, true), Some(Means::Acp));
+    assert_eq!(
+        how(Some("grok-cli"), Can::TurnEnd, false),
+        Some(Means::Hooks)
+    );
+}
+
+#[test]
+fn grok_single_engine_starts_only_through_its_own_service() {
+    for (id, kind) in [("grok-cli", Kind::Cli), ("grok-build", Kind::Ide)] {
+        let rows = rows::rows(&here(&[found(id, kind)]), &|_, _| true);
+        let row = rows.iter().find(|r| r.id == "grok-cli").unwrap();
+        assert!(row.here);
+        assert_eq!(row.switches.is_empty(), kind == Kind::Cli);
+        assert_eq!(row.engines.iter().filter(|engine| engine.here).count(), 1);
+        let starts = row.abilities.iter().find(|a| a.can == Can::Start).unwrap();
+        assert_eq!(
+            starts.receipt.means,
+            Some(if kind == Kind::Cli {
+                Means::Acp
+            } else {
+                Means::AgentHost
+            })
+        );
+    }
+}
+
 /// Claude with only its command line here: a message goes through the
 /// plugin, a new session is a run of `claude`, and a request is answered by
 /// its hooks.

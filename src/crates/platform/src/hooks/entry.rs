@@ -168,9 +168,11 @@ pub(super) fn handle_around(
     let session = payload["session_id"]
         .as_str()
         .or_else(|| payload["conversationId"].as_str())
+        .or_else(|| payload["conversation_id"].as_str())
         .unwrap_or("")
         .to_owned();
-    let called = (source.as_str(), session.as_str());
+    let source = source.as_str();
+    let called = (source, session.as_str());
     // Another client running this one's hooks from its own import of them
     // (TRAE or Devin running Claude Code's) is no session of this client: no
     // opinion, nothing recorded.
@@ -249,11 +251,16 @@ pub(super) fn handle_around(
     if let Ok(Some(mut event)) =
         agent_hud_agents::parse_event(source, flag, &payload, super::now_ms())
     {
+        if source == "grok-cli" && !super::grok::current(data, &mut event) {
+            let _ = serde_json::to_writer(&mut *output, &default_reply(flag, source));
+            return 0;
+        }
         let transcript = transcript_path(&event.source, &payload);
         super::completion::enrich(&mut event, &payload, transcript.as_deref());
         super::completion::bound(&mut event);
         let turn = matches!(event.kind.as_str(), "session-observation" | "completion")
-            && crate::delivery::Provider::parse(source).is_some_and(|p| p.uses_hook_channel());
+            && crate::delivery::Provider::parse(source)
+                .is_some_and(|p| p.has_stop_hook() || p.uses_observer());
         let parents = if turn { parents() } else { Vec::new() };
         super::completion::mark_stop(&mut event, &parents);
         // The processes the client ran this hook from: the one that also

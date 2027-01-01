@@ -4,7 +4,10 @@ use super::*;
 use std::time::Instant;
 
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct SessionHosts(Arc<HashMap<String, &'static str>>);
+pub struct SessionHosts {
+    codex: Arc<HashMap<String, &'static str>>,
+    grok: Arc<std::collections::BTreeSet<String>>,
+}
 pub(super) type HostCache = Mutex<Option<(Instant, SessionHosts)>>;
 
 impl LocalClients {
@@ -16,17 +19,20 @@ impl LocalClients {
                 return hosts.clone();
             }
         }
-        let hosts = SessionHosts::read(&self.paths.codex_data);
+        let hosts = SessionHosts {
+            codex: Arc::new(SessionHosts::codex(&self.paths.codex_data)),
+            grok: Arc::new(self.grok_terminals()),
+        };
         *cache = Some((Instant::now(), hosts.clone()));
         hosts
     }
 }
 
 impl SessionHosts {
-    fn read(data: &std::path::Path) -> Self {
+    fn codex(data: &std::path::Path) -> HashMap<String, &'static str> {
         let open = codex::open_threads_excluding(data, |_| false);
         if open.is_empty() {
-            return Self::default();
+            return HashMap::new();
         }
         let processes = crate::os::codex_processes().unwrap_or_default();
         let locks = data.join("thread-writer-locks");
@@ -40,14 +46,15 @@ impl SessionHosts {
                 hosts.insert(id, surface);
             }
         }
-        Self(Arc::new(hosts))
+        hosts
     }
 
     pub fn surface(&self, provider: &str, id: &str) -> Option<&'static str> {
-        if provider != "codex" {
-            return None;
+        match Provider::parse(provider)? {
+            Provider::Codex => self.codex.get(id).copied(),
+            Provider::Grok if self.grok.contains(id) => Some("cli:others"),
+            _ => None,
         }
-        self.0.get(id).copied()
     }
 }
 

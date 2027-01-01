@@ -62,6 +62,7 @@ async function connect(engineFile, env = {}, options = {}) {
   const client = new Client({ name: "relay-test", version: "0.0.0" }, options);
   const {
     CLAUDE_CODE_SESSION_ID: _,
+    GROK_SESSION_ID: _grok,
     AGENTHUD_MCP_CLIENT: __,
     ...rest
   } = process.env;
@@ -386,18 +387,27 @@ test("a Claude Code caller comes from the environment the client started the rel
   }
 });
 
-test("another client's relay never takes Claude Code's session from the environment", async () => {
+test("Claude Code and Grok relays only use their own client's session variable", async () => {
   // A DeepSeek Harness app opened from a Claude Code session inherits its id;
   // the entry Agent HUD wrote in Harness says who started the relay.
   for (const [startedBy, expected] of [
     ["deepseek", null],
     ["cursor", null],
+    [
+      "grok-cli",
+      {
+        client: "grok-cli",
+        sessionId: "grok:669e95e3-4637-45d2-ac77-39c15164be65",
+        turnId: null,
+      },
+    ],
     ["claudeCode", { client: "claude", sessionId: "session-7", turnId: null }],
   ]) {
     const fake = engine(`started-by-${startedBy}`, [tool]);
     const client = await connect(fake.file, {
       CLAUDE_CODE_SESSION_ID: "session-7",
       AGENTHUD_MCP_CLIENT: startedBy,
+      GROK_SESSION_ID: "669e95e3-4637-45d2-ac77-39c15164be65",
     });
     try {
       await client.callTool({ name: "some_tool", arguments: { text: "hi" } });

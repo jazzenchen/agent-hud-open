@@ -1,4 +1,4 @@
-//! Agent HUD's server in Codex's `config.toml`, changed in place: only the
+//! Agent HUD's server in Codex's and Grok CLI's `config.toml`, changed in place: only the
 //! entry's `command` and `args`, so whatever else the person set on it (env,
 //! timeouts, tool filters) and the rest of the file stay as they were. Codex's
 //! own command line could only remove the entry and add it again, which
@@ -7,11 +7,82 @@ use super::SERVER_NAME;
 use std::path::Path;
 use toml_edit::{value, Array, DocumentMut, Item};
 
+pub(super) fn listed(text: &str) -> bool {
+    text.parse::<DocumentMut>().ok().is_some_and(|doc| {
+        doc.get("mcp_servers")
+            .and_then(|m| m.get(SERVER_NAME))
+            .is_some()
+    })
+}
+
+pub(super) fn command(text: &str) -> Result<Option<(String, Vec<String>)>, String> {
+    let doc = text
+        .parse::<DocumentMut>()
+        .map_err(|_| "Invalid MCP config.toml")?;
+    let Some(entry) = doc.get("mcp_servers").and_then(|m| m.get(SERVER_NAME)) else {
+        return Ok(None);
+    };
+    let cmd = entry
+        .get("command")
+        .and_then(Item::as_str)
+        .ok_or("Unknown agent-hud command")?;
+    let args = entry
+        .get("args")
+        .and_then(Item::as_array)
+        .ok_or("Unknown agent-hud MCP entry")?;
+    Ok(Some((
+        cmd.into(),
+        args.iter()
+            .map(|v| v.as_str().unwrap_or_default().to_owned())
+            .collect(),
+    )))
+}
+
+pub(super) fn edit(
+    original: Option<&str>,
+    server: Option<(&Path, &[String])>,
+) -> Result<Option<String>, String> {
+    let mut doc = original
+        .unwrap_or_default()
+        .parse::<DocumentMut>()
+        .map_err(|_| "Invalid MCP config.toml")?;
+    if server.is_none()
+        && doc
+            .get("mcp_servers")
+            .and_then(|m| m.get(SERVER_NAME))
+            .is_none()
+    {
+        return Ok(original.map(str::to_owned));
+    }
+    let servers = doc
+        .entry("mcp_servers")
+        .or_insert(Item::Table(toml_edit::Table::new()))
+        .as_table_like_mut()
+        .ok_or("Invalid mcp_servers table")?;
+    match server {
+        Some((path, args)) => {
+            if !servers.contains_key(SERVER_NAME) {
+                servers.insert(SERVER_NAME, Item::Table(toml_edit::Table::new()));
+            }
+            update(&mut doc, path, args).ok_or("Invalid agent-hud MCP entry")?;
+        }
+        None => {
+            servers.remove(SERVER_NAME);
+        }
+    }
+    Ok(Some(doc.to_string()))
+}
+
 /// The file's new text with Agent HUD's entry starting `executable` with
 /// `args`; None when the file lists no such entry, or it is not one Agent
 /// HUD can read; the original when nothing changes.
 pub(super) fn repoint(original: &str, executable: &Path, args: &[String]) -> Option<String> {
     let mut document = original.parse::<DocumentMut>().ok()?;
+    update(&mut document, executable, args)?;
+    Some(document.to_string())
+}
+
+fn update(document: &mut DocumentMut, executable: &Path, args: &[String]) -> Option<()> {
     let server = document
         .get_mut("mcp_servers")
         .and_then(Item::as_table_like_mut)?
@@ -32,14 +103,22 @@ pub(super) fn repoint(original: &str, executable: &Path, args: &[String]) -> Opt
     if !same_args {
         server.insert("args", value(args.iter().collect::<Array>()));
     }
-    Some(document.to_string())
+    Some(())
 }
 
 /// Whether the person turned Agent HUD's entry off (`enabled = false`).
-pub(super) fn turned_off(original: &str) -> bool {
+pub(super) fn disabled(original: &str, grok: bool) -> bool {
     let Ok(document) = original.parse::<DocumentMut>() else {
         return false;
     };
+    if grok
+        && document
+            .get("disabled_mcp_servers")
+            .and_then(Item::as_array)
+            .is_some_and(|list| list.iter().any(|v| v.as_str() == Some(SERVER_NAME)))
+    {
+        return true;
+    }
     let server = document
         .get("mcp_servers")
         .and_then(Item::as_table_like)
@@ -53,7 +132,7 @@ pub(super) fn turned_off(original: &str) -> bool {
 
 /// The file's new text with Agent HUD's entry turned on again: its
 /// `enabled = false` taken out. None when there is no such entry.
-pub(super) fn turn_on(original: &str) -> Option<String> {
+pub(super) fn enable(original: &str, grok: bool) -> Option<String> {
     let mut document = original.parse::<DocumentMut>().ok()?;
     let server = document
         .get_mut("mcp_servers")
@@ -61,6 +140,14 @@ pub(super) fn turn_on(original: &str) -> Option<String> {
         .get_mut(SERVER_NAME)
         .and_then(Item::as_table_like_mut)?;
     server.remove("enabled");
+    if grok {
+        if let Some(list) = document
+            .get_mut("disabled_mcp_servers")
+            .and_then(Item::as_array_mut)
+        {
+            list.retain(|v| v.as_str() != Some(SERVER_NAME));
+        }
+    }
     Some(document.to_string())
 }
 
@@ -123,11 +210,14 @@ mod tests {
     #[test]
     fn an_entry_the_person_turned_off_is_read_and_turned_on_only_when_asked() {
         let off = "[mcp_servers.agent-hud]\ncommand = \"x\"\nenabled = false\n";
-        assert!(turned_off(off));
-        let on = turn_on(off).unwrap();
-        assert!(!turned_off(&on));
+        assert!(disabled(off, false));
+        let on = enable(off, false).unwrap();
+        assert!(!disabled(&on, false));
         assert!(on.contains("command = \"x\""), "{on}");
-        assert!(!turned_off("[mcp_servers.agent-hud]\ncommand = \"x\"\n"));
-        assert!(turn_on("[mcp_servers.other]\n").is_none());
+        assert!(!disabled(
+            "[mcp_servers.agent-hud]\ncommand = \"x\"\n",
+            false
+        ));
+        assert!(enable("[mcp_servers.other]\n", false).is_none());
     }
 }

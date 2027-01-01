@@ -90,6 +90,7 @@ impl Client {
             client,
             session,
             running: false,
+            ..
         } = &event
         {
             // After the state below says so: the listener may send at once.
@@ -118,8 +119,9 @@ impl Client {
                 client,
                 session,
                 running: true,
+                turn_id,
             } => {
-                state.turns.insert((client, session));
+                state.turns.insert((client, session), turn_id);
             }
             Event::Running {
                 client, session, ..

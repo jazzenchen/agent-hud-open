@@ -41,6 +41,13 @@ impl Reading {
         if let Some(begun) = (turns::of(source).start)(value) {
             let begins = begun.whole || begun.started.is_some() || self.turn.is_none();
             if begins && begun.turn.is_some() && begun.turn != self.turn {
+                // The provider knows the turn's clock. Grok's envelope
+                // timestamp is in seconds, its native start in milliseconds.
+                let at_ms = begun
+                    .started
+                    .as_ref()
+                    .and_then(agent_hud_agents::transcript::at)
+                    .or(at_ms);
                 self.pending.clear();
                 if let Some(ended) = self.turn.take().filter(|_| !self.ended) {
                     self.gathered.facts.push(Fact::TurnEnded {
@@ -207,6 +214,36 @@ mod tests {
     use super::*;
     use crate::conversation_feed::Kind;
     use serde_json::json;
+
+    #[test]
+    fn grok_replay_uses_the_native_clock_and_keeps_an_interjection_in_its_turn() {
+        let mut reading = Reading::default();
+        let at = 1_798_826_366_099_i64;
+        let message = |i: i64, insert: bool, text: &str| {
+            json!({"method":"_x.ai/session/update", "timestamp":1_798_826_368,
+                "timestamp_us":1_798_826_368_404_131_i64+i,"params":{
+                "_meta":{"eventId":format!("event-{i}"),"agentTimestampMs":at+i},
+                "update":{"sessionUpdate":"user_message_chunk","_meta":{"interjection":insert},
+                    "content":{"type":"text","text":"wrapped","_meta":{"displayText":text}}}}})
+        };
+        reading.line("grok-cli", &message(0, false, "prompt"), 0);
+        reading.line("grok-cli", &message(1, true, "insert"), 100);
+        let facts = reading.take();
+        let [Fact::TurnStarted {
+            turn,
+            prompt,
+            at_ms,
+            ..
+        }, Fact::Item(item)] = facts.as_slice()
+        else {
+            panic!("expected one prompt and one interjection: {facts:?}");
+        };
+        assert_eq!(*at_ms, Some(at));
+        assert_eq!(prompt.as_deref(), Some("prompt"));
+        assert_eq!(item.turn.as_ref(), Some(turn));
+        assert_eq!(item.at_ms, Some(at + 1));
+        assert_eq!(item.text, "insert");
+    }
 
     #[test]
     fn claude_shell_results_confirm_the_target_once_at_the_call_position() {

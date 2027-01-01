@@ -175,6 +175,10 @@ impl Log {
             .iter()
             .find_map(|key| crate::naming::session_title::named(summary[*key].as_str()));
         self.naming.name(0, title.as_deref());
+        if let Some(model) = crate::transcript::text(&summary["current_model_id"]) {
+            self.model = model.into();
+        }
+        self.cwd = crate::transcript::text(&summary["info"]["cwd"]).map(str::to_owned);
         if self.cwd.is_none() {
             self.cwd = path
                 .parent()
@@ -233,7 +237,7 @@ fn workspace_yaml(text: &str) -> HashMap<String, String> {
 }
 
 /// `%XX` escapes as UTF-8, or None when an escape or the result is invalid.
-fn percent_decode(text: &str) -> Option<String> {
+pub(crate) fn percent_decode(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut index = 0;

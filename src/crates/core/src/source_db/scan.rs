@@ -24,6 +24,7 @@ impl AgentHudCore {
         if is_batch {
             *budget = budget.saturating_sub(2 * 1024 * 1024);
         }
+        let is_build = stamp.source == "cursor" && agent_hud_agents::grok::build::accepts(path);
         let is_bot = stamp.source == "grok-bot";
         // A JSON document per session, read whole: Factory Droid's settings.
         let is_settings = stamp.source == "droid";
@@ -47,6 +48,8 @@ impl AgentHudCore {
             agent_hud_agents::opencode::legacy::read(path)
         } else if is_document {
             agent_hud_agents::cline::transcript::read(path, stamp.source)
+        } else if is_build {
+            agent_hud_agents::grok::build::read(path)
         } else if is_bot {
             agent_hud_agents::grok::bot::read(path, cursor)
         } else if is_settings {
@@ -134,6 +137,16 @@ impl AgentHudCore {
                 logs.insert(key.clone(), log);
             }
             let log = logs.get_mut(&key).unwrap();
+            // Once migrated, the host's header (and transcript) supersede
+            // composerHeaders. The shared stop log still contributes usage.
+            if is_build {
+                log.client = Some(agent_hud_agents::grok::build::CLIENT.into());
+            } else if stamp.source == "cursor"
+                && !is_turn_log
+                && log.client.as_deref() == Some(agent_hud_agents::grok::build::CLIENT)
+            {
+                continue;
+            }
             let is_virtual = key.to_string_lossy().contains("#hud-session-");
             // A turn log's month adds tokens to a session another source
             // lists, and leaves that source its origin: the month's file is

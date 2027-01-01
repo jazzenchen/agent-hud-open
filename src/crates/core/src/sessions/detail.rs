@@ -217,10 +217,11 @@ impl AgentHudCore {
             .transpose()?
             .unwrap_or(100)
             .min(200) as usize;
-        let selected_path = self
-            .reads
-            .listing
-            .conversation_path(log.origin_path.as_deref().unwrap_or(&path), &source);
+        let selected_path = self.reads.listing.conversation_path(
+            log.origin_path.as_deref().unwrap_or(&path),
+            &source,
+            log.cwd.as_deref(),
+        );
         let paths = earlier
             .iter()
             .map(PathBuf::as_path)
@@ -304,7 +305,11 @@ impl crate::AgentHudCore {
         let path = self
             .reads
             .listing
-            .conversation_path(log.origin_path.as_deref().unwrap_or(&log.path), &log.source)
+            .conversation_path(
+                log.origin_path.as_deref().unwrap_or(&log.path),
+                &log.source,
+                log.cwd.as_deref(),
+            )
             .canonicalize()
             .map_err(|e| e.to_string())?;
         let allowed = self

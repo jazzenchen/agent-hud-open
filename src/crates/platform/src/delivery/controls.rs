@@ -149,13 +149,21 @@ impl LocalClients {
         self.steers_for(request, By::Here)
     }
     pub fn steers_for(&self, request: &SendRequest, by: By) -> bool {
-        let before_a_turn = request.model.is_some()
-            || request.sets_session()
-            || (request.provider == Provider::Claude && slash::parse(&request.text).is_some());
-        !before_a_turn
+        !request.needs_new_turn()
             && self
                 .turn_controls_for(request.provider, &request.session_id, by)
                 .steer
+    }
+}
+
+impl SendRequest {
+    /// Check before withdrawing a queued message to steer it. Grok's
+    /// interjection carries text alone, with no pictures or mode changes.
+    pub(super) fn needs_new_turn(&self) -> bool {
+        self.model.is_some()
+            || self.sets_session()
+            || (self.provider == Provider::Grok && !self.images.is_empty())
+            || (self.provider == Provider::Claude && slash::parse(&self.text).is_some())
     }
 }
 

@@ -73,6 +73,7 @@ pub(super) fn listed(catalog: &Value) -> models::Models {
                         id,
                         quota: None,
                         supported_reasoning_efforts: efforts,
+                        parameters: None,
                         default_reasoning_effort: models::text(
                             &model["reasoning"]["defaultEffort"],
                         ),

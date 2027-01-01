@@ -74,9 +74,11 @@ impl AgentHudCore {
             .iter()
             .filter(|log| !log.gone)
             .map(|log| {
-                self.reads
-                    .listing
-                    .conversation_path(log.origin_path.as_deref().unwrap_or(&log.path), source)
+                self.reads.listing.conversation_path(
+                    log.origin_path.as_deref().unwrap_or(&log.path),
+                    source,
+                    log.cwd.as_deref(),
+                )
             })
             .collect::<Vec<_>>();
         let paths = paths.iter().map(|path| path.as_ref()).collect::<Vec<_>>();

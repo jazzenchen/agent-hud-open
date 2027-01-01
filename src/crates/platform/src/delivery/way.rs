@@ -45,14 +45,22 @@ pub(super) fn permitted(access: Access, agent: &str, by: By, usage: Use, way: &W
     let open = |what| access.closed(agent, what, by).is_none();
     open(usage)
         && (way.means != Means::Acp || open(Use::CommandLine))
-        && (way.means != Means::LanguageServer || open(Use::LocalService))
-        && (by != By::Agent || (!way.person && crate::brand::agents_allowed(agent)))
+        && (!matches!(way.means, Means::LanguageServer | Means::AgentHost)
+            || open(Use::LocalService))
+        && (by != By::Agent
+            || (!way.person
+                && crate::brand::agents_allowed(if way.means == Means::AgentHost {
+                    agent_hud_agents::grok::build::SOURCE.reads_as
+                } else {
+                    agent
+                })))
 }
 
 /// The actual writer is evidence of ownership only for the operation being
 /// attempted. A shared Codex turn grants no access to change session settings.
 pub(super) struct Route {
     pub(super) brand: &'static Brand,
+    pub(super) engine: Option<&'static str>,
     pub(super) ours: bool,
     pub(super) codex_turn: Option<String>,
 }
@@ -89,7 +97,7 @@ impl LocalClients {
         crate::brand::for_session_with(
             brand,
             &[Can::Answer],
-            None,
+            brand.source_engine_id(),
             ours,
             &|switch| switched_on(self.access, switch),
             &|_, way| {
@@ -135,8 +143,18 @@ impl LocalClients {
             }
             _ => self.to_server(provider, session),
         };
+        let (brand, engine) = if provider == Provider::Cursor && self.grok_build_session(session) {
+            (
+                &agent_hud_agents::grok::brand::BRAND,
+                Some(agent_hud_agents::grok::build::CLIENT),
+            )
+        } else {
+            let brand = brand::by_id(agent).expect("every delivery client has a brand");
+            (brand, brand.source_engine_id())
+        };
         Route {
-            brand: brand::by_id(agent).expect("every delivery client has a brand"),
+            brand,
+            engine,
             ours,
             codex_turn,
         }
@@ -182,7 +200,13 @@ impl Route {
         let (_, way) = pick
             .took
             .ok_or_else(|| super::Failure::Unsupported(pick.told()))?;
-        if !super::MessageChoices::for_way(way).allows(request) {
+        if !super::MessageChoices::for_way(way).allows(request)
+            || (way.means != Means::AgentHost
+                && request
+                    .model
+                    .as_ref()
+                    .is_some_and(|m| m.parameters().is_some()))
+        {
             return Err(super::Failure::Unsupported(
                 "Unsupported message options".into(),
             ));
@@ -205,7 +229,7 @@ impl Route {
         let what = [op.capability(), Can::Model];
         let ask = Ask {
             what: &what[..if model { 2 } else { 1 }],
-            engine: None,
+            engine: self.engine,
             ours: self.ours,
         };
         // An exact Desktop turn is controlled by its writer even when Desktop
@@ -242,6 +266,7 @@ pub(super) fn operations(clients: &LocalClients, provider: Provider) -> Vec<Oper
         return Vec::new();
     };
     let route = Route {
+        engine: brand.source_engine_id(),
         brand,
         ours: clients.to_started_alone(provider),
         codex_turn: None,

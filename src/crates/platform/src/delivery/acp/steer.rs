@@ -15,7 +15,12 @@ pub(super) fn second_prompt(
         let none = format!("{NO_TURN_TO_STEER} in this {name} session.");
         return Err(Failure::Rejected(none));
     }
-    match acp.steer(request.provider, &request.session_id, &request.text) {
+    match acp.steer(
+        request.provider,
+        &request.session_id,
+        &request.text,
+        request.expected_turn_id.as_deref(),
+    ) {
         Ok(()) => Ok(Receipt {
             state: DeliveryState::Steered,
             reason: None,
@@ -40,11 +45,13 @@ impl AcpDriver {
         provider: Provider,
         session: &str,
         text: &str,
+        expected: Option<&str>,
     ) -> std::result::Result<(), AcpError> {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
         let session = (acp.server_session)(session);
-        let sent = self.acp.steer(&command, session, text);
+        let expected = expected.filter(|_| provider == Provider::Grok);
+        let sent = self.acp.steer(&command, session, text, expected);
         sent.map_err(|error| self.told(provider, error))
     }
 }

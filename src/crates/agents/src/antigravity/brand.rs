@@ -60,7 +60,7 @@ static ACP: Way = Way::new(
 )
 .from_version(super::acp::OLDEST)
 .own_sessions()
-.options(&[OptionKind::Permission])
+.options(&[OptionKind::Permission, OptionKind::Enqueue])
 .asks(Asks::Always);
 /// The language server: every session its apps have, a new one, its model
 /// with each message, a message into a turn in progress, its requests, and

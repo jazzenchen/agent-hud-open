@@ -38,9 +38,9 @@ impl AutoApprove {
             return false;
         }
         let on = |id: &str| switches::approves(&self.settings, id);
-        match client.filter(|id| split::agent_of(id) == Some(agent)) {
+        match client.filter(|id| split::source_of(id) == agent) {
             Some(id) => on(id),
-            None => split::ids(agent).into_iter().all(on),
+            None => split::source_ids(agent).all(on),
         }
     }
 }

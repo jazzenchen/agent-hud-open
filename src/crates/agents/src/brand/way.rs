@@ -61,6 +61,8 @@ pub enum Means {
     Acp,
     /// The language server the client runs on this computer (Antigravity).
     LanguageServer,
+    /// The local agent host of the Grok Build Agents Window.
+    AgentHost,
     /// A run of its command line, for one thing asked of it.
     Run,
     /// The logs and databases it keeps, which Agent HUD only reads.
@@ -78,6 +80,7 @@ impl Means {
             Self::Kap => "kap",
             Self::Acp => "acp",
             Self::LanguageServer => "languageServer",
+            Self::AgentHost => "agentHost",
             Self::Run => "run",
             Self::Files => "files",
             Self::Accessibility => "accessibility",

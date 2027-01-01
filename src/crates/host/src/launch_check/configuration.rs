@@ -77,19 +77,42 @@ fn items(
     items
 }
 
+/// Check each physical profile once. A Build installation needs the
+/// Cursor profile, even on a machine without the CLI or Cursor itself.
+pub(super) fn profiles(rows: &Value) -> std::collections::BTreeMap<&str, String> {
+    let mut profiles = std::collections::BTreeMap::new();
+    for row in rows.as_array().into_iter().flatten() {
+        let engines = row["engines"].as_array().into_iter().flatten();
+        let shared = engines.clone().any(|e| e["source"] != row["id"]);
+        for engine in engines.filter(|e| e["here"] == true) {
+            let Some(source) = engine["source"].as_str() else {
+                continue;
+            };
+            let name = if shared {
+                &engine["name"]
+            } else {
+                &row["name"]
+            };
+            let name = name.as_str().unwrap_or(source);
+            profiles
+                .entry(source)
+                .and_modify(|names: &mut String| *names = format!("{names} / {name}"))
+                .or_insert_with(|| name.to_owned());
+            if !shared {
+                break;
+            }
+        }
+    }
+    profiles
+}
+
 pub(super) fn inventory(app: &tauri::AppHandle) -> Result<Vec<Value>, String> {
     crate::demo::leaves_clients_alone(app)?;
     let found = agent_hud_runtime::brand_rows(&json!({}))?;
-    let here = |id: &str| {
-        found
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|r| r["id"] == id && r["here"] == true)
-    };
+    let names = profiles(&found);
     Ok(brand::ALL
         .iter()
-        .map(|brand| json!({"id":brand.id,"name":brand.name,"here":here(brand.id)}))
+        .map(|brand| json!({"id":brand.id,"name":names.get(brand.id).map_or(brand.name, String::as_str),"here":names.contains_key(brand.id)}))
         .collect())
 }
 
@@ -147,4 +170,31 @@ pub(super) fn handle(
         return Err(errors.join("\n"));
     }
     Ok(json!(hooks::setup_step(id)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_and_cursor_use_one_profile_and_the_cli_its_own() {
+        let cursor = brand::by_id("cursor").unwrap();
+        let cli = brand::by_id("grok-cli").unwrap();
+        let mut rows = json!([
+            {"id":"cursor","name":"Cursor","engines":[{"source":"cursor","here":false}]},
+            {"id":"grok-cli","engines":[
+                {"name":"Grok Build","source":"cursor","here":true},
+                {"name":"Grok CLI","source":"grok-cli","here":false}
+            ]}
+        ]);
+        let build = profiles(&rows);
+        assert_eq!(build.len(), 1);
+        assert_eq!(build[cursor.id], "Grok Build");
+        rows[0]["engines"][0]["here"] = true.into();
+        rows[1]["engines"][1]["here"] = true.into();
+        let all = profiles(&rows);
+        assert_eq!(all.len(), 2);
+        assert_eq!(all[cursor.id], "Cursor / Grok Build");
+        assert_eq!(all[cli.id], "Grok CLI");
+    }
 }

@@ -64,13 +64,14 @@ impl AgentHudCore {
             .filter(|(part, _)| *part <= last)
             .unwrap_or((last, u64::MAX));
         let log = parts[part];
-        let selected = self
-            .reads
-            .listing
-            .conversation_path(log.origin_path.as_deref().unwrap_or(&log.path), &log.source);
+        let selected = self.reads.listing.conversation_path(
+            log.origin_path.as_deref().unwrap_or(&log.path),
+            &log.source,
+            log.cwd.as_deref(),
+        );
         let path = selected.as_ref();
         use agent_hud_agents::transcript::{items, native::Source};
-        let read = match items::of(&log.source).native.source {
+        let read = match items::for_path(&log.source, path).native.source {
             Source::Database(read) => database(path, end, &log.source, &log.id, Some(log), read),
             Source::Lines if source_db::accepts(path, &log.source) => {
                 return Ok(json!({"text":"unread","facts":[]}))

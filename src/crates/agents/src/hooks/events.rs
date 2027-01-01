@@ -115,6 +115,11 @@ pub fn parse_event(
         }
         "--compaction-hook" => Ok(None),
         "--completion-hook" => {
+            if source == "grok-cli" {
+                if let Some(turn) = crate::grok::hooks::observation(source, payload, now_ms) {
+                    return Ok(Some(turn));
+                }
+            }
             let completion = hooks
                 .completion
                 .as_ref()

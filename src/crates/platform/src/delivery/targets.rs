@@ -50,7 +50,9 @@ impl LocalClients {
             } else if self.to_started_alone(capability.provider) {
                 // Its ACP server takes words alone, into what it started.
                 capability.supported = self.sends_to_started(capability.provider);
-                capability.notice = "ACP serves sessions started here. Your message can also resume a closed terminal session.".into();
+                if capability.provider != Provider::Grok {
+                    capability.notice = "ACP serves sessions started here. Your message can also resume a closed terminal session.".into();
+                }
             }
             if capability.supported {
                 capability.operations = super::way::operations(self, capability.provider);
@@ -102,6 +104,14 @@ impl LocalClients {
                 automatic_installation: false,
                 notice: "Requires Agent HUD's plugin loaded in the DeepSeek Harness host. Input joins the session's own queue; slash commands are refused. Cancellation requires a plugin acknowledgement.".into(),
             },
+            Capability {
+                provider: Provider::Grok,
+                supported: self.server_ready(Provider::Grok),
+                operations: Vec::new(),
+                plugin_preparation: false,
+                automatic_installation: false,
+                notice: "Grok CLI uses its ACP server.".into(),
+            },
             hook_capability(Provider::Cursor),
             hook_capability(Provider::Trae),
             hook_capability(Provider::WorkBuddy),
@@ -125,6 +135,10 @@ impl LocalClients {
     pub fn takes_words(&self, provider: Provider, session: &str) -> bool {
         let now = SystemTime::now();
         match provider {
+            Provider::Grok => {
+                self.refused_by_choice(provider, session, None).is_none()
+                    && self.grok_route(session).is_some()
+            }
             Provider::Gemini => gemini::available(Some(session)),
             Provider::Claude => {
                 self.claude_sessions.owns(session)
@@ -168,6 +182,8 @@ impl LocalClients {
                     &target.session_id,
                     Use::Messages,
                 );
+                let grok = (target.provider == Provider::Grok && closed.is_none())
+                    .then(|| self.grok_route(&target.session_id)).flatten();
                 let reachable = match target.provider {
                     _ if closed.is_some() => Some(false),
                     Provider::Claude => Some(self.claude_sessions.owns(&target.session_id) || loaded.contains(&target.session_id)),
@@ -181,6 +197,7 @@ impl LocalClients {
                         None
                     }
                     Provider::Codex => Some(false),
+                    Provider::Grok => Some(grok.is_some()),
                     Provider::Gemini => Some(gemini::available(Some(&target.session_id))),
                     Provider::Antigravity if self.gemini_antigravity(&target.session_id) => Some(true),
                     Provider::Antigravity
@@ -221,13 +238,18 @@ impl LocalClients {
                     Provider::Antigravity if self.gemini_antigravity(&target.session_id) => {
                         Cow::Borrowed("Gemini Desktop · Antigravity · macOS Accessibility")
                     }
-                    Provider::Antigravity
-                        if self.to_server(target.provider, &target.session_id) =>
+                    Provider::Grok => Cow::Borrowed(match grok {
+                        Some(agent_hud_agents::brand::Means::Acp) => "Grok CLI accepts messages over ACP",
+                        Some(agent_hud_agents::brand::Means::Hooks) => "Grok CLI accepts the next message at the end of this turn",
+                        _ => "No Grok CLI session available for delivery",
+                    }),
+                    Provider::Antigravity if self.to_server(target.provider, &target.session_id) =>
                     {
                         Cow::Borrowed(
                             "The ACP server checks session ownership at submission",
                         )
                     }
+                    Provider::Cursor if self.grok_build_session(&target.session_id) => Cow::Borrowed("Grok Build accepts messages through its local agent host"),
                     Provider::Antigravity => Cow::Borrowed(
                         "Known cascade; local language server availability is verified at submission",
                     ),
@@ -255,7 +277,7 @@ impl LocalClients {
                     {
                         Cow::Borrowed("A rewake hook waits in the session and hands it over at once, even while the session is idle")
                     }
-                    provider if provider.uses_hook_channel() => Cow::Borrowed(
+                    provider if provider.has_stop_hook() => Cow::Borrowed(
                         "Waits for the session's own stop hook, which hands it over when one of its turns ends",
                     ),
                     _ => Cow::Borrowed("Unsupported provider"),

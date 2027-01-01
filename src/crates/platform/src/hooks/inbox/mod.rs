@@ -23,14 +23,25 @@ static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 pub(super) fn prepare(directory: &Path) -> Result<(), String> {
     crate::os::channel_directory(directory)
 }
-fn key(event: &HookEvent) -> String {
+pub(super) fn key(event: &HookEvent) -> String {
+    key_for(event, &event.kind)
+}
+
+fn key_for(event: &HookEvent, kind: &str) -> String {
     let mut hash = Sha256::new();
-    for field in [&event.source, &event.session_id, &event.kind] {
+    for field in [&*event.source, &*event.session_id, kind] {
         hash.update((field.len() as u64).to_le_bytes());
         hash.update(field.as_bytes());
     }
     format!("{:x}", hash.finalize())
 }
+pub(super) fn last(data: &Path, event: &HookEvent, kind: &str) -> Option<HookEvent> {
+    let file = data
+        .join("hooks/inbox")
+        .join(format!("{}.json", key_for(event, kind)));
+    read(&file).map(|(old, _)| old)
+}
+
 pub(super) fn read(path: &Path) -> Option<(HookEvent, Vec<u8>)> {
     let metadata = fs::symlink_metadata(path).ok()?;
     if !metadata.is_file() || metadata.len() > RECORD_LIMIT {

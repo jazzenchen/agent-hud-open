@@ -54,7 +54,11 @@ pub(crate) fn accepts(path: &Path, source: &str) -> bool {
         "alma" => name == "chat_threads.db",
         _ if opencode(source).is_some_and(|store| name == store.database) => true,
         // Cursor's session headers, and the turn log its `stop` hook keeps.
-        "cursor" => name == "state.vscdb" || agent_hud_agents::hooks::turn_log::accepts(path),
+        "cursor" => {
+            name == "state.vscdb"
+                || agent_hud_agents::grok::build::accepts(path)
+                || agent_hud_agents::hooks::turn_log::accepts(path)
+        }
         "copilot" => agent_hud_agents::copilot::store::accepts(path),
         "qoder-cn" => agent_hud_agents::qoder::legacy::accepts(path),
         _ => false,
@@ -66,6 +70,7 @@ pub(crate) fn accepts(path: &Path, source: &str) -> bool {
 /// line.
 pub(crate) fn is_sqlite(path: &Path, source: &str) -> bool {
     !(source_batches::accepts(path, source)
+        || (source == "cursor" && agent_hud_agents::grok::build::accepts(path))
         || source == "grok-bot"
         || source == "droid"
         || opencode_legacy(path, source)
@@ -146,5 +151,7 @@ impl AgentHudCore {
 
 #[cfg(test)]
 mod droid_tests;
+#[cfg(test)]
+mod grok_tests;
 #[cfg(test)]
 mod tests;

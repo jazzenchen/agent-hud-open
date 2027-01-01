@@ -28,6 +28,7 @@ fn choice(kind: ChoiceKind) -> PermissionChoice {
 
 fn ask(options: Vec<ChoiceKind>) -> PermissionAsk {
     PermissionAsk {
+        interaction: None,
         client: "kimi".into(),
         session: "session_1".into(),
         title: "Run ls".into(),
@@ -178,14 +179,14 @@ fn an_approved_client_is_allowed_at_once_with_no_card() {
 /// for its starts and for messages to what it started alone: its other
 /// sessions are not the server's, so the table wakes none of its.
 #[test]
-fn every_client_the_table_drives_over_acp_is_driven_somewhere_and_antigravity_beside() {
+fn every_client_the_table_drives_over_acp_is_driven_somewhere_and_managed_servers_beside() {
     let mut beside = Vec::new();
     for provider in Provider::ALL {
         let driven = defined(provider.as_str()).is_some_and(|(_, acp)| driven_anywhere(acp));
         assert!(driven || !provider.over_acp(), "{provider:?}");
         beside.extend((driven && !provider.over_acp()).then_some(provider));
     }
-    assert_eq!(beside, [Provider::Antigravity]);
+    assert_eq!(beside, [Provider::Antigravity, Provider::Grok]);
     assert_eq!(name(Provider::Kimi), "Kimi Code CLI");
     assert_eq!(name(Provider::Cursor), "cursor");
 }
@@ -219,6 +220,7 @@ fn a_command_is_what_the_clients_definition_says() {
 mod closed;
 
 mod antigravity;
+mod grok;
 
 mod wake {
     use super::super::AcpDriver;
@@ -911,6 +913,7 @@ mod start {
         );
         let receipt = starts
             .start(StartRequest {
+                images: Vec::new(),
                 provider: Provider::Kimi,
                 request_id: REQUEST.into(),
                 text: "Look at the failing test".into(),
@@ -989,6 +992,7 @@ display_name = "Fast"
         assert_eq!(way.default_permission.as_deref(), Some("default"));
 
         let request = |permission: &str| StartRequest {
+            images: Vec::new(),
             provider: Provider::Kimi,
             request_id: REQUEST.into(),
             text: "Look at the failing test".into(),

@@ -12,13 +12,14 @@ import type {
 } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import { failure } from "../../lib/agent-plugins";
+import { fittingSources } from "./agent-items";
 import { SmallButton } from "../SettingsControls";
 import { Notice } from "../SettingsPrimitives";
 
 /** Where the card is: the page's top points here. */
 export const FITTINGS = "brand-fittings";
 
-type Badge = "ok" | "old" | "off" | "failed" | "cut" | "checking";
+type Badge = "ok" | "old" | "off" | "failed" | "cut";
 
 export function fittingName(t: Translate, fitting: string) {
   const names: Record<string, string> = {
@@ -31,6 +32,8 @@ export function fittingName(t: Translate, fitting: string) {
 }
 
 interface Entry {
+  source: string;
+  name: string | null;
   fitting: BrandFitting;
   badge: Badge;
   /** A line after the badge: versions, or why it could not go in. */
@@ -42,14 +45,11 @@ interface Entry {
  * A thing the check does not look at (an opt-in hook, say) is left out:
  * nothing is known of it, so nothing is said. */
 function fittingEntries(row: BrandRow, check: LaunchCheck | null): Entry[] {
-  if (!row.here) return [];
-  return row.fittings.flatMap((fitting): Entry[] => {
-    if (!check)
-      return [{ fitting, badge: "checking", detail: null, fix: null }];
-    const found = check.rows.find(
-      (one) => one.brand === row.id && one.fitting === fitting,
-    );
-    if (!found) return [];
+  if (!row.here || !check) return [];
+  const sources = fittingSources(row);
+  return check.rows.flatMap((found): Entry[] => {
+    if (!sources.has(found.brand)) return [];
+    const engine = row.engines.find((one) => one.source === found.brand);
     const badge: Badge =
       found.state === "older"
         ? "old"
@@ -62,7 +62,9 @@ function fittingEntries(row: BrandRow, check: LaunchCheck | null): Entry[] {
               : "ok";
     return [
       {
-        fitting,
+        source: found.brand,
+        name: sources.size > 1 ? (engine?.name ?? null) : null,
+        fitting: found.fitting,
         badge,
         // Anything not simply in place says why, "cut" included.
         detail: badge === "ok" ? null : found.note,
@@ -94,29 +96,28 @@ export function BrandFittings({
   const entries = fittingEntries(row, check);
   // All in place: a line in the capability card says so (BrandFittingsLine);
   // still being checked: nothing yet, so the page does not jump.
-  if (
-    entries.every((entry) => entry.badge === "ok" || entry.badge === "checking")
-  )
-    return null;
-  if (entries.length === 0) return null;
+  if (entries.every((entry) => entry.badge === "ok")) return null;
   const badges: Record<Badge, string> = {
     ok: t("In place"),
     old: t("Older version"),
     off: t("Turned off"),
     failed: t("Could not be added"),
     cut: t("Not usable now"),
-    checking: t("Checking…"),
   };
   const buttons: Record<LaunchFix, string> = {
     install: t("Install"),
     update: t("Update"),
     enable: t("Enable"),
   };
-  const run = async (fitting: BrandFitting, what: LaunchFix) => {
+  const run = async (
+    source: string,
+    fitting: BrandFitting,
+    what: LaunchFix,
+  ) => {
     setRunning(true);
     setError(null);
     try {
-      setAfter(await setRight(row.id, fitting, what));
+      setAfter(await setRight(source, fitting, what));
     } catch (failed) {
       setError(failure(t, what, String(failed)));
     } finally {
@@ -132,9 +133,10 @@ export function BrandFittings({
       </header>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="settings-card brand-abilities">
-        {entries.map(({ fitting, badge, detail, fix }) => (
-          <div key={fitting} className="brand-fitting">
+        {entries.map(({ source, name, fitting, badge, detail, fix }) => (
+          <div key={`${source}:${fitting}`} className="brand-fitting">
             <span className="brand-fitting-name">
+              {name && `${name} · `}
               {fittingName(t, fitting)}
             </span>
             <span className={`brand-badge is-${badge}`}>{badges[badge]}</span>
@@ -142,7 +144,7 @@ export function BrandFittings({
             {fix && (
               <SmallButton
                 disabled={running}
-                onClick={() => void run(fitting, fix)}
+                onClick={() => void run(source, fitting, fix)}
               >
                 {buttons[fix]}
               </SmallButton>
@@ -173,7 +175,7 @@ export function BrandFittingsLine({
     <div className="brand-can-line">
       <span className="brand-can-label">{t("Installed")}</span>
       <span className="brand-cans">
-        {entries.map(({ fitting }) => (
+        {[...new Set(entries.map(({ fitting }) => fitting))].map((fitting) => (
           <span key={fitting} className="brand-can is-go">
             {fittingName(t, fitting)}
           </span>

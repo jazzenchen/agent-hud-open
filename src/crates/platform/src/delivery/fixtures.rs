@@ -268,6 +268,14 @@ impl StartFixture {
             let _ = fs::remove_dir_all(folder.join(name));
         }
     }
+    /// A previous managed start, recorded through the same driver as a live start.
+    pub fn managed_acp(&self, clients: &LocalClients, provider: Provider, raw: &str) {
+        clients
+            .acp()
+            .unwrap()
+            .started(provider, raw, &self.home().join("project"))
+            .unwrap();
+    }
     pub fn starts(&self) -> SessionStarts {
         let mut starts =
             SessionStarts::with_runner(self.config(), self.receipts(), self.fake.clone()).unwrap();
@@ -287,6 +295,7 @@ impl StartFixture {
     }
     pub fn request(&self) -> StartRequest {
         StartRequest {
+            images: Vec::new(),
             provider: Provider::Claude,
             request_id: REQUEST.into(),
             text: "Look at the failing test".into(),

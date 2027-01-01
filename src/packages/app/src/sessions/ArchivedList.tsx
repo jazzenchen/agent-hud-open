@@ -1,6 +1,9 @@
 import { Button } from "@agent-hud/ui/components/button";
 import { Card } from "@agent-hud/ui/components/card";
-import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
+import {
+  HUDArtwork as HUDLogo,
+  sessionArtworkSource,
+} from "@agent-hud/hud/HUDArtwork";
 import type { Snapshot } from "@agent-hud/protocol";
 import { MovingRow } from "@agent-hud/ui/components/moving-row";
 import { dateFormat, type Language } from "@agent-hud/ui/format";
@@ -112,7 +115,7 @@ export function ArchivedList({
                 >
                   <span style={{ ...row, gap: 6, minWidth: 0 }}>
                     <HUDLogo
-                      source={session.source}
+                      source={sessionArtworkSource(session)}
                       size={13}
                       light={theme.light}
                     />

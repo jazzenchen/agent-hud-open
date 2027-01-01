@@ -156,7 +156,7 @@ pub(crate) fn send_outcome(
                 // A channel can take a prompt into its own queue and still
                 // drop it before it enters the turn. Keep tracking the draft.
                 match receipt.state {
-                    DeliveryState::Taken if receipt.provider.queues_in_channel() => "queued",
+                    DeliveryState::Taken if receipt.in_channel() => "queued",
                     other => delivered(other),
                 },
                 receipt.reason.as_deref().map(plain),

@@ -29,6 +29,13 @@ fn families_keep_the_agent_id_first() {
     }
     assert_eq!(ids("claude"), ["claude", CLAUDE_DESKTOP]);
     assert_eq!(ids("cursor"), ["cursor"]);
+    assert_eq!(ids("grok-cli"), ["grok-cli", "grok-build"]);
+    assert_eq!(ids("grok-bot"), ["grok-bot"]);
+    assert_eq!(
+        source_ids("cursor").collect::<Vec<_>>(),
+        ["cursor", "grok-build"]
+    );
+    assert_eq!(source_ids("grok-cli").collect::<Vec<_>>(), ["grok-cli"]);
     assert_eq!(agent_of("cursor"), Some("cursor"));
     assert_eq!(agent_of("nobody"), None);
 }
@@ -152,7 +159,14 @@ fn split_clients_start_from_their_agent() {
         settle(ANTIGRAVITY_CLI, &switches(&[])),
         vec![("antigravity", true), (ANTIGRAVITY_IDE, true)]
     );
-    assert_eq!(settle("cursor", &off), vec![]);
+    assert_eq!(
+        settle("grok-cli", &off),
+        vec![(crate::grok::build::CLIENT, true)]
+    );
+    assert!(settle("cursor", &off).is_empty());
+    let build_only = switches(&[("cursor", false), ("grok-cli", false), ("grok-build", true)]);
+    assert!(agent_on("cursor", &build_only));
+    assert!(!agent_on("grok-cli", &build_only));
 }
 
 /// Agents of one vendor share a group; the rest are groups of their own.

@@ -357,7 +357,7 @@ fn a_helper_that_reads_nothing_holds_no_order_past_its_deadline() {
     std::thread::spawn(move || {
         // More than a pipe holds.
         let text = "x".repeat(1024 * 1024);
-        let _ = done.send(acp.send(&kimi(), "session_old", &folder(), &text, &[]));
+        let _ = done.send(acp.send(&kimi(), "session_old", &folder(), text.as_str(), &[]));
     });
     let answer = answered.recv_timeout(Duration::from_secs(10)).unwrap();
     assert!(uncertain(&answer), "{answer:?}");
@@ -380,6 +380,7 @@ fn each_line_is_written_as_the_other_side_reads_it() {
         option: None,
     };
     let question = PermissionAsk {
+        interaction: None,
         client: "kimi".into(),
         session: "session_1".into(),
         title: "Run ls".into(),
@@ -401,7 +402,7 @@ fn each_line_is_written_as_the_other_side_reads_it() {
         id: 1,
         command: kimi(),
         folder: "project".into(),
-        text: "hi".into(),
+        prompt: "hi".into(),
         options: Vec::new(),
     };
     for (order, line) in [
@@ -448,6 +449,7 @@ fn each_line_is_written_as_the_other_side_reads_it() {
                 client: "kimi".into(),
                 session: "session_1".into(),
                 running: true,
+                turn_id: None,
             },
             json!({"type":"running","client":"kimi","session":"session_1","running":true}),
         ),

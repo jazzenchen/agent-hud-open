@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   agentArtwork,
   agentArtworkKey,
+  sessionArtworkSource,
   agentVendorName,
   setCustomAgentIcons,
 } from "../src/agent-artwork.ts";
@@ -80,4 +81,18 @@ test("custom agent icons resolve validated PNG/WebP data URLs and reject unsafe 
     setCustomAgentIcons(null);
   }
   assert.equal(agentArtwork("custom-muse"), null);
+});
+
+test("Grok Build keeps Cursor addresses but uses its own mark in lists and details", () => {
+  const source = "cursor";
+  for (const session of [
+    { source, clientId: "grok-build" },
+    { source, client: "Grok Build" },
+  ]) {
+    assert.equal(agentArtwork(sessionArtworkSource(session))?.key, "grok");
+  }
+  assert.equal(sessionArtworkSource({ source, clientId: "cursor" }), "cursor");
+  assert.equal(sessionArtworkSource({ source }), "cursor");
+  for (const client of ["grok-cli", "grok-build"])
+    assert.equal(agentArtworkKey(client), "grok");
 });

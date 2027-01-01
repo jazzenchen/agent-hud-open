@@ -59,7 +59,7 @@ impl SessionStarts {
     ) -> Result<StartReceipt> {
         let mut arguments = ["--input-format", "stream-json"].map(String::from).to_vec();
         arguments.extend(["--output-format", "stream-json"].map(String::from));
-        if let Some(model) = &request.model {
+        if let Some(model) = request.model.as_deref() {
             // Never a word `agy` reads as an option. It checks the name
             // itself, and refuses one it does not know.
             if !valid_slug(model) {
@@ -67,7 +67,7 @@ impl SessionStarts {
                     "Antigravity has no model named {model}"
                 )));
             }
-            arguments.extend(["--model".into(), model.clone()]);
+            arguments.extend(["--model".into(), model.to_owned()]);
         }
         let program = self.agy()?;
         if register_project {
@@ -288,6 +288,7 @@ fn listed(printed: &str) -> Vec<models::Model> {
                 name: name.into(),
                 quota: None,
                 supported_reasoning_efforts: None,
+                parameters: None,
                 default_reasoning_effort: None,
             })
         })

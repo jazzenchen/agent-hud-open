@@ -7,7 +7,7 @@ use super::{
 };
 use agent_hud_core::l10n::tr;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     io::Write,
     process::Child,
     sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError},
@@ -57,7 +57,7 @@ struct State {
     waiting: HashMap<u64, mpsc::Sender<Answer>>,
     /// The sessions a turn Agent HUD sent runs in, by client and session,
     /// as the helper last said.
-    turns: HashSet<(String, String)>,
+    turns: HashMap<(String, String), Option<String>>,
     /// How the last turns Agent HUD sent ended in each session, the oldest
     /// first, with when the app heard of it; they outlast the helper.
     ends: HashMap<(String, String), Vec<(u64, TurnEnd)>>,
@@ -141,7 +141,24 @@ impl Client {
 
     pub fn turn_runs(&self, client: &str, session: &str) -> bool {
         let turn = (client.to_owned(), session.to_owned());
-        self.lock().turns.contains(&turn)
+        self.lock().turns.contains_key(&turn)
+    }
+
+    pub fn turn_id(&self, client: &str, session: &str) -> Option<String> {
+        self.lock()
+            .turns
+            .get(&(client.into(), session.into()))
+            .cloned()
+            .flatten()
+    }
+
+    pub fn turns(&self, client: &str) -> Vec<(String, String)> {
+        self.lock()
+            .turns
+            .iter()
+            .filter(|((who, _), _)| who == client)
+            .filter_map(|((_, id), turn)| Some((id.clone(), turn.as_ref()?.clone())))
+            .collect()
     }
 
     /// What `client`'s server last said of itself, in this run.
@@ -150,14 +167,15 @@ impl Client {
     }
 
     /// Orders the turn in `session` stopped, where one runs.
-    pub fn cancel(&self, client: &str, session: &str) -> bool {
+    pub fn cancel(&self, client: &str, session: &str, expected: Option<&str>) -> bool {
         let state = self.lock();
         let turn = (client.to_owned(), session.to_owned());
-        let Some(helper) = state
-            .helper
-            .as_ref()
-            .filter(|_| state.turns.contains(&turn))
-        else {
+        let Some(helper) = state.helper.as_ref().filter(|_| {
+            state
+                .turns
+                .get(&turn)
+                .is_some_and(|id| expected.is_none() || id.as_deref() == expected)
+        }) else {
             return false;
         };
         let (client, session) = turn;
@@ -196,9 +214,28 @@ impl Client {
     /// deadline is given up: the helper then says whether its words had left,
     /// and one that does not even say that hangs, and is ended.
     pub fn order(self: &Arc<Self>, order: impl FnOnce(u64) -> Order) -> Answer {
+        self.order_for(None, order)
+    }
+
+    /// Check a pinned control in the same critical section that publishes
+    /// it to the helper. A queued prompt cannot take its place in between.
+    pub fn order_for(
+        self: &Arc<Self>,
+        expected: Option<(&str, &str, &str)>,
+        order: impl FnOnce(u64) -> Order,
+    ) -> Answer {
         let (reply, answer) = mpsc::channel();
         let (id, launch, orders) = {
             let mut state = self.lock();
+            if let Some((client, session, turn)) = expected {
+                let live = state
+                    .turns
+                    .get(&(client.into(), session.into()))
+                    .and_then(|id| id.as_deref());
+                if live != Some(turn) {
+                    return Err(AcpError::Failed("staleTurn".into()));
+                }
+            }
             state.ordered += 1;
             let id = state.ordered;
             let line = line(&order(id))?;

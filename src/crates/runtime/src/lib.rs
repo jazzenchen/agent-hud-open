@@ -72,7 +72,7 @@ pub fn session_clients() -> Vec<(&'static str, &'static str, &'static str)> {
             own.into_iter().chain(
                 family
                     .iter()
-                    .map(|client| (agent.id, client.id, client.name)),
+                    .map(|client| (client.source(), client.id, client.name)),
             )
         })
         .collect()

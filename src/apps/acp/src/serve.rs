@@ -44,22 +44,22 @@ pub fn serve(
                 id,
                 command,
                 folder,
-                text,
+                prompt,
                 options,
             }) => {
                 let reply = replies.expect(id, &command.client);
-                agents.start(command, folder, text, options, reply);
+                agents.start(command, folder, prompt, options, reply);
             }
             Ok(Order::Send {
                 id,
                 command,
                 session,
                 folder,
-                text,
+                prompt,
                 options,
             }) => {
                 let reply = replies.expect(id, &crate::agents::send_key(&command, &session));
-                agents.send(command, session, folder, text, options, reply);
+                agents.send(command, session, folder, prompt, options, reply);
             }
             Ok(Order::Steer {
                 id,

@@ -7,6 +7,8 @@ pub enum Provider {
     Claude,
     Codex,
     Antigravity,
+    #[serde(rename = "grok-cli")]
+    Grok,
     Gemini,
     DeepSeek,
     Cursor,
@@ -26,6 +28,7 @@ impl Provider {
             Self::Claude => "claude",
             Self::Codex => "codex",
             Self::Antigravity => "antigravity",
+            Self::Grok => "grok-cli",
             Self::Gemini => "gemini",
             Self::DeepSeek => "deepseek",
             Self::Cursor => "cursor",
@@ -48,6 +51,7 @@ impl Provider {
             "claude" => Some(Self::Claude),
             "codex" => Some(Self::Codex),
             "antigravity" => Some(Self::Antigravity),
+            "grok-cli" => Some(Self::Grok),
             "gemini" => Some(Self::Gemini),
             "deepseek" => Some(Self::DeepSeek),
             "cursor" => Some(Self::Cursor),
@@ -62,7 +66,7 @@ impl Provider {
         }
     }
     /// Every client, in the order clients are offered.
-    pub const ALL: [Provider; 13] = [
+    pub const ALL: [Provider; 14] = [
         Self::Claude,
         Self::Codex,
         Self::Antigravity,
@@ -76,6 +80,7 @@ impl Provider {
         Self::Pi,
         Self::OpenCode,
         Self::Gemini,
+        Self::Grok,
     ];
     /// What the client can do with Agent HUD's messages. Where its clients
     /// differ it is the command line's row, and whoever asks for a session
@@ -111,6 +116,17 @@ impl Provider {
     /// its own stop hook, or Agent HUD's observer in the client.
     pub fn uses_hook_channel(self) -> bool {
         matches!(self.abilities().takes, Takes::StopHook | Takes::Observer)
+    }
+    /// A second, hook-based way may serve an external terminal while ACP
+    /// takes messages to sessions that Agent HUD itself drives.
+    pub(crate) fn has_stop_hook(self) -> bool {
+        use agent_hud_agents::brand::{by_id, Can, Means};
+        by_id(self.as_str()).is_some_and(|brand| {
+            brand
+                .engines
+                .iter()
+                .any(|e| e.ways(Can::TurnEnd).any(|way| way.means == Means::Hooks))
+        })
     }
     /// Whether Agent HUD's observer in the client takes the session's
     /// messages from the hook channel (`agents::hooks` mailbox.js), rather
@@ -148,9 +164,9 @@ fn of_brand(
     let cli = |engine: &&agent_hud_agents::brand::Engine| {
         (engine.kind == Kind::Cli) == (client == Client::Cli)
     };
-    let mut engines: Vec<_> = brand.engines.iter().filter(cli).collect();
+    let mut engines: Vec<_> = brand.source_engines().filter(cli).collect();
     if engines.is_empty() {
-        engines = brand.engines.iter().collect();
+        engines = brand.source_engines().collect();
     }
     // How a message goes in is what the client is, on every system: where
     // its way does not run here (hooks Agent HUD does not put in on
@@ -186,8 +202,10 @@ fn of_brand(
         // A steer goes where any engine takes one. A model goes with a
         // message only where every engine has a way that takes both:
         // whichever of them has the session.
-        steer: brand.can_on(Can::Steer, os),
-        model_per_message: brand.engines.iter().all(|engine| {
+        steer: brand
+            .source_engines()
+            .any(|engine| engine.can_on(Can::Steer, os)),
+        model_per_message: brand.source_engines().all(|engine| {
             engine
                 .ways(Can::Model)
                 .any(|way| way.runs_on(os) && way.can(Can::TurnEnd))
@@ -345,6 +363,7 @@ mod tests {
             Pi => 10,
             OpenCode => 11,
             Gemini => 12,
+            Grok => 13,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);
@@ -377,14 +396,17 @@ mod tests {
         assert_eq!(with(Provider::uses_hook_channel), hooks);
         assert_eq!(with(Provider::uses_observer), [Pi, OpenCode]);
         assert_eq!(with(Provider::notes_calls), [Cursor, WorkBuddy, ZCode]);
-        assert_eq!(with(Provider::takes_steer), [Claude, Antigravity, DeepSeek]);
+        assert_eq!(
+            with(Provider::takes_steer),
+            [Claude, Antigravity, DeepSeek, Grok]
+        );
         assert_eq!(
             with(Provider::queues_in_channel),
             [&[Claude, DeepSeek][..], &hooks].concat()
         );
         assert_eq!(
             with(|p| p.abilities().model_per_message),
-            [Claude, Antigravity, DeepSeek]
+            [Claude, Antigravity, DeepSeek, Grok]
         );
         assert_eq!(with(Provider::over_acp), [Kimi]);
         let mut agents = vec![Claude, Codex, Antigravity, DeepSeek, Kimi];
@@ -394,14 +416,16 @@ mod tests {
             agents.push(Gemini);
             started.push(Gemini);
         }
+        agents.push(Grok);
+        started.push(Grok);
         assert_eq!(with(|p| p.abilities().starts == Starts::Agents), agents);
         assert_eq!(super::super::starts::started().collect::<Vec<_>>(), started);
     }
 
-    /// Every other client takes a message, and may be started, as before
-    /// there was a way into an idle Kimi Code CLI session.
+    /// Kimi Code and Grok can start via their CLI server. On macOS
+    /// Grok Build can also start through its own local agent host.
     #[test]
-    fn only_kimis_clients_differ_from_what_they_were() {
+    fn abilities_by_provider_and_client() {
         use super::{Client::*, Idle, Starts, Takes};
         let was = |provider| match provider {
             // Its plugin runs `/model` before the words (`slash`), and puts
@@ -418,6 +442,7 @@ mod tests {
                 },
             ),
             Codex => (Takes::App, false, false, Starts::Agents),
+            Grok => (Takes::App, true, true, Starts::Nobody),
             // Its language server takes a message into a turn in progress.
             Antigravity => (Takes::App, true, true, Starts::Agents),
             DeepSeek => (Takes::Plugin, true, true, Starts::Agents),
@@ -431,7 +456,9 @@ mod tests {
                 let row = provider.abilities_of(client);
                 let is = (row.takes, row.steer, row.model_per_message, row.starts);
                 let (takes, steer, model, mut starts) = was(provider);
-                if (provider, client) == (Kimi, Cli) {
+                if matches!((provider, client), (Kimi | Grok, Cli))
+                    || (provider == Grok && crate::brand::OS == agent_hud_agents::Os::MacOs)
+                {
                     starts = Starts::Agents;
                 }
                 assert_eq!(is, (takes, steer, model, starts), "{provider:?} {client:?}");
@@ -443,6 +470,24 @@ mod tests {
                 };
                 assert_eq!(row.idle, idle, "{provider:?} {client:?}");
             }
+        }
+    }
+
+    #[test]
+    fn grok_build_starts_are_specific_to_the_macos_host() {
+        use agent_hud_agents::{grok, Os};
+        for os in [Os::MacOs, Os::Linux, Os::Windows] {
+            let row = |client| of_brand(&grok::brand::BRAND, client, os).starts;
+            assert_eq!(row(Client::Cli), Starts::Agents);
+            assert_eq!(
+                row(Client::Other),
+                if os == Os::MacOs {
+                    Starts::Agents
+                } else {
+                    Starts::Nobody
+                },
+                "{os:?}"
+            );
         }
     }
 
@@ -493,13 +538,13 @@ mod tests {
         assert_eq!(of!("qoder", Wake), []);
         assert_eq!(of!("qoder-cn", Wake), []);
         // Without one: QoderWork has no such hook, TRAE only its stop hook,
-        // and one way does both in Pi and Codex. Grok takes no messages.
+        // and one way does both in Pi and Codex. Grok Bot takes no messages.
         for (found, agent) in [
             (of!("qoder-work", Wake), "qoder-work"),
             (of!("trae-cn", Wake), "trae-cn"),
             (of!("pi", Wake), "pi"),
             (of!("codex", Wake), "codex"),
-            (of!("grok-cli", Wake, Starts), "grok-cli"),
+            (of!("grok-bot", Wake, Starts), "grok-bot"),
         ] {
             assert_eq!(found, [(agent, By::Remote)]);
         }

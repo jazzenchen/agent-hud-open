@@ -5,6 +5,18 @@ use super::*;
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path, sync::PoisonError};
 
+impl Receipt {
+    /// A mixed client can change writers between submission and polling.
+    /// Follow the queue which accepted these particular words.
+    pub fn in_channel(&self) -> bool {
+        match self.channel {
+            Some(agent_hud_agents::brand::Means::AgentHost) => false,
+            Some(agent_hud_agents::brand::Means::Hooks) => true,
+            _ => self.provider.queues_in_channel(),
+        }
+    }
+}
+
 pub(super) const RECEIPT_WINDOW: Duration = Duration::from_secs(7 * 86_400);
 
 /// The receipt files read so far: each path's modified time and length as
@@ -89,7 +101,7 @@ impl LocalClients {
         // taken-file cleanup. This is explicit housekeeping, never a new collector.
         // Only a receipt still open in a channel has anything to capture.
         for (file, receipt, settled) in self.attempts()? {
-            if !settled && receipt.provider.queues_in_channel() && open(&receipt) {
+            if !settled && receipt.in_channel() && open(&receipt) {
                 let gate = self.gate(receipt.provider, &receipt.session_id);
                 let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
                 if let Some(latest) = read_attempt(&file)? {
@@ -110,17 +122,14 @@ impl LocalClients {
         if self.waits_here(file) {
             return Ok(attempt.receipt);
         }
-        if !attempt.settled
-            && attempt.receipt.provider.queues_in_channel()
-            && open(&attempt.receipt)
-        {
+        if !attempt.settled && attempt.receipt.in_channel() && open(&attempt.receipt) {
             let (session, request) = (&attempt.receipt.session_id, &attempt.receipt.request_id);
             let read = match (attempt.receipt.provider, &self.deepseek) {
                 (Provider::DeepSeek, Some(channel)) => channel
                     .state(session, request, now)?
                     .map(|(state, reason)| (state, reason, None)),
                 (Provider::DeepSeek, None) => None,
-                (provider, _) if provider.uses_hook_channel() => {
+                (provider, _) if provider.uses_hook_channel() || provider.has_stop_hook() => {
                     match hook_session_key(provider, session) {
                         Some(key) => self.hook_channel().state(&key, request, now)?,
                         None => None,
@@ -153,6 +162,7 @@ impl LocalClients {
         // A message that went straight to a client's ACP server started a
         // turn there, which may have failed since.
         let over_acp = attempt.receipt.state == DeliveryState::Started
+            && !attempt.receipt.in_channel()
             && self.to_server(attempt.receipt.provider, &attempt.receipt.session_id);
         let failed = self.acp.as_ref().filter(|_| over_acp).and_then(|acp| {
             let receipt = &attempt.receipt;
@@ -161,6 +171,7 @@ impl LocalClients {
         // One that waited for a turn's end in a run of the app that is over
         // never went: what waits is not kept beyond the run.
         let lost = attempt.receipt.state == DeliveryState::Queued
+            && !attempt.receipt.in_channel()
             && self.to_server(attempt.receipt.provider, &attempt.receipt.session_id)
             && self.acp.as_ref().is_some_and(|acp| {
                 let receipt = &attempt.receipt;

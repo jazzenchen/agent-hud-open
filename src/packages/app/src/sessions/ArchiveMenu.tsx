@@ -1,6 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 import { Archive, Ban, Clock } from "lucide-react";
-import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
+import {
+  HUDArtwork as HUDLogo,
+  sessionArtworkSource,
+} from "@agent-hud/hud/HUDArtwork";
 import type { SessionKey } from "@agent-hud/protocol";
 import {
   DropdownMenu,
@@ -42,7 +45,13 @@ export function ArchiveMenu({
       <DropdownMenuContent align="end" collisionPadding={8} className="w-72">
         <Way
           way={there}
-          icon={<HUDLogo source={session.source} size={14} light={light} />}
+          icon={
+            <HUDLogo
+              source={sessionArtworkSource({ source: session.source, client })}
+              size={14}
+              light={light}
+            />
+          }
           onChoose={() => void archive.archive(session, false)}
         />
         <Way

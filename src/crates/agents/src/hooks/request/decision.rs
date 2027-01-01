@@ -8,6 +8,38 @@ use serde_json::{json, Map, Value};
 /// What the agent is told of a denial, before the user's reply to it.
 const DENIED: &str = "The user denied this tool call in Agent HUD.";
 
+/// Both hooks and Grok address a structured answer by the question's text.
+pub(crate) fn answer_text(answer: &Value) -> Result<String, String> {
+    let object = answer
+        .as_object()
+        .ok_or("Each answer must contain selected choices and optional custom text")?;
+    let selected = object
+        .get("selected")
+        .map(|v| v.as_array().ok_or("selected must be an array"))
+        .transpose()?;
+    let mut words = selected
+        .into_iter()
+        .flatten()
+        .map(|v| {
+            v.as_str()
+                .map(str::to_owned)
+                .ok_or("selected entries must be strings")
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if let Some(custom) = object.get("custom").filter(|v| !v.is_null()) {
+        words.push(custom.as_str().ok_or("custom must be a string")?.into());
+    }
+    Ok(words.join(", "))
+}
+
+impl super::Question {
+    pub(crate) fn card(&self) -> Value {
+        let mut item = json!(self);
+        item["answerKey"] = json!(self.id.as_deref().unwrap_or(&self.question));
+        item
+    }
+}
+
 impl Request {
     /// The client's permission hook, when its source is still known.
     fn permission(&self) -> Option<&'static Permission> {
@@ -58,15 +90,7 @@ impl Request {
     }
 
     pub fn view(&self, id: &str, created_at_ms: i64) -> Value {
-        let questions: Vec<Value> = self
-            .questions
-            .iter()
-            .map(|question| {
-                let mut item = json!(question);
-                item["answerKey"] = json!(question.id.as_deref().unwrap_or(&question.question));
-                item
-            })
-            .collect();
+        let questions: Vec<Value> = self.questions.iter().map(super::Question::card).collect();
         let answers = self.answers_questions();
         let mut view = json!({"id":id,"title":self.summary,"source":self.source,"vendor":display(&self.source),"toolName":self.tool_name.as_deref().unwrap_or(""),"input":self.detail.as_deref().unwrap_or(""),"detail":self.detail,"summary":self.summary,"sessionId":self.session_id,"createdAt":iso(created_at_ms),"allowsAlways":self.always().is_some(),"deniesWithReply":self.denies_with_reply(),"kind":self.kind,"cwd":self.cwd,"path":self.path,"removed":self.removed,"added":self.added,"suggestions":self.suggestions,"alwaysAllowRule":self.always().and_then(rules),"questions":questions,"plan":self.plan(),"answersQuestion":answers,"answersPlan":self.plans()&&self.plan().is_some()});
         if answers {
@@ -174,26 +198,8 @@ impl Request {
                 for question in &self.questions {
                     let key = question.id.as_deref().unwrap_or(&question.question);
                     if let Some(answer) = answers.get(key) {
-                        let object = answer.as_object().ok_or(
-                            "Each answer must contain selected choices and optional custom text",
-                        )?;
-                        let selected = object
-                            .get("selected")
-                            .map(|v| v.as_array().ok_or("selected must be an array"))
-                            .transpose()?;
-                        let mut words = selected
-                            .into_iter()
-                            .flatten()
-                            .map(|v| {
-                                v.as_str()
-                                    .map(str::to_owned)
-                                    .ok_or("selected entries must be strings")
-                            })
-                            .collect::<Result<Vec<_>, _>>()?;
-                        if let Some(custom) = object.get("custom").filter(|v| !v.is_null()) {
-                            words.push(custom.as_str().ok_or("custom must be a string")?.into());
-                        }
-                        written.insert(question.question.clone(), json!(words.join(", ")));
+                        let words = answer_text(answer)?;
+                        written.insert(question.question.clone(), json!(words));
                     }
                 }
                 input.insert("answers".into(), Value::Object(written));

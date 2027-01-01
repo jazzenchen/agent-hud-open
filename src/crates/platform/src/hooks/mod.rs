@@ -18,6 +18,9 @@ pub mod custom_bridge;
 mod endpoint;
 mod entry;
 pub(crate) mod failures;
+mod grok;
+#[cfg(test)]
+mod grok_tests;
 #[cfg(test)]
 mod hand_over_tests;
 mod held;

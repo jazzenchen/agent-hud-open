@@ -171,6 +171,16 @@ pub fn of(source: &str) -> &'static Items {
         .unwrap_or(&SHARED)
 }
 
+/// The same client may export text or keep its messages in a native store.
+pub fn for_path(source: &str, path: &std::path::Path) -> &'static Items {
+    if source == crate::grok::build::SOURCE.reads_as {
+        if let Some(items) = crate::grok::build::database(path) {
+            return items;
+        }
+    }
+    of(source)
+}
+
 /// Whether the client with this id logs what its tool calls returned.
 /// Antigravity's transcript holds the calls only, so none of its calls is
 /// waited on for a result.

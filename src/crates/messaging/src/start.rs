@@ -158,12 +158,13 @@ impl Messaging {
         let delivered = words::compose(language, form, ask, &from, client, &id, None, commit, text);
         let request_id = uuid::Uuid::new_v4().to_string();
         let request = StartRequest {
+            images: Vec::new(),
             provider,
             request_id: request_id.clone(),
             text: delivered.clone(),
             folder,
             title: Some(text.to_owned()),
-            model,
+            model: model.map(Into::into),
             reasoning_effort,
             app: None,
             permission,

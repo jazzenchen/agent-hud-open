@@ -7,6 +7,7 @@ pub mod plans;
 pub mod sessions;
 mod sign_in;
 
+use crate::grok::build;
 use crate::sessions::{said, Answer, Sessions};
 use crate::{Agent, Base, Discovery, Location, PerOs, Source, Support};
 
@@ -32,9 +33,17 @@ const fn turn_log(base: Base, folder: &'static [&'static str]) -> Source {
         },
     }
 }
-static MAC_SOURCES: [Source; 2] = [HEADERS, turn_log(Base::AppData, &["app.agenthud.mac"])];
-static WINDOWS_SOURCES: [Source; 1] = [HEADERS];
-static LINUX_SOURCES: [Source; 2] = [HEADERS, turn_log(Base::DataHome, &["app.agenthud.linux"])];
+static MAC_SOURCES: [Source; 3] = [
+    HEADERS,
+    build::SOURCE,
+    turn_log(Base::AppData, &["app.agenthud.mac"]),
+];
+static WINDOWS_SOURCES: [Source; 2] = [HEADERS, build::SOURCE];
+static LINUX_SOURCES: [Source; 3] = [
+    HEADERS,
+    build::SOURCE,
+    turn_log(Base::DataHome, &["app.agenthud.linux"]),
+];
 
 // Brings Cursor forward without a session, for one with no folder or cloud id.
 static APP_NAVIGATION: crate::discovery::AppNavigation = crate::discovery::AppNavigation {
@@ -109,8 +118,8 @@ pub static AGENT: Agent = Agent {
     program: None,
     replies: None,
     acp: None,
-    turns: None,
-    items: None,
+    turns: Some(&build::TURNS),
+    items: Some(&build::ITEMS),
     sources: PerOs {
         macos: Support::Verified(&MAC_SOURCES),
         windows: Support::Unverified(&WINDOWS_SOURCES),

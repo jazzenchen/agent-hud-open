@@ -42,6 +42,7 @@ impl Messaging {
         let folder = known.unwrap_or_else(|| folder.to_owned());
         let receipt = self.starts.start_as(
             StartRequest {
+                images: Vec::new(),
                 provider,
                 request_id: uuid::Uuid::new_v4().to_string(),
                 text: text.to_owned(),

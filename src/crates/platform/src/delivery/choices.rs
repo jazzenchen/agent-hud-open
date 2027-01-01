@@ -46,9 +46,14 @@ impl LocalClients {
             return MessageChoices::default();
         };
         let mut choices = MessageChoices::for_way(way);
+        let model_provider = if way.means == Means::AgentHost {
+            Provider::Grok
+        } else {
+            provider
+        };
         let models = self
             .access
-            .closed(provider.as_str(), Use::Models, by)
+            .closed(model_provider.as_str(), Use::Models, by)
             .is_none()
             && match (provider, way.means) {
                 (Provider::Claude, Means::Plugin) => {

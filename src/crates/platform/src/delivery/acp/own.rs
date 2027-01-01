@@ -217,11 +217,15 @@ impl AcpDriver {
     /// HUD's session `session` (`session/cancel`). What waits for that
     /// turn's end goes in once it has ended, as after a turn that finished
     /// (owner, 2026-12-06). False where no such turn runs.
-    pub(crate) fn cancel(&self, provider: Provider, session: &str) -> bool {
+    pub(crate) fn cancel(&self, provider: Provider, session: &str, expected: Option<&str>) -> bool {
         let Some((agent, acp)) = self.driven(provider) else {
             return false;
         };
-        self.acp.cancel(agent.id, (acp.server_session)(session))
+        let server = (acp.server_session)(session);
+        if let Some(turn) = expected.filter(|_| provider == Provider::Grok) {
+            return self.acp.cancel_turn(agent.id, server, turn);
+        }
+        self.acp.cancel(agent.id, server)
     }
 
     /// `text` into the HUD's session `session`, where Agent HUD started it
@@ -232,16 +236,24 @@ impl AcpDriver {
     /// folder (`acp-beside-desktop`).
     pub(crate) fn send_to_own(
         &self,
-        provider: Provider,
-        session: &str,
-        text: &str,
+        request: &crate::delivery::SendRequest,
         record: Option<&Path>,
     ) -> Result<(), AcpError> {
+        let (provider, session) = (request.provider, request.session_id.as_str());
         self.halt_left(provider)?;
         let server = defined(provider.as_str()).map(|(_, acp)| (acp.server_session)(session));
         let noted = server.map_or(Noted::Nowhere, |server| self.started_in(provider, server));
+        let managed = matches!(noted, Noted::In(_));
         let folder = match noted {
             Noted::In(folder) => folder,
+            Noted::Nowhere if provider == Provider::Grok => {
+                crate::delivery::grok::history(&self.config, server.unwrap_or_default())
+                    .ok_or_else(|| {
+                        AcpError::Failed(
+                            "Grok CLI has no matching local session in this folder".into(),
+                        )
+                    })?
+            }
             Noted::Nowhere => {
                 // The code leads, so the receipt says why in a code a page
                 // words (`undelivered::NOT_STARTED_HERE`).
@@ -265,12 +277,28 @@ impl AcpDriver {
             .map_err(|e| AcpError::Failed(e.to_string()))?
             .flatten();
         let cwd = manager.as_deref().unwrap_or(&folder);
-        self.send(provider, session, cwd, text)?;
+        let (acp, command) = self.installed(provider)?;
+        let asked = agent_hud_agents::acp::Asked {
+            model: request.model.as_deref(),
+            effort: request.reasoning_effort.as_deref(),
+            permission: request.permission.as_deref(),
+        };
+        self.send_with(
+            provider,
+            (acp.server_session)(session),
+            cwd,
+            super::prompt(provider, &request.text, &request.images)?,
+            &command,
+            &asked,
+        )
+        .map_err(|error| self.told(provider, error))?;
         // Written again, so that a session in use is not forgotten.
         if let Some(server) = server {
             self.turn_began(provider, server, cwd, record);
             // Keep the original start note as proof of ownership.
-            let _ = self.started(provider, server, &folder);
+            if managed {
+                let _ = self.started(provider, server, &folder);
+            }
         }
         Ok(())
     }

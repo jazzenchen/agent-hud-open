@@ -175,6 +175,7 @@ impl LocalClients {
 
 pub fn hook_session_key(provider: Provider, value: &str) -> Option<String> {
     let raw = match provider {
+        Provider::Grok => value.strip_prefix("grok:").filter(|id| valid_uuid(id))?,
         Provider::Cursor => value.strip_prefix("cursor:").unwrap_or(value),
         Provider::Trae => value
             .strip_prefix("trae:")
@@ -207,6 +208,7 @@ pub(crate) fn valid_session_id(provider: Provider, value: &str) -> bool {
         Provider::Gemini => value
             .strip_prefix("gemini:")
             .is_some_and(agent_hud_agents::gemini::valid_id),
+        Provider::Grok => value.strip_prefix("grok:").is_some_and(valid_uuid),
         Provider::Antigravity => valid_uuid(antigravity_cascade_id(value)),
         Provider::DeepSeek => deepseek::valid_session(value),
         Provider::Claude | Provider::Codex => valid_uuid(value),

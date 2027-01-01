@@ -57,7 +57,7 @@ impl Outcome {
             Err(error) => Self::Failed(error),
         }
     }
-    fn row(self, brand: &brand::Brand, fitting: Fitting) -> Value {
+    fn row(self, brand: &brand::Brand, name: &str, fitting: Fitting) -> Value {
         let (state, note, fix) = match self {
             Self::There => ("there", None, None),
             Self::Added => ("added", None, None),
@@ -69,7 +69,7 @@ impl Outcome {
         };
         // What running sessions need to take it, once it went in or changed.
         let after = matches!(state, "added" | "older").then(|| after(brand.id, fitting));
-        json!({"brand": brand.id, "name": brand.name, "fitting": fitting,
+        json!({"brand": brand.id, "name": name, "fitting": fitting,
             "state": state, "note": note, "fix": fix, "after": after})
     }
 }
@@ -163,20 +163,13 @@ fn check(app: &tauri::AppHandle, recheck: bool) -> Report {
         .unwrap_or_else(PoisonError::into_inner);
     let demo = crate::demo::leaves_clients_alone(app).is_err();
     let rows = agent_hud_runtime::brand_rows(&json!({})).unwrap_or(Value::Null);
-    let here = |id: &str| {
-        let row = rows
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|row| row["id"] == id);
-        row.is_some_and(|row| row["here"] == true)
-    };
+    let profiles = configuration::profiles(&rows);
     let service = app.try_state::<super::service::Service>();
     let data = agent_hud_runtime::local_tools_directory().ok();
     // Resolve switches before locking hooks: snapshot reads take the backend first.
     let (active, codex_enabled) = clients(
         |id| {
-            here(id)
+            profiles.contains_key(id)
                 && service.as_ref().is_none_or(|service| {
                     let backend = service
                         .backend
@@ -239,7 +232,7 @@ fn check(app: &tauri::AppHandle, recheck: bool) -> Report {
                         .check_hook_review(recheck);
                 }
             }
-            all.push(outcome.row(brand, fitting));
+            all.push(outcome.row(brand, &profiles[brand.id], fitting));
         }
     }
     let brands = summary(&all);
@@ -457,12 +450,12 @@ mod tests {
     fn a_missing_executable_never_offers_an_install_button() {
         let brand = brand::by_id("codex").unwrap();
         let status = json!({"installable":false, "notice":"No executable"});
-        let row = hooks_outcome(Some(&status), brand).row(brand, Fitting::Hooks);
+        let row = hooks_outcome(Some(&status), brand).row(brand, brand.name, Fitting::Hooks);
         assert_eq!(row["note"], "No executable");
         assert_eq!(row["state"], "failed");
         assert!(row["fix"].is_null() && row["after"].is_null());
         let missing = json!({"installable":true,"clients":[]});
-        let row = hooks_outcome(Some(&missing), brand).row(brand, Fitting::Hooks);
+        let row = hooks_outcome(Some(&missing), brand).row(brand, brand.name, Fitting::Hooks);
         assert_eq!(row["fix"], "install");
     }
 

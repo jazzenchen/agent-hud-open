@@ -103,6 +103,14 @@ export const caller = (meta: Record<string, unknown> | undefined) => {
   const opencode = meta?.["ai.opencode/sessionID"];
   if (typeof opencode === "string" && opencode)
     return { client: "opencode", sessionId: opencode, turnId: null };
+  // Grok launches one relay per session. Only its own entry may use
+  // GROK_SESSION_ID, which child programs can also inherit.
+  if (startedBy === "grok-cli") {
+    const id = process.env.GROK_SESSION_ID;
+    return id
+      ? { client: "grok-cli", sessionId: "grok:" + id, turnId: null }
+      : null;
+  }
   const session = claudeSession();
   if (session) return { client: "claude", sessionId: session, turnId: null };
   const genericCodex = firstString(meta, ["threadId", "thread_id"]);

@@ -288,7 +288,7 @@ pub fn for_answer(
 /// engines that read one settings folder list the same fitting.
 pub fn fittings(brand: &Brand, os: Os) -> Vec<agent_hud_agents::brand::Fitting> {
     let mut all = Vec::new();
-    for fit in brand.engines.iter().flat_map(|engine| engine.fittings) {
+    for fit in brand.source_engines().flat_map(|engine| engine.fittings) {
         if fit.on(os) && !all.contains(&fit.what) {
             all.push(fit.what);
         }

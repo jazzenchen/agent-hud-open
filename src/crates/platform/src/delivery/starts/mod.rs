@@ -41,7 +41,7 @@ pub use antigravity_cli::installed_agy;
 pub(crate) use antigravity_cli::read_head;
 pub use choices::{AppChoices, ClientChoices, PermissionLevel};
 pub(super) use clients::CLAUDE_CLI_NEEDED;
-use commands::client_environment;
+pub(super) use commands::client_environment;
 #[cfg(test)]
 use commands::own_program;
 pub(super) use commands::{environment, plan};
@@ -276,6 +276,7 @@ impl SessionStarts {
             | Provider::WorkBuddy
             | Provider::ZCode
             | Provider::Qoder
+            | Provider::Grok
             | Provider::Kimi
             | Provider::Pi
             | Provider::OpenCode => None,
@@ -317,6 +318,7 @@ impl SessionStarts {
 /// paths, or folders containing them) includes `provider`'s desktop app.
 pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
     let (bundles, executables): (&[&str], &[&str]) = match provider {
+        Provider::Grok => (&["Grok Build.app"], &[]),
         Provider::Gemini => (&["Gemini.app"], &[]),
         Provider::Claude => (&["Claude.app"], &["Claude.exe"]),
         Provider::Codex => (&["Codex.app", "ChatGPT.app"], &["Codex.exe", "ChatGPT.exe"]),

@@ -17,7 +17,7 @@ pub(super) fn turned_off(
     };
     let saved = saved_switches(data);
     let switch = |id: &str| saved.get(id).copied();
-    if split::ids(agent).iter().all(|id| split::is_on(id, &switch)) {
+    if split::source_ids(agent).all(|id| split::is_on(id, &switch)) {
         return false;
     }
     if !split::agent_on(agent, &switch) {
@@ -45,7 +45,7 @@ pub(super) fn answers_off(
     };
     let settings = &stored(data)["settings"];
     let off = |id: &str| !switches::ANSWER.on_for(settings, id);
-    let ids = split::ids(agent);
+    let ids: Vec<_> = split::source_ids(agent).collect();
     if !ids.iter().any(|id| off(id)) {
         return false;
     }
@@ -88,6 +88,23 @@ mod tests {
         )
         .unwrap();
         data
+    }
+
+    #[test]
+    fn cursor_hooks_use_the_grok_build_switch_only_for_the_agents_window() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        let env = HashMap::new();
+        let id = "2269bea1-0dfc-466b-a06b-8556241e0860";
+        let folder = home.join(".grok/agent-host-daemon/sessions").join(id);
+        crate::os::private_directory(&folder).unwrap();
+        std::fs::write(folder.join("meta.json"), "{}").unwrap();
+        for build in [true, false] {
+            let settings = data_with(serde_json::json!({"cursor":!build,"grok-cli":build}));
+            let off = |session| turned_off(settings.path(), ("cursor", session), Some(&home), &env);
+            assert_eq!(off(id), !build);
+            assert_eq!(off("2257bea1-0dfc-466b-a06b-8556241e0860"), build);
+        }
     }
 
     /// An agent that is off passes its hooks through; one that is on, or

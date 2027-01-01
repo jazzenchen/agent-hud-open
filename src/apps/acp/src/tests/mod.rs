@@ -1,6 +1,7 @@
 //! The whole helper but its process: a fake agent on one side, and on the
 //! other the app, which writes its orders and reads the events as lines.
 mod fake;
+mod grok;
 mod steer;
 mod turns;
 
@@ -125,14 +126,14 @@ impl App {
     fn try_start_with(
         &self,
         command: AgentCommand,
-        text: &str,
+        prompt: &str,
         options: Vec<crate::wire::SessionOption>,
     ) -> Result<Option<String>, AcpError> {
         self.order(|id| Order::Start {
             id,
             command,
             folder: std::env::temp_dir(),
-            text: text.into(),
+            prompt: prompt.into(),
             options,
         })
     }
@@ -194,7 +195,7 @@ fn sending(session: &str, text: &str) -> impl FnOnce(u64) -> Order {
         command: kimi(),
         session,
         folder: std::env::temp_dir(),
-        text,
+        prompt: text.as_str().into(),
         options: Vec::new(),
     }
 }
@@ -280,6 +281,7 @@ fn a_permission_request_goes_to_the_person_and_their_answer_to_the_agent() {
             kind,
         };
         let question = PermissionAsk {
+            interaction: None,
             client: "kimi".into(),
             session,
             title: "Run ls".into(),
@@ -689,7 +691,7 @@ fn a_fresh_send_uses_neither_the_started_server_nor_a_previous_turns_history() {
             },
             session: "external".into(),
             folder: std::env::temp_dir(),
-            text: "continue".into(),
+            prompt: "continue".into(),
             options: Vec::new(),
         })
     };

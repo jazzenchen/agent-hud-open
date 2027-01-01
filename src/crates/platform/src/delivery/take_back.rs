@@ -6,6 +6,21 @@ pub use crate::claude_plugin::TakenBack;
 use std::sync::PoisonError;
 
 impl LocalClients {
+    /// Grok's turn queue is local to this ACP driver. Once handed to the
+    /// helper, a prompt can no longer be edited or promoted to a steer.
+    pub fn can_withdraw_acp(&self, receipt: &Receipt) -> bool {
+        Self::queued_grok(receipt)
+            && self.acp.as_ref().is_some_and(|acp| {
+                acp.queued(receipt.provider, &receipt.session_id, &receipt.request_id)
+            })
+    }
+
+    fn queued_grok(receipt: &Receipt) -> bool {
+        receipt.provider == Provider::Grok
+            && receipt.state == DeliveryState::Queued
+            && receipt.channel == Some(agent_hud_agents::brand::Means::Acp)
+    }
+
     /// The shared daemon can remove a native submission by its queue id.
     pub fn can_withdraw_codex(&self, receipt: &Receipt) -> bool {
         receipt.provider == Provider::Codex
@@ -49,8 +64,19 @@ impl LocalClients {
         let native = attempt
             .as_ref()
             .map(|a| &a.receipt)
-            .filter(|r| self.can_withdraw_codex(r));
+            .filter(|r| self.can_withdraw_codex(r) || Self::queued_grok(r));
         let taken = match (provider, native) {
+            (Provider::Grok, Some(_)) => {
+                if self
+                    .acp
+                    .as_ref()
+                    .is_some_and(|acp| acp.withdraw(provider, session_id, request_id))
+                {
+                    TakenBack::Yes
+                } else {
+                    TakenBack::Unknown
+                }
+            }
             (Provider::Codex, Some(receipt)) => {
                 let thread = receipt
                     .thread_id
@@ -58,7 +84,10 @@ impl LocalClients {
                     .ok_or_else(|| Failure::InvalidInput("Codex thread".into()))?;
                 codex::shared::withdraw(&self.paths.codex_data, thread, &receipt.client_request_id)?
             }
-            _ if !provider.queues_in_channel() => {
+            _ if !attempt
+                .as_ref()
+                .map_or_else(|| provider.queues_in_channel(), |a| a.receipt.in_channel()) =>
+            {
                 return Err(Failure::Unsupported(
                     "The client's own queue has the message; it cannot be taken back".into(),
                 ))

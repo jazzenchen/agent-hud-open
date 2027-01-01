@@ -63,8 +63,17 @@ pub trait Peer: Clone + Send + Sync + 'static {
     fn prompt(
         &self,
         session: &str,
-        text: &str,
+        prompt: &crate::wire::Prompt,
     ) -> impl Future<Output = Result<BoxFuture<'static, TurnEnd>, Error>> + Send;
+
+    /// Additional context accepted without a second prompt.
+    fn interject(
+        &self,
+        _session: String,
+        _text: String,
+    ) -> impl Future<Output = Result<(), AcpError>> + Send {
+        future::ready(Err(AcpError::Unsupported("No interjection support".into())))
+    }
 
     /// Asks the agent to stop the turn in `session`.
     fn cancel(&self, session: &str) -> impl Future<Output = ()> + Send;
@@ -79,17 +88,17 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
         match job {
             Job::Start {
                 folder,
-                text,
+                prompt,
                 options,
                 reply,
-            } => peer.spawn(start(peer.clone(), folder, text, options, reply))?,
+            } => peer.spawn(start(peer.clone(), folder, prompt, options, reply))?,
             Job::Send {
                 session,
                 folder,
-                text,
+                prompt,
                 options,
                 reply,
-            } => peer.spawn(send(peer.clone(), session, folder, text, options, reply))?,
+            } => peer.spawn(send(peer.clone(), session, folder, prompt, options, reply))?,
             Job::Halt {
                 session,
                 folder,
@@ -113,7 +122,7 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
 async fn start<P: Peer>(
     peer: P,
     folder: PathBuf,
-    text: String,
+    prompt: crate::wire::Prompt,
     options: Vec<SessionOption>,
     reply: Reply,
 ) -> Result<(), Error> {
@@ -125,7 +134,7 @@ async fn start<P: Peer>(
             // than go in a model or mode the person did not pick.
             match peer.configure(&session, &options).await {
                 Ok(()) => {
-                    if say(&peer, &session, &folder, &text, reply, Some(&session)).await {
+                    if say(&peer, &session, &folder, &prompt, reply, Some(&session)).await {
                         return Ok(());
                     }
                 }
@@ -144,7 +153,7 @@ async fn send<P: Peer>(
     peer: P,
     session: String,
     folder: PathBuf,
-    text: String,
+    prompt: crate::wire::Prompt,
     options: Vec<SessionOption>,
     reply: Reply,
 ) -> Result<(), Error> {
@@ -153,7 +162,7 @@ async fn send<P: Peer>(
         // one the agent turns down keeps the words from going in another.
         Ok(()) => match peer.configure(&session, &options).await {
             Ok(()) => {
-                if say(&peer, &session, &folder, &text, reply, None).await {
+                if say(&peer, &session, &folder, &prompt, reply, None).await {
                     return Ok(());
                 }
                 close(&peer, &session).await;
@@ -179,14 +188,15 @@ async fn say(
     peer: &impl Peer,
     session: &str,
     folder: &Path,
-    text: &str,
+    prompt: &crate::wire::Prompt,
     reply: Reply,
     made: Option<&str>,
 ) -> bool {
     let mut reopened = false;
     while reply.leave() {
-        peer.link().running(session, true);
-        let error = match peer.prompt(session, text).await {
+        peer.link()
+            .running(session, true, prompt.turn_id.as_deref());
+        let error = match peer.prompt(session, prompt).await {
             Ok(turn) => {
                 reply.send(Ok(made.map(str::to_owned)));
                 let end = turn.await;
@@ -198,7 +208,7 @@ async fn say(
             }
             Err(error) => error,
         };
-        peer.link().running(session, false);
+        peer.link().running(session, false, None);
         let command = peer.link().command();
         if reopened || !says(&error, &command.stale) {
             reply.send(Err(prompt_error(command, error)));

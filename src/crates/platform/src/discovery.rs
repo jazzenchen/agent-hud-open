@@ -36,6 +36,18 @@ pub fn discover_clients_at(home: &Path, env: &HashMap<String, String>) -> Vec<Pr
         .collect()
 }
 
+/// Is one client's local profile in use? Use the same evidence as the
+/// hook installer, including a command installed outside the profile.
+pub(super) fn present(
+    home: &Path,
+    env: &HashMap<String, String>,
+    id: &str,
+    discovery: &agent_hud_agents::Discovery,
+) -> bool {
+    let found = look_for(id, discovery, &mut Inventory::new(home, env));
+    found.installed || found.configured || found.usage
+}
+
 /// What tells one client is here, by the descriptor's places. Its programs
 /// and apps are the install record's (`installs`), the same answer a start
 /// or a route gets.
@@ -248,6 +260,24 @@ mod tests {
                 (found.id, evidence)
             })
             .collect()
+    }
+
+    #[test]
+    fn a_grok_build_profile_alone_is_not_cli_storage() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path();
+        file(
+            &home.join(".grok/agent-host-daemon/sessions/demo/meta.json"),
+            "{}",
+        );
+        assert!(from_files(home, &[])["grok-cli"].is_empty());
+        let clients = discover_clients_at(home, &HashMap::new());
+        let build = clients.iter().find(|one| one.id == "grok-build").unwrap();
+        assert!(build.evidence.iter().any(|item| item == "client-storage"));
+        file(&home.join(".grok/config.toml"), "[cli]");
+        assert!(from_files(home, &[])["grok-cli"]
+            .iter()
+            .any(|item| item == ProviderDiscovery::CLIENT_SETTINGS));
     }
 
     #[test]

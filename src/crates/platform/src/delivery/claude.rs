@@ -306,6 +306,7 @@ pub(super) fn models(claude_config: &std::path::Path) -> models::Models {
         name: name.into(),
         quota: None,
         supported_reasoning_efforts: Some(efforts.clone()),
+        parameters: None,
         default_reasoning_effort: None,
     };
     models::Models {

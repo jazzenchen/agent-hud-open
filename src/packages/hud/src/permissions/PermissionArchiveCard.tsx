@@ -1,3 +1,4 @@
+import { sessionArtworkSource } from "../agent-artwork";
 import { useState } from "react";
 import { Archive, Ban, Check, Clock, LoaderCircle } from "lucide-react";
 import type { ArchiveProposal, RequestDecision } from "@agent-hud/protocol";
@@ -289,7 +290,7 @@ export function PermissionArchiveCard({
                       )}
                     </span>
                     <HUDArtwork
-                      source={session.source}
+                      source={sessionArtworkSource(session)}
                       size={12}
                       light={light}
                     />

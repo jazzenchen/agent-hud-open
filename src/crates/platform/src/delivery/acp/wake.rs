@@ -238,7 +238,9 @@ impl LocalClients {
     /// is closed. The service is then never asked, whether or not the
     /// server can be driven.
     pub fn to_started_alone(&self, provider: Provider) -> bool {
-        !provider.over_acp() && closed_entirely(self.access, provider, Use::LocalService).is_some()
+        provider == Provider::Grok
+            || (!provider.over_acp()
+                && closed_entirely(self.access, provider, Use::LocalService).is_some())
     }
 
     /// Whether such a message can go now: the client's command line may be
@@ -247,7 +249,7 @@ impl LocalClients {
         self.to_started_alone(provider) && self.server_ready(provider)
     }
 
-    /// Sends through ACP to a managed session or resumes a released CLI
+    /// Sends through ACP to a managed session or resumes a saved CLI
     /// conversation on a person's request. A refusal never falls back to
     /// another store. Only a turn we are driving can be steered or stopped.
     pub(in crate::delivery) fn send_to_started(
@@ -285,7 +287,11 @@ impl LocalClients {
         if request.operation == Operation::Interrupt {
             // The server ends the turn at once, and with it the commands it
             // runs, those in the background too (`acp-cancel`).
-            return match acp.cancel(request.provider, &request.session_id) {
+            return match acp.cancel(
+                request.provider,
+                &request.session_id,
+                request.expected_turn_id.as_deref(),
+            ) {
                 true => Ok(Receipt {
                     state: DeliveryState::Interrupted,
                     reason: None,
@@ -298,9 +304,14 @@ impl LocalClients {
             };
         }
         if request.operation == Operation::Steer {
+            if request.provider == Provider::Grok && request.needs_new_turn() {
+                return Err(Failure::Unsupported(
+                    "Grok interjections take plain text only".into(),
+                ));
+            }
             return super::steer::second_prompt(acp, request, name, receipt);
         }
-        if request.model.is_some() {
+        if request.model.is_some() && !request.provider.abilities().model_per_message {
             return Err(Failure::Unsupported(format!(
                 "A message to {name} cannot name a model"
             )));
@@ -308,16 +319,16 @@ impl LocalClients {
         // A mode the person changed the session to: these words, or the
         // first that go after the turn running now, set it first.
         if let Some(mode) = &request.permission {
+            if request.provider == Provider::Grok && !matches!(mode.as_str(), "default" | "plan") {
+                return Err(Failure::Unsupported("Unknown Grok mode".into()));
+            }
             acp.want_mode(request.provider, &request.session_id, mode);
         }
         // One prompt at a time: while a turn Agent HUD sent runs there, this
         // one waits for its end (`acp::queue`).
         let (provider, session) = (request.provider, request.session_id.as_str());
         let record = self.attempt_path(provider, session, &request.request_id);
-        let message = (session, request.request_id.as_str());
-        if !terminal
-            && acp.running(provider, session)
-            && acp.wait_for_idle(provider, message, &request.text, record.clone())
+        if !terminal && acp.running(provider, session) && acp.wait_for_idle(request, record.clone())
         {
             return Ok(Receipt {
                 state: DeliveryState::Queued,
@@ -329,7 +340,7 @@ impl LocalClients {
         let sent = if terminal {
             acp.resume_terminal(session, &request.text)
         } else {
-            acp.send_to_own(provider, session, &request.text, Some(&record))
+            acp.send_to_own(request, Some(&record))
         };
         match sent {
             Ok(()) => Ok(Receipt {

@@ -117,9 +117,10 @@ pub fn application(home: &Path, env: &Environment, apps: &[&str], bundles: &[&st
 }
 
 /// The apps that are editors: an IDE is an end of its own.
-pub(super) const IDES: [&str; 8] = [
+pub(super) const IDES: [&str; 9] = [
     "Antigravity IDE",
     "Cursor",
+    "Grok Build",
     "Qoder",
     "Qoder CN",
     "Trae",

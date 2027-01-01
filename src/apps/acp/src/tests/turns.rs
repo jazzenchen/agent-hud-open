@@ -99,6 +99,7 @@ fn a_session_stays_open_while_its_turn_runs_and_the_app_knows_with_the_reply() {
         client: "kimi".into(),
         session: session.clone(),
         running: true,
+        turn_id: None,
     };
     assert!(events[..replied].contains(&running), "{events:?}");
     assert!(!saw(&fake, "close session_1"));
@@ -289,7 +290,7 @@ fn each_agent_tells_its_own_errors() {
             command,
             session: "session_old".into(),
             folder: std::env::temp_dir(),
-            text: "hi".into(),
+            prompt: "hi".into(),
             options: Vec::new(),
         });
         let got = match &answer {
@@ -598,7 +599,7 @@ fn a_changed_mode_is_set_before_the_next_prompt_into_a_session() {
             command: kimi(),
             session: "session_old".into(),
             folder: std::env::temp_dir(),
-            text: text.into(),
+            prompt: text.into(),
             options: vec![SessionOption {
                 id: "mode".into(),
                 value: mode.into(),
@@ -653,7 +654,7 @@ fn a_server_older_than_its_command_asks_for_is_told_nothing_more() {
             command: wants(oldest),
             session: "session_old".into(),
             folder: std::env::temp_dir(),
-            text: "hi".into(),
+            prompt: "hi".into(),
             options: Vec::new(),
         });
         if driven {

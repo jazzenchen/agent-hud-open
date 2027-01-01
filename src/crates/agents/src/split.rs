@@ -11,14 +11,25 @@ use crate::l10n::tr;
 use crate::naming::surfaces::Category;
 use crate::Discovery;
 
-/// One client of an agent: its id, its name in Settings, the agent whose
-/// data it shares, and how Agent HUD tells it is on this computer.
+/// A client's Settings brand groups its switches. Its source owns its
+/// transcripts, hook files and message addresses.
 #[derive(Clone, Copy)]
 pub struct Client {
     pub id: &'static str,
     pub name: &'static str,
     pub agent: &'static str,
     pub discovery: &'static Discovery,
+}
+
+impl Client {
+    /// The source of the session id, transcript and hooks. Grok Build kept
+    /// Cursor's conversation ids when the IDE changed its name.
+    pub fn source(&self) -> &'static str {
+        match self.id {
+            crate::grok::build::CLIENT => crate::grok::build::SOURCE.reads_as,
+            _ => self.agent,
+        }
+    }
 }
 
 pub const CLAUDE_DESKTOP: &str = "claude-desktop";
@@ -130,7 +141,7 @@ pub fn reopened_by(client: &str) -> Option<&'static str> {
     (client == crate::claude::AGENT.id).then_some("claude --resume")
 }
 
-/// The agent whose data a client shares: itself for an agent's own id.
+/// The Settings brand a client belongs to.
 pub fn agent_of(id: &str) -> Option<&'static str> {
     split_off(id)
         .map(|client| client.agent)
@@ -147,6 +158,7 @@ pub fn of_log<'a>(agent: &'a str, client: Option<&str>) -> &'a str {
         ("antigravity", Some("IDE")) => ANTIGRAVITY_IDE,
         ("antigravity", Some("CLI" | "CLI · exec")) => ANTIGRAVITY_CLI,
         ("kimi", Some("Desktop")) => KIMI_DESKTOP,
+        ("cursor", Some(crate::grok::build::CLIENT)) => crate::grok::build::CLIENT,
         _ => agent,
     }
 }
@@ -166,6 +178,7 @@ pub fn of_caller<'a>(
         ("antigravity", Category::Ide, _) => ANTIGRAVITY_IDE,
         ("antigravity", Category::Cli | Category::Sdk, _) => ANTIGRAVITY_CLI,
         ("kimi", Category::Desktop, Some("kimi")) => KIMI_DESKTOP,
+        ("cursor", Category::Ide, Some(crate::grok::build::CLIENT)) => crate::grok::build::CLIENT,
         _ => agent,
     })
 }
@@ -179,9 +192,23 @@ pub fn is_on(id: &str, switch: &dyn Fn(&str) -> Option<bool>) -> bool {
         .unwrap_or(true)
 }
 
-/// Whether any client of an agent is on: its data is then read.
-pub fn agent_on(agent: &str, switch: &dyn Fn(&str) -> Option<bool>) -> bool {
-    ids(agent).into_iter().any(|id| is_on(id, switch))
+/// The data and configuration source for a client id.
+pub fn source_of(id: &str) -> &str {
+    split_off(id).map_or(id, |client| client.source())
+}
+
+/// Every client that reads a given source, regardless of its Settings page.
+pub fn source_ids(source: &str) -> impl Iterator<Item = &str> {
+    std::iter::once(source).chain(
+        all()
+            .flat_map(|family| family.iter().skip(1))
+            .filter(move |client| client.source() == source)
+            .map(|client| client.id),
+    )
+}
+
+pub fn agent_on(source: &str, switch: &dyn Fn(&str) -> Option<bool>) -> bool {
+    source_ids(source).any(|id| is_on(id, switch))
 }
 
 /// The switches to save before `id` changes: each client of its agent that

@@ -105,7 +105,8 @@ impl SessionStarts {
             Launch::SideChat { parent, managed } => (managed, None, Some(parent)),
         };
         if managed
-            && (request.app != Some(StartApp::Cli) || !choices::managed_cli(request.provider))
+            && (request.app != Some(StartApp::Cli)
+                || request.provider.managed_cli_channel().is_none())
         {
             return Err(Failure::Unsupported(
                 "This launch cannot be managed by Agent HUD".into(),
@@ -166,6 +167,16 @@ impl SessionStarts {
                     request.provider.as_str()
                 ))
             })?;
+        if way.means != agent_hud_agents::brand::Means::AgentHost
+            && request
+                .model
+                .as_ref()
+                .is_some_and(|m| m.parameters().is_some())
+        {
+            return Err(Failure::Unsupported(
+                "This client does not take model parameters".into(),
+            ));
+        }
         let permissions = self.permissions_for(request.provider, way);
         let takes_model = self.model_for(request.provider, desktop, way, by);
         if request.permission.is_none() {
@@ -208,12 +219,16 @@ impl SessionStarts {
                     "reasoningEffort must be a non-empty string".into(),
                 ));
             }
-            let selected = self
-                .models(request.provider)?
-                .select(request.model.as_deref(), Some(effort))
-                .map_err(Failure::InvalidInput)?;
-            request.model = selected.model;
-            request.reasoning_effort = selected.reasoning_effort;
+            // AgentHost validates the selection and resolves the native parameter
+            // names from the same catalog before creating the session.
+            if way.means != agent_hud_agents::brand::Means::AgentHost {
+                let selected = self
+                    .models_in(request.provider, request.app)?
+                    .select(request.model.as_deref(), Some(effort))
+                    .map_err(Failure::InvalidInput)?;
+                request.model = selected.model.map(Into::into);
+                request.reasoning_effort = selected.reasoning_effort;
+            }
         }
         let offer = offers
             .iter()
@@ -311,7 +326,7 @@ impl SessionStarts {
         }
         // One engine alone chosen for the agent, which cannot start this:
         // refused with the choice named, never started another way.
-        let _starting = lifecycle::starting(&key, request.provider);
+        let _starting = lifecycle::starting(&key, request.session_provider());
         let notify = events::starting(&key, &request, by, message_id);
         let result = match request.provider {
             _ if self
@@ -334,6 +349,8 @@ impl SessionStarts {
                 parent,
                 register_project,
             ),
+            Provider::Grok if desktop => grok::build::start(&self.config, &folder, &request),
+            Provider::Grok => self.start_over_acp(&folder, &request),
             Provider::Antigravity if managed && self.managed_start_available(request.provider) => {
                 self.start_over_acp(&folder, &request)
             }

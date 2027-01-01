@@ -82,7 +82,7 @@ impl AgentHudCore {
         let on = |id: &str| switches::ANSWER.on_for(&self.settings, id);
         match client {
             Some(id) => on(id),
-            None => split::ids(source).into_iter().any(on),
+            None => split::source_ids(source).any(on),
         }
     }
 

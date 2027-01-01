@@ -150,6 +150,7 @@ fn listed(settings: Option<&Value>, pages: &[Value]) -> models::Models {
                 id,
                 quota: None,
                 supported_reasoning_efforts: efforts,
+                parameters: None,
                 default_reasoning_effort: models::text(&row["defaultReasoningEffort"]),
             })
         })
@@ -220,6 +221,7 @@ mod tests {
     #[test]
     fn a_new_thread_names_its_model_only_when_asked() {
         let mut request = StartRequest {
+            images: Vec::new(),
             provider: Provider::Codex,
             request_id: "r".into(),
             text: "hi".into(),
@@ -251,6 +253,7 @@ mod tests {
             roots: vec![(own.clone(), own.clone()), (shared.clone(), shared.clone())],
         };
         let request = StartRequest {
+            images: Vec::new(),
             provider: Provider::Codex,
             request_id: "r".into(),
             text: "hi".into(),

@@ -138,7 +138,11 @@ pub struct Imported {
 }
 
 /// Every client that runs other clients' hooks.
-pub static IMPORTERS: &[&Imported] = &[&crate::trae::IMPORTS, &crate::devin::IMPORTS];
+pub static IMPORTERS: &[&Imported] = &[
+    &crate::trae::IMPORTS,
+    &crate::devin::IMPORTS,
+    &crate::grok::hooks::IMPORTS,
+];
 
 /// Whether any client runs `source`'s hooks from its own import of them, so
 /// a callback of them needs its caller looked at.

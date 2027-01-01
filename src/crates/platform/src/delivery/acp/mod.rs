@@ -8,6 +8,7 @@
 //! requests become the HUD's cards (`Cards`).
 mod cards;
 mod found;
+mod images;
 mod left;
 mod modes;
 mod own;
@@ -25,6 +26,7 @@ pub use agent_hud_agents::acp::standing;
 use agent_hud_agents::{acp::Mark, Agent, ALL};
 use agent_hud_core::requests::Requests;
 pub use cards::Cards;
+pub(super) use images::prompt;
 pub use own::AcpStatus;
 use std::{
     path::{Path, PathBuf},
@@ -213,9 +215,9 @@ impl AcpDriver {
             provider,
             (acp.server_session)(session),
             folder,
-            text,
-            acp,
+            text.into(),
             &command,
+            &Default::default(),
         )
         .map_err(|error| self.told(provider, error))
     }
@@ -225,13 +227,15 @@ impl AcpDriver {
         provider: Provider,
         session: &str,
         folder: &Path,
-        text: &str,
-        acp: &agent_hud_agents::acp::Acp,
+        prompt: acp::Prompt,
         command: &AgentCommand,
+        asked: &agent_hud_agents::acp::Asked,
     ) -> Result<(), AcpError> {
-        no_command(text)?;
-        let (wanted, options) = self.wanted_options(provider, acp, session);
-        let sent = self.acp.send(command, session, folder, text, &options);
+        no_command(&prompt.text)?;
+        let (_, acp) = defined(provider.as_str())
+            .ok_or_else(|| AcpError::Unsupported(name(provider).into()))?;
+        let (wanted, options) = self.wanted_options(provider, acp, session, asked);
+        let sent = self.acp.send(command, session, folder, prompt, &options);
         if sent.is_ok() {
             self.mode_set(provider, session, wanted);
         }
@@ -246,11 +250,12 @@ impl AcpDriver {
         &self,
         provider: Provider,
         folder: &Path,
-        text: &str,
+        prompt: impl Into<acp::Prompt>,
         asked: &agent_hud_agents::acp::Asked,
     ) -> Result<(String, Option<String>), AcpError> {
         let (acp, command) = self.installed(provider)?;
-        no_command(text)?;
+        let prompt = prompt.into();
+        no_command(&prompt.text)?;
         // Only a client whose later messages go by Agent HUD's own notes
         // has turns noted, and left ones to stop first.
         let noted = !provider.over_acp();
@@ -262,7 +267,7 @@ impl AcpDriver {
             value,
         };
         let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
-        let started = self.acp.start(&command, folder, text, &options);
+        let started = self.acp.start(&command, folder, prompt, &options);
         let session = started.map_err(|error| self.told(provider, error))?;
         self.mode_set(provider, &session, asked.permission.map(str::to_owned));
         let noted = match noted {

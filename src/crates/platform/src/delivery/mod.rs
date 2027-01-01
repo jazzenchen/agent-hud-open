@@ -35,6 +35,7 @@ mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
 mod gemini;
+mod grok;
 mod handoffs;
 mod journal;
 mod lifecycle;
@@ -225,7 +226,7 @@ pub struct SendRequest {
     /// names it; none keeps the client's own choice. Only clients that take
     /// one with a message do (`models::per_message`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
+    pub model: Option<crate::delivery::models::RequestedModel>,
     /// The thinking level the session runs at from these words on, where
     /// the route this message takes applies one (`LocalClients::message_choices`).
     #[serde(default, skip_serializing_if = "Option::is_none")]

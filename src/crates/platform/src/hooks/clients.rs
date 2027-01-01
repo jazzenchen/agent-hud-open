@@ -86,11 +86,28 @@ fn ours_in(context: &InstallContext, source: &str, flag: &str) -> bool {
 }
 /// The clients found on this computer, whose settings the hooks go into.
 fn found(context: &InstallContext) -> Vec<String> {
-    crate::discovery::discover_at(&context.home, &context.environment)
+    let mut found: Vec<_> = crate::discovery::discover_at(&context.home, &context.environment)
         .into_iter()
         .filter(|p| p.installed || p.configured || p.usage)
         .map(|p| p.id)
-        .collect()
+        .collect();
+    // A renamed IDE may still use the original app's hooks.
+    for client in agent_hud_agents::split::all()
+        .flatten()
+        .filter(|c| c.source() != c.agent)
+    {
+        if !found.iter().any(|id| id == client.source())
+            && crate::discovery::present(
+                &context.home,
+                &context.environment,
+                client.id,
+                client.discovery,
+            )
+        {
+            found.push(client.source().into());
+        }
+    }
+    found
 }
 impl Clients {
     fn paused(&self, id: &str) -> bool {

@@ -49,6 +49,7 @@ pub(crate) fn same_session(a: &str, b: &str) -> bool {
     fn bare(id: &str) -> &str {
         let stripped = [
             "antigravity:",
+            "grok:",
             "deepseek:",
             "cursor:",
             "trae:",

@@ -196,6 +196,12 @@ impl Messaging {
         language: Language,
     ) -> (Value, String) {
         match client {
+            "cursor" if self.clients.grok_build_session(id) => (json!(true), "Grok Build".into()),
+            "grok-cli" => match self.clients.grok_route(id) {
+                Some(agent_hud_platform::brand::model::Means::Hooks) => (json!(true), words::hook_running(language)),
+                Some(_) => (json!(true), "Grok CLI · ACP".into()),
+                None => (json!(false), words::grok_unavailable(language)),
+            },
             "gemini" => (json!(self.clients.takes_words(Provider::Gemini,id)), "Gemini Desktop Chat · macOS Accessibility".into()),
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),
@@ -331,7 +337,8 @@ fn hook_reachable(
     if waiting {
         return (json!(true), words::hook_waiting(language));
     }
-    let name = words::client_name(client);
+    let name = discovery::split_client(session, client)
+        .map_or_else(|| words::client_name(client), |engine| engine.name);
     // Not "no hooks seen", which reads as a setup gone wrong (Open #115).
     if !agent_hud_platform::hooks::launches_here(client) {
         let system = agent_hud_platform::hooks::system_name();

@@ -78,7 +78,13 @@ impl LogFiles {
         &self,
         path: &'a Path,
         source: &str,
+        cwd: Option<&str>,
     ) -> std::borrow::Cow<'a, Path> {
+        if source == "cursor" {
+            if let Some(transcript) = agent_hud_agents::grok::build::conversation(path, cwd) {
+                return std::borrow::Cow::Owned(transcript);
+            }
+        }
         if source == "antigravity" && !self.files.contains_key(path) {
             let selected = antigravity_path(path);
             if selected != path && selected.symlink_metadata().is_ok_and(|m| m.is_file()) {

@@ -5,7 +5,7 @@
 //! (`agents::acp::Acp`) decides which answers a card offers and whether
 //! approving automatically may answer it.
 use super::defined;
-use crate::acp::{ChoiceKind, PermissionAsk, Permissions, Withdrawn};
+use crate::acp::{ChoiceKind, Interaction, PermissionAsk, Permissions, Withdrawn};
 use agent_hud_core::requests::Requests;
 use serde_json::{json, Value};
 use std::{sync::mpsc::RecvTimeoutError, time::Duration};
@@ -34,9 +34,35 @@ impl Permissions for Cards {
         let card_id = uuid::Uuid::new_v4().simple();
         let id = format!("acp:{}:{}:{card_id}", ask.client, ask.session);
         let now = crate::hooks::now_ms();
-        let ticket = self
-            .requests
-            .register_native_held(id.clone(), card(&ask, now), now)?;
+        let mut view = card(&ask, now);
+        if let Some(interaction) = ask.interaction {
+            if ask.client != "grok-cli" {
+                return None;
+            }
+            view["detail"] = Value::Null;
+            view["input"] = json!("");
+            match interaction {
+                Interaction::Question => {
+                    let questions = agent_hud_agents::grok::acp::questions(&ask.input)?;
+                    view["kind"] = json!("question");
+                    view["questions"] = json!(questions);
+                    view["answersQuestion"] = json!(true);
+                }
+                Interaction::Plan => {
+                    // exit_plan_mode is a real decision even when plan.md is empty.
+                    view["kind"] = json!("plan");
+                    view["plan"] = match &ask.input {
+                        Value::String(s) if !s.trim().is_empty() => json!(s),
+                        Value::Null | Value::String(_) => json!(agent_hud_core::l10n::tr(
+                            "Grok has not written a plan. Approval lets it start work without one.",
+                        )),
+                        _ => return None,
+                    };
+                    view["answersPlan"] = json!(true);
+                }
+            }
+        }
+        let ticket = self.requests.register_native_held(id.clone(), view, now)?;
         let decision = loop {
             match ticket.response.recv_timeout(Duration::from_millis(100)) {
                 Ok(decision) => break decision,
@@ -49,32 +75,46 @@ impl Permissions for Cards {
             }
         };
         let answered = decision.is_some();
-        let wanted = match decision.as_ref().and_then(|d| d["kind"].as_str()) {
-            Some("allow") => ChoiceKind::AllowOnce,
-            // The card takes "always" only where it may be given.
-            Some("always") if allows_always(&ask) => ChoiceKind::AllowAlways,
-            _ => ChoiceKind::RejectOnce,
+        let chosen = match ask.interaction {
+            Some(Interaction::Question) => decision
+                .as_ref()
+                .and_then(|d| agent_hud_agents::grok::acp::answers(&ask.input, d))
+                .map(|v| v.to_string()),
+            Some(Interaction::Plan) => decision
+                .as_ref()
+                .and_then(agent_hud_agents::grok::acp::plan)
+                .map(|v| v.to_string()),
+            None => permission(&ask, decision.as_ref()),
         };
-        let chosen = ask.options.iter().find(|option| option.kind == wanted);
         if answered {
-            // An answer the client offers no option for cancels its request,
-            // which the person is told: they did answer.
-            let (delivery, reason) = match chosen {
-                Some(_) => ("confirmed", None),
-                None => (
+            let (delivery, reason) = if chosen.is_some() {
+                ("confirmed", None)
+            } else {
+                (
                     "failed",
                     Some(
                         "The request offered no way to give this answer once, so it was cancelled"
                             .to_owned(),
                     ),
-                ),
+                )
             };
             let (session, now) = (hud_session(&ask), crate::hooks::now_ms());
             self.requests
                 .note_native_delivery(&id, &ask.client, &session, delivery, reason, now);
         }
-        chosen.map(|option| option.id.clone())
+        chosen
     }
+}
+
+fn permission(ask: &PermissionAsk, decision: Option<&Value>) -> Option<String> {
+    let wanted = match decision.and_then(|d| d["kind"].as_str()) {
+        Some("allow") => ChoiceKind::AllowOnce,
+        // The card takes "always" only where it may be given.
+        Some("always") if allows_always(ask) => ChoiceKind::AllowAlways,
+        _ => ChoiceKind::RejectOnce,
+    };
+    let chosen = ask.options.iter().find(|option| option.kind == wanted);
+    chosen.map(|option| option.id.clone())
 }
 
 /// Whether the person may answer `ask` with the client's "always": it

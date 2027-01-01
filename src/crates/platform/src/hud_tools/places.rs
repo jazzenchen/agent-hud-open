@@ -42,6 +42,14 @@ impl Places {
         }
     }
 
+    pub fn grok_home(&self) -> PathBuf {
+        crate::os::environment_value(&self.environment, "GROK_HOME")
+            .map(str::trim)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| self.home.join(".grok"))
+    }
+
     /// The Codex profile whose server entry this instance inspects.
     pub fn codex_home(&self) -> PathBuf {
         crate::clients::codex::data_directory_in(&self.home, &self.environment)

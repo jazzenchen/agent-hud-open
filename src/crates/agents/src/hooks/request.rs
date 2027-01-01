@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 mod decision;
+pub(crate) use decision::answer_text;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,7 +29,7 @@ pub struct Request {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Question {
+pub(crate) struct Question {
     id: Option<String>,
     question: String,
     header: Option<String>,
@@ -67,7 +68,7 @@ fn tool_kind(tool: &str) -> &str {
         _ => tool,
     }
 }
-fn questions(value: &Value) -> Option<Vec<Question>> {
+pub(crate) fn questions(value: &Value) -> Option<Vec<Question>> {
     let list = value.as_array().filter(|v| !v.is_empty())?;
     list.iter()
         .map(|item| {

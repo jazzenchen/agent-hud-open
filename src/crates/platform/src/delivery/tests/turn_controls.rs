@@ -36,6 +36,7 @@ fn pinned_codex_desktop_controls_only_the_persons_exact_live_turn() {
     let resolve = |request: &SendRequest, by, turn: Option<&str>, ours| {
         way::Route {
             brand: &agent_hud_agents::codex::brand::BRAND,
+            engine: agent_hud_agents::codex::brand::BRAND.source_engine_id(),
             ours,
             codex_turn: turn.map(str::to_owned),
         }

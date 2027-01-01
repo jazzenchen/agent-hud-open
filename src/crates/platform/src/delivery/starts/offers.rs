@@ -19,6 +19,16 @@ pub enum KeptRefusal {
     Untrusted,
 }
 
+// Grok Build shares Cursor's source and hook ids, but belongs to Grok.
+fn session_brand(session: &Value) -> Option<&str> {
+    let source = session["source"].as_str()?;
+    let client = session["clientId"]
+        .as_str()
+        .and_then(agent_hud_agents::split::split_off)
+        .filter(|client| client.source() == source);
+    Some(client.map_or(source, |client| client.agent))
+}
+
 impl SessionStarts {
     /// Why `folder`, one the person keeps for starts (`kept`), is not
     /// offered to `provider`; None when it is not one of them, or nothing
@@ -101,7 +111,7 @@ impl SessionStarts {
             let trust = (provider == Provider::Claude).then(|| self.claude_trust());
             let recent = rows
                 .iter()
-                .filter(|session| session["source"] == name)
+                .filter(|session| session_brand(session) == Some(name))
                 .filter_map(|session| self.project_folder(session["cwd"].as_str()?))
                 .filter(|folder| {
                     folder.is_dir()
@@ -205,6 +215,13 @@ impl SessionStarts {
             Provider::Antigravity => self.agy_program().is_some() || self.desktop(provider),
             Provider::Pi | Provider::OpenCode => self.command(provider).is_some(),
             _ if self.kap_drives(provider).is_some() => self.starts_over_kap(provider),
+            Provider::Grok => {
+                if self.default_desktop(provider) {
+                    grok::build::available(&self.config)
+                } else {
+                    self.starts_over_acp(provider)
+                }
+            }
             _ if provider.over_acp() => self.starts_over_acp(provider),
             Provider::Codex => self.can_start_codex(),
             _ => self.executable(provider).is_some(),
@@ -223,7 +240,7 @@ impl SessionStarts {
             .filter(|&provider| {
                 sessions
                     .iter()
-                    .any(|session| session["source"] == provider.as_str())
+                    .any(|session| session_brand(session) == Some(provider.as_str()))
                     || self.desktop(provider)
             })
             .filter(|&provider| !self.can_start(provider))

@@ -229,8 +229,28 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
         fake,
     );
     let cancelled = g.clone();
+    let interjected = g.clone();
     Agent
         .v1()
+        .on_receive_request(
+            async move |request: super::grok::Interject,
+                        responder: v1::Responder<super::grok::Reply>,
+                        _cx| {
+                let input = &request.0;
+                interjected.note(format!(
+                    "interject {} {}",
+                    input["sessionId"].as_str().unwrap(),
+                    input["text"].as_str().unwrap()
+                ));
+                let status = if input["text"] == "too late" {
+                    "idle"
+                } else {
+                    "queued"
+                };
+                responder.respond(super::grok::Reply(json!({"result":{"status":status}})))
+            },
+            on_receive_request!(),
+        )
         .on_receive_notification(
             async move |cancel: s::CancelNotification, _cx| {
                 cancelled.note(format!("cancel {}", cancel.session_id));
@@ -349,6 +369,11 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
             async move |request: s::PromptRequest,
                         responder: v1::Responder<s::PromptResponse>,
                         cx: v1::ConnectionTo<Client>| {
+                let grok = request
+                    .meta
+                    .as_ref()
+                    .and_then(|m| m.get("promptId"))
+                    .cloned();
                 let text: String = request
                     .prompt
                     .into_iter()
@@ -385,6 +410,10 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
                 });
                 let (answering, answers) = (session.clone(), cx.clone());
                 cx.clone().spawn(async move {
+                    if let Some(prompt_id) = grok {
+                        super::grok::decide(&fake, &cx, &session.to_string(), &text, prompt_id)
+                            .await?;
+                    }
                     if fake.offers.ask {
                         let call = s::ToolCallUpdateFields::new()
                             .title("Run ls")

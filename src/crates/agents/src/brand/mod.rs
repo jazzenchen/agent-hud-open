@@ -50,6 +50,8 @@ pub static ALL: &[&Brand] = &[
     &crate::gemini_web::BRAND,
     &crate::muse::BRAND,
     &crate::deepseek::brand::BRAND,
+    &crate::grok::brand::BRAND,
+    &crate::grok::brand::BOT,
     &crate::kimi::brand::BRAND,
     &crate::cursor::brand::BRAND,
     &crate::zcode::brand::BRAND,
@@ -74,8 +76,6 @@ pub static ALL: &[&Brand] = &[
     &crate::hermes::brand::BRAND,
     &crate::alma::brand::BRAND,
     &crate::goose::brand::BRAND,
-    &crate::grok::brand::CLI,
-    &crate::grok::brand::BOT,
     &crate::openclaw::brand::BRAND,
     &crate::cline::brand::CLINE,
     &crate::cline::brand::ROO,
@@ -203,6 +203,24 @@ impl Brand {
     pub fn engine(&self, id: &str) -> Option<&'static Engine> {
         self.engines.iter().find(|engine| engine.id == id)
     }
+    /// Engines whose sessions are addressed under this brand's own source.
+    /// Build is listed with Grok but its messages still use Cursor's channel.
+    pub fn source_engines(&self) -> impl Iterator<Item = &'static Engine> + '_ {
+        self.engines
+            .iter()
+            .filter(|engine| crate::split::source_of(engine.id) == self.id)
+    }
+
+    /// Whether the session source alone identifies one of several engines.
+    pub fn source_engine_id(&self) -> Option<&'static str> {
+        if self.engines.len() < 2 {
+            return None;
+        }
+        let mut engines = self.source_engines();
+        let only = engines.next()?;
+        engines.next().is_none().then_some(only.id)
+    }
+
     /// Its first engine of `kind`.
     pub fn engine_of(&self, kind: Kind) -> Option<&'static Engine> {
         self.engines.iter().find(|engine| engine.kind == kind)

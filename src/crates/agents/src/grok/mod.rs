@@ -1,9 +1,13 @@
-//! Grok: the CLI and Grok Bot, two sources.
+//! Grok CLI and Build appear together in Settings. Grok Bot is independent.
 pub mod account;
+pub mod acp;
 pub mod bot;
 pub mod brand;
+pub mod build;
 pub mod cache;
 pub mod credits;
+pub mod history;
+pub mod hooks;
 pub mod plans;
 mod sign_in;
 pub mod transcript;
@@ -31,9 +35,11 @@ static CLI_SOURCES: [Source; 2] = [
     },
 ];
 static CLI_DISCOVERY: Discovery = Discovery {
-    storage: &[Location::home(&["GROK_HOME"], &[".grok"], "")],
+    // Build also creates ~/.grok. Only the CLI owns these paths.
+    storage: &[Location::home(&["GROK_HOME"], &[".grok"], "bin/grok")],
     settings: &[
-        Location::home(&["GROK_HOME"], &[".grok"], "config.json"),
+        Location::home(&["GROK_HOME"], &[".grok"], "hooks/agent-hud.json"),
+        Location::home(&["GROK_HOME"], &[".grok"], "config.toml"),
         Location::home(&["GROK_HOME"], &[".grok"], "settings.json"),
     ],
     sessions: &[
@@ -79,14 +85,14 @@ pub static CLI: Agent = Agent {
     id: "grok-cli",
     name: "Grok CLI",
     sessions: Some(&SESSIONS),
-    hooks: None,
+    hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,
-    program: None,
+    program: Some("grok"),
     replies: None,
-    acp: None,
-    turns: None,
-    items: None,
+    acp: Some(&acp::ACP),
+    turns: Some(&transcript::TURNS),
+    items: Some(&transcript::ITEMS),
     sources: crate::everywhere(&CLI_SOURCES),
     discovery: &CLI_DISCOVERY,
 };

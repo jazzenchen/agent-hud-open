@@ -169,7 +169,7 @@ impl Fake {
         let mut stalled: HashMap<u64, Stall> = HashMap::new();
         for line in orders.lines().map_while(Result::ok) {
             let order = serde_json::from_str(&line).unwrap();
-            let (id, client, session, text) = match order {
+            let (id, client, session, text, turn_id) = match order {
                 Order::Hello { grace_ms, .. } => {
                     self.note(format!("hello {grace_ms}"));
                     continue;
@@ -218,14 +218,14 @@ impl Fake {
                             session: session.clone(),
                             end,
                         });
-                        tell(turn(&client, &session, false));
+                        tell(turn(&client, &session, false, None));
                     }
                     continue;
                 }
                 Order::Answer { ask, option } => {
                     self.note(option.map_or("cancelled".into(), |id| format!("chose {id}")));
                     if let Some((client, session)) = asking.remove(&ask) {
-                        tell(turn(&client, &session, false));
+                        tell(turn(&client, &session, false, None));
                     }
                     continue;
                 }
@@ -233,7 +233,7 @@ impl Fake {
                 Order::Start {
                     id,
                     command,
-                    text,
+                    prompt,
                     options,
                     ..
                 } => {
@@ -241,13 +241,16 @@ impl Fake {
                     for option in options {
                         self.note(format!("set {} {}", option.id, option.value));
                     }
-                    (id, command.client, None, text)
+                    for image in prompt.images {
+                        self.note(format!("image {}", image.mime_type));
+                    }
+                    (id, command.client, None, prompt.text, prompt.turn_id)
                 }
                 Order::Send {
                     id,
                     command,
                     session,
-                    text,
+                    prompt,
                     options,
                     folder,
                 } => {
@@ -263,7 +266,16 @@ impl Fake {
                     for option in options {
                         self.note(format!("set {} {}", option.id, option.value));
                     }
-                    (id, command.client, Some(session), text)
+                    for image in prompt.images {
+                        self.note(format!("image {}", image.mime_type));
+                    }
+                    (
+                        id,
+                        command.client,
+                        Some(session),
+                        prompt.text,
+                        prompt.turn_id,
+                    )
                 }
             };
             let stall = || {
@@ -290,11 +302,11 @@ impl Fake {
                 tell(Event::Reply { id, outcome });
                 continue;
             }
-            tell(turn(&client, &session, true));
+            tell(turn(&client, &session, true, turn_id));
             let refusal = self.refusals.lock().unwrap().get(&session).cloned();
             if let Some(error) = refusal {
                 self.note(format!("refused {session}"));
-                tell(turn(&client, &session, false));
+                tell(turn(&client, &session, false, None));
                 let outcome = Outcome::Error(error);
                 tell(Event::Reply { id, outcome });
                 continue;
@@ -306,7 +318,7 @@ impl Fake {
             });
             if self.offers.ask {
                 asked += 1;
-                let question = question(&session);
+                let question = question(&client, &session);
                 asking.insert(asked, (client, session));
                 tell(Event::Ask {
                     ask: asked,
@@ -321,16 +333,17 @@ impl Fake {
                         end,
                     });
                 }
-                tell(turn(&client, &session, false));
+                tell(turn(&client, &session, false, None));
             }
         }
     }
 }
 
-fn turn(client: &str, session: &str, running: bool) -> Event {
+fn turn(client: &str, session: &str, running: bool, turn_id: Option<String>) -> Event {
     Event::Running {
         client: client.into(),
         session: session.into(),
         running,
+        turn_id,
     }
 }

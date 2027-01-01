@@ -64,7 +64,8 @@ impl SessionStarts {
             permission: request.permission.as_deref(),
         };
         let (session, unnoted) =
-            acp.start(provider, folder, &request.text, &asked)
+            crate::delivery::acp::prompt(provider, &request.text, &request.images)
+                .and_then(|prompt| acp.start(provider, folder, prompt, &asked))
                 .map_err(|error| match error {
                     AcpError::Unsupported(reason) | AcpError::Old(reason) => {
                         Failure::Unsupported(reason)
@@ -130,6 +131,7 @@ pub(crate) fn kimi_models(home: &Path) -> Result<models::Models> {
                 name: text_of(row.get("display_name")).unwrap_or_else(|| id.to_owned()),
                 quota: None,
                 supported_reasoning_efforts: efforts.filter(|efforts| !efforts.is_empty()),
+                parameters: None,
                 default_reasoning_effort: text_of(row.get("default_effort")),
             });
         }

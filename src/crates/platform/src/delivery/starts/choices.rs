@@ -11,8 +11,13 @@ fn start_way(provider: Provider, desktop: bool) -> Option<&'static Way> {
     by_id(provider.as_str())?.start_way(if desktop { Kind::Desktop } else { Kind::Cli })
 }
 
-pub(super) fn managed_cli(provider: Provider) -> bool {
-    start_way(provider, false).is_some_and(Way::starts_managed)
+impl Provider {
+    /// The owner of a managed CLI start. A start through an app's queue
+    /// may have a different writer once Agent HUD takes over.
+    pub fn managed_cli_channel(self) -> Option<Means> {
+        let way = start_way(self, false).filter(|way| way.starts_managed())?;
+        Some(way.managed.unwrap_or(way).means)
+    }
 }
 
 /// One permission level a client offers a new session, by the client's own
@@ -86,6 +91,7 @@ impl SessionStarts {
         let brand = by_id(provider.as_str())?;
         let chosen = crate::brand::chosen(brand).kind();
         let kind = match (desktop, chosen) {
+            (true, _) if provider == Provider::Grok => Kind::Ide,
             (true, Some(Kind::Ide)) => Kind::Ide,
             (true, _) => Kind::Desktop,
             (false, _) => Kind::Cli,
@@ -107,6 +113,7 @@ impl SessionStarts {
                         self.kap_drives(provider).is_none() && self.starts_over_acp(provider)
                     }
                     Means::LanguageServer => desktop,
+                    Means::AgentHost => desktop && grok::build::available(&self.config),
                     Means::Run if provider == Provider::Antigravity => {
                         !desktop && self.access.closed(brand.id, Use::CommandLine, by).is_none()
                     }
@@ -125,7 +132,7 @@ impl SessionStarts {
     }
 
     pub(super) fn managed_start_available(&self, provider: Provider) -> bool {
-        if !managed_cli(provider) {
+        if provider.managed_cli_channel().is_none() {
             return false;
         }
         match provider {
@@ -136,6 +143,7 @@ impl SessionStarts {
                     .flatten()
                     .is_some()
             }),
+            Provider::Grok => self.starts_over_acp(provider) && !self.default_desktop(provider),
             Provider::Antigravity => self.agy().is_ok() && self.starts_over_acp(provider),
             _ => false,
         }
@@ -150,6 +158,17 @@ impl SessionStarts {
     pub(super) fn start_routes(&self, provider: Provider) -> (StartApp, Vec<StartApp>) {
         if provider == Provider::Antigravity {
             return self.antigravity_apps();
+        }
+        if provider == Provider::Grok {
+            use StartApp::{Cli, Desktop};
+            let pinned = crate::brand::chosen(&agent_hud_agents::grok::brand::BRAND).kind();
+            return match pinned {
+                Some(Kind::Cli) => (Cli, vec![]),
+                Some(_) => (Desktop, vec![]),
+                None if !grok::build::available(&self.config) => (Cli, vec![]),
+                None if self.starts_over_acp(provider) => (Cli, vec![Cli, Desktop]),
+                None => (Desktop, vec![]),
+            };
         }
         let both = match provider {
             Provider::Codex => {
@@ -286,6 +305,9 @@ impl SessionStarts {
                 level("auto", "Auto"),
                 unasked("yolo", "YOLO"),
             ],
+            Provider::Grok if self.starts_over_acp(provider) => {
+                vec![level("default", "Default"), level("plan", "Plan")]
+            }
             Provider::Antigravity if self.starts_over_acp(Provider::Antigravity) => {
                 vec![
                     level("default", "Default"),
@@ -354,12 +376,25 @@ impl SessionStarts {
                 .ok()
                 .filter(|listed| !listed.models.is_empty())
         };
-        let listed = models_wanted
-            .then(|| list(routes.first().copied()))
+        // With two catalogs, the top-level list is always the desktop's,
+        // even if the first choice in the picker is the CLI (Grok).
+        let separate_cli =
+            matches!(provider, Provider::Antigravity | Provider::Grok) && routes.len() > 1;
+        let primary = if separate_cli {
+            Some(StartApp::Desktop)
+        } else {
+            routes.first().copied()
+        };
+        let listed = models_wanted.then(|| list(primary)).flatten();
+        let cli_models = (models_wanted && separate_cli)
+            .then(|| list(Some(StartApp::Cli)))
             .flatten();
-        let separate_cli = provider == Provider::Antigravity && routes.len() > 1;
-        let cli_models = separate_cli.then(|| list(Some(StartApp::Cli))).flatten();
-        let per_message = per_message && listed.is_some();
+        let per_message = per_message
+            && if separate_cli && provider == Provider::Grok {
+                cli_models.is_some()
+            } else {
+                listed.is_some()
+            };
         let apps: Vec<AppChoices> = routes
             .into_iter()
             .map(|app| {

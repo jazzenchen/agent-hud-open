@@ -58,6 +58,7 @@ pub fn client_name(source: &str, client: Option<&str>) -> Option<String> {
             None | Some("Antigravity") => None,
             Some(other) => Some(other.into()),
         },
+        "cursor" if client == Some(crate::grok::build::CLIENT) => Some("Grok Build".into()),
         "kimi" if client == Some("Desktop") => Some("Kimi Code Desktop".into()),
         _ => None,
     }

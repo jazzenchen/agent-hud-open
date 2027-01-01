@@ -5,7 +5,7 @@
 //! became of it is then written on its own record.
 use super::{defined, AcpDriver};
 use crate::delivery::journal::{read_attempt, write_attempt};
-use crate::delivery::{millis, DeliveryState, Provider};
+use crate::delivery::{millis, DeliveryState, Provider, SendRequest};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
@@ -18,10 +18,8 @@ const WRITTEN: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// A message that waits.
 pub(super) struct Kept {
-    /// The session as the HUD names it.
-    session: String,
-    request: String,
-    text: String,
+    // Keep the prompt and its options together until this exact turn starts.
+    request: SendRequest,
     /// Its record (`LocalClients::attempt_path`).
     record: PathBuf,
 }
@@ -32,6 +30,16 @@ pub(super) struct Lines {
     waiting: HashMap<(Provider, String), VecDeque<Kept>>,
     /// Those on their way in, whose records are not written yet.
     sending: HashSet<String>,
+}
+
+impl Lines {
+    fn queued(&self, line: &(Provider, String), request: &str) -> bool {
+        self.waiting.get(line).is_some_and(|waiting| {
+            waiting
+                .iter()
+                .any(|kept| kept.request.request_id == request)
+        })
+    }
 }
 
 pub(super) type Waiting = Arc<Mutex<Lines>>;
@@ -80,23 +88,19 @@ impl AcpDriver {
     /// Keeps `text` for the HUD's session `session` until the turn that runs
     /// there ends; `record` is the message's own. False where no turn of
     /// Agent HUD's runs there after all: it is then not kept, and goes now.
-    pub(crate) fn wait_for_idle(
-        &self,
-        provider: Provider,
-        (session, request): (&str, &str),
-        text: &str,
-        record: PathBuf,
-    ) -> bool {
-        let line = Self::line(provider, session);
+    pub(crate) fn wait_for_idle(&self, message: &SendRequest, record: PathBuf) -> bool {
+        let (provider, session, request) = (
+            message.provider,
+            message.session_id.as_str(),
+            message.request_id.as_str(),
+        );
         let kept = Kept {
-            session: session.to_owned(),
-            request: request.to_owned(),
-            text: text.to_owned(),
+            request: message.clone(),
             record,
         };
         self.lines()
             .waiting
-            .entry(line.clone())
+            .entry(Self::line(provider, session))
             .or_default()
             .push_back(kept);
         // The turn may have ended just before this was kept, and nobody
@@ -104,18 +108,30 @@ impl AcpDriver {
         if self.running(provider, session) {
             return true;
         }
+        !self.withdraw(provider, session, request)
+    }
+
+    /// Only a prompt still in the deque can be withdrawn. `send_next` takes
+    /// it out under the same lock before it starts talking to the helper.
+    pub(crate) fn withdraw(&self, provider: Provider, session: &str, request: &str) -> bool {
         let mut lines = self.lines();
-        let waiting = lines.waiting.entry(line).or_default();
-        let ours = waiting.iter().position(|kept| kept.request == request);
-        ours.and_then(|ours| waiting.remove(ours)).is_none()
+        let Some(waiting) = lines.waiting.get_mut(&Self::line(provider, session)) else {
+            return false;
+        };
+        let index = waiting
+            .iter()
+            .position(|kept| kept.request.request_id == request);
+        index.and_then(|i| waiting.remove(i)).is_some()
+    }
+
+    pub(crate) fn queued(&self, provider: Provider, session: &str, request: &str) -> bool {
+        self.lines().queued(&Self::line(provider, session), request)
     }
 
     /// Whether the message `request` still waits, or is on its way in.
     pub(crate) fn waits(&self, provider: Provider, session: &str, request: &str) -> bool {
         let lines = self.lines();
-        let waiting = lines.waiting.get(&Self::line(provider, session));
-        lines.sending.contains(request)
-            || waiting.is_some_and(|waiting| waiting.iter().any(|kept| kept.request == request))
+        lines.sending.contains(request) || lines.queued(&Self::line(provider, session), request)
     }
 
     /// Sends the oldest message that waits for the server's session
@@ -129,7 +145,7 @@ impl AcpDriver {
             let next = waiting.and_then(VecDeque::pop_front);
             lines
                 .sending
-                .extend(next.as_ref().map(|next| next.request.clone()));
+                .extend(next.as_ref().map(|next| next.request.request_id.clone()));
             next
         };
         let Some(next) = next else {
@@ -145,17 +161,20 @@ impl AcpDriver {
         while !waits() && began.elapsed() < WRITTEN {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        let sent = self.send_to_own(provider, &next.session, &next.text, Some(&next.record));
+        let sent = self.send_to_own(&next.request, Some(&next.record));
         if let Ok(Some(mut attempt)) = read_attempt(&next.record) {
             if attempt.receipt.state == DeliveryState::Queued {
                 attempt.receipt.at_ms = millis(SystemTime::now());
                 (attempt.receipt.state, attempt.receipt.reason) = match sent {
                     Ok(()) => (DeliveryState::Started, None),
+                    Err(crate::acp::AcpError::Uncertain(why)) => {
+                        (DeliveryState::Uncertain, Some(why))
+                    }
                     Err(error) => (DeliveryState::Failed, Some(super::words(error))),
                 };
                 let _ = write_attempt(&next.record, &attempt, false);
             }
         }
-        self.lines().sending.remove(&next.request);
+        self.lines().sending.remove(&next.request.request_id);
     }
 }

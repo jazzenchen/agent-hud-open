@@ -2,16 +2,26 @@
 //!
 //! Its hook document says a stop hook's follow-up message continues the
 //! session; its terms and that document do not agree on automated use.
-use crate::brand::hooked::{agents_switch, FILES};
-use crate::brand::{Brand, Can, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way};
+use crate::brand::hooked::{agents_switch, FILES, FITTINGS_WITH_TOOLS, STOP};
+use crate::brand::{Brand, Engine, Kind, Sessions, Switch, Way};
 
-/// Turn-end delivery only. Cursor's Windows runner pipes JSON through PowerShell.
-static STOP: Way = Way::new(Means::Hooks, &[Can::TurnEnd, Can::Status])
-    .options(&[crate::brand::OptionKind::Enqueue]);
-const FITTINGS_WITH_TOOLS: &[Fit] = &[
-    Fit::everywhere(Fitting::Hooks),
-    Fit::everywhere(Fitting::Tools),
-];
+static WAYS: &[&Way] = &[&STOP, &FILES];
+
+/// The Agents Window kept the Cursor hook contract and MCP profile.
+pub(crate) const fn ide(
+    id: &'static str,
+    name: &'static str,
+    found: &'static crate::Discovery,
+) -> Engine {
+    Engine {
+        kind: Kind::Ide,
+        id,
+        name,
+        found,
+        ways: WAYS,
+        fittings: FITTINGS_WITH_TOOLS,
+    }
+}
 
 pub static AGENTS: Switch = agents_switch!(
     "cursor.agents",
@@ -23,14 +33,7 @@ pub static AGENTS: Switch = agents_switch!(
 pub static BRAND: Brand = Brand {
     id: "cursor",
     name: "Cursor",
-    engines: &[Engine {
-        kind: Kind::Ide,
-        id: "cursor",
-        name: "Cursor",
-        found: &super::DISCOVERY,
-        ways: &[&STOP, &FILES],
-        fittings: FITTINGS_WITH_TOOLS,
-    }],
+    engines: &[ide("cursor", "Cursor", &super::DISCOVERY)],
     sessions: Sessions::Apart,
     agents: Some(&AGENTS),
     quota: &["cursor"],

@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::{collections::BTreeMap, path::PathBuf};
 
 /// Raised with every change the other side could misread.
-pub const PROTOCOL: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 
 /// From the app to the helper.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -29,7 +29,8 @@ pub enum Order {
         id: u64,
         command: AgentCommand,
         folder: PathBuf,
-        text: String,
+        #[serde(flatten)]
+        prompt: Prompt,
         /// Set on the new session before its first prompt, in this order:
         /// the agent's own option ids and values (`session/set_config_option`).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -42,7 +43,8 @@ pub enum Order {
         command: AgentCommand,
         session: String,
         folder: PathBuf,
-        text: String,
+        #[serde(flatten)]
+        prompt: Prompt,
         /// Set on the session first, in this order, as for `Start`: a mode
         /// the person changed it to since (`session/set_config_option`).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -84,6 +86,35 @@ pub enum Order {
     Stop,
 }
 
+/// Attachments are read by the app that accepted the upload. The helper
+/// never opens files named by a message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Prompt {
+    pub text: String,
+    /// Grok carries this exact id through hooks and session updates.
+    #[serde(default, rename = "turnId", skip_serializing_if = "Option::is_none")]
+    pub turn_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<Image>,
+}
+
+impl From<&str> for Prompt {
+    fn from(text: &str) -> Self {
+        Self {
+            text: text.into(),
+            turn_id: None,
+            images: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Image {
+    pub mime_type: String,
+    pub data: String,
+}
+
 /// One of a session's options as the agent names it (`configOptions`), and
 /// the value it is set to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,6 +150,8 @@ pub enum Event {
         client: String,
         session: String,
         running: bool,
+        #[serde(default, rename = "turnId", skip_serializing_if = "Option::is_none")]
+        turn_id: Option<String>,
     },
     /// What an agent's server said of itself when it was started
     /// (`initialize`): its version, and what it offers, as the protocol
@@ -254,12 +287,23 @@ pub enum AcpError {
     SignedOut(String),
 }
 
-/// A tool call the agent wants the person to allow or refuse.
+/// A request with a structured answer instead of permission options.
+/// The answer travels as JSON in Answer.option, or null for cancellation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Interaction {
+    Question,
+    Plan,
+}
+
+/// A tool call or interactive request the agent wants the person to answer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PermissionAsk {
     pub client: String,
     pub session: String,
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interaction: Option<Interaction>,
     /// The tool's kind as the protocol names it ("execute", "edit"), when given.
     pub kind: Option<String>,
     /// The tool's input as the agent reports it, or null.

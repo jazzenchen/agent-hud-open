@@ -1,24 +1,24 @@
 # c02a — Grok and Devin providers (sub-audit of c02)
 
 Open: 15 files, 1,560 lines. A condensed report: the table lists what is missing or differs, and the matching behaviors are summarized after it.
-Counts: same 18 · deliberate 2 · better 0 · missing 13 · differs 22 · unclear 1 (56 rows).
+Original counts: same 18 · deliberate 2 · better 0 · missing 13 · differs 22 · unclear 1 (56 rows).
 
 ## Check of the earlier audit
 - Refuted: "Grok Bot spend / routine / billing associations" — implemented in agents/src/cursor/events.rs (merge_grok_bot_spend 226, parse_automations 299, build_session_records 355; tested at 407) and agents/src/cursor/sessions.rs (refresh_routine_runs 284).
 - Confirmed missing: Grok Bot replica bodies (grok_cache.rs:122 `transcript_key` unused).
-- Confirmed missing: Grok CLI online quota/wallet (no grok-cli reader in accounts READERS).
+- Grok CLI now reads billing credits, on-demand usage and plan details from its own account. A separate prepaid dollar balance remains missing.
 - Missed by the earlier audit: Grok CLI session titles, iTerm origins, CLI renewal, tool activity, several notices, hiding billing-only sub-agents, quota refresh on Bot cache change, Devin reader window and running state from session locks.
 
 ## Missing / differs (user-visible first)
 | Open | Behavior | Next | Status | What / when / user sees |
 |---|---|---|---|---|
 | Grok/GrokSessions.swift:19-21,61-71 | Title from summary.json (generated_title/title/session_summary), else workspace folder, else "Grok CLI"; unified-only "Grok · <8>" | agents/src/grok/transcript.rs:26-27; agents/src/transcript/mod.rs:139-146 | fixed | Every Grok CLI session titled "grok-cli:<uuid>"/"grok:<uuid>", no project **Fixed 2026-10-20** (session titles). |
-| GrokClient.swift:77-131,206-226 | Grok CLI quota (billing credits), plan, account | accounts READERS has no grok-cli | missing | CLI-only users get no Grok quota/plan/account |
-| GrokClient.swift:227-274 | Prepaid balance and on-demand wallets | none | missing | No Grok dollars |
+| GrokClient.swift:77-131,206-226 | Grok CLI quota (billing credits), plan, account | agents/src/grok/credits.rs, agents/src/agent.rs | fixed | Uses the CLI sign-in. Cached readings survive token expiry until the CLI refreshes its login. |
+| GrokClient.swift:227-274 | Prepaid balance and on-demand wallets | agents/src/grok/credits.rs | differs | Shows on-demand credits when the account reports a cap. A prepaid dollar balance remains unavailable. |
 | GrokClient.swift:15-75,133-157 | Bot↔CLI account links, merge, CLI fallback | src/crates/agents/src/grok/account.rs (Bot only) | missing | No merge/fallback when both signed in |
-| GrokCLIRenewal.swift:8-64 | Renew expired CLI login via `grok models` with backoff | none | missing | n/a without CLI quota |
-| Grok/GrokSessionOrigins.swift:6-64 | iTerm pane target from active_sessions.json | none | missing | Clicking a Grok CLI session can't reveal its iTerm pane |
-| GrokSessions.swift:93-95,140-171 | Tool-call activity (shell/edit/read) | none | missing | No live Grok CLI activity in HUD/dock |
+| GrokCLIRenewal.swift:8-64 | Renew expired CLI login via `grok models` with backoff | agents/src/grok/credits.rs | deliberate | The CLI owns token renewal. HUD reads the result when the user next runs the CLI. |
+| Grok/GrokSessionOrigins.swift:6-64 | iTerm pane target from active_sessions.json | agents/src/grok/hooks.rs, platform/src/hooks/origins.rs | differs | Interactive CLI origin hooks report the iTerm pane. A session predating hooks has no pane target. |
+| GrokSessions.swift:93-95,140-171 | Tool-call activity (shell/edit/read) | agents/src/grok/transcript.rs | fixed | Tracks concurrent calls by toolCallId through completion or interruption. |
 | GrokSessions.swift:107-118,136-137 | Notice: older sessions only report context size | none | missing | Zero tokens with no explanation |
 | GrokSessions.swift:43-52 | Notice: overlapping log formats | none | missing | No incomplete-history warning |
 | GrokBotQuota.swift:7-24 | Refresh on Bot marker/cache file change | accounts/mod.rs | missing | Bot quota stale up to ~300 s |
@@ -28,7 +28,7 @@ Counts: same 18 · deliberate 2 · better 0 · missing 13 · differs 22 · uncle
 | ProviderData.swift:53; DevinSessions.swift:10 | Devin detected only by sessions.db; desktop app must not trigger hook install | agents/src/devin/mod.rs (`DISCOVERY`); hooks/clients.rs:40-42 | deliberate | Devin Desktop alone → Devin detected and hooks written to ~/.config/devin/config.json. **2026-11-04:** intended. Devin Desktop 3.11 runs the Devin CLI it bundles (`devin acp`) as Devin Local, which reads those hooks and writes the same `sessions.db`; their origin hook names the session's client (Devin Desktop or Devin CLI). |
 | GrokSessions.swift:79,113-115,205-208 | Bad records fail the file with a format notice | grok.rs:23-25,71-78 | differs | Silent skip, partial totals, no notice |
 | GrokSessions.swift:66,196 | No parent-model guessing | core/ingestion.rs:348-361 | differs | Unknown-model events get an arbitrary HashMap model |
-| GrokSessions.swift:86-133 | Turn re-key by promptId; start = turnStartMs ?? event time | grok.rs:41-66 | differs | Data only: turn id/duration |
+| GrokSessions.swift:86-133 | Turn re-key by promptId; start = turnStartMs ?? event time | agents/src/grok/transcript.rs | fixed | Links the submitted prompt to its updates, including pictures and interjections, and keeps the native turn id. |
 | GrokBotQuota.swift:47-57 | Strict key presence; ms may be float/string | src/crates/agents/src/grok/account.rs:45-64 | differs | Normally invisible |
 | GrokBotQuota.swift:69-82 | On-demand wallet row; used-without-cap extra window; short "Extra" | src/crates/agents/src/grok/account.rs:79-84; ui hud/model.ts:188-196 | differs | No On-demand line; peek "Extra usage" |
 | GrokBotQuota.swift:26-35,65-68 | Notices and fallbacks | src/crates/agents/src/grok/account.rs:22-98 | differs | Different English-only messages; "did not report used credits" missing Since 2026-10-20 the notices are in Chinese and English (`l10n::text`); "did not report used credits" is still missing. On macOS, the optional Bot sign-in (`grok/sign_in.rs`) can refresh the personal weekly meter after the local cache expires with the app closed, even without a matching Cursor installation. This requires separate consent. |

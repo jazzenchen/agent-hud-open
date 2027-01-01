@@ -40,9 +40,7 @@ impl Features {
 fn features_on(os: agent_hud_agents::Os) -> impl Iterator<Item = (String, Features)> {
     ALL.iter().flat_map(move |agent| {
         let features = agent_features(agent, os);
-        split::ids(agent.id)
-            .into_iter()
-            .map(move |id| (id.to_owned(), features.clone()))
+        split::source_ids(agent.id).map(move |id| (id.to_owned(), features.clone()))
     })
 }
 
@@ -100,7 +98,8 @@ mod tests {
         assert_eq!(features["claude-desktop"], features["claude"]);
         assert_eq!(features["codex-desktop"], features["codex"]);
         assert!(features["codex"].contains(&"answer".to_owned()));
-        assert_eq!(features["grok-cli"], ["live"]);
+        assert_eq!(features["grok-cli"], ["live", "answer", "talk", "tools"]);
+        assert_eq!(features["grok-bot"], ["live"]);
         // TRAE's conversations are sealed: its hooks alone say what a
         // session does, where Agent HUD puts them in.
         let hooks = crate::hooks::launches_here("trae");
@@ -113,6 +112,7 @@ mod tests {
         // Antigravity too, on its language server's route
         // (`a_closed_feature_is_not_listed_and_says_why`).
         let everywhere = [
+            "grok-cli",
             "cursor",
             "trae",
             "trae-cn",

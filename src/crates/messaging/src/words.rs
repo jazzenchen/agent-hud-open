@@ -37,6 +37,7 @@ fn client(client: &str) -> &'static str {
         "codebuddy" => "CodeBuddy",
         "zcode" => "ZCode",
         "qoder" | "qoder-cn" | "qoder-work" => "Qoder",
+        "grok-cli" => "Grok CLI",
         "kimi" => "Kimi Code",
         "pi" => "Pi",
         "opencode" => "OpenCode",

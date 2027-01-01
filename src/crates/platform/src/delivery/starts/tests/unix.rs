@@ -102,7 +102,7 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
             } else {
                 app.then_some(StartApp::Desktop)
             },
-            model: (!app).then(|| "model".to_string()),
+            model: (!app).then(|| "model".into()),
             folder: if managed {
                 "~/project".into()
             } else {

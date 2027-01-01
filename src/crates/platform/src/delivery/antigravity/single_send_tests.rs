@@ -4,6 +4,7 @@ const CASCADE: &str = "81ecaf0a-a36d-4f86-99c0-7b03633f3c54";
 
 fn request() -> StartRequest {
     StartRequest {
+        images: Vec::new(),
         provider: Provider::Antigravity,
         request_id: "c16ba816-9ab7-4173-92ae-fe78a3a574b5".into(),
         text: "Hello".into(),

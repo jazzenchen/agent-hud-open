@@ -22,7 +22,7 @@ pub fn mark(source: &str) -> String {
         "claude-code" | "anthropic" => "claude".into(),
         "chatgpt" | "codex" | "codex-cli" => "openai".into(),
         "github-copilot" => "copilot".into(),
-        "grok-cli" => "grok".into(),
+        "grok-cli" | "grok-build" => "grok".into(),
         "opencode-go" | "opencode-dark" => "opencode".into(),
         "qoderwork" => "qoder-work".into(),
         "qoder-dark" => "qoder".into(),

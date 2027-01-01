@@ -8,6 +8,7 @@ import {
 } from "./agent-artwork";
 
 export { setCustomAgentIcons };
+export { sessionArtworkSource } from "./agent-artwork";
 
 export interface HUDArtworkProps {
   source: string;

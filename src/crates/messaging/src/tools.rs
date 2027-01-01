@@ -17,7 +17,7 @@ impl Messaging {
         tool("list_sessions",
             "Find sessions by client, project or search. Default recent includes live targets. active and all use the HUD index (requires HUD tools). delivery.status is available, unavailable or unknown, independent of state. Use deliverable true for confirmed targets. Follow nextOffset even after an empty filtered page. startFolders lists permitted folders and permissions.",
             true, json!({
-                "client":{"type":"string","minLength":1},
+                "client":{"type":"string","minLength":1,"description":"Agent or clientId, e.g. grok-cli or grok-build. Grok Build shares Cursor session IDs."},
                 "search":{"type":"string"},
                 "project":{"type":["string","null"],"description":"Exact project ID, null for no project."},
                 "scope":{"type":"string","enum":["recent","active","all"]},
@@ -46,10 +46,16 @@ impl Messaging {
             }
             Replies::Always => "Labelled messages request an answer automatically.",
         };
-        let mut clients = vec!["claude", "codex", "antigravity", "deepseek", "kimi"];
-        if agent_hud_platform::GEMINI_DESKTOP {
-            clients.push("gemini");
-        }
+        let clients = Provider::ALL
+            .into_iter()
+            .filter(|provider| provider.abilities().starts == Starts::Agents)
+            .map(Provider::as_str)
+            .filter(|id| {
+                delivery::Access::BUILT_IN
+                    .closed(id, Use::Starts, By::Agent)
+                    .is_none_or(|rule| !rule.opened_by.is_empty())
+            })
+            .collect::<Vec<_>>();
         let names = clients
             .iter()
             .map(|client| {
@@ -72,7 +78,7 @@ impl Messaging {
             "text":text,
             "files":files,
             "delivery":{"type":"string","enum":["queue","steer"],"description":format!("Default queue starts a new turn when idle. steer interrupts an eligible turn. {delivery}")},
-            "model":{"type":"string","description":"Only when the user asked for a model: an id or name from list_models. The session runs this message and the ones after it in that model. Antigravity and DeepSeek Harness sessions, and Claude Code sessions in a terminal (perMessage); left out, the session keeps its client's own choice."},
+            "model":{"type":"string","description":"Only when the user asked for a model: an id or name from list_models. The session runs this message and the ones after it in that model. Use only when perMessage is true. Otherwise leave it out to keep the client's choice."},
             "replaces":{"type":"array","items":{"type":"string"},"description":"IDs of your pending messages to this same session to withdraw if possible. Check each replaced outcome."}
         });
         let mut start = json!({
@@ -96,7 +102,7 @@ impl Messaging {
         let receipt = "Check state and id with get_message. Queued, held or kept does not confirm delivery. Do not resend after a timeout without checking list_messages.";
         let tools = [
             Self::session_tool(),
-            tool("list_models", "List model IDs, defaults, supported reasoning efforts and availability at start or per message. Only choose a model when the user asks.", true, json!({"client":{"type":"string","enum":["claude","codex","antigravity","deepseek"],"description":"One client; all four when left out."}}), &[]),
+            tool("list_models", "List model IDs, defaults, supported reasoning efforts and availability at start or per message. Only choose a model when the user asks.", true, json!({"client":{"type":"string","enum":models::clients().collect::<Vec<_>>(),"description":"One client. Leave out to list all."}}), &[]),
             tool("send_message", &format!("Send text to another session on this computer with user authorization. For a reply use reply_message. {ask} {steering} A steer always carries Agent HUD's label. {receipt}"), false, send, &["to","text"]),
             tool("start_session", &format!("Start a session with a first message in {names}. Choose a folder and permissions from list_sessions. {ask} {receipt}"), false, start, &["client","text"]),
             tool("reply_message", &format!("Answer a message you received. Agent HUD routes it back to its sender by reply_to. A reply requests no further answer by default. {receipt}"), false, reply, &["reply_to","text"]),

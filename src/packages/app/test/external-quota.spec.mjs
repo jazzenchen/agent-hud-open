@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { build } from "vite";
-import { dirname, join } from "node:path";
+import { mount } from "./mount-brand.mjs";
 
 test.use({
   timezoneId: "UTC",
@@ -8,30 +7,6 @@ test.use({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
   },
 });
-
-async function mount(page, fixture) {
-  const entry = join(import.meta.dirname, "external-quota-fixture.jsx");
-  const [bundle] = await build({
-    configFile: false,
-    root: dirname(import.meta.dirname),
-    resolve: { dedupe: ["react", "react-dom"] },
-    define: { "process.env.NODE_ENV": JSON.stringify("production") },
-    logLevel: "error",
-    build: {
-      write: false,
-      lib: { entry, name: "ExternalQuotaFixture", formats: ["iife"] },
-    },
-    plugins: [
-      {
-        name: "external-quota-fixture",
-        resolveId: (id) => (id === entry ? id : null),
-        load: (id) => (id === entry ? fixture : null),
-      },
-    ],
-  });
-  await page.setContent("<!doctype html><body></body>");
-  await page.addScriptTag({ content: bundle.output[0].code });
-}
 
 test("Claude source waits for a confirmed save and retires old readings", async ({
   page,

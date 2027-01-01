@@ -51,7 +51,7 @@ pub(super) fn environment_given(
 }
 /// The environment a client started for `config` sees: this app's own, with
 /// the configured variables and the command folders on its `PATH`.
-pub(super) fn client_environment(config: &StartConfig) -> HashMap<String, String> {
+pub(in crate::delivery) fn client_environment(config: &StartConfig) -> HashMap<String, String> {
     std::env::vars()
         .filter(|(key, _)| !host::is_path_key(key))
         .chain(environment(config))

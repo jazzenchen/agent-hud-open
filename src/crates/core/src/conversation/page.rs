@@ -62,10 +62,9 @@ pub(crate) fn page(
     archives: &mut compressed::Archives,
     contexts: &mut Contexts,
 ) -> Result<Value, String> {
-    // ZCode keeps every session's messages in one database; a page is a run
-    // of them in order (`agents::zcode::conversation`), its cursor a place.
+    // Database readers page by native message positions, not byte offsets.
     if let agent_hud_agents::transcript::native::Source::Database(read) =
-        items::of(source).native.source
+        items::for_path(source, path).native.source
     {
         return database_page(
             path,
@@ -186,7 +185,7 @@ pub(crate) fn page(
     )
 }
 
-/// A page of a session whose messages a database holds (ZCode): `cursor` is
+/// A page of a session whose messages a database holds: `cursor` is
 /// a message's place, and a tail page is the last `limit` messages.
 fn database_page(
     path: &Path,

@@ -315,6 +315,7 @@ Agent HUD автоматически обнаруживает установле
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | По выбору | По выбору | По выбору | Приложение | По выбору |
 | **DeepSeek&nbsp;Harness** | Баланс | ✓ | ✓ | ✓ | ✓ | Окно | ✓ |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ |
 
 <details>
 <summary>Подключения и разрешения Antigravity</summary>
@@ -339,7 +340,8 @@ Agent HUD использует `agy` для собственных сессий 
 | **Antigravity** | ✓ | ✓ | ✓ | По выбору | По выбору | По выбору | Приложение | ✓ | По выбору |
 | **Gemini&nbsp;Desktop** | Сессии | Вручную |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | Ограничено |
-| **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ | ✓ |
+| **[Grok&nbsp;Build](docs/grok.md#agents-window)** | ✓ | ✓ | ✓ |  |  | ✓ | Проект | Ограничено | [macOS](docs/grok.md#agents-window) |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | **GitHub&nbsp;Copilot&nbsp;CLI** | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
@@ -377,6 +379,7 @@ Agent HUD использует `agy` для собственных сессий 
 | Kimi Code | При запущенном Kimi Code или `kimi web` протокол [KAP](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html) по умолчанию позволяет получать сообщения в простое и создавать сессии. Иначе доставка ждёт конца хода. Agent HUD сам Kimi Code не запускает. |
 | GitHub Copilot CLI | Включите одобрения и проверку квоты отдельно. |
 | Cursor | Для подсчёта токенов нужна версия 3.27 или новее. Облачные чаты открываются напрямую, локальные — через папку проекта. |
+| Grok Build | В macOS откройте Grok Build, чтобы начать или продолжить текстовый чат в Agent HUD. В боковой панели классического окна Agents Window новые чаты могут не отображаться. |
 | Qoder, WorkBuddy, TRAE | Для квот войдите на сайт поставщика в Agent HUD. TRAE требует глобальных хуков и показывает только сессии. Для токенов и ходов Qoder нужен свой ключ или `QODER_EXPOSE_TOKEN_USAGE`. |
 | Factory Droid, Devin | Для Factory Droid нужен ключ Factory API. Devin использует локальный кеш CLI. |
 | Grok Bot | Серверы Cursor сообщают суточные токены и недельную квоту общего аккаунта. Для разных аккаунтов квота берётся из кеша бота. После объединения с SuperGrok видны только сессии, общая квота отображается у Cursor. |

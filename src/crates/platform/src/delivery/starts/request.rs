@@ -8,15 +8,19 @@ pub struct StartRequest {
     pub provider: Provider,
     pub request_id: String,
     pub text: String,
+    /// Paths resolved by the host from completed uploads. Wire requests can
+    /// never ask the host to read paths of their own.
+    #[serde(skip)]
+    pub images: Vec<std::path::PathBuf>,
     /// None is not an offered independent task; empty string explicitly selects it.
     pub folder: String,
-    /// The new Codex thread's name; its first line of text when not given.
+    /// The new Codex or Grok Build thread's name, or the first line of the prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// The model the new session runs, as `list_models` names it; none
     /// leaves it to the client's own choice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
+    pub model: Option<crate::delivery::models::RequestedModel>,
     /// An effort from the selected model, when the start route supports it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<String>,
@@ -28,6 +32,29 @@ pub struct StartRequest {
     /// (`SessionStarts::permission_levels`); none leaves the client's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub permission: Option<String>,
+}
+impl StartRequest {
+    /// Where hooks and history address the new session. The request itself
+    /// stays keyed by the selected brand, including when it is repeated.
+    pub(crate) fn session_provider(&self) -> Provider {
+        match (self.provider, self.app) {
+            (Provider::Grok, Some(StartApp::Desktop)) => Provider::Cursor,
+            _ => self.provider,
+        }
+    }
+
+    pub(crate) fn session_title(&self) -> String {
+        self.title
+            .as_deref()
+            .unwrap_or(&self.text)
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(40)
+            .collect()
+    }
 }
 /// Where a new session runs: the client's command line, or its desktop app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

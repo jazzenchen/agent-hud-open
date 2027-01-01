@@ -390,7 +390,7 @@ mod tests {
                 (root.provider, path)
             })
             .collect::<Vec<_>>();
-        // Cursor: its database under the application data folder, then,
+        // Cursor: the legacy database, Grok Build agent host, then,
         // where its hooks run, the turn log in Agent HUD's data folder.
         let cursor = all
             .iter()
@@ -398,8 +398,9 @@ mod tests {
             .map(|root| root.path.clone())
             .collect::<Vec<_>>();
         assert!(cursor[0].ends_with("Cursor/User/globalStorage/state.vscdb"));
-        assert!(cursor.len() <= 2);
-        assert!(cursor[1..]
+        assert!(cursor[1].ends_with(".grok/agent-host-daemon/sessions"));
+        assert!(cursor.len() <= 3);
+        assert!(cursor[2..]
             .iter()
             .all(|path| path.ends_with(Path::new(target::DATA_FOLDER).join("clients/cursor"))));
         let expected = [

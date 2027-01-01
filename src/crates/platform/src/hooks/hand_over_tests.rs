@@ -40,7 +40,7 @@ impl Computer {
     pub fn data(&self) -> PathBuf {
         self.root.path().join("data")
     }
-    fn channel(&self) -> ClaudeChannel {
+    pub(super) fn channel(&self) -> ClaudeChannel {
         ClaudeChannel::new(self.data().join("hook-channel"))
     }
     /// Leaves messages of these words for the session `key`, oldest first;
@@ -89,7 +89,7 @@ impl Computer {
         words.as_str().map(str::to_owned)
     }
     /// The completions the inbox keeps, oldest first.
-    fn completions(&self) -> Vec<HookEvent> {
+    pub(super) fn completions(&self) -> Vec<HookEvent> {
         let records = std::fs::read_dir(self.data().join("hooks/inbox")).unwrap();
         let mut completions = records
             .flatten()

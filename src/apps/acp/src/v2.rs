@@ -95,6 +95,7 @@ pub async fn serve(
                     kind: choice_kind(&option.kind),
                 });
                 let ask = PermissionAsk {
+                    interaction: None,
                     client: asking.client.to_string(),
                     session: request.session_id.to_string(),
                     title: request.title,
@@ -216,15 +217,19 @@ impl turns::Peer for Peer {
     async fn prompt(
         &self,
         session: &str,
-        text: &str,
+        input: &crate::wire::Prompt,
     ) -> Result<BoxFuture<'static, TurnEnd>, Error> {
+        if !input.images.is_empty() {
+            return Err(Error::invalid_params().data("The v2 helper takes only text"));
+        }
         let (idle, went_idle) = oneshot::channel();
         let turn = Turn {
             active: false,
             idle,
         };
         lock(&self.turns).insert(session.to_owned(), turn);
-        let prompt = schema::PromptRequest::new(session.to_owned(), vec![text.into()]);
+        let prompt =
+            schema::PromptRequest::new(session.to_owned(), vec![input.text.as_str().into()]);
         match self.cx.send_request(prompt).block_task().await {
             Ok(_) => Ok(went_idle.map(|_| TurnEnd::default()).boxed()),
             Err(error) => {

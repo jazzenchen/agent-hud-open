@@ -38,7 +38,7 @@ impl History {
             brand::cli,
             transcript::{actions, native},
         };
-        let provider = items::of(&self.source);
+        let provider = items::for_path(&self.source, &self.path);
         let read = |offset| -> Option<serde_json::Value> {
             match provider.native.source {
                 Source::Lines => {
@@ -88,7 +88,7 @@ impl History {
 
     pub fn previous(&mut self, cutoff: i64) -> Result<Batch, String> {
         let end = self.before;
-        let mut page = match items::of(&self.source).native.source {
+        let mut page = match items::for_path(&self.source, &self.path).native.source {
             Source::Database(read) => {
                 older::database(&self.path, end, &self.source, &self.session, None, read)?
             }

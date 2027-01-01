@@ -35,7 +35,7 @@ pub struct Row {
     /// What Agent HUD puts into it on this system.
     pub fittings: Vec<Fitting>,
     /// The account readers whose readings are its quota.
-    pub quota: &'static [&'static str],
+    pub quota: Vec<&'static str>,
     /// Whether this brand has any engine or quota integration supported on this OS.
     pub supported_on_os: bool,
     /// Set when this brand is supported on only one other OS (e.g. `"macOS"`).
@@ -47,6 +47,8 @@ pub struct Row {
 #[serde(rename_all = "camelCase")]
 pub struct EngineRow {
     pub id: &'static str,
+    /// The client profile that owns this engine's hooks and tools.
+    pub source: &'static str,
     pub kind: Kind,
     pub name: &'static str,
     pub here: bool,
@@ -99,10 +101,23 @@ fn pick(here: &Here<'_>, brand: &'static Brand, ask: Ask<'_>, offers: Offers<'_>
 
 /// Every brand's row.
 pub fn rows(here: &Here<'_>, offers: Offers<'_>) -> Vec<Row> {
-    model::ALL
+    use agent_hud_agents::grok::build;
+    let mut rows: Vec<_> = model::ALL
         .iter()
         .map(|brand| row(brand, here, offers))
-        .collect()
+        .collect();
+    // The renamed app still installs the cursor command, uses Cursor's
+    // profile and reports its bundle id. Keep the original profile's quota
+    // controls on Grok, and keep Cursor visible on older installations.
+    if let Some(grok) = rows
+        .iter_mut()
+        .find(|row| row.engines.iter().any(|e| e.id == build::CLIENT && e.here))
+    {
+        let old = &agent_hud_agents::cursor::brand::BRAND;
+        grok.quota.extend_from_slice(old.quota);
+        rows.retain(|row| row.id != old.id);
+    }
+    rows
 }
 
 fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
@@ -112,6 +127,7 @@ fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
         .iter()
         .map(|engine| EngineRow {
             id: engine.id,
+            source: agent_hud_agents::split::source_of(engine.id),
             kind: engine.kind,
             name: engine.name,
             here: here.has(engine),
@@ -170,7 +186,6 @@ fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
         id: brand.id,
         name: brand.name,
         here: engines.iter().any(|engine| engine.here),
-        engines,
         engine_choices: model::choice::offered(brand, here.os),
         engine_choice: (here.chosen)(brand),
         abilities,
@@ -183,13 +198,20 @@ fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
             })
             .filter(|switch| brand.agents.is_none_or(|own| own.id != switch.id))
             .map(|switch| switch_row(switch, (here.on)(switch), here.os))
+            .chain(
+                engines
+                    .iter()
+                    .filter(|e| e.here && e.source != brand.id)
+                    .filter_map(|engine| shared_messages(engine, here.os)),
+            )
             .collect(),
+        engines,
         agents: brand
             .agents
             .map(|switch| switch_row(switch, super::agents_allowed(brand.id), here.os)),
         takes_agents: super::agents_allowed(brand.id),
         fittings: super::fittings(brand, here.os),
-        quota: brand.quota,
+        quota: brand.quota.to_vec(),
         supported_on_os,
         only_os,
     }
@@ -253,6 +275,16 @@ fn os_support(brand: &'static Brand, current: Os) -> (bool, Option<&'static str>
         _ => None,
     };
     (false, only)
+}
+
+/// The renamed app keeps the original profile's saved opt-out.
+fn shared_messages(engine: &EngineRow, os: Os) -> Option<SwitchRow> {
+    use agent_hud_core::l10n::tr;
+    let source = model::by_id(engine.source)?;
+    let mut row = switch_row(source.agents?, super::agents_allowed(source.id), os);
+    row.name = tr!("Let other agents message {{name}}", name = engine.name);
+    row.line = tr!("This setting applies to Grok Build. Grok CLI is unaffected.");
+    Some(row)
 }
 
 fn switch_row(switch: &agent_hud_agents::brand::Switch, on: bool, os: Os) -> SwitchRow {

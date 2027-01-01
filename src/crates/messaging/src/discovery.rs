@@ -2,6 +2,15 @@
 use super::*;
 use agent_hud_platform::brand::model;
 
+/// A session can have a different display client from its delivery source.
+pub(super) fn split_client(
+    session: &Value,
+    source: &str,
+) -> Option<&'static agent_hud_core::split::Client> {
+    agent_hud_core::split::split_off(session["clientId"].as_str()?)
+        .filter(|client| client.source() == source)
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 struct Filters {
@@ -30,6 +39,12 @@ impl Messaging {
         if !(1..=200).contains(&limit) {
             return Err("limit must be between 1 and 200".into());
         }
+        // Grok Build and Cursor can refer to the same persisted id. Query
+        // the shared index once, then select the requested client on each
+        // page without changing the agent id used for delivery.
+        let requested = filters.client.as_deref();
+        let engine = requested.and_then(agent_hud_core::split::split_off);
+        let source = engine.map(|e| e.source()).or(requested);
         let prioritize = filters.agent_prioritized.unwrap_or(true);
         let language = language(host.snapshot);
         let loaded = self.loaded();
@@ -37,6 +52,9 @@ impl Messaging {
         let row = |session: &Value| {
             let id = session["id"].as_str()?;
             let client = session["source"].as_str()?;
+            if engine.is_some_and(|e| session["clientId"] != e.id) {
+                return None;
+            }
             let own = caller.is_some_and(|caller| {
                 same_identity((&caller.client, &caller.session_id), (client, id))
             });
@@ -101,14 +119,19 @@ impl Messaging {
             } else {
                 self.steerable(client, id, session, &loaded, language)
             };
-            Some(json!({
+            let mut listed = json!({
                 "id":id,"client":client,"app":app,"title":session["title"],
                 "project":session["cwd"].as_str().or(session["project"].as_str()),
                 "state":state(session),"model":session["model"].as_str().filter(|model| !model.is_empty()),
                 "delivery":{"status":status,"reason":(available != true).then_some(code),"message":message},
                 "steerable":steerable,"steerReason":steer_reason,
                 "self":own,"updatedAt":session["updatedAt"],
-            }))
+            });
+            if let Some(actual) = split_client(session, client) {
+                listed["clientId"] = json!(actual.id);
+                listed["clientName"] = json!(actual.name);
+            }
+            Some(listed)
         };
         let indexed = !self.preferences.enabled
             || filters.scope.as_deref().unwrap_or("recent") != "recent"
@@ -124,8 +147,9 @@ impl Messaging {
             let fields = query.as_object_mut().unwrap();
             fields.remove("deliverable");
             fields.insert("agentPrioritized".into(), json!(prioritize));
-            if let Some(client) = fields.remove("client") {
-                fields.insert("source".into(), client);
+            fields.remove("client");
+            if let Some(source) = source {
+                fields.insert("source".into(), json!(source));
             }
             let page = (host.query)("sessions", query)?;
             let items = page["items"].as_array().ok_or("Missing indexed sessions")?;
@@ -148,7 +172,7 @@ impl Messaging {
             let mut recent = sessions(host.snapshot)
                 .chain(extras)
                 .filter(|s| {
-                    filters.client.as_ref().is_none_or(|c| s["source"] == *c)
+                    source.is_none_or(|c| s["source"] == c)
                         && (args.get("project").is_none()
                             || agent_hud_core::projects::project_id(
                                 s["cwd"].as_str().or(s["project"].as_str()),
@@ -157,6 +181,8 @@ impl Messaging {
                             || [
                                 "id",
                                 "source",
+                                "clientId",
+                                "client",
                                 "agentName",
                                 "title",
                                 "model",

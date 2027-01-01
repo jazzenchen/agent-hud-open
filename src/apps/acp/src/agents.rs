@@ -38,7 +38,7 @@ pub enum Job {
     /// its id once the agent took that.
     Start {
         folder: PathBuf,
-        text: String,
+        prompt: crate::wire::Prompt,
         options: Vec<SessionOption>,
         reply: Reply,
     },
@@ -47,7 +47,7 @@ pub enum Job {
     Send {
         session: String,
         folder: PathBuf,
-        text: String,
+        prompt: crate::wire::Prompt,
         options: Vec<SessionOption>,
         reply: Reply,
     },
@@ -164,11 +164,12 @@ impl Agents {
 
     /// Tells the app whether a turn Agent HUD sent runs in `session`. Told
     /// while the record is locked, so the app hears every change in order.
-    pub fn tell(&self, client: &str, session: &str, running: bool) {
+    pub fn tell(&self, client: &str, session: &str, running: bool, turn_id: Option<&str>) {
         self.events.tell(&Event::Running {
             client: client.to_owned(),
             session: session.to_owned(),
             running,
+            turn_id: turn_id.map(str::to_owned),
         });
     }
 
@@ -177,7 +178,7 @@ impl Agents {
         self: &Arc<Self>,
         command: AgentCommand,
         folder: PathBuf,
-        text: String,
+        prompt: crate::wire::Prompt,
         options: Vec<SessionOption>,
         reply: Reply,
     ) {
@@ -187,7 +188,7 @@ impl Agents {
         // Nothing takes it only once the thread has failed; `reply` says so.
         let job = Job::Start {
             folder,
-            text,
+            prompt,
             options,
             reply,
         };
@@ -201,7 +202,7 @@ impl Agents {
         command: AgentCommand,
         session: String,
         folder: PathBuf,
-        text: String,
+        prompt: crate::wire::Prompt,
         options: Vec<SessionOption>,
         reply: Reply,
     ) {
@@ -214,7 +215,7 @@ impl Agents {
         let job = Job::Send {
             session,
             folder,
-            text,
+            prompt,
             options,
             reply,
         };

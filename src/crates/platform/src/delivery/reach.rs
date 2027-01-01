@@ -68,7 +68,12 @@ impl LocalClients {
             brand::{Ask, Can, Choice},
             split,
         };
-        let brand = agent_hud_agents::brand::by_id(provider.as_str())?;
+        let brand = engine
+            .and_then(split::split_off)
+            .filter(|client| client.source() == provider.as_str())
+            .map_or(provider.as_str(), |client| client.agent);
+        let brand = agent_hud_agents::brand::by_id(brand)?;
+        let engine = engine.or_else(|| brand.source_engine_id());
         // Newer IDE conversations can be recorded in the desktop app's
         // shared store. Let the pinned IDE try to open such a GUI session;
         // message_session verifies the exact conversation on that service.

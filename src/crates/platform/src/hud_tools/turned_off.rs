@@ -17,7 +17,7 @@ impl Client {
             return false;
         };
         match self {
-            Self::Codex => codex_toml::turned_off(&text),
+            Self::Codex | Self::Grok => codex_toml::disabled(&text, self != Self::Codex),
             _ => mcp_json::turned_off(Some(&text)),
         }
     }
@@ -30,14 +30,17 @@ impl Client {
         codex: Option<&Path>,
         executable: &Path,
     ) -> Result<bool, String> {
-        if self != Self::Codex {
-            return self.set_server(places, Some(executable));
+        let file = match self {
+            Self::Codex => codex.map(Path::to_path_buf),
+            Self::Grok => self.settings(places),
+            _ => return self.set_server(places, Some(executable)),
         }
-        let file = codex.ok_or("Codex's config.toml was not found")?;
-        let target = crate::hooks::settings_target(file)?;
-        let original = read(&target)?.ok_or("Codex's config.toml is missing")?;
-        let updated = codex_toml::turn_on(&original)
-            .ok_or("Codex's config.toml lists no agent-hud server")?;
+        .ok_or_else(|| format!("{} config.toml was not found", self.name()))?;
+        let target = crate::hooks::settings_target(&file)?;
+        let original =
+            read(&target)?.ok_or_else(|| format!("{} config.toml is missing", self.name()))?;
+        let updated = codex_toml::enable(&original, self != Self::Codex)
+            .ok_or_else(|| format!("{} config.toml lists no agent-hud server", self.name()))?;
         if updated == original {
             return Ok(false);
         }

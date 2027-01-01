@@ -253,7 +253,7 @@ impl Messaging {
                 Operation::Enqueue
             },
             expected_turn_id: origin.map(str::to_owned),
-            model,
+            model: model.map(Into::into),
             images: Vec::new(),
             permission: None,
             reasoning_effort: None,

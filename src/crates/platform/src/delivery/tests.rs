@@ -318,7 +318,12 @@ fn the_agy_route_sends_to_its_own_server_alone_and_the_language_servers_to_its()
     // Its server takes a second prompt into a turn it runs, and stops it.
     assert_eq!(
         row(&agy).operations,
-        [Operation::Automatic, Operation::Steer, Operation::Interrupt]
+        [
+            Operation::Automatic,
+            Operation::Steer,
+            Operation::Enqueue,
+            Operation::Interrupt
+        ]
     );
     assert!(row(&server).supported && row(&server).operations.len() > 1);
     for by in [By::Here, By::Remote, By::Agent] {
@@ -1383,6 +1388,31 @@ fn reach_follows_the_engine_chosen_alone() {
     );
     let desktop_session = (Provider::Claude, SESSION, Some("claude-desktop"));
     assert_eq!(clients.refused_by(desktop_session, &off, &desktop), None);
+}
+
+#[test]
+fn pinned_grok_engines_keep_native_ids_and_leave_cursor_unaffected() {
+    use agent_hud_agents::brand::{Brand, Choice, Switch};
+    let fixture = Fixture::new();
+    let clients = fixture.service(Provider::Cursor);
+    let on = |_: &Switch| true;
+    let refused = |provider, owner, choice| {
+        clients
+            .refused_by((provider, SESSION, owner), &on, &|brand: &Brand| {
+                if brand.id == "grok-cli" {
+                    choice
+                } else {
+                    Choice::Smart
+                }
+            })
+            .is_some()
+    };
+    assert!(refused(Provider::Cursor, Some("grok-build"), Choice::Cli));
+    assert!(!refused(Provider::Cursor, Some("grok-build"), Choice::Ide));
+    assert!(!refused(Provider::Cursor, Some("cursor"), Choice::Cli));
+    assert!(refused(Provider::Grok, Some("grok-cli"), Choice::Ide));
+    assert!(!refused(Provider::Grok, Some("grok-cli"), Choice::Cli));
+    assert!(refused(Provider::Grok, None, Choice::Ide));
 }
 
 #[test]

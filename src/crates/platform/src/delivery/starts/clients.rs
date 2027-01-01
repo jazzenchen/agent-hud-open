@@ -104,8 +104,8 @@ impl SessionStarts {
                 side_instructions(request.provider, parent),
             ]);
         }
-        if let Some(model) = &request.model {
-            arguments.extend(["--model".into(), model.clone()]);
+        if let Some(model) = request.model.as_deref() {
+            arguments.extend(["--model".into(), model.to_owned()]);
         }
         if let Some(level) = &request.permission {
             arguments.extend(["--permission-mode".into(), level.clone()]);
@@ -262,17 +262,7 @@ impl SessionStarts {
             .filter(|id| valid_uuid(id))
             .ok_or(Failure::AcceptanceUncertain)?
             .to_owned();
-        let title = request
-            .title
-            .as_deref()
-            .unwrap_or(&request.text)
-            .lines()
-            .next()
-            .unwrap_or("")
-            .trim()
-            .chars()
-            .take(40)
-            .collect::<String>();
+        let title = request.session_title();
         let result = (|| {
             codex::persist_started_thread(&id, &title, &value, |method, params| {
                 server.mutation(method, params)
@@ -435,6 +425,10 @@ impl SessionStarts {
                 )),
                 StartApp::Cli => self.antigravity_cli_models(),
             },
+            Provider::Grok if app == Some(StartApp::Desktop) => {
+                grok::build::models(&self.config, None)
+            }
+            Provider::Grok => grok::models(&self.config),
             Provider::Kimi => super::acp::kimi_models(&self.config.home),
             Provider::DeepSeek => self
                 .deepseek

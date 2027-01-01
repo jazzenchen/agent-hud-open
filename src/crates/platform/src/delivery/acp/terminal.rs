@@ -108,7 +108,7 @@ impl AcpDriver {
         command.lock = Some(self.presence(id));
         command.grace_ms = Some(0);
         command.oldest = Some(RESUME_OLDEST.into());
-        self.send_with(AGY, id, &cwd, text, acp, &command).map_err(|error| match error {
+        self.send_with(AGY, id, &cwd, text.into(), &command, &Default::default()).map_err(|error| match error {
             AcpError::Old(version) => AcpError::Unsupported(format!("Resuming a terminal session requires agy {RESUME_OLDEST} or later (found {version})")),
             other => other,
         })

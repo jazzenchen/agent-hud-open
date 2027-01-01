@@ -78,6 +78,11 @@ fn carry(source: &str) -> Option<Carry> {
             reply: block,
             most: 4,
         },
+        // Grok runs Stop again with stop_hook_active on the continuation.
+        "grok-cli" => Carry {
+            reply: block,
+            most: 1,
+        },
         // ZCode carries a turn on three times at most.
         "zcode" => Carry {
             reply: block,
@@ -135,7 +140,7 @@ pub(super) fn claim_prompt(data: &Path, event: &HookEvent) -> Option<Value> {
         return None;
     }
     let provider = crate::delivery::Provider::parse(&event.source)?;
-    if !provider.uses_hook_channel() {
+    if !provider.has_stop_hook() {
         return None;
     }
     let carry = carry(&event.source)?;

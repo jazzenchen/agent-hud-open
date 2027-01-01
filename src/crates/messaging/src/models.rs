@@ -5,7 +5,12 @@ use super::*;
 use agent_hud_platform::delivery::models;
 
 /// The clients whose models may be listed, in the order they are listed.
-const ORDER: [&str; 4] = ["claude", "codex", "antigravity", "deepseek"];
+pub(super) fn clients() -> impl Iterator<Item = &'static str> {
+    Provider::ALL
+        .into_iter()
+        .map(Provider::as_str)
+        .filter(|client| listed(client))
+}
 /// Whether `client`'s models are listed: where a way of its brand names
 /// the model a new session starts in.
 fn listed(client: &str) -> bool {
@@ -15,16 +20,19 @@ fn listed(client: &str) -> bool {
 impl Messaging {
     pub(crate) fn models(&self, arguments: &Value, language: Language) -> Result<Value> {
         let clients = match arguments["client"].as_str() {
-            None => ORDER
-                .into_iter()
-                .filter(|client| listed(client))
+            None => clients()
                 .filter(|client| {
                     self.closed(client, Use::Models, By::Agent, language)
                         .is_none()
                 })
                 .collect(),
             Some(client) if listed(client) => vec![client],
-            Some(_) => return Err("client is claude, codex, antigravity or deepseek".into()),
+            Some(_) => {
+                return Err(format!(
+                    "Choose a client from {}",
+                    clients().collect::<Vec<_>>().join(", ")
+                ))
+            }
         };
         let rows = clients
             .into_iter()
@@ -51,7 +59,7 @@ impl Messaging {
                 row["atStart"] = json!(self.starts.model_at_start(provider));
                 row["reasoningEffortAtStart"] = json!(self.starts.effort_at_start(provider));
                 row["perMessage"] = json!(
-                    self.model_per_message(provider)
+                    model_per_message(&self.starts, &self.clients, provider)
                         && self
                             .closed(client, Use::Messages, By::Agent, language)
                             .is_none()
@@ -61,18 +69,18 @@ impl Messaging {
             .collect::<Vec<_>>();
         Ok(json!({"clients": rows}))
     }
+}
 
-    /// Whether a message to `provider`'s sessions can name a model here:
-    /// its client takes one with each message, and the message does not go
-    /// to its ACP server, which takes words alone. When Antigravity defaults to the CLI, its
-    /// model ids cannot be sent to a desktop conversation.
-    fn model_per_message(&self, provider: Provider) -> bool {
-        let by_command_line = provider == Provider::Antigravity && self.starts.agy_starts();
-        models::per_message(provider)
-            && !self.clients.to_started_alone(provider)
-            && !by_command_line
-    }
+/// Whether a message to `provider`'s sessions can name a model here:
+/// the selected route must also accept a model. When Antigravity defaults to the CLI, its
+/// model ids cannot be sent to a desktop conversation.
+fn model_per_message(starts: &SessionStarts, clients: &LocalClients, provider: Provider) -> bool {
+    let agy_cli = provider == Provider::Antigravity
+        && (starts.agy_starts() || clients.to_started_alone(provider));
+    models::per_message(provider) && !agy_cli
+}
 
+impl Messaging {
     /// The model `arguments` names for `client`, as the client names it:
     /// None when none is named; a refusal when the client cannot take one
     /// here (`per_message` for a send) or offers none by that name.
@@ -104,7 +112,7 @@ impl Messaging {
                 return Err(reason);
             }
         }
-        if per_message && !self.model_per_message(provider) {
+        if per_message && !model_per_message(&self.starts, &self.clients, provider) {
             return Err(words::model_per_message(language, client));
         }
         if !per_message && !self.starts.model_at_start(provider) {

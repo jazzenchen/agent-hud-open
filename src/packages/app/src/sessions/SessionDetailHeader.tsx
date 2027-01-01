@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { Struck } from "@agent-hud/ui/components/moving-row";
 import type { Motion } from "@agent-hud/ui/lib/leaving";
-import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
+import {
+  HUDArtwork as HUDLogo,
+  sessionArtworkSource,
+} from "@agent-hud/hud/HUDArtwork";
 import type { Session, SessionDetail } from "@agent-hud/protocol";
 import { sessionWhere } from "../lib/sessions";
 import {
@@ -168,7 +171,11 @@ export function DetailHeader({
         >
           {sinceLabel(session, now, language)}
         </span>
-        <HUDLogo source={session.source} size={13} light={theme.light} />
+        <HUDLogo
+          source={sessionArtworkSource(session)}
+          size={13}
+          light={theme.light}
+        />
         <span style={{ ...clipped, flex: 1 }} title={session.cwd ?? client}>
           {[
             ...sessionWhere(session, client),

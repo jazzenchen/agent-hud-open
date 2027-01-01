@@ -25,7 +25,11 @@ pub async fn steer<P: Peer>(
     text: String,
     reply: Reply,
 ) -> Result<(), Error> {
-    let end = match peer.prompt(&session, &text).await {
+    if interjects(&peer.link().client) {
+        reply.send(peer.interject(session, text).await.map(|()| None));
+        return Ok(());
+    }
+    let end = match peer.prompt(&session, &text.as_str().into()).await {
         Ok(turn) => {
             reply.send(Ok(None));
             turn.await
@@ -75,6 +79,10 @@ pub async fn halt<P: Peer>(
     Ok(())
 }
 
+fn interjects(client: &str) -> bool {
+    client == "grok-cli"
+}
+
 impl crate::agents::Agents {
     /// A second prompt into the turn that runs in `session`.
     pub fn steer(
@@ -93,7 +101,9 @@ impl crate::agents::Agents {
         let Some(process) = process.filter(runs) else {
             return reply.send(Err(AcpError::Failed("no turn runs in this session".into())));
         };
-        *process.steers.entry(session.clone()).or_default() += 1;
+        if !interjects(&command.client) {
+            *process.steers.entry(session.clone()).or_default() += 1;
+        }
         let job = Job::Steer {
             session,
             text,

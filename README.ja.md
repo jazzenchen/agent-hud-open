@@ -315,6 +315,7 @@ Chrome の Native Messaging で Web セッションを同期し、送信、新�
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | オプトイン | オプトイン | オプトイン | アプリ | オプトイン |
 | **DeepSeek&nbsp;Harness** | 残高 | ✓ | ✓ | ✓ | ✓ | ウィンドウ | ✓ |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ |
 
 <details>
 <summary>Antigravity の接続と権限</summary>
@@ -339,7 +340,8 @@ Agent HUD は自身が開始した CLI セッションを `agy` で管理しま�
 | **Antigravity** | ✓ | ✓ | ✓ | オプトイン | オプトイン | オプトイン | アプリ | ✓ | オプトイン |
 | **Gemini&nbsp;Desktop** | セッション | 手動 |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | 制限あり |
-| **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ | ✓ |
+| **[Grok&nbsp;Build](docs/grok.md#agents-window)** | ✓ | ✓ | ✓ |  |  | ✓ | プロジェクト | 制限あり | [macOS](docs/grok.md#agents-window) |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | **GitHub&nbsp;Copilot&nbsp;CLI** | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
@@ -377,6 +379,7 @@ Agent HUD は自身が開始した CLI セッションを `agy` で管理しま�
 | Kimi Code | Kimi Code または `kimi web` の実行中は [KAP](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html) で待機中の受信と新規作成が可能です。無効時や停止中はターン終了まで待ちます。自動起動はしません。 |
 | GitHub Copilot CLI | 承認と利用枠の確認を個別に有効にします。 |
 | Cursor | トークン集計は 3.27 以降です。クラウドでは会話、ローカルではフォルダを開きます。 |
+| Grok Build | macOS で Grok Build を開くと、Agent HUD からテキストの会話を開始、再開できます。従来の Agents Window のサイドバーには新しい会話が表示されない場合があります。 |
 | Qoder, WorkBuddy, TRAE | 利用枠はアプリ内でログインして確認します。TRAE はグローバルフックが必要でセッションのみ表示します。Qoder のトークンとターンには自分のキーまたは `QODER_EXPOSE_TOKEN_USAGE` が必要です。 |
 | Factory Droid, Devin | Factory API キーが必要です。Devin は CLI のキャッシュを参照します。 |
 | Grok Bot | 日別トークンは Cursor のサーバーから取得します。週間枠は同一アカウントならサーバー、その他はローカルキャッシュを参照します。SuperGrok 統合後はセッションのみで、共有枠は Cursor に表示します。 |

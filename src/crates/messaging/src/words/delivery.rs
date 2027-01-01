@@ -22,6 +22,9 @@ pub fn deepseek_no_tools(language: Language) -> String {
 pub fn deepseek_not_loaded(language: Language) -> String {
     tr_in(language, "Agent HUD's DeepSeek Harness plugin is not running in this session (install it in Settings → Messages), or the session is closed.")
 }
+pub fn grok_unavailable(language: Language) -> String {
+    tr_in(language, "Grok CLI cannot take this message now.")
+}
 pub fn codex_open(language: Language) -> String {
     tr_in(
         language,
@@ -73,6 +76,7 @@ pub fn client_name(client: &str) -> &'static str {
         "zcode" => "ZCode",
         "qoder" | "qoder-work" => "Qoder",
         "qoder-cn" => "Qoder CN",
+        "grok-cli" => "Grok CLI",
         "kimi" => "Kimi Code",
         "pi" => "Pi",
         "opencode" => "OpenCode",

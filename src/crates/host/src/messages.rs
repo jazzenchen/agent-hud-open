@@ -185,10 +185,17 @@ impl AgentMessages {
                         custom_ids.join(", ")
                     )
                 };
+                let built_in = start["inputSchema"]["properties"]["client"]["enum"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 start["inputSchema"]["properties"]["client"] = json!({
                     "type": "string",
                     "minLength": 1,
-                    "description": format!("Built-in client (claude, codex, antigravity, deepseek, kimi, gemini) {custom_hint}.")
+                    "description": format!("Built-in client ({built_in}) {custom_hint}.")
                 });
                 if let Some(desc) = start["description"].as_str() {
                     start["description"] = json!(format!(

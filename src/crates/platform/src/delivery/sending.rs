@@ -179,6 +179,14 @@ impl LocalClients {
         match request.provider {
             Provider::Claude if self.claude_sessions.owns(session) => Ok(Means::Run),
             Provider::Codex if self.taken_over(Provider::Codex, session) => Ok(Means::Run),
+            Provider::Grok
+                if self
+                    .acp
+                    .as_ref()
+                    .is_some_and(|a| a.is_own(request.provider, session)) =>
+            {
+                Ok(Means::Acp)
+            }
             Provider::Antigravity if self.managed_antigravity_ready(session) == Some(true) => {
                 Ok(Means::Acp)
             }
@@ -204,7 +212,9 @@ impl LocalClients {
         if request.provider == Provider::DeepSeek {
             self.deepseek()?.check_request(request, now)?;
         }
-        if request.provider.uses_hook_channel() {
+        if request.provider.uses_hook_channel()
+            || (request.provider == Provider::Grok && self.grok_hook(&request.session_id))
+        {
             self.hook_channel().check_hook_request(request)?;
         }
         Ok(())
@@ -223,7 +233,15 @@ impl LocalClients {
         let mut receipt = attempt.receipt.clone();
         // Re-select after taking the session gate. A hand-back, switch change
         // or replacement turn must not redirect a prepared operation.
-        let way = self.way_of(request, asked);
+        let way = if request.provider == Provider::Grok
+            && request.operation.controls_turn()
+            && request.expected_turn_id.is_some()
+            && request.expected_turn_id != self.acp_turn(request.provider, &request.session_id)
+        {
+            Err(Failure::Rejected("staleTurn".into()))
+        } else {
+            self.way_of(request, asked)
+        };
         let sent = match way {
             Err(error) => Err(error),
             Ok(route)
@@ -323,6 +341,18 @@ impl LocalClients {
                         )
                     }
                 }
+                Provider::Cursor if way == Means::AgentHost => {
+                    self.send_grok_build(request).map(|turn| {
+                        receipt.state = DeliveryState::Started;
+                        receipt.turn_id = Some(turn);
+                        receipt.channel = Some(Means::AgentHost);
+                        receipt.reason = None;
+                        receipt.clone()
+                    })
+                }
+                Provider::Grok if way == Means::Acp => {
+                    self.send_to_started(request, &receipt, asked)
+                }
                 Provider::Antigravity => match way {
                     Means::Acp => self.send_to_started(request, &receipt, asked),
                     Means::LanguageServer => {
@@ -340,7 +370,8 @@ impl LocalClients {
                         receipt.reason = None;
                         receipt.clone()
                     }),
-                Provider::Cursor
+                Provider::Grok
+                | Provider::Cursor
                 | Provider::Trae
                 | Provider::WorkBuddy
                 | Provider::ZCode
@@ -353,6 +384,10 @@ impl LocalClients {
                     hook_session_key(request.provider, &request.session_id)
                         .ok_or_else(|| Failure::InvalidInput("identity".into()))
                         .and_then(|key| {
+                            if request.provider == Provider::Grok {
+                                self.hook_channel().check_hook_request(request)?;
+                                receipt.channel = Some(Means::Hooks);
+                            }
                             self.hook_channel()
                                 .leave_asked(&key, request, asked.by, now)
                         })

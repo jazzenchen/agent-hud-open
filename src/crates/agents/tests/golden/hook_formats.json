@@ -4812,6 +4812,7 @@
     "output": {
       "COMPLETION_SOURCES": [
         "antigravity",
+        "grok-cli",
         "cursor",
         "copilot",
         "qoder",

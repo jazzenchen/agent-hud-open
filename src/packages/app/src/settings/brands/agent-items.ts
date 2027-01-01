@@ -16,9 +16,12 @@ import type { BrandListItem, Dot } from "./BrandSplit";
 
 /** A plan without a client has its own provider switch. */
 export function switchIds(row: BrandRow) {
-  return row.engines.length
-    ? row.engines.map((engine) => engine.id)
-    : row.quota;
+  if (!row.engines.length) return row.quota;
+  const ids = new Set(row.engines.map((engine) => engine.id));
+  // The renamed IDE also owns the original profile's client switch.
+  for (const source of fittingSources(row))
+    if (source !== row.id) ids.add(source);
+  return [...ids];
 }
 
 export function brandOn(snapshot: Snapshot, row: BrandRow) {
@@ -28,6 +31,13 @@ export function brandOn(snapshot: Snapshot, row: BrandRow) {
     : snapshot.providers;
   const matches = sources.filter((one) => ids.includes(one.id));
   return matches.length ? matches.some((one) => one.enabled) : true;
+}
+
+/** The profiles actually in use. An IDE may share an older app's files. */
+export function fittingSources(row: BrandRow) {
+  return new Set(
+    row.engines.filter((engine) => engine.here).map((engine) => engine.source),
+  );
 }
 
 /** What is wrong with a brand's fittings, in the one row its page shows:
@@ -44,12 +54,14 @@ export function brandProblem(check: LaunchCheck | null, brand: string) {
 }
 
 /** Each agent's quota as read, by the brand it belongs to. */
-export function brandQuota(
+export function brandQuotas(
   snapshot: Snapshot,
   layout: PanelLayout,
   row: BrandRow,
-): QuotaItem | undefined {
-  return quotaItems(snapshot, layout).find((one) => row.quota.includes(one.id));
+): QuotaItem[] {
+  return quotaItems(snapshot, layout).filter((one) =>
+    row.quota.includes(one.id),
+  );
 }
 
 /** A balance or quota is useful even without a local session client. */
@@ -65,7 +77,7 @@ export function agentItems(
   check: LaunchCheck | null,
 ): BrandListItem[] {
   return rows.flatMap((row): BrandListItem[] => {
-    const quota = brandQuota(snapshot, layout, row);
+    const [quota] = brandQuotas(snapshot, layout, row);
     const engines = row.engines.length > 0;
     // Nothing to send to and nothing to read: nothing for this page.
     if (!engines && row.quota.length === 0) return [];
@@ -87,7 +99,10 @@ export function agentItems(
         : undefined;
     const fittings =
       engines &&
-      (hookReview !== undefined || brandProblem(check, row.id) !== null);
+      (hookReview !== undefined ||
+        [row.id, ...fittingSources(row)].some(
+          (source) => brandProblem(check, source) !== null,
+        ));
     const ended = quota?.source.accountStatus?.failure === "signedOut";
     const unreadable =
       ended || quota?.unread === "signedOut" || quota?.unread === "failed";
@@ -116,8 +131,8 @@ export function agentItems(
     return [
       {
         id: row.id,
-        // A link may name the agent by its quota's id (the Panel page's rows).
-        aliases: row.quota,
+        // Panel links name a quota. Session links name a client.
+        aliases: [...row.quota, ...row.engines.map((engine) => engine.id)],
         name: row.name,
         // Read through the web with nothing installed still counts as here.
         absent: unsupported || !present,

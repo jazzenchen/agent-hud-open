@@ -5,6 +5,9 @@
 use super::*;
 use serde_json::Value;
 
+mod parameters;
+pub use parameters::*;
+
 /// One reasoning effort a model offers.
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +33,9 @@ pub struct Model {
     /// the client says (Antigravity).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quota: Option<Quota>,
+    /// Extra settings for the selected model, when exposed by its client.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parameters: Option<ModelParameters>,
     /// The efforts this model accepts, where the client exposes them. Absent
     /// means the client gives no independent effort choice for it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -235,6 +241,7 @@ mod tests {
                         name: "High".into(),
                         description: None,
                     }]),
+                    parameters: None,
                     default_reasoning_effort: Some("high".into()),
                 },
                 Model {
@@ -242,6 +249,7 @@ mod tests {
                     name: "Opus".into(),
                     quota: None,
                     supported_reasoning_efforts: None,
+                    parameters: None,
                     default_reasoning_effort: None,
                 },
             ],

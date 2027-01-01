@@ -1,3 +1,4 @@
+import { sessionArtworkSource } from "../agent-artwork";
 import type { CSSProperties } from "react";
 import type {
   PanelLayout,
@@ -179,7 +180,11 @@ export function SourceSessions({
               flex: "0 0 14px",
             }}
           >
-            <Logo source={session.source} size={14} light={light} />
+            <Logo
+              source={sessionArtworkSource(session)}
+              size={14}
+              light={light}
+            />
           </span>
           <RowTitle
             parts={sessionTitleParts(session.title, session.cwd)}

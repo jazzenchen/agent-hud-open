@@ -315,6 +315,7 @@ Chrome의 Native Messaging으로 웹 세션을 동기화하고 메시지 전송,
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | 선택 활성화 | 선택 활성화 | 선택 활성화 | 앱 | 선택 활성화 |
 | **DeepSeek&nbsp;Harness** | 잔액 | ✓ | ✓ | ✓ | ✓ | 창 | ✓ |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ |
 
 <details>
 <summary>Antigravity 연결과 권한</summary>
@@ -339,7 +340,8 @@ Agent HUD는 직접 시작한 CLI 세션을 `agy`로 관리합니다. **설정 �
 | **Antigravity** | ✓ | ✓ | ✓ | 선택 활성화 | 선택 활성화 | 선택 활성화 | 앱 | ✓ | 선택 활성화 |
 | **Gemini&nbsp;Desktop** | 세션 | 수동 |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | 제한적 |
-| **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ | ✓ |
+| **[Grok&nbsp;Build](docs/grok.md#agents-window)** | ✓ | ✓ | ✓ |  |  | ✓ | 프로젝트 | 제한적 | [macOS](docs/grok.md#agents-window) |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | **GitHub&nbsp;Copilot&nbsp;CLI** | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
@@ -377,6 +379,7 @@ Agent HUD는 직접 시작한 CLI 세션을 `agy`로 관리합니다. **설정 �
 | Kimi Code | Kimi Code 앱이나 `kimi web`이 열려 있는 동안에는 유휴 상태의 Kimi Code 세션도 즉시 메시지를 받고, 에이전트가 새 Kimi Code 세션을 시작할 수 있습니다. 이 기능은 기본적으로 켜져 있으며, **설정 → 에이전트 → Kimi Code**에서 Kimi Code의 KAP 서버를 꺼서 중지할 수 있습니다. Agent HUD는 [Kimi가 다른 에이전트용으로 문서화한 프로토콜인 KAP](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html)를 사용하며 Kimi Code를 직접 실행하지 않습니다. 이 설정이 꺼져 있거나 Kimi Code가 닫혀 있으면 세션의 턴이 하나 끝날 때 메시지가 전달됩니다. |
 | GitHub Copilot CLI | 승인과 할당량 조회를 각각 켜세요. |
 | Cursor | Cursor의 토큰은 Cursor 3.27 이상에서 지원됩니다. 터미널 창으로 바로 이동하려면 iTerm2가 필요하며, Cursor는 클라우드 에이전트 채팅은 바로 열지만 로컬 채팅은 폴더만 엽니다. |
+| Grok Build | macOS에서 Grok Build를 열면 Agent HUD에서 텍스트 대화를 시작하거나 이어갈 수 있습니다. 기존 Agents Window의 사이드바에는 새 대화가 표시되지 않을 수 있습니다. |
 | Qoder, WorkBuddy, TRAE | Qoder, WorkBuddy, TRAE의 할당량은 Agent HUD 자체 창에서 해당 서비스 웹사이트에 로그인하면 표시됩니다. TRAE는 토큰을 보고하지 않으므로 세션만 표시되며, 전역 훅을 켜면 Agent HUD의 훅을 실행합니다. Qoder는 직접 등록한 API 키의 모델이거나 `QODER_EXPOSE_TOKEN_USAGE`가 설정된 경우에만 토큰과 턴을 기록합니다. |
 | Factory Droid, Devin | Factory Droid의 할당량에는 Factory API 키가 필요하며, Devin의 할당량은 CLI의 로컬 캐시에서 가져옵니다. |
 | Grok Bot | Grok Bot의 봇은 Cursor 서버에서 실행되며 각 봇의 일일 토큰을 보고합니다. 단, SuperGrok으로 통합된 계정은 토큰을 보고하지 않으므로 세션만 표시됩니다. Grok Bot의 주간 할당량은 Cursor가 Bot 계정에 로그인되어 있을 때는 같은 서버에서, 그렇지 않을 때는 사용 중에만 갱신되는 Bot 자체 캐시에서 가져옵니다. SuperGrok으로 통합된 계정은 Cursor와 Grok Bot이 주간 한도를 공유하며, Cursor 블록에 Cursor와 동일하게 표시됩니다. |

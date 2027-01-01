@@ -12,6 +12,8 @@ pub use places::Places;
 use places::{antigravity, opencode, pi, qoder, trae_mcp};
 mod codex_toml;
 mod deepseek;
+#[cfg(test)]
+mod grok_tests;
 mod mcp_json;
 mod skill;
 #[cfg(test)]
@@ -38,6 +40,7 @@ pub enum Client {
     ZCode,
     WorkBuddy,
     Kimi,
+    Grok,
     Qoder,
     Trae,
     TraeCn,
@@ -46,7 +49,7 @@ pub enum Client {
 }
 
 /// In the order Settings shows them.
-pub const CLIENTS: [Client; 13] = [
+pub const CLIENTS: [Client; 14] = [
     Client::ClaudeCode,
     Client::Codex,
     Client::Cursor,
@@ -55,6 +58,7 @@ pub const CLIENTS: [Client; 13] = [
     Client::ZCode,
     Client::WorkBuddy,
     Client::Kimi,
+    Client::Grok,
     Client::Qoder,
     Client::Trae,
     Client::TraeCn,
@@ -78,6 +82,7 @@ impl Client {
             Self::ZCode => "zcode",
             Self::WorkBuddy => "workbuddy",
             Self::Kimi => "kimi",
+            Self::Grok => "grok-cli",
             Self::Qoder => "qoder",
             Self::Trae => "trae",
             Self::TraeCn => "traeCn",
@@ -106,6 +111,7 @@ impl Client {
             Self::ZCode => "ZCode",
             Self::WorkBuddy => "WorkBuddy",
             Self::Kimi => "Kimi Code",
+            Self::Grok => "Grok CLI",
             Self::Qoder => "Qoder",
             Self::Trae => "TRAE",
             Self::TraeCn => "TRAE CN",
@@ -133,6 +139,7 @@ impl Client {
             Self::ZCode => places.home.join(".zcode").join("skills"),
             Self::WorkBuddy => places.home.join(".workbuddy").join("skills"),
             Self::Kimi => places.home.join(".kimi-code").join("skills"),
+            Self::Grok => places.grok_home().join("skills"),
             Self::Qoder => qoder(places).join("skills"),
             Self::Trae => places.home.join(".trae").join("skills"),
             Self::TraeCn => places.home.join(".trae-cn").join("skills"),
@@ -151,6 +158,7 @@ impl Client {
             Self::ZCode => Some(places.home.join(".zcode/cli/config.json")),
             Self::WorkBuddy => Some(places.home.join(".workbuddy/mcp.json")),
             Self::Kimi => Some(places.home.join(".kimi-code/mcp.json")),
+            Self::Grok => Some(places.grok_home().join("config.toml")),
             Self::Qoder => Some(qoder(places).join("settings.json")),
             Self::Trae => Some(trae_mcp(places, "Trae")),
             Self::TraeCn => Some(trae_mcp(places, "Trae CN")),
@@ -176,7 +184,16 @@ impl Client {
             .found
         };
         match self {
-            Self::Cursor => places.home.join(".cursor").is_dir() || app("cursor", "Cursor"),
+            Self::Cursor => {
+                places.home.join(".cursor").is_dir()
+                    || app("cursor", "Cursor")
+                    || crate::discovery::present(
+                        &places.home,
+                        &places.environment,
+                        agent_hud_agents::grok::build::CLIENT,
+                        &agent_hud_agents::grok::build::FOUND,
+                    )
+            }
             Self::DeepSeek => {
                 places.deepseek_homes().iter().any(|home| home.is_dir())
                     || app("deepseek", "DeepSeek Harness")
@@ -186,6 +203,12 @@ impl Client {
             Self::WorkBuddy => {
                 places.home.join(".workbuddy").is_dir() || app("workbuddy", "WorkBuddy")
             }
+            Self::Grok => crate::discovery::present(
+                &places.home,
+                &places.environment,
+                self.id(),
+                agent_hud_agents::grok::CLI.discovery,
+            ),
             Self::Kimi => {
                 places.home.join(".kimi-code").is_dir() || places.home.join(".kimi").is_dir()
             }
@@ -212,6 +235,9 @@ impl Client {
         };
         if text.trim().is_empty() {
             return Ok(None);
+        }
+        if self == Self::Grok {
+            return codex_toml::command(&text);
         }
         let root: serde_json::Value = serde_json::from_str(&text)
             .map_err(|_| format!("Invalid MCP settings: {}", path.display()))?;
@@ -255,6 +281,7 @@ impl Client {
             return false;
         };
         match self {
+            Self::Grok => text.is_some_and(|text| codex_toml::listed(&text)),
             Self::ZCode => mcp_json::listed_zcode(text.as_deref()),
             Self::OpenCode => mcp_json::listed_opencode(text.as_deref()),
             Self::ClaudeCode | Self::Codex | Self::DeepSeek => false,
@@ -286,6 +313,7 @@ impl Client {
         let target = crate::hooks::settings_target(&file)?;
         let original = read(&target)?;
         let updated = match self {
+            Self::Grok => codex_toml::edit(original.as_deref(), server)?,
             Self::ZCode => mcp_json::edit_zcode(self.name(), original.as_deref(), server)?,
             Self::OpenCode => mcp_json::edit_opencode(self.name(), original.as_deref(), server)?,
             Self::ClaudeCode | Self::Codex | Self::DeepSeek => {

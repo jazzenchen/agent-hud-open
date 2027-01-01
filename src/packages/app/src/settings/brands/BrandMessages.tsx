@@ -85,7 +85,10 @@ export function BrandMessages({
             row below says where the quota is read from. */}
         {choices.length > 0 && (
           <Row title={t("Source")}>
+            {/* Radix focuses the tab on mouse down. Save on activation alone
+                so a click changes the delivery engine once. */}
             <Segments
+              activationMode="manual"
               label={t("Source")}
               value={choice}
               options={choices.map((one) => [one, choiceName(t, one)])}

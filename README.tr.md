@@ -315,6 +315,7 @@ Agent HUD yüklü istemcileri otomatik algılar. Öne çıkanlar aşağıda, tü
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | İsteğe bağlı | İsteğe bağlı | İsteğe bağlı | Uygulama | İsteğe bağlı |
 | **DeepSeek&nbsp;Harness** | Bakiye | ✓ | ✓ | ✓ | ✓ | Pencere | ✓ |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ |
 
 <details>
 <summary>Antigravity bağlantıları ve izinleri</summary>
@@ -339,7 +340,8 @@ Hangi yol açık olursa olsun, hatta hiçbiri açık olmasa da Tek tıkla geri d
 | **Antigravity** | ✓ | ✓ | ✓ | İsteğe bağlı | İsteğe bağlı | İsteğe bağlı | Uygulama | ✓ | İsteğe bağlı |
 | **Gemini&nbsp;Desktop** | Oturumlar | Elle |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | Sınırlı |
-| **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ | ✓ |
+| **[Grok&nbsp;Build](docs/grok.md#agents-window)** | ✓ | ✓ | ✓ |  |  | ✓ | Proje | Sınırlı | [macOS](docs/grok.md#agents-window) |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | **GitHub&nbsp;Copilot&nbsp;CLI** | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
@@ -377,6 +379,7 @@ Hangi yol açık olursa olsun, hatta hiçbiri açık olmasa da Tek tıkla geri d
 | Kimi Code | Kimi Code uygulaması veya `kimi web` açıkken, boşta olan bir Kimi Code oturumu mesajı hemen alır ve ajanlar yeni Kimi Code oturumları başlatabilir. Bu varsayılan olarak açıktır; durdurmak için Ayarlar → Ajanlar → Kimi Code bölümünde Kimi Code'un KAP sunucusunu kapatın. Agent HUD, [Kimi'nin diğer ajanlar için belgelediği protokol olan KAP'ı](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html) kullanır ve Kimi Code'u hiçbir zaman kendisi başlatmaz. Kapalıyken ya da Kimi Code kapalıyken, mesaj oturumun turlarından biri bittiğinde içeri girer. |
 | GitHub Copilot CLI | Onayları ve kota sorgusunu ayrı ayrı etkinleştirin. |
 | Cursor | Cursor'ın token'ları Cursor 3.27 veya üzeri sürümlerden gelir. Bir terminal bölmesine geri atlama iTerm2 gerektirir ve Cursor bir bulut ajanının sohbetini açar ancak yalnızca yerel bir sohbetin klasörünü açar. |
+| Grok Build | macOS’ta Agent HUD üzerinden yazılı bir sohbet başlatmak veya sürdürmek için Grok Build’i açın. Klasik Agents Window kenar çubuğu yeni sohbetleri göstermeyebilir. |
 | Qoder, WorkBuddy, TRAE | Qoder, WorkBuddy ve TRAE kotaları, Agent HUD'un kendi penceresinde sağlayıcının sitesinde oturum açtığınızda görünür. TRAE token bildirmez, bu nedenle yalnızca oturumları görünür ve genel kancalarını açtığınızda Agent HUD'un kancalarını çalıştırır. Qoder token'ları ve dolayısıyla turlarını yalnızca kendi anahtarınızdaki bir model için veya `QODER_EXPOSE_TOKEN_USAGE` ayarlıyken kaydeder. |
 | Factory Droid, Devin | Factory Droid'in kotası bir Factory API anahtarı gerektirir ve Devin'in kotaları CLI'ının yerel önbelleğinden gelir. |
 | Grok Bot | Grok Bot'un botları Cursor'ın sunucularında çalışır ve bu sunucular her botun günlük token'larını bildirir; SuperGrok ile birleştirilmiş bir hesap hiç bildirmez, bu nedenle yalnızca oturumları görünür. Grok Bot'un haftalık kotası, Cursor Bot'un hesabına giriş yapmışken aynı sunuculardan, aksi halde yalnızca kullanım sırasında yenilediği Bot'un kendi önbelleğinden gelir. SuperGrok ile birleştirilmiş bir hesabın Cursor ve Grok Bot için tek bir haftalık limiti vardır ve Cursor'ın bloğu bunu Cursor'ın yaptığı gibi gösterir. |

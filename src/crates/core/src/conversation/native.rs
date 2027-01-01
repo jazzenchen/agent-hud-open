@@ -46,8 +46,14 @@ impl AgentHudCore {
                     return None;
                 }
                 let path = log.origin_path.as_ref().unwrap_or(&log.path);
-                if matches!(items::of(&log.source).native.source, Source::Lines)
-                    && source_db::accepts(path, &log.source)
+                let path =
+                    self.reads
+                        .listing
+                        .conversation_path(path, &log.source, log.cwd.as_deref());
+                if matches!(
+                    items::for_path(&log.source, &path).native.source,
+                    Source::Lines
+                ) && source_db::accepts(&path, &log.source)
                 {
                     return None;
                 }
@@ -60,11 +66,7 @@ impl AgentHudCore {
                 Some(Location {
                     source: log.source.clone(),
                     session: log.id.clone(),
-                    path: self
-                        .reads
-                        .listing
-                        .conversation_path(path, &log.source)
-                        .into_owned(),
+                    path: path.into_owned(),
                     updated,
                     end,
                 })
@@ -138,7 +140,7 @@ impl Feed {
 impl Location {
     fn next(&self, prior: Option<&Cursor>) -> Result<Option<(Cursor, Vec<Fact>, u64)>, String> {
         let path = &self.path;
-        let provider = &items::of(&self.source).native;
+        let provider = &items::for_path(&self.source, path).native;
         let Some(stamp) = provider.stamp(path) else {
             return Ok(None);
         };

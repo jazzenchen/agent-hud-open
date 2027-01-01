@@ -180,7 +180,7 @@ pub(super) fn starting(
     message_id: Option<&str>,
 ) -> Option<impl FnOnce(&StartReceipt)> {
     let observer = desktop()?;
-    let source = request.provider.as_str();
+    let source = request.session_provider().as_str();
     let id = message_id.unwrap_or(&request.request_id).to_owned();
     let path = path.to_owned();
     remember(&observer, &path, source, by, &id);

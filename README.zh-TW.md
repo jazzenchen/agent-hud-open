@@ -315,6 +315,7 @@ Agent HUD 自動發現已安裝的用戶端。下表列出主要集成，完整�
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | 需開啟 | 需開啟 | 需開啟 | 應用 | 需開啟 |
 | **DeepSeek&nbsp;Harness** | 餘額 | ✓ | ✓ | ✓ | ✓ | 視窗 | ✓ |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ |
 
 <details>
 <summary>Antigravity 的接入方式與權限說明</summary>
@@ -339,7 +340,8 @@ Agent HUD 提供兩種接入方式，可在**設定 → Agent → Antigravity**�
 | **Antigravity** | ✓ | ✓ | ✓ | 需開啟 | 需開啟 | 需開啟 | 應用 | ✓ | 需開啟 |
 | **Gemini&nbsp;Desktop** | 僅工作階段 | 手動 |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | 受限 |
-| **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ | ✓ |
+| **[Grok&nbsp;Build](docs/grok.md#agents-window)** | ✓ | ✓ | ✓ |  |  | ✓ | 專案 | 受限 | [macOS](docs/grok.md#agents-window) |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | **GitHub&nbsp;Copilot&nbsp;CLI** | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
@@ -377,6 +379,7 @@ Agent HUD 提供兩種接入方式，可在**設定 → Agent → Antigravity**�
 | Kimi Code | 預設透過 [KAP](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html) 連接已執行的 Kimi Code 或 `kimi web`，支援空閒收件及建立工作階段。關閉 KAP 或用戶端未執行時，訊息在回合結束時投遞。Agent HUD 不會自行啟動 Kimi Code。 |
 | GitHub Copilot CLI | 核准和額度查詢需在設定中分別啟用。 |
 | Cursor | Token 統計需要 3.27 或更高版本。雲端工作階段可直接定位，本機工作階段僅支援開啟專案資料夾。 |
+| Grok Build | 在 macOS 上開啟 Grok Build 後，即可從 Agent HUD 建立或繼續文字對話。傳統版 Agents Window 的側邊欄可能不會列出新對話。 |
 | Qoder、WorkBuddy、TRAE | 查詢額度前，需在 Agent HUD 視窗中登入廠商網站。TRAE 需要啟用全局 Hooks，僅提供工作階段資料。Qoder 使用自有金鑰或設定 `QODER_EXPOSE_TOKEN_USAGE` 後才記錄 Token 和逐輪明細。 |
 | Factory Droid、Devin | Factory Droid 需要 Factory API Key 才能查詢額度。Devin 從 CLI 本機快取讀取額度。 |
 | Grok Bot | Cursor 服務端提供各 Bot 每日的 Token 資料。與 Cursor 使用同一帳號時，從服務端讀取每週額度，否則讀取 Bot 使用時更新的本機快取。合併至 SuperGrok 的帳號僅顯示工作階段，共用的每週額度在 Cursor 下顯示。 |

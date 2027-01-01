@@ -315,6 +315,7 @@ ChatGPT, Gemini, Meta Muse.
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | اختيارية | اختيارية | اختيارية | التطبيق | اختيارية |
 | **DeepSeek&nbsp;Harness** | الرصيد | ✓ | ✓ | ✓ | ✓ | النافذة | ✓ |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ |
 
 <details>
 <summary>اتصال Antigravity والأذونات</summary>
@@ -339,7 +340,8 @@ ChatGPT, Gemini, Meta Muse.
 | **Antigravity** | ✓ | ✓ | ✓ | اختيارية | اختيارية | اختيارية | التطبيق | ✓ | اختيارية |
 | **Gemini&nbsp;Desktop** | الجلسات | يدوية |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | محدودة |
-| **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ | ✓ |
+| **[Grok&nbsp;Build](docs/grok.md#agents-window)** | ✓ | ✓ | ✓ |  |  | ✓ | المشروع | محدودة | [macOS](docs/grok.md#agents-window) |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | **GitHub&nbsp;Copilot&nbsp;CLI** | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
@@ -377,6 +379,7 @@ ChatGPT, Gemini, Meta Muse.
 | Kimi Code | ما دام تطبيق Kimi Code أو `kimi web` مفتوحًا، تتلقى جلسة Kimi Code الخاملة الرسالة فورًا، ويمكن للوكلاء بدء جلسات Kimi Code جديدة. هذا مفعّل افتراضيًا؛ ولإيقافه، أوقف خادم KAP الخاص بـ Kimi Code من Settings → Agents → Kimi Code. يستخدم Agent HUD [KAP، البروتوكول الذي يوثّقه Kimi للوكلاء الآخرين](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html)، ولا يشغّل Kimi Code بنفسه أبدًا. ومع إيقافه، أو مع إغلاق Kimi Code، تدخل الرسالة حين ينتهي أحد أدوار الجلسة. |
 | GitHub Copilot CLI | فعّل الموافقات والاستعلام عن الحصة كلًا على حدة. |
 | Cursor | تأتي رموز Cursor من Cursor 3.27 أو إصدار أحدث. وتتطلب العودة إلى جزء في الطرفية (terminal pane) برنامج iTerm2، ويفتح Cursor محادثة الوكيل السحابي لكنه يفتح مجلد المحادثة المحلية فقط. |
+| Grok Build | على macOS، افتح Grok Build لبدء محادثة نصية أو متابعتها في Agent HUD. قد لا تظهر المحادثات الجديدة في الشريط الجانبي لنافذة Agents Window الكلاسيكية. |
 | Qoder, WorkBuddy, TRAE | تظهر حصص Qoder و WorkBuddy و TRAE بعد تسجيل الدخول إلى موقع المزوّد في نافذة Agent HUD نفسها. لا يبلّغ TRAE عن أي رموز، لذا تظهر جلساته فقط، ويشغّل خطّافات Agent HUD متى فعّلت خطّافاته العامة. يسجّل Qoder الرموز، وبالتالي أدواره، فقط لنموذج يعمل بمفتاحك الخاص أو عند تعيين `QODER_EXPOSE_TOKEN_USAGE`. |
 | Factory Droid, Devin | تحتاج حصة Factory Droid إلى مفتاح Factory API، وتأتي حصص Devin من ذاكرة التخزين المؤقت المحلية في CLI الخاص به. |
 | Grok Bot | تعمل روبوتات (bots) Grok Bot على خوادم Cursor، التي تبلّغ عن الرموز اليومية لكل روبوت؛ أما الحساب المدمج في SuperGrok فلا يبلّغ عن أي منها، لذا تظهر جلساته فقط. تأتي حصة Grok Bot الأسبوعية من الخوادم نفسها حين يكون Cursor مسجّلًا الدخول إلى حساب Bot، وإلا فمن ذاكرة التخزين المؤقت الخاصة بـ Bot، التي لا يحدّثها إلا أثناء الاستخدام. للحساب المدمج في SuperGrok حد أسبوعي واحد لـ Cursor و Grok Bot، ويعرضه قسم Cursor كما يعرضه Cursor. |

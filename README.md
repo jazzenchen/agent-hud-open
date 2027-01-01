@@ -307,7 +307,7 @@ Chrome extensions connect web conversations to Agent HUD through Native Messagin
   </picture>
 </p>
 
-Agent HUD detects installed clients automatically. The table summarizes four integrations. Expand the full matrix for more clients and setup requirements.
+Agent HUD detects installed clients automatically. The table summarizes five integrations. Expand the full matrix for more clients and setup requirements.
 
 | Agent | Quota | Live status | Approvals | Questions | Replies | One click back | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -315,6 +315,7 @@ Agent HUD detects installed clients automatically. The table summarizes four int
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | Opt-in | Opt-in | Opt-in | App | Opt-in |
 | **DeepSeek&nbsp;Harness** | Balance | ✓ | ✓ | ✓ | ✓ | Window | ✓ |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ |
 
 <details>
 <summary>Antigravity connections and permissions</summary>
@@ -339,7 +340,8 @@ With either route or none, One click back opens Antigravity or the session's fol
 | **Antigravity** | ✓ | ✓ | ✓ | Opt-in | Opt-in | Opt-in | App | ✓ | Opt-in |
 | **Gemini&nbsp;Desktop** | Sessions | Manual |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | Limited |
-| **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ | ✓ |
+| **[Grok&nbsp;Build](docs/grok.md#agents-window)** | ✓ | ✓ | ✓ |  |  | ✓ | Project | Limited | [macOS](docs/grok.md#agents-window) |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | **GitHub&nbsp;Copilot&nbsp;CLI** | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
@@ -377,6 +379,7 @@ Clients marked **Limited** usually receive messages at the end of a turn. Agents
 | Kimi Code | With Kimi Code or `kimi web` running, [KAP](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html) supports idle delivery and new sessions by default. When disabled or unavailable, messages wait for a turn to end. Agent HUD never launches Kimi Code automatically. |
 | GitHub Copilot CLI | Enable approvals and quota checks separately in Settings. |
 | Cursor | Tokens require Cursor 3.27 or later. Cloud sessions open directly. Local sessions open the project folder. |
+| Grok Build | On macOS, open Grok Build to start or continue a text conversation in Agent HUD. The classic Agents Window sidebar may omit new sessions. |
 | Qoder, WorkBuddy, TRAE | Sign in to the provider's website in Agent HUD for quotas. TRAE requires global hooks and reports sessions only. Qoder records tokens and turns with your own key or `QODER_EXPOSE_TOKEN_USAGE`. |
 | Factory Droid, Devin | Factory Droid needs a Factory API key for quota checks. Devin reads its CLI's local cache. |
 | Grok Bot | Cursor servers supply daily tokens and, for the same account, weekly limits. Otherwise, weekly limits come from the Bot's local cache. Accounts merged into SuperGrok show sessions only, with the shared weekly limit under Cursor. |

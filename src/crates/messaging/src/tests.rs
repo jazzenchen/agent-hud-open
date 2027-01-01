@@ -410,7 +410,7 @@ impl World {
     ) -> Self {
         Self::build_with(preferences, uncertain, installed, access, None)
     }
-    /// With `kimi` as the ACP helper and the Kimi Code it runs.
+    /// With a stand-in for the ACP helper and the client it runs.
     fn build_with(
         preferences: Preferences,
         uncertain: bool,
@@ -2858,6 +2858,7 @@ fn the_reply_line_names_the_tool_as_the_recipients_client_does() {
 #[test]
 fn a_message_from_grok_bot_pi_or_opencode_names_that_client_in_the_sender_label() {
     for (client, name) in [
+        ("grok-cli", "Grok CLI"),
         ("grok-bot", "Grok Bot"),
         ("pi", "Pi"),
         ("opencode", "OpenCode"),
@@ -3632,6 +3633,7 @@ fn kimi_kap(
         .then(|| agent_hud_platform::delivery::kap::KapDriver::at(&kimi, access))
 }
 
+mod acp_replies;
 mod calls;
 mod closed;
 mod codex_stopped;

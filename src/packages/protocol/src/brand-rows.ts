@@ -63,6 +63,8 @@ export interface BrandReceipt {
 export interface BrandEngine {
   /** Its id in `Snapshot.clients`: its switch and its path go under it. */
   id: string;
+  /** Profile that owns hooks and HUD tools, shared by some engines. */
+  source: string;
   kind: "desktop" | "ide" | "cli";
   name: string;
   here: boolean;

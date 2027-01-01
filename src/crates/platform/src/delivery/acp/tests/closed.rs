@@ -221,6 +221,7 @@ fn a_start_closed_to_an_agent_reaches_nothing_and_an_earlier_one_stands() {
     assert!(!has_kimi(&closed.update_offers(&sessions)));
 
     let request = StartRequest {
+        images: Vec::new(),
         provider: Provider::Kimi,
         request_id: REQUEST.into(),
         text: "Port the parser".into(),

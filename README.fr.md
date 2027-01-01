@@ -315,6 +315,7 @@ Agent HUD détecte les clients installés. Voici les principales intégrations. 
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | Sur option | Sur option | Sur option | App | Sur option |
 | **DeepSeek&nbsp;Harness** | Solde | ✓ | ✓ | ✓ | ✓ | Fenêtre | ✓ |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ |
 
 <details>
 <summary>Connexions et autorisations d’Antigravity</summary>
@@ -339,7 +340,8 @@ Quelle que soit la voie choisie (ou sans aucune), le retour en un clic ouvre Ant
 | **Antigravity** | ✓ | ✓ | ✓ | Sur option | Sur option | Sur option | App | ✓ | Sur option |
 | **Gemini&nbsp;Desktop** | Sessions | Manuel |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | Limité |
-| **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
+| **[Grok&nbsp;CLI](docs/grok.md)** | ✓ | ✓ | ✓ | ACP | ACP | ✓ | iTerm | ✓ | ✓ |
+| **[Grok&nbsp;Build](docs/grok.md#agents-window)** | ✓ | ✓ | ✓ |  |  | ✓ | Projet | Limité | [macOS](docs/grok.md#agents-window) |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | **GitHub&nbsp;Copilot&nbsp;CLI** | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
@@ -377,6 +379,7 @@ Un agent marqué Limité sous [Messages entre agents](https://agenthud.app/docs/
 | Kimi Code | Tant que l'application Kimi Code ou `kimi web` est ouverte, une session Kimi Code inactive reçoit un message immédiatement et les agents peuvent démarrer de nouvelles sessions Kimi Code. Cette option est activée par défaut ; désactivez le serveur KAP de Kimi Code dans **Réglages → Agents → Kimi Code** pour l'arrêter. Agent HUD utilise [KAP, le protocole documenté par Kimi pour les autres agents](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html), et ne lance jamais Kimi Code de lui-même. Si l'option est désactivée ou Kimi Code fermé, un message n'entre qu'à la fin d'un tour de la session. |
 | GitHub Copilot CLI | Activez séparément les autorisations et la consultation du quota. |
 | Cursor | Les tokens de Cursor proviennent de Cursor 3.27 ou ultérieur. Revenir directement à un panneau de terminal nécessite iTerm2, et Cursor ouvre la discussion d'un agent cloud mais uniquement le dossier d'une discussion locale. |
+| Grok Build | Sous macOS, ouvrez Grok Build pour lancer ou reprendre une conversation écrite dans Agent HUD. Les nouvelles conversations peuvent être absentes de la barre latérale de la version classique de la fenêtre Agents Window. |
 | Qoder, WorkBuddy, TRAE | Les quotas de Qoder, WorkBuddy et TRAE s'affichent dès que vous vous connectez au site du fournisseur dans la fenêtre d'Agent HUD. TRAE ne remonte aucun token, seules ses sessions apparaissent, et il exécute les hooks d'Agent HUD une fois ses hooks globaux activés. Qoder n'enregistre les tokens — et donc ses tours — que pour un modèle utilisant votre propre clé ou avec `QODER_EXPOSE_TOKEN_USAGE` défini. |
 | Factory Droid, Devin | Le quota de Factory Droid nécessite une clé API Factory, et les quotas de Devin proviennent du cache local de son CLI. |
 | Grok Bot | Les bots de Grok Bot tournent sur les serveurs de Cursor, qui rapportent les tokens quotidiens de chaque bot ; un compte fusionné avec SuperGrok n'en rapporte aucun, donc seules ses sessions apparaissent. Le quota hebdomadaire de Grok Bot provient des mêmes serveurs lorsque Cursor est connecté au compte du Bot, sinon du cache propre au Bot, qui ne se met à jour qu'en cours d'utilisation. Un compte fusionné avec SuperGrok partage une limite hebdomadaire unique entre Cursor et Grok Bot, et le bloc Cursor l'affiche comme le fait Cursor. |

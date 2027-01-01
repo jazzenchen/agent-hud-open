@@ -43,6 +43,7 @@ pub(super) fn listed(status: &Value, picked: Option<String>) -> models::Models {
                 id,
                 quota,
                 supported_reasoning_efforts: None,
+                parameters: None,
                 default_reasoning_effort: None,
             })
         })

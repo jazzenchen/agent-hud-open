@@ -97,6 +97,15 @@ pub struct Standing {
 }
 
 impl Standing {
+    /// An open CLI turn, attributed to this exact process by its begin hook.
+    pub fn active_cli_process(&self) -> Option<&str> {
+        let hook = self.began.as_ref()?;
+        if self.cli != Some(true) || hook.runner != Some(Runner::Cli) {
+            return None;
+        }
+        hook.process.as_deref()
+    }
+
     pub fn note(&mut self, event: Event, at: i64) {
         match event {
             Event::Sent => self.seen = self.seen.max(at + LOGGED_WITHIN),

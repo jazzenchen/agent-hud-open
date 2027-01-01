@@ -424,6 +424,39 @@ fn a_turn_that_failed_fails_its_message_with_the_servers_reason() {
     clients.stop();
 }
 
+/// A Claude Code reply via send_message uses Enqueue, even on an idle
+/// recipient. Both replies must stay on the original ACP conversation.
+#[test]
+fn claude_replies_enqueue_on_the_same_antigravity_session() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let clients = started(&fixture, &fake, Access::OPEN);
+    let reply = |id| {
+        clients
+            .send_linked(
+                message(id, Operation::Enqueue),
+                Asked {
+                    by: By::Agent,
+                    agent: Some("antigravity"),
+                },
+                SystemTime::now(),
+                Some(id),
+            )
+            .unwrap()
+    };
+    let first = reply("claude-1");
+    assert_eq!(first.state, DeliveryState::Started, "{first:?}");
+    assert_eq!(first.channel, Some(agent_hud_agents::brand::Means::Acp));
+    let second = reply("claude-2");
+    assert_eq!(second.state, DeliveryState::Queued, "{second:?}");
+    assert_eq!(first.session_id, second.session_id);
+    assert_eq!(fake.count(&format!("open {CONVERSATION}")), 1);
+    clients.stop();
+}
+
 /// A message that comes while a turn Agent HUD sent runs in the session
 /// waits for its end, and goes in then; its record says what became of it.
 #[test]
@@ -815,6 +848,7 @@ fn ask(call: &str) -> PermissionAsk {
         kind,
     };
     PermissionAsk {
+        interaction: None,
         client: "antigravity".into(),
         session: CONVERSATION.into(),
         title: "echo ran".into(),

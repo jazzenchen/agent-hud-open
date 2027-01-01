@@ -44,20 +44,13 @@ impl LocalClients {
             Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
                 .cancel(session_id, request_id)?,
             Provider::DeepSeek => self.deepseek()?.cancel(session_id, request_id)?,
-            Provider::Cursor
-            | Provider::Trae
-            | Provider::WorkBuddy
-            | Provider::ZCode
-            | Provider::Qoder
-            | Provider::Kimi
-            | Provider::Pi
-            | Provider::OpenCode => {
+            _ if attempt.receipt.in_channel() => {
                 let key = hook_session_key(provider, session_id)
                     .ok_or_else(|| Failure::InvalidInput("identity".into()))?;
                 self.hook_channel().cancel(&key, request_id)?
             }
-            Provider::Gemini | Provider::Codex | Provider::Antigravity => {
-                return Err(Failure::Unsupported("Accepted Codex input cannot be withdrawn; interrupt its exact current turn with a new request identity".into()));
+            _ => {
+                return Err(Failure::Unsupported("Accepted input cannot be withdrawn; interrupt its exact current turn with a new request identity".into()));
             }
         };
         write_attempt(&file, &attempt, false)?;

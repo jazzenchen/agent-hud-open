@@ -91,7 +91,7 @@ impl Link {
             let forgotten = state.agents.remove(&*self.key);
             for (session, running) in forgotten.iter().flat_map(|p| &p.turns) {
                 if *running {
-                    self.agents.tell(&self.client, session, false);
+                    self.agents.tell(&self.client, session, false, None);
                 }
             }
         }
@@ -109,11 +109,11 @@ impl Link {
 
     /// A turn Agent HUD sent runs in `session` from now on, or it was turned
     /// down.
-    pub fn running(&self, session: &str, running: bool) {
+    pub fn running(&self, session: &str, running: bool, turn_id: Option<&str>) {
         self.with(|process| {
             if let Some(turn) = process.turns.get_mut(session) {
                 *turn = running;
-                self.agents.tell(&self.client, session, running);
+                self.agents.tell(&self.client, session, running, turn_id);
             }
         });
     }
@@ -166,7 +166,7 @@ impl Link {
             }
             process.closing.remove(session);
             if process.turns.remove(session) == Some(true) {
-                self.agents.tell(&self.client, session, false);
+                self.agents.tell(&self.client, session, false, None);
             }
         });
     }

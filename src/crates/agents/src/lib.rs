@@ -110,6 +110,7 @@ pub const PERMISSION_SOURCES: &[&str] = &[
 /// The clients with a completion hook, from their descriptors (see the test).
 pub const COMPLETION_SOURCES: &[&str] = &[
     "antigravity",
+    "grok-cli",
     "cursor",
     "copilot",
     "qoder",

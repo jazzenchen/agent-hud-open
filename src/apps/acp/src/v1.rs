@@ -1,4 +1,5 @@
 //! Protocol v1: the response to a `session/prompt` comes when its turn ends.
+mod grok;
 use crate::{
     agents::Jobs,
     link::{choice_kind, lock, wire_name, Link},
@@ -53,6 +54,7 @@ struct Peer {
     load: bool,
     /// It offers `session/close`.
     close: bool,
+    images: bool,
 }
 
 /// Serves `jobs` over a v1 connection until none are left.
@@ -65,6 +67,8 @@ pub async fn serve(
     let said = Said::default();
     let (updated, asked, asking) = (unshown.clone(), unshown.clone(), link.clone());
     let saying = said.clone();
+    let question = grok::Prompts::new(link, &unshown);
+    let plan = question.clone();
     Client
         .v1()
         .name("agent-hud")
@@ -91,6 +95,7 @@ pub async fn serve(
                     kind: choice_kind(&option.kind),
                 });
                 let ask = PermissionAsk {
+                    interaction: None,
                     client: asking.client.to_string(),
                     session: request.session_id.to_string(),
                     title: call.title.unwrap_or_default(),
@@ -116,6 +121,22 @@ pub async fn serve(
             },
             agent_client_protocol::on_receive_request!(),
         )
+        .on_receive_request(
+            async move |request: grok::Question,
+                        responder: Responder<grok::Reply>,
+                        cx: ConnectionTo<Agent>| {
+                question.forward(request.0, crate::wire::Interaction::Question, responder, cx)
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |request: grok::Plan,
+                        responder: Responder<grok::Reply>,
+                        cx: ConnectionTo<Agent>| {
+                plan.forward(request.0, crate::wire::Interaction::Plan, responder, cx)
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
         .connect_with(transport, async |cx: ConnectionTo<Agent>| {
             let info = schema::Implementation::new("agent-hud", env!("CARGO_PKG_VERSION"));
             let initialize = schema::InitializeRequest::new(ProtocolVersion::V1).client_info(info);
@@ -134,6 +155,7 @@ pub async fn serve(
                 said,
                 resume: agent.session_capabilities.resume.is_some(),
                 load: agent.load_session,
+                images: agent.prompt_capabilities.image,
                 close: agent.session_capabilities.close.is_some(),
             };
             turns::serve(peer, jobs).await
@@ -230,6 +252,16 @@ impl turns::Peer for Peer {
 
     async fn configure(&self, session: &str, options: &[SessionOption]) -> Result<(), AcpError> {
         for option in options {
+            if &*self.link.client == "grok-cli" && option.id == "mode" {
+                let set =
+                    schema::SetSessionModeRequest::new(session.to_owned(), option.value.clone());
+                self.cx
+                    .send_request(set)
+                    .block_task()
+                    .await
+                    .map_err(turns::refusal)?;
+                continue;
+            }
             let set = schema::SetSessionConfigOptionRequest::new(
                 session.to_owned(),
                 option.id.clone(),
@@ -278,8 +310,11 @@ impl turns::Peer for Peer {
     async fn prompt(
         &self,
         session: &str,
-        text: &str,
+        input: &crate::wire::Prompt,
     ) -> Result<BoxFuture<'static, TurnEnd>, Error> {
+        if !self.images && !input.images.is_empty() {
+            return Err(Error::invalid_params().data("This agent does not accept image prompts"));
+        }
         // Waited for from before it is sent, so nothing shown is missed, and
         // not from before that: a history replayed meanwhile is no turn.
         let (show, shown) = oneshot::channel();
@@ -289,7 +324,20 @@ impl turns::Peer for Peer {
             .or_default()
             .prompts += 1;
         let (said, name) = (self.said.clone(), session.to_owned());
-        let prompt = schema::PromptRequest::new(session.to_owned(), vec![text.into()]);
+        let mut blocks = vec![input.text.as_str().into()];
+        blocks.extend(input.images.iter().map(|image| {
+            schema::ContentBlock::Image(schema::ImageContent::new(&image.data, &image.mime_type))
+        }));
+        let mut prompt = schema::PromptRequest::new(session.to_owned(), blocks);
+        if self.link.client.as_ref() == "grok-cli" {
+            if let Some(id) = &input.turn_id {
+                prompt.meta = Some(
+                    [("promptId".to_owned(), serde_json::json!(id))]
+                        .into_iter()
+                        .collect(),
+                );
+            }
+        }
         // Kept until it ends: dropped, it would cancel the prompt.
         let turn = self.cx.send_request(prompt).block_task().boxed();
         let quiet = async_io::Timer::after(self.link.quiet());
@@ -305,6 +353,26 @@ impl turns::Peer for Peer {
             Either::Right((_, turn)) => {
                 Ok(turn.map(move |answer| end(answer, &said, &name)).boxed())
             }
+        }
+    }
+
+    async fn interject(&self, session: String, text: String) -> Result<(), AcpError> {
+        let request = grok::Interject {
+            session_id: session,
+            text,
+        };
+        let reply = self
+            .cx
+            .send_request(request)
+            .block_task()
+            .await
+            .map_err(|error| turns::prompt_error(self.link.command(), error))?;
+        if reply.queued() {
+            Ok(())
+        } else {
+            Err(AcpError::Uncertain(
+                "Grok did not confirm the interjection".into(),
+            ))
         }
     }
 

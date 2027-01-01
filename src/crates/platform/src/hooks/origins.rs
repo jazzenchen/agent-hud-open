@@ -118,6 +118,12 @@ pub(super) fn caller_client(
     env: &HashMap<String, String>,
 ) -> Option<&'static str> {
     let agent = agent_of(source)?;
+    if agent.id == agent_hud_agents::grok::build::SOURCE.reads_as {
+        return Some(home.map_or(agent.id, |home| {
+            let root = crate::hud_tools::Places::new(home, env).grok_home();
+            agent_hud_agents::grok::build::hook_client(&root, session)
+        }));
+    }
     let rule = agent.hooks?.origin?;
     let (category, app) = with_caller(agent, home, env, |caller| {
         let origin = rule(caller, session);
@@ -141,6 +147,7 @@ pub(super) fn note_turn(
     parents: &[ProcessAncestor],
 ) {
     let noted: fn(Hook) -> Event = match event.kind.as_str() {
+        "session-observation" if event.data["state"] == "ended" => Event::Ended,
         "session-observation" => Event::Began,
         "completion" => Event::Ended,
         _ => return,
@@ -155,7 +162,19 @@ pub(super) fn note_turn(
         id: super::completion::stop_id(event).map(str::to_owned),
         runner: Runner::of(&rule(caller, session)),
         process: (agent.program)
-            .and_then(|program| caller.nearest(program)?.pid)
+            .and_then(|program| {
+                // Grok's installer symlinks bin/grok to a versioned download.
+                caller
+                    .nearest(program)
+                    .or_else(|| {
+                        (agent.id == "grok-cli").then_some(())?;
+                        caller
+                            .ancestors
+                            .iter()
+                            .find(|p| (caller.installed)(&p.executable))
+                    })?
+                    .pid
+            })
             .and_then(crate::os::process_stamp),
     });
     let session = (&*event.source, &*event.session_id);

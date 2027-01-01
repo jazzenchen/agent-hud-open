@@ -40,6 +40,7 @@ impl AcpDriver {
         provider: Provider,
         acp: &agent_hud_agents::acp::Acp,
         session: &str,
+        asked: &agent_hud_agents::acp::Asked,
     ) -> (Option<String>, Vec<crate::acp::SessionOption>) {
         let key = (provider, session.to_owned());
         let wanted = self
@@ -47,18 +48,15 @@ impl AcpDriver {
             .get(&key)
             .and_then(|(_, wanted)| wanted.clone());
         let asked = agent_hud_agents::acp::Asked {
-            permission: wanted.as_deref(),
-            ..Default::default()
+            permission: asked.permission.or(wanted.as_deref()),
+            ..*asked
         };
         let option = |(id, value): (&str, String)| crate::acp::SessionOption {
             id: id.into(),
             value,
         };
-        let options = match &wanted {
-            Some(_) => (acp.options)(&asked).into_iter().map(option).collect(),
-            None => Vec::new(),
-        };
-        (wanted, options)
+        let options = (acp.options)(&asked).into_iter().map(option).collect();
+        (asked.permission.map(str::to_owned), options)
     }
 
     /// The server's `session` runs in `mode` now, where one was set.

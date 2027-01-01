@@ -100,6 +100,7 @@ export function ToggleRow({
 }
 
 export function Segments({
+  activationMode,
   label,
   value,
   options,
@@ -109,11 +110,17 @@ export function Segments({
   label: string;
   value: string;
   options: [string, string][];
+  activationMode?: "manual" | "automatic";
   change: (value: string) => void;
   disabled?: boolean;
 }) {
   return (
-    <Tabs value={value} onValueChange={change} className="settings-segments">
+    <Tabs
+      activationMode={activationMode}
+      value={value}
+      onValueChange={change}
+      className="settings-segments"
+    >
       <TabsList aria-label={label}>
         {options.map(([key, name]) => (
           <TabsTrigger key={key} value={key} disabled={disabled}>

@@ -27,9 +27,10 @@ pub use helper::{Helper, Launch, PackagedHelper};
 use std::{path::Path, sync::Arc, time::Duration};
 use wire::Order;
 pub use wire::{
-    AcpError, AgentAbout, AgentCommand, ChoiceKind, ErrorMark, PermissionAsk, PermissionChoice,
-    SessionOption, TurnEnd,
+    AcpError, AgentAbout, AgentCommand, ChoiceKind, ErrorMark, Interaction, PermissionAsk,
+    PermissionChoice, SessionOption, TurnEnd,
 };
+pub(crate) use wire::{Image, Prompt};
 
 /// Agent HUD's sessions in agents it drives over the protocol. One per app,
 /// shared. Only `delivery` has one: what it does with it first asks Agent
@@ -92,14 +93,14 @@ impl Acp {
         &self,
         command: &AgentCommand,
         folder: &Path,
-        text: &str,
+        prompt: impl Into<Prompt>,
         options: &[SessionOption],
     ) -> Result<String, AcpError> {
         let session = self.client.order(|id| Order::Start {
             id,
             command: command.clone(),
             folder: folder.into(),
-            text: text.into(),
+            prompt: prompt.into(),
             options: options.to_vec(),
         })?;
         session.ok_or_else(|| AcpError::Failed("the agent named no session".into()))
@@ -115,7 +116,7 @@ impl Acp {
         command: &AgentCommand,
         session: &str,
         folder: &Path,
-        text: &str,
+        prompt: impl Into<Prompt>,
         options: &[SessionOption],
     ) -> Result<(), AcpError> {
         let sent = self.client.order(|id| Order::Send {
@@ -123,7 +124,7 @@ impl Acp {
             command: command.clone(),
             session: session.into(),
             folder: folder.into(),
-            text: text.into(),
+            prompt: prompt.into(),
             options: options.to_vec(),
         });
         sent.map(drop)
@@ -136,8 +137,10 @@ impl Acp {
         command: &AgentCommand,
         session: &str,
         text: &str,
+        expected: Option<&str>,
     ) -> Result<(), AcpError> {
-        let sent = self.client.order(|id| Order::Steer {
+        let pinned = expected.map(|turn| (command.client.as_str(), session, turn));
+        let sent = self.client.order_for(pinned, |id| Order::Steer {
             id,
             command: command.clone(),
             session: session.into(),
@@ -167,7 +170,17 @@ impl Acp {
     /// `session`. False where none runs, as the helper last said: nothing
     /// is asked then. The turn's end says how it ended.
     pub(crate) fn cancel(&self, client: &str, session: &str) -> bool {
-        self.client.cancel(client, session)
+        self.client.cancel(client, session, None)
+    }
+
+    pub(crate) fn cancel_turn(&self, client: &str, session: &str, turn: &str) -> bool {
+        self.client.cancel(client, session, Some(turn))
+    }
+    pub(crate) fn turn_id(&self, client: &str, session: &str) -> Option<String> {
+        self.client.turn_id(client, session)
+    }
+    pub(crate) fn turns(&self, client: &str) -> Vec<(String, String)> {
+        self.client.turns(client)
     }
 
     /// Whether a turn Agent HUD sent still runs in `session`.

@@ -106,12 +106,24 @@ const aliases: Readonly<Record<string, string>> = {
   "codex-cli": "openai",
   "github-copilot": "copilot",
   "grok-cli": "grok",
+  "grok-build": "grok",
   "volcengine-ark": "ark",
   "opencode-go": "opencode",
   "opencode-dark": "opencode",
   qoderwork: "qoder-work",
   "qoder-dark": "qoder",
 };
+/** Migrated sessions keep the Cursor address. Only the mark follows the client. */
+export function sessionArtworkSource(session: {
+  source: string;
+  clientId?: string;
+  client?: string | null;
+}): string {
+  const client = session.clientId ?? normalize(session.client ?? "");
+  return session.source === "cursor" && client === "grok-build"
+    ? client
+    : session.source;
+}
 export function agentArtworkKey(source: string): string {
   const key = normalize(source);
   return aliases[key] ?? key;
