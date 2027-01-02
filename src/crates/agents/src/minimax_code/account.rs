@@ -182,13 +182,22 @@ fn check_envelope(body: &Value) -> Result<(), Unread> {
 }
 
 fn parse_user_info(root: &Value) -> (Option<String>, Option<String>, Option<String>) {
-    let inner = root
-        .get("data")
-        .or_else(|| root.get("userInfo"))
-        .or_else(|| root.get("user_info"))
-        .filter(|v| v.is_object())
-        .unwrap_or(root);
-    let uid = str_field(&inner["id"])
+    fn object(value: &Value) -> Option<&Value> {
+        value.is_object().then_some(value)
+    }
+    // The Agent site answers `data.userInfo`; other forms come from fixtures
+    // and older replies.
+    let inner = object(&root["data"]["userInfo"])
+        .or_else(|| object(&root["data"]["user_info"]))
+        .or_else(|| object(&root["data"]))
+        .or_else(|| object(&root["userInfo"]))
+        .or_else(|| object(&root["user_info"]))
+        .or_else(|| object(root))
+        .unwrap_or(&Value::Null);
+    let uid = str_field(&inner["realUserID"])
+        .or_else(|| str_field(&inner["real_user_id"]))
+        .or_else(|| str_field(&inner["userID"]))
+        .or_else(|| str_field(&inner["id"]))
         .or_else(|| str_field(&inner["user_id"]))
         .or_else(|| str_field(&inner["userId"]));
     let nickname = str_field(&inner["name"])
