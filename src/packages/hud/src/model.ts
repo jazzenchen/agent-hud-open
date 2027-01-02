@@ -1,3 +1,4 @@
+import { projectVisible } from "./panel/session-filters.ts";
 import hudDefaults from "@agent-hud/protocol/hud-defaults.json" with { type: "json" };
 import type {
   HUDSurface,
@@ -92,6 +93,7 @@ export interface HUDConfig {
   separatesAgents: boolean;
   /** Whether a Simple dock hides against its edge while nothing needs it. */
   autoHide: boolean;
+  keepVisibleWhileWorking: boolean;
   /** What an auto-hidden dock leaves at its edge: its logos alone, a bar, or
    * nothing the eye sees. */
   restStyle: RestStyle;
@@ -226,12 +228,18 @@ export function sessionWorking(session: Pick<Session, "state">): boolean {
   return session.state === "running" || session.state === "waiting";
 }
 
-/** Whether any agent in the snapshot works, including agents and projects
- * its dock marks or panel rows leave out. */
-export function anyAgentWorking(
-  sessions: readonly Pick<Session, "state">[],
+export function keepDockVisible(
+  sessions: readonly Session[],
+  config: Pick<HUDConfig, "keepVisibleWhileWorking" | "panelLayout">,
 ): boolean {
-  return sessions.some(sessionWorking);
+  return (
+    Boolean(config.keepVisibleWhileWorking) &&
+    sessions.some(
+      (s) =>
+        sessionWorking(s) &&
+        projectVisible(s, config.panelLayout.sessions?.projects),
+    )
+  );
 }
 
 const vendorProjections = new WeakMap<Snapshot, Map<HUDMode, HUDVendor[]>>();

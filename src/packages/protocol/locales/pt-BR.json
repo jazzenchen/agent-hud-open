@@ -1614,6 +1614,7 @@
   "Read just now": "Lido agora mesmo",
   "Glow": "Brilho",
   "Show glow": "Mostrar brilho",
+  "Keep visible while tasks in shown projects are working": "Manter visível enquanto houver tarefas ativas nos projetos exibidos",
   "Hide when idle": "Ocultar quando ocioso",
   "Round the HUD, and what it leaves at its edge when it hides: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Ao redor do HUD e do que ele deixa na borda ao se ocultar: cada agente em sua cor conforme o uso, amarelo a partir de 70% e vermelho a partir de 90%, respirando mais rápido enquanto um trabalha.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "Isto entra no seu turno em andamento: incorpore ao trabalho atual, sem uma resposta à parte. O que mudar vai no resultado deste turno. Somente se perguntarem algo, responda com {{tool}}, reply_to: {{id}}.",

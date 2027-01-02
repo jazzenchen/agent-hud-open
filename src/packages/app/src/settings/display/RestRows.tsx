@@ -66,6 +66,15 @@ function RestRows({ config, update, t }: DisplayProps) {
         change={(autoHide) => update({ autoHide })}
       />
       {config.autoHide && (
+        <ToggleRow
+          title={t("Keep visible while tasks in shown projects are working")}
+          checked={config.keepVisibleWhileWorking}
+          change={(keepVisibleWhileWorking) =>
+            update({ keepVisibleWhileWorking })
+          }
+        />
+      )}
+      {config.autoHide && (
         <Row title={t("At the edge")} subtitle={restSubtitle(style, t)}>
           <Segments
             label={t("At the edge")}

@@ -11,7 +11,7 @@ import { noButtonChrome, palette, tabular, type Logo } from "./theme";
 import { useGround } from "../ground";
 import { useT } from "@agent-hud/ui/format-context";
 import { useListedSessions } from "./listed-sessions";
-import { noSessionsMatch } from "./session-filters";
+import { noSessionsMatch, projectVisible } from "./session-filters";
 
 /** One line of text that shortens with an ellipsis where it does not fit. */
 const clipped: CSSProperties = {
@@ -74,10 +74,7 @@ export function SourceSessions({
       (session) =>
         (!selectedSources ||
           selectedSources.includes(sourceID(snapshot, session.source))) &&
-        (!layout.projects?.length ||
-          layout.projects.includes(
-            session.project ?? session.cwd ?? "unassigned",
-          )),
+        projectVisible(session, layout.projects),
     )
     .sort(
       (a, b) =>

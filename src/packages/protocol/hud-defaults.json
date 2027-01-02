@@ -35,6 +35,7 @@
   "shortestWindowFirst": false,
   "separatesAgents": false,
   "autoHide": false,
+  "keepVisibleWhileWorking": false,
   "restStyle": "logos",
   "restBarLength": 64,
   "restBarThickness": 4,

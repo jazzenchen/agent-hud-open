@@ -1,15 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  provider,
-  quota,
-  session,
-  snapshotWith,
-} from "@agent-hud/protocol/test-fixtures";
+import { session, snapshotWith } from "@agent-hud/protocol/test-fixtures";
 import type { Session } from "@agent-hud/protocol";
 import {
-  anyAgentWorking,
-  configuredVendors,
+  keepDockVisible,
   defaultHUDConfig,
   sessionWorking,
   type HUDConfig,
@@ -29,9 +23,12 @@ const idle: RestGate = {
   typing: false,
 };
 
-const gateFor = (sessions: readonly Pick<Session, "state">[]): RestGate => ({
+const gateFor = (sessions: readonly Session[]): RestGate => ({
   ...idle,
-  working: anyAgentWorking(sessions),
+  working: keepDockVisible(sessions, {
+    ...defaultHUDConfig,
+    keepVisibleWhileWorking: true,
+  }),
 });
 
 test("only running and waiting sessions count as working", () => {
@@ -72,56 +69,32 @@ test("working keeps the dock unfolded without opening the panel gate", () => {
   assert.equal(mayRest(gate), false);
 });
 
-test("an agent outside the dock's marks and current project still unfolds it", () => {
-  const config: HUDConfig = {
+test("Auto-hide ignores work by default and ignores hidden projects even when opted in", () => {
+  const live = session("hidden", {
+    state: "running",
+    project: "other",
+    cwd: "shown",
+  });
+  const sessions = [session("idle", { state: "idle", project: "shown" }), live];
+  const config = {
     ...defaultHUDConfig,
-    mode: "simple",
     autoHide: true,
-    restStyle: "logos",
-    separatesAgents: true,
-    panelLayout: {
-      hud: { agents: ["claude"] },
-      sessions: { projects: ["~/current"] },
-    },
+    panelLayout: { sessions: { projects: ["shown"] } },
   };
-  const snapshot = snapshotWith({
-    quotas: [quota({ id: "claude:weekly", vendor: "claude" })],
-    providers: [
-      provider("claude", { name: "Claude" }),
-      provider("cursor", { name: "Cursor" }),
-    ],
-    sessions: [
-      session("current-idle", {
-        source: "claude",
-        state: "idle",
-        project: "~/current",
+  const rests = (rows: Session[], enabled = config.keepVisibleWhileWorking) =>
+    mayRest({
+      ...idle,
+      working: keepDockVisible(rows, {
+        ...config,
+        keepVisibleWhileWorking: enabled,
       }),
-      session("outside-running", {
-        source: "cursor",
-        state: "running",
-        project: "~/elsewhere",
-        cwd: "/elsewhere",
-      }),
-    ],
-  });
-  assert.deepEqual(
-    configuredVendors(snapshot, config).map((vendor) => vendor.key),
-    ["claude"],
-  );
-  assert.equal(mayRest(gateFor(snapshot.sessions)), false);
-
-  // Neither a mark nor a provider row: the session itself is in the snapshot.
-  const unlisted = snapshotWith({
-    sessions: [
-      session("other-running", {
-        source: "not-listed",
-        state: "running",
-        project: "~/elsewhere",
-      }),
-    ],
-  });
-  assert.deepEqual(configuredVendors(unlisted, config), []);
-  assert.equal(mayRest(gateFor(unlisted.sessions)), false);
+    });
+  const shown = { ...live, project: "shown" };
+  assert.equal(rests([shown]), true);
+  assert.equal(rests(sessions, true), true);
+  assert.equal(rests([...sessions, shown], true), false);
+  assert.equal(rests([{ ...live, project: null }], true), false);
+  assert.equal(rests([{ ...live, state: "waiting" }], true), true);
 });
 
 test("the dock waits for the last running or waiting session, not the first", () => {
@@ -170,6 +143,12 @@ test("historical idle sessions never count through tokens or a recent timestamp"
       }),
     ],
   });
-  assert.equal(anyAgentWorking(snapshot.sessions), false);
+  assert.equal(
+    keepDockVisible(snapshot.sessions, {
+      ...defaultHUDConfig,
+      keepVisibleWhileWorking: true,
+    }),
+    false,
+  );
   assert.equal(mayRest(gateFor(snapshot.sessions)), true);
 });
