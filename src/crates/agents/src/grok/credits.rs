@@ -9,13 +9,13 @@
 //! ordinary state between uses, not a sign-out: the last credits stay until
 //! the CLI runs again (its work finishing reads them at once).
 use crate::account::{
-    account_id, read_json, resolve, status, Host, HttpFailure, HttpRequest, Provider, Reading,
-    Unread,
+    account_id, read_json, resolve, status, EngineStart, Host, HttpFailure, HttpRequest, Provider,
+    Reading, Unread,
 };
 use crate::naming::window_names::Period;
 use crate::{l10n::tr, Location};
 use serde_json::{json, Value};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The CLI's sign-ins: `{"<issuer>::<id>": {key, expires_at, email,
 /// user_id, team_id, …}}`.
@@ -136,6 +136,9 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         .take(MOST)
         .collect::<Vec<_>>();
     if fresh.is_empty() {
+        if let Some(reading) = read_cli(host, &sign_ins[0]) {
+            return Ok(reading);
+        }
         return Err(expired());
     }
     let mut reading = Reading::empty("grok-cli");
@@ -158,10 +161,107 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     }
     let failed = Unread::combined(failures);
     if reading.account.is_none() {
+        if !matches!(failed, Some(Unread::Transient { .. })) {
+            if let Some(cli_reading) = read_cli(host, &sign_ins[0]) {
+                return Ok(cli_reading);
+            }
+        }
         return Err(failed.unwrap_or_else(unsupported));
     }
     reading.notice = failed.map(|unread| unread.reason().to_owned());
     Ok(reading)
+}
+
+/// Fallback to `grok usage --json` when the billing endpoint rejects or
+/// cannot use the token in `auth.json` (for example on Grok CLI 2.0+ unified).
+fn read_cli(host: &dyn Host, sign_in: &SignIn) -> Option<Reading> {
+    if host.cancelled() {
+        return None;
+    }
+    let executable = host.executable("grok")?;
+    let mut process = host
+        .start_engine(&EngineStart {
+            executable: &executable,
+            args: &["usage", "--json"],
+            folder: "grok-cli",
+            env: &[],
+        })
+        .ok()?;
+    let body = process.joined(Instant::now() + Duration::from_secs(30))?;
+    if !process.ended() {
+        return None;
+    }
+    parse_cli(&body, sign_in)
+}
+
+fn parse_cli(body: &Value, sign_in: &SignIn) -> Option<Reading> {
+    if body["status"].as_str() != Some("ok") {
+        return None;
+    }
+    let used = number(&body["usedPercent"])?.clamp(0.0, 100.0);
+    let reset = date_ms(&body["resetsAt"])
+        .and_then(chrono::DateTime::from_timestamp_millis)
+        .map(|at| at.to_rfc3339());
+    let (seconds, name, short) = match body["period"]
+        .as_str()
+        .map(str::trim)
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("weekly") => (Some(604_800i64), "Weekly usage limit", "Weekly"),
+        Some("monthly") => (Some(2_592_000i64), "Monthly usage limit", "Monthly"),
+        Some("daily") => (Some(86_400i64), "Daily usage limit", "Daily"),
+        _ => (None, "Usage limit", "Usage"),
+    };
+    let user = sign_in.user.as_deref().unwrap_or(&sign_in.name);
+    let id = account_id("grok-cli", &[user, sign_in.team.as_deref().unwrap_or("")]);
+    let email = sign_in.email.as_deref();
+    let mut rows = vec![json!({
+        "id": format!("{id}/grok-cli:credits"),
+        "vendor": "grok-cli",
+        "consumerSource": "grok-cli",
+        "accountId": id,
+        "account": email,
+        "name": name,
+        "shortLabel": short,
+        "usedPercent": used,
+        "resetAt": reset,
+        "windowDurationSeconds": seconds,
+        "allModels": true,
+        "status": status(used),
+    })];
+    let cap = number(&body["payAsYouGo"]["limitCents"]).filter(|cap| *cap > 0.0);
+    if let (Some(cap), Some(spent)) = (cap, number(&body["payAsYouGo"]["usedCents"])) {
+        let spent = spent.max(0.0);
+        let on_demand_used = (spent / cap * 100.0).clamp(0.0, 100.0);
+        rows.push(json!({
+            "id": format!("{id}/grok-cli:on-demand"),
+            "vendor": "grok-cli",
+            "accountId": id,
+            "account": email,
+            "name": "On-demand usage",
+            "shortLabel": "On-demand",
+            "usedPercent": on_demand_used,
+            "resetAt": reset,
+            "allModels": true,
+            "status": status(on_demand_used),
+        }));
+    }
+    let identity = if sign_in.user.is_some() {
+        "account"
+    } else {
+        "local-home"
+    };
+    let mut reading = Reading::empty("grok-cli");
+    reading.account = Some(json!({
+        "id": id,
+        "provider": "grok-cli",
+        "label": sign_in.email,
+        "plan": text(&body["plan"]),
+        "identity": identity,
+    }));
+    reading.quotas = rows;
+    Some(reading)
 }
 
 /// A request to the CLI's own service, as the CLI sends it.
@@ -415,5 +515,88 @@ mod tests {
         let provider = crate::account_provider("grok-cli").unwrap();
         assert!(std::ptr::eq(provider, &PROVIDER));
         assert_eq!(provider.sources(), ["grok-cli"]);
+    }
+
+    fn cli_usage() -> Value {
+        json!({
+            "status": "ok",
+            "plan": "Premium",
+            "period": "weekly",
+            "usedPercent": 46.8,
+            "resetsAt": "2027-01-05T09:22:18Z",
+            "payAsYouGo": {
+                "mode": "unlimited",
+                "usedCents": 0
+            },
+            "partialFailure": null
+        })
+    }
+
+    #[test]
+    fn falls_back_to_grok_usage_json_when_billing_returns_401() {
+        let mut host = FakeHost::new("/u")
+            .file(AUTH_FILE, &auth(&token(5)))
+            .answer(BILLING, Err(HttpFailure::Status(401)));
+        host.executables
+            .insert("grok".into(), std::path::PathBuf::from("/bin/grok"));
+        host.engine_output.insert("usage".into(), vec![cli_usage()]);
+
+        let reading = read(&host).unwrap();
+        let id = account_id("grok-cli", &["u1", "t1"]);
+        let account = reading.account.unwrap();
+        assert_eq!(account["id"], id.as_str());
+        assert_eq!(account["label"], "dev@example.com");
+        assert_eq!(account["plan"], "Premium");
+        assert_eq!(reading.quotas.len(), 1);
+        assert_eq!(reading.quotas[0]["id"], format!("{id}/grok-cli:credits"));
+        assert_eq!(reading.quotas[0]["usedPercent"], 46.8);
+        assert_eq!(reading.quotas[0]["name"], "Weekly usage limit");
+        assert_eq!(reading.quotas[0]["shortLabel"], "Weekly");
+        assert_eq!(reading.quotas[0]["windowDurationSeconds"], 604_800);
+        assert_eq!(reading.quotas[0]["resetAt"], "2027-01-05T09:22:18+00:00");
+
+        let started = host.started.borrow();
+        assert_eq!(started.len(), 1);
+        assert_eq!(started[0].1, ["usage", "--json"]);
+        assert!(host.engine_sent.borrow().is_empty());
+    }
+
+    #[test]
+    fn falls_back_to_grok_usage_json_when_token_is_expired_and_maps_capped_payg() {
+        let mut usage = cli_usage();
+        usage["payAsYouGo"] = json!({"mode": "capped", "limitCents": 2000, "usedCents": 500});
+        let mut host = FakeHost::new("/u").file(AUTH_FILE, &auth(&token(-1)));
+        host.executables
+            .insert("grok".into(), std::path::PathBuf::from("/bin/grok"));
+        host.engine_output.insert("usage".into(), vec![usage]);
+
+        let reading = read(&host).unwrap();
+        assert_eq!(reading.quotas.len(), 2);
+        assert_eq!(reading.quotas[1]["usedPercent"], 25.0);
+        assert_eq!(reading.quotas[1]["name"], "On-demand usage");
+    }
+
+    #[test]
+    fn cli_fallback_skips_transient_outages_and_rejects_non_ok_status() {
+        let mut offline = FakeHost::new("/u")
+            .file(AUTH_FILE, &auth(&token(5)))
+            .answer(BILLING, Err(HttpFailure::Unreachable));
+        offline
+            .executables
+            .insert("grok".into(), std::path::PathBuf::from("/bin/grok"));
+        offline
+            .engine_output
+            .insert("usage".into(), vec![cli_usage()]);
+        assert!(matches!(read(&offline), Err(Unread::Transient { .. })));
+        assert!(offline.started.borrow().is_empty());
+
+        let mut bad = FakeHost::new("/u")
+            .file(AUTH_FILE, &auth(&token(5)))
+            .answer(BILLING, Err(HttpFailure::Status(401)));
+        bad.executables
+            .insert("grok".into(), std::path::PathBuf::from("/bin/grok"));
+        bad.engine_output
+            .insert("usage".into(), vec![json!({"status": "error"})]);
+        assert!(matches!(read(&bad), Err(Unread::SignedOut(_))));
     }
 }
