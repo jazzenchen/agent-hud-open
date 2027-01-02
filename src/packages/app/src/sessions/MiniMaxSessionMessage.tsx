@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Button } from "@agent-hud/ui/components/button";
 import { Card } from "@agent-hud/ui/components/card";
 import { useT } from "@agent-hud/ui/format-context";
 import type { InspectSendResult, Session } from "@agent-hud/protocol";
 import { card, CardTitle, type Theme } from "./SessionTheme";
+import { minimaxMessageShown, type SendReadiness } from "./minimax-message";
 
 export function MiniMaxSessionMessage({
   session,
@@ -17,8 +18,25 @@ export function MiniMaxSessionMessage({
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState("");
+  const [readiness, setReadiness] = useState<SendReadiness | null>(null);
   const sending = useRef(false);
-  if (!isTauri()) return null;
+  useEffect(() => {
+    let live = true;
+    void invoke<SendReadiness>("inspect_request", {
+      method: "minimax_send_ready",
+      params: {},
+    })
+      .then((status) => {
+        if (live) setReadiness(status);
+      })
+      .catch(() => {
+        if (live) setReadiness({ ready: false, note: null });
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!isTauri() || !minimaxMessageShown(readiness)) return null;
   const busy = session.state !== "idle";
   const label = t("Message a session");
   const send = async () => {

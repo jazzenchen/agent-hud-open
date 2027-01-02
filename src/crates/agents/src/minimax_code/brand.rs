@@ -1,13 +1,13 @@
 //! MiniMax Code as a brand: its desktop app and its command line, known
 //! by their installation, local usage and account.
-use crate::brand::{Brand, Can, Engine, Kind, Means, OptionKind, Sessions, Way};
+use crate::brand::{Brand, Can, Engine, Kind, Means, Sessions, Way};
 use crate::Os;
 
-/// The person's own message into an idle session, by hand. Dispatch asks
-/// `TurnEnd` of an explicit enqueue, so the way names both: nothing waits
-/// for a turn to end, and a busy session is left as it is.
-const MANUAL_SEND: &[&Way] = &[&Way::new(Means::Acp, &[Can::Idle, Can::TurnEnd])
-    .options(&[OptionKind::Enqueue])
+/// The person's own message into an idle session, by hand. Nothing queues:
+/// the composer takes no send during a turn, and a busy session refuses one
+/// at its driver (`workspace()`), so the way only hands an idle session a
+/// message and Settings shows the idle way alone.
+const MANUAL_SEND: &[&Way] = &[&Way::new(Means::Acp, &[Can::Idle])
     .on(&[Os::Windows])
     .from_version(super::acp::OLDEST)
     .for_the_person()];
