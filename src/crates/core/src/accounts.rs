@@ -211,8 +211,7 @@ fn route_prices(services: &[Value]) -> HashMap<String, pricing::RoutePrices> {
                 .filter_map(|(model, rates)| {
                     let rates = rates.as_array()?;
                     let pico = |index: usize| -> Option<i128> {
-                        let per_million = rates.get(index)?.as_f64()?;
-                        (per_million >= 0.0).then(|| (per_million * 1e6).round() as i128)
+                        pricing::per_million_to_pico(rates.get(index)?.as_f64()?)
                     };
                     Some((model.clone(), [pico(0)?, pico(1)?, pico(2)?, pico(3)?]))
                 })
@@ -255,5 +254,33 @@ mod tests {
             [21_000_000, 105_000_000, 2_100_000, 26_250_000]
         );
         assert!(!relay.models.contains_key("bad"));
+    }
+
+    #[test]
+    fn route_prices_reject_non_finite_and_out_of_range_rates() {
+        let services = vec![json!({
+            "product": "relay",
+            "provider": "relay.example.com",
+            "routes": ["relay.example.com"],
+            "prices": {
+                "currency": "USD",
+                "models": {
+                    "inf-after-scale": [1e305, 1.0, 0.0, 0.0],
+                    "above-i128": [1e35, 1.0, 0.0, 0.0],
+                    "above-bound": [1e12, 1.0, 0.0, 0.0],
+                    "negative": [-1.0, 1.0, 0.0, 0.0],
+                    "ok-model": [1.5, 6.0, 0.15, 1.875]
+                }
+            }
+        })];
+        let prices = route_prices(&services);
+        let relay = &prices["relay.example.com"];
+        assert_eq!(
+            relay.models,
+            HashMap::from([(
+                "ok-model".to_string(),
+                [1_500_000, 6_000_000, 150_000, 1_875_000]
+            )])
+        );
     }
 }

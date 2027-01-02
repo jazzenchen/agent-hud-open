@@ -469,3 +469,118 @@ fn astra_tiers_include_cached_input_and_qwen_prices_stay_regional() {
         assert_eq!(quote.amount_pico, amount);
     }
 }
+
+#[test]
+fn route_cost_returns_none_instead_of_overflowing_or_wrapping_negative() {
+    set_route_prices(HashMap::from([(
+        "overflow.example.com".to_string(),
+        RoutePrices {
+            currency: "USD".into(),
+            models: HashMap::from([
+                ("mul-overflow".to_string(), [i128::MAX / 2 + 1, 0, 0, 0]),
+                (
+                    "add-overflow".to_string(),
+                    [i128::MAX / 2, i128::MAX / 2, 0, 0],
+                ),
+                ("negative-rate".to_string(), [-1, 0, 0, 0]),
+            ]),
+        },
+    )]));
+    let two_in = PriceTokens {
+        tokens_in: 2,
+        ..Default::default()
+    };
+    assert_eq!(
+        cost("claude", "mul-overflow#overflow.example.com", &two_in),
+        None
+    );
+    assert_eq!(
+        cost_in_tier("claude", "mul-overflow#overflow.example.com", &two_in, None),
+        None
+    );
+    let two_each = PriceTokens {
+        tokens_in: 2,
+        tokens_out: 2,
+        ..Default::default()
+    };
+    assert_eq!(
+        cost("claude", "add-overflow#overflow.example.com", &two_each),
+        None
+    );
+    assert_eq!(
+        cost_in_tier(
+            "claude",
+            "add-overflow#overflow.example.com",
+            &two_each,
+            None
+        ),
+        None
+    );
+    assert_eq!(
+        cost("claude", "negative-rate#overflow.example.com", &two_in),
+        None
+    );
+    assert_eq!(
+        kind_cost_at(
+            "claude",
+            "negative-rate#overflow.example.com",
+            &two_in,
+            Region::International,
+            None
+        ),
+        None
+    );
+    set_route_prices(HashMap::new());
+}
+
+#[test]
+fn per_million_to_pico_enforces_finiteness_and_range() {
+    assert_eq!(per_million_to_pico(0.0), Some(0));
+    assert_eq!(per_million_to_pico(-0.0), Some(0));
+    assert_eq!(per_million_to_pico(26.25), Some(26_250_000));
+    assert_eq!(
+        per_million_to_pico(1_000_000_000.0),
+        Some(1_000_000_000_000_000)
+    );
+    for invalid in [
+        -0.01,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        1_000_000_001.0,
+        1e35,
+        1e305,
+        f64::MAX,
+    ] {
+        assert_eq!(per_million_to_pico(invalid), None, "{invalid}");
+    }
+}
+
+#[test]
+fn user_prices_reject_non_finite_and_out_of_range_rates() {
+    let parsed = user_prices_from(&serde_json::json!({
+        "customPrices": {
+            "inf-after-scale": {"currency": "USD", "input": 1e305, "output": 1.0},
+            "above-i128": {"currency": "USD", "input": 1e35, "output": 1.0},
+            "above-bound": {"currency": "USD", "input": 1e12, "output": 1.0},
+            "bad-cache": {"currency": "USD", "input": 1.0, "output": 2.0, "cacheRead": 1e305},
+            "ok-model": {"currency": "USD", "input": 1.5, "output": 6.0}
+        },
+        "relayMultipliers": {
+            "huge.example.com": 1e308,
+            "over-cap.example.com": 100.5,
+            "ok.example.com": 0.5
+        }
+    }));
+    assert_eq!(
+        parsed.custom,
+        HashMap::from([(
+            "ok-model".to_string(),
+            ("USD".into(), [1_500_000, 6_000_000, 1_500_000, 1_500_000])
+        )])
+    );
+    assert_eq!(
+        parsed.multipliers,
+        HashMap::from([("ok.example.com".to_string(), 0.5)])
+    );
+}

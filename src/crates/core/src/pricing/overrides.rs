@@ -181,16 +181,44 @@ fn loose_model_name(name: &str) -> String {
     name.rsplit('/').next().unwrap_or(name).replace('.', "-")
 }
 
-/// What `tokens` cost at a relay's `rates`.
-pub(super) fn route_cost(currency: &str, rates: [i128; 4], tokens: &PriceTokens) -> ModelCost {
+/// Upper bound on a per-million-token price: `1e9` currency units per million
+/// tokens (`1e15` pico units per token), inside `f64`'s exact integer range
+/// (`2^53`) and small enough that multiplying by any `u64` token count stays
+/// well within `i128`.
+const MAX_PER_MILLION: f64 = 1_000_000_000.0;
+
+/// Converts a per-million-token price to per-token pico units, rejecting
+/// negative, non-finite, or out-of-range values.
+pub(crate) fn per_million_to_pico(per_million: f64) -> Option<i128> {
+    if !per_million.is_finite() || !(0.0..=MAX_PER_MILLION).contains(&per_million) {
+        return None;
+    }
+    let pico = (per_million * 1e6).round();
+    (pico.is_finite() && (0.0..=(MAX_PER_MILLION * 1e6)).contains(&pico)).then_some(pico as i128)
+}
+
+/// What `tokens` cost at a relay's `rates`, or None if any rate is negative
+/// or the total overflows `i128`.
+pub(super) fn route_cost(
+    currency: &str,
+    rates: [i128; 4],
+    tokens: &PriceTokens,
+) -> Option<ModelCost> {
     let fresh = tokens.tokens_in.saturating_sub(tokens.cache_write) as i128;
-    ModelCost::new(
-        currency,
-        fresh * rates[0]
-            + tokens.tokens_out as i128 * rates[1]
-            + tokens.cache_read as i128 * rates[2]
-            + tokens.cache_write as i128 * rates[3],
-    )
+    let parts = [
+        (fresh, rates[0]),
+        (tokens.tokens_out as i128, rates[1]),
+        (tokens.cache_read as i128, rates[2]),
+        (tokens.cache_write as i128, rates[3]),
+    ];
+    let mut total = 0_i128;
+    for (count, rate) in parts {
+        if rate < 0 {
+            return None;
+        }
+        total = total.checked_add(count.checked_mul(rate)?)?;
+    }
+    Some(ModelCost::new(currency, total))
 }
 
 /// What the owner set on the price page (docs/proposals/no-plan-usage.md §3).
@@ -225,17 +253,23 @@ pub(crate) fn user_prices_from(settings: &serde_json::Value) -> UserPrices {
             Some(currency @ ("USD" | "CNY")) => currency,
             _ => continue,
         };
-        let rate = |key: &str| price[key].as_f64().filter(|v| *v >= 0.0);
+        let rate = |key: &str| price[key].as_f64().and_then(per_million_to_pico);
         let (Some(input), Some(output)) = (rate("input"), rate("output")) else {
             continue;
         };
-        let pico = |per_million: f64| (per_million * 1e6).round() as i128;
-        let rates = [
-            pico(input),
-            pico(output),
-            pico(rate("cacheRead").unwrap_or(input)),
-            pico(rate("cacheWrite").unwrap_or(input)),
-        ];
+        let cache_rate = |key: &str| {
+            if price[key].is_null() {
+                Some(input)
+            } else {
+                rate(key)
+            }
+        };
+        let (Some(cache_read), Some(cache_write)) =
+            (cache_rate("cacheRead"), cache_rate("cacheWrite"))
+        else {
+            continue;
+        };
+        let rates = [input, output, cache_read, cache_write];
         prices
             .custom
             .insert(model.clone(), (currency.to_owned(), rates));
@@ -245,7 +279,10 @@ pub(crate) fn user_prices_from(settings: &serde_json::Value) -> UserPrices {
         .into_iter()
         .flatten()
     {
-        if let Some(times) = times.as_f64().filter(|v| *v > 0.0) {
+        if let Some(times) = times
+            .as_f64()
+            .filter(|v| v.is_finite() && *v > 0.0 && *v <= 100.0)
+        {
             prices.multipliers.insert(host.clone(), times);
         }
     }

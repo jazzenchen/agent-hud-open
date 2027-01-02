@@ -571,3 +571,71 @@ fn a_plan_that_sells_one_vendors_models_leaves_out_the_others() {
         assert_eq!(plan(&both, provider), (81.0, 121, false), "{provider}");
     }
 }
+
+#[test]
+fn column_costs_accumulate_exact_picodollars_without_float_drift() {
+    let to = 1_790_000_000_000i64 / QUARTER * QUARTER;
+    let from = to - 2 * 3_600_000;
+    let query = Query::parse(
+        &json!({"from": iso(from), "to": iso(to), "bucketMinutes": 60, "timeZone": "UTC"}),
+    )
+    .unwrap();
+    // claude-haiku-5-5 output rate is $0.50 / 1M tokens = 500_000 pico per token.
+    // 7 buckets × 1 output token = 3_500_000 pico = $0.0000035 -> rounds to $0.000004.
+    // Summing 7 × (500_000.0 / 1e12) in f64 drifts to 3.4999999999999995e-6 -> $0.000003.
+    let mut rows: Vec<load::Bucket> = (0..7)
+        .map(|index| load::Bucket {
+            contribution: format!("/logs/s{index}.jsonl"),
+            source: "claude".into(),
+            model: "claude-haiku-5-5".into(),
+            at: from + QUARTER,
+            tokens: Usage {
+                output: 1,
+                ..Usage::default()
+            },
+        })
+        .collect();
+    // Second hour: 249 output tokens = 124_500_000 pico = $0.0001245 -> rounds to $0.000125.
+    rows.push(load::Bucket {
+        contribution: "/logs/s-mid.jsonl".into(),
+        source: "claude".into(),
+        model: "claude-haiku-5-5".into(),
+        at: from + 3_600_000 + QUARTER,
+        tokens: Usage {
+            output: 249,
+            ..Usage::default()
+        },
+    });
+    let data = Data {
+        revision: 0,
+        from: to - 30 * DAY,
+        rows,
+        models: BTreeMap::new(),
+        bounds: HashMap::from([("claude".to_string(), (to - 30 * DAY, to))]),
+        unknown: Vec::new(),
+        recached: Vec::new(),
+        recached_from: to - 30 * DAY,
+        kept: Default::default(),
+    };
+    let ctx = Context {
+        pending: Vec::new(),
+        available: BTreeSet::from(["claude".to_string()]),
+        observed: Some(to),
+        storage: None,
+        revision: 0,
+        regions: pricing::PriceRegions::default(),
+        custom_plan_providers: BTreeSet::new(),
+    };
+    let report = build(&query, &data, &ctx, |_| None, |_| None, |_| None).unwrap();
+    let buckets = report["buckets"].as_array().unwrap();
+    assert_eq!(buckets[0]["costUSD"], 0.000004);
+    assert_eq!(
+        buckets[0]["modelCostsUSD"]["claude-model:claude-haiku-5-5"],
+        0.000004
+    );
+    assert_eq!(buckets[1]["costUSD"], 0.000125);
+    assert_eq!(
+        buckets[1]["modelCostsUSD"]["claude-model:claude-haiku-5-5"],
+        0.000125
+    );
+}
