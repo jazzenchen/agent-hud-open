@@ -55,16 +55,6 @@ export function sessionWhere(
   ].filter((part): part is string => Boolean(part));
 }
 
-/** A client that answers the HUD only through its hooks keeps no measured
- * usage: Core sends its rows `usageStatus: "unavailable"` with tokens 0 as a
- * wire sentinel (`hook_events.rs`). Its zero is not a measurement. The field
- * is on the wire but not in `Session` yet, so it is read as sent. */
-export function usageUnavailable(session: object): boolean {
-  return (
-    (session as { usageStatus?: string | null }).usageStatus === "unavailable"
-  );
-}
-
 /**
  * When a session's last message was written (the person's prompt or the
  * agent's text reply), else its last event. Lists order, group and date

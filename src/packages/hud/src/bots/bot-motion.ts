@@ -29,7 +29,6 @@ import { botLimbs, stance } from "./bot-stance";
 import { pick, type Act } from "./bot-acts";
 export interface MotionSpec {
   radius: number;
-  portrait?: string;
   spin?: number;
   limbs?: { pixel: number } | null;
   crossesEyes?: boolean;
@@ -47,7 +46,6 @@ export class BotMotion {
   limbed = false;
   stepShare = 0;
   crossesEyes = false;
-  portrait = false;
   pulses = false;
   finned = false;
   state = botState();
@@ -91,7 +89,6 @@ export class BotMotion {
     this.limbed = Boolean(spec.limbs);
     this.stepShare = spec.limbs ? (spec.limbs.pixel / 2) * spec.radius : 0;
     this.crossesEyes = Boolean(spec.crossesEyes);
-    this.portrait = Boolean(spec.portrait);
     this.pulses = Boolean(spec.keeps);
     this.finned = Boolean(
       spec.decor?.some(
@@ -321,7 +318,6 @@ export class BotMotion {
     }
     if (
       this.morph !== wanted ||
-      (this.portrait && this.state.hovered) ||
       this.act ||
       this.blinking ||
       age < 0.3 ||

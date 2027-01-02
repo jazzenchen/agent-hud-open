@@ -37,7 +37,7 @@ impl Messaging {
             let live = &session["liveFacts"];
             let archived = live["answers"]
                 .get(message.id.as_str())
-                .filter(|answer| answer.is_object());
+                .filter(|answer| message.to.client == "trae-cn" && answer.is_object());
             let began = live["turnStartedAt"]
                 .as_str()
                 .map(transcript::at)
@@ -47,11 +47,9 @@ impl Messaging {
             // are final even while the session's next turn already runs.
             let ours =
                 live["delivered"].as_str() == Some(message.id.as_str()) || archived.is_some();
-            let ended = archived
-                .and_then(|answer| answer["endedAt"].as_str())
-                .or_else(|| live["endedAt"].as_str());
+            let unfinished = archived.unwrap_or(live)["endedAt"].is_null();
             if (!ours && session["state"] == "running")
-                || ended.is_none()
+                || unfinished
                 || (archived.is_none() && began < message.sent_at_ms - 5_000)
             {
                 continue;

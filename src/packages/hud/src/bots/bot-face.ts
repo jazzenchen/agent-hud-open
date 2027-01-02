@@ -95,12 +95,6 @@ export function updateFace(
     }
   }
   if (motion.state.holds) every = null;
-  // Keep small portrait eyes on the pointer even during a random glance.
-  // A request facing its card and explicit event cues still take precedence.
-  if (motion.portrait && motion.state.hovered && !motion.turnsToCard) {
-    target.look = aim[0];
-    target.lookY = aim[1];
-  }
   if (motion.pending?.kind === "start") target.open = 0;
   if (motion.event) {
     const time = now - motion.event.start;

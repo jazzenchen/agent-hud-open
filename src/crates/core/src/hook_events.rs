@@ -207,6 +207,9 @@ impl HookEvidence {
                     continue;
                 }
                 let cwd = event.data["workspace"].as_str().or_else(|| {
+                    if source != "trae-cn" {
+                        return None;
+                    }
                     evidence
                         .completion
                         .as_ref()

@@ -26,7 +26,9 @@ fn newer_observation(slot: &mut Option<HookEvent>, event: &HookEvent) -> bool {
             // only the folder carries over, never the previous message's id,
             // words or answer.
             let fresh = !merged.data["prompt"].is_null() || !merged.data["delivered"].is_null();
-            let keys: &[&str] = if fresh {
+            let keys: &[&str] = if event.source != "trae-cn" {
+                &["prompt", "message", "turnId", "startedAtMs"]
+            } else if fresh {
                 &["workspace"]
             } else {
                 &[
@@ -143,6 +145,7 @@ impl HookEvidence {
                 "delivery" => newer(&mut entry.delivery, event),
                 "attention" => newer(&mut entry.attention, event),
                 "compaction" => newer(&mut entry.compaction, event),
+                "completion" if event.source != "trae-cn" => newer(&mut entry.completion, event),
                 "completion" => {
                     let mut completion = event.clone();
                     if let Some(observed) = entry
@@ -156,24 +159,22 @@ impl HookEvidence {
                             }
                         }
                     }
-                    let trae = matches!(event.source.as_str(), "trae" | "trae-cn");
                     let completed_id = completion.data["delivered"]
                         .as_str()
                         .filter(|id| !id.is_empty())
                         .map(str::to_owned);
-                    let duplicate = trae
-                        && completed_id.as_ref().is_some_and(|id| {
-                            entry
-                                .answers
-                                .iter()
-                                .any(|answer| answer.data["delivered"].as_str() == Some(id))
-                        });
+                    let duplicate = completed_id.as_ref().is_some_and(|id| {
+                        entry
+                            .answers
+                            .iter()
+                            .any(|answer| answer.data["delivered"].as_str() == Some(id))
+                    });
                     let mut added = if duplicate {
                         false
                     } else {
                         newer(&mut entry.completion, &completion)
                     };
-                    if trae && !duplicate {
+                    if !duplicate {
                         entry
                             .answers
                             .retain(|answer| answer.at_ms > now.saturating_sub(ANSWER_KEEP_MS));
@@ -198,7 +199,7 @@ impl HookEvidence {
                 }
                 "session-observation" => {
                     let mut added = false;
-                    if matches!(event.source.as_str(), "trae" | "trae-cn")
+                    if event.source == "trae-cn"
                         && event.data["prompt"]
                             .as_str()
                             .is_some_and(|text| !text.trim().is_empty())

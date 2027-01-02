@@ -2,7 +2,7 @@
 // receiver's marks on a dock (the person's bubble for their own words), or
 // beside the robots around the notch.
 import { isDevice, devicePlace } from "./flight-device";
-import { markKeys } from "./flight-marks";
+import { botKey } from "../bots/artwork";
 import type { HUDRect } from "../geometry";
 import type { HUDEdge } from "../model";
 import type { DockEndsGeometry } from "../ends/end-geometry";
@@ -107,18 +107,13 @@ export function dockEnds(
   ride: Ride,
 ): { size: { width: number; height: number }; ends: Ends } {
   const bounds = root.getBoundingClientRect();
-  // The whole mark (its ring included), not the logo inside it. A client and
-  // the mark it is drawn as may be spelled differently (trae-cn on a dock
-  // whose mark is trae), so every key the end may take is tried in turn.
+  // The whole mark (its ring included), not the logo inside it.
   const mark = (source: string) => {
-    const logos = [
+    const logo = [
       ...root.querySelectorAll<HTMLElement>(
-        ".hud-resting-strip [data-bot-source]",
+        `.hud-resting-strip [data-bot-source="${botKey(source)}"]`,
       ),
-    ].filter((element) => !element.closest("[data-hud-measurement]"));
-    const logo = markKeys(source)
-      .map((key) => logos.find((element) => element.dataset.botSource === key))
-      .find(Boolean);
+    ].find((element) => !element.closest("[data-hud-measurement]"));
     return logo?.closest<HTMLElement>(".hud-agent-mark") ?? logo ?? null;
   };
   // An end of the dock that a flight names, and what shows of it.

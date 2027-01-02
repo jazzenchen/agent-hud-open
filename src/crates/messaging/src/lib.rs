@@ -9,7 +9,6 @@
 //!
 //! The week-long journal stores metadata and fingerprints. Explicit replies
 //! remain readable by their original senders for one hour in memory.
-mod consume;
 mod deliver;
 mod discovery;
 mod exchanges;
@@ -284,13 +283,12 @@ impl Messaging {
                     host.snapshot,
                 )))));
             };
-            if name == "get_message" {
-                let answer = self.get_message(&caller, arguments, host, now)?;
-                return Ok(self.prepare_read(&caller, answer));
+            return if name == "get_message" {
+                self.get_message(&caller, arguments, host, now)
+            } else {
+                self.list_messages(&caller, arguments, host)
             }
-            return self
-                .list_messages(&caller, arguments, host)
-                .map(Prepared::Answer);
+            .map(Prepared::Answer);
         }
         if let Some(call) = call.filter(|_| sends_message(name)) {
             if self.given_up.iter().any(|given_up| given_up == call) {

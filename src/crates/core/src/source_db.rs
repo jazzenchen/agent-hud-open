@@ -21,12 +21,6 @@ pub(crate) fn virtual_path(path: &Path, id: &str) -> PathBuf {
     PathBuf::from(format!("{}#hud-session-{key}", path.to_string_lossy()))
 }
 
-/// Account-backed virtual logs are written by HUD, not found in a physical
-/// listing; a reconciled scan must never treat their origins as removed files.
-pub(crate) fn account_origin(origin: &Path) -> bool {
-    origin == Path::new("/account/cursor") || origin == Path::new("/account/trae-cn")
-}
-
 /// The client of OpenCode's database `source` is: OpenCode or a fork.
 fn opencode(source: &str) -> Option<&'static agent_hud_agents::opencode::Store> {
     agent_hud_agents::opencode::store(source)

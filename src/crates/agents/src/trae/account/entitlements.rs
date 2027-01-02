@@ -8,7 +8,7 @@ use crate::l10n::tr;
 use serde_json::{json, Value};
 use std::time::Duration;
 
-pub(super) const LOCAL_UA: &str = "Trae/1.0.0";
+const LOCAL_UA: &str = "Trae/1.0.0";
 
 pub(super) fn entitlements_local(
     host: &dyn Host,
@@ -142,7 +142,7 @@ fn query_global_local(
     parse(&list).ok_or_else(|| Unread::from(format_changed()))
 }
 
-pub(super) fn post_local(
+fn post_local(
     host: &dyn Host,
     url: &str,
     authorization: &str,

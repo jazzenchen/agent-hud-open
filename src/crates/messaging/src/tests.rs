@@ -42,27 +42,8 @@ fn compressed(session: &str) -> bool {
 
 /// A Codex that queues what it is given and remembers it.
 #[derive(Default)]
-struct Codex(Mutex<Vec<SendRequest>>, AtomicUsize);
+struct Codex(Mutex<Vec<SendRequest>>);
 impl CodexTransport for Codex {
-    fn consume_reply(
-        &self,
-        _data: &Path,
-        thread: &str,
-        id: &str,
-        text: &str,
-        _timeout: Duration,
-    ) -> bool {
-        self.1.fetch_add(1, AtomicOrdering::Relaxed);
-        let mut queue = self.0.lock().unwrap();
-        let Some(index) = queue.iter().position(|r| {
-            r.session_id == thread && format!("agent-hud:{}", r.request_id) == id && r.text == text
-        }) else {
-            return false;
-        };
-        queue.remove(index);
-        true
-    }
-
     fn deliver(
         &self,
         _data: &Path,
@@ -82,7 +63,7 @@ impl CodexTransport for Codex {
             request_id: request.request_id.clone(),
             client_request_id: format!("agent-hud:{}", request.request_id),
             turn_id: None,
-            channel: Some(agent_hud_agents::brand::Means::Queue),
+            channel: None,
             owner_client_id: None,
             state: DeliveryState::Queued,
             at_ms: 0,
@@ -3782,7 +3763,6 @@ mod calls;
 mod closed;
 mod codex_stopped;
 mod commit;
-mod consumed;
 mod exchanges;
 mod flying;
 mod harness_tools;
@@ -4246,14 +4226,6 @@ fn a_gemini_answer_goes_to_its_sender_once_even_when_words_repeat() {
             .push(turn("second", "RIGHT"));
         world.maintain(stamp + 3000);
         world.maintain(stamp + 4000);
-        // The answer went to its sender once, and only with the words the
-        // thread is meant to read.
-        {
-            let calls = world.codex.0.lock().unwrap();
-            assert_eq!(calls.len(), 1);
-            assert_eq!(calls[0].session_id, CODEX);
-            assert!(calls[0].text.contains("RIGHT") && !calls[0].text.contains("WRONG"));
-        }
         let outbox = world.call(
             Some(("codex", CODEX)),
             "list_messages",
@@ -4264,9 +4236,9 @@ fn a_gemini_answer_goes_to_its_sender_once_even_when_words_repeat() {
         assert_eq!(row["answer"], "RIGHT");
         assert_eq!(row["execution"]["state"], "completed");
         assert_eq!(row["execution"]["endedAtMs"], stamp + 1);
-        // The sender read that answer's body itself: its one queued copy is
-        // taken, so the same words are not run as a second turn.
-        assert_eq!(row["reply"]["delivery"], "taken", "{row}");
-        assert!(world.codex.0.lock().unwrap().is_empty());
+        let calls = world.codex.0.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].session_id, CODEX);
+        assert!(calls[0].text.contains("RIGHT") && !calls[0].text.contains("WRONG"));
     });
 }

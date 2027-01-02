@@ -19,7 +19,6 @@ import {
   moneyHelp,
 } from "./SessionTheme";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
-import { usageUnavailable } from "../lib/sessions";
 
 /** The session's figures in a row: each counts up when first drawn and moves to new values, written as it is at rest. */
 export function DetailFigures({
@@ -59,9 +58,6 @@ export function DetailFigures({
   const credits = detail?.credits ?? null;
   const breakdown = detail?.turnsBy != null;
   const calls = detail?.callCount ?? 0;
-  // A hook-only client's row carries 0 as a sentinel, not a measurement: its
-  // figures say so instead of counting a zero it never measured.
-  const measured = !usageUnavailable(session);
   const unpriced = moneyHelp(money, language, unpricedModels);
   const listPriceHelp = t(
     "What the same calls cost at the vendor's API list price; not a charge",
@@ -69,24 +65,20 @@ export function DetailFigures({
   const items = [
     {
       title: t("Tokens"),
-      value: measured ? (
+      value: (
         <Tween value={totals?.total ?? session.tokens} format={tokensAt} />
-      ) : (
-        "—"
       ),
-      note: !measured
-        ? t("No recorded usage")
-        : localOnly
-          ? t("Local execution sessions only")
-          : detail?.subagents
-            ? t("Sub-agents {{tokens}}", {
-                tokens: compact(detail.subagents.total),
+      note: localOnly
+        ? t("Local execution sessions only")
+        : detail?.subagents
+          ? t("Sub-agents {{tokens}}", {
+              tokens: compact(detail.subagents.total),
+            })
+          : totals
+            ? t("Excl. cache reads {{tokens}}", {
+                tokens: compact(totals.total - totals.cacheRead),
               })
-            : totals
-              ? t("Excl. cache reads {{tokens}}", {
-                  tokens: compact(totals.total - totals.cacheRead),
-                })
-              : t("Excl. cache reads —"),
+            : t("Excl. cache reads —"),
       help: t("All five kinds, cache reads included"),
     },
     account

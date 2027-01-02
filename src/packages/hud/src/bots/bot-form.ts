@@ -143,7 +143,6 @@ export interface BotForm {
 }
 const cache = new WeakMap<HTMLCanvasElement, Map<string, BotForm | null>>();
 const specAliases: Readonly<Record<string, string>> = {
-  "trae-cn": "trae",
   "codebuddy-cn": "codebuddy",
   "qoder-cn": "qoder",
   "qoder-work": "qoder",
@@ -192,7 +191,7 @@ export function makeForm(
     key,
     spec: s,
     artwork,
-    field: s.portrait ? null : colorField(artwork, s.unpainted ?? []),
+    field: colorField(artwork, s.unpainted ?? []),
     stripped,
     top: s.ownEyes ? highest(logo) : highest(body) + (s.settle ?? 0),
     logoTop: highest(logo),

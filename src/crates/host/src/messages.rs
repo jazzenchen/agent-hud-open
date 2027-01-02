@@ -251,33 +251,29 @@ impl AgentMessages {
         // A `get_message` that asks to wait reads again each time a call
         // ends (a reply kept is one) until something other than waiting
         // comes, or its time is up.
-        let until = agent_hud_messaging::replies_wait(params).map(|wait| Instant::now() + wait);
+        if let Some(wait) = agent_hud_messaging::replies_wait(params) {
+            let until = Instant::now() + wait;
+            let mut messaging = self.lock();
+            loop {
+                let now = chrono::Utc::now().timestamp_millis();
+                let answer = messaging.call(params, &host, now)?;
+                let left = until.saturating_duration_since(Instant::now());
+                if left.is_zero() || agent_hud_messaging::replies_settled(&answer) {
+                    return Ok(answer);
+                }
+                messaging = self
+                    .delivered
+                    .wait_timeout(messaging, left.min(Duration::from_secs(1)))
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0;
+            }
+        }
+        let now = chrono::Utc::now().timestamp_millis();
         let mut messaging = self.lock();
         let mut restored = false;
         loop {
-            let now = chrono::Utc::now().timestamp_millis();
             match messaging.begin(params, &host, now) {
-                Step::Consume(answer, request) => {
-                    // Querying Codex can start an app-server. Let other sessions
-                    // send and receive while we check this one queue.
-                    drop(messaging);
-                    let taken = self.clients.consume_codex_reply(&request);
-                    return Ok(self.lock().finish_read(answer, &request, taken));
-                }
                 Step::Answer(mut answer) => {
-                    if let Some(until) = until {
-                        let answer = answer?;
-                        let left = until.saturating_duration_since(Instant::now());
-                        if left.is_zero() || agent_hud_messaging::replies_settled(&answer) {
-                            return Ok(answer);
-                        }
-                        messaging = self
-                            .delivered
-                            .wait_timeout(messaging, left.min(Duration::from_secs(1)))
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .0;
-                        continue;
-                    }
                     if params["name"] == "list_messages" {
                         if let Ok(ref mut value) = answer {
                             merge_custom_messages(&self.custom_bridge, &params["arguments"], value);

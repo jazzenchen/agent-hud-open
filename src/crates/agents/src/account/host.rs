@@ -140,11 +140,6 @@ pub trait Host {
     fn account_reports(&self, _agent: &str) -> Vec<Value> {
         Vec::new()
     }
-    /// Session ids Agent HUD's own hook evidence already knows for `agent`.
-    /// Account readers may scope fetched per-session facts to these ids only.
-    fn known_sessions(&self, _agent: &str) -> Vec<String> {
-        Vec::new()
-    }
     /// A file's first `limit + 1` bytes, so the caller can tell a file over
     /// its limit from one that fits.
     fn read_file(&self, path: &Path, limit: u64) -> Answer<Vec<u8>>;

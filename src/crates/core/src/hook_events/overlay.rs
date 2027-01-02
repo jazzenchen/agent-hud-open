@@ -180,8 +180,9 @@ impl HookEvidence {
                             .is_some_and(|c| valid(c, now, 30 * DAY) && c.at_ms >= e.at_ms)))
         }) {
             let held = asked(entry, now).map(|_| "waiting");
-            let registered_idle =
-                observed.data["state"] == "idle" && observed.data["registered"] == true;
+            let registered_idle = observed.source == "trae-cn"
+                && observed.data["state"] == "idle"
+                && observed.data["registered"] == true;
             if let Some(state) = held
                 .or_else(|| observation_state(observed, now))
                 .or_else(|| registered_idle.then_some("idle"))
@@ -262,8 +263,10 @@ impl HookEvidence {
                 })
                 .collect();
             facts(session)["answers"] = Value::Object(archived);
-        } else if let Some(facts) = facts(session).as_object_mut() {
-            facts.remove("answers");
+        } else if session["source"] == "trae-cn" {
+            if let Some(facts) = facts(session).as_object_mut() {
+                facts.remove("answers");
+            }
         }
         // When a hook of this session last reported: proof that its client
         // runs Agent HUD's hooks, which is what a queued message waits for.

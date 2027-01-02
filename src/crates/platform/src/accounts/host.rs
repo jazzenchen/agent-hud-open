@@ -73,9 +73,6 @@ impl Host for AccountContext {
     fn account_reports(&self, agent: &str) -> Vec<Value> {
         crate::hooks::account_reports(&self.data_dir, agent, &self.account_homes(agent))
     }
-    fn known_sessions(&self, agent: &str) -> Vec<String> {
-        crate::hooks::known_sessions(&self.data_dir, agent)
-    }
     fn read_file(&self, path: &Path, limit: u64) -> Answer<Vec<u8>> {
         let mut bytes = Vec::new();
         match fs::File::open(path).and_then(|file| file.take(limit + 1).read_to_end(&mut bytes)) {

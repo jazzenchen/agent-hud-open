@@ -35,15 +35,6 @@ test("the Ark display name resolves to its color mark and native bot spec on bot
   }
 });
 
-test("the resting Codex bot follows the HUD foreground without recoloring other logos", () => {
-  for (const name of ["Codex", "ChatGPT", "openai"]) {
-    assert.equal(agentArtwork(name, false, "bot")?.tint, "#ffffff");
-    assert.equal(agentArtwork(name, true, "bot")?.tint, "#1d1d1f");
-    assert.equal(agentArtwork(name)?.tint, "#10a37f");
-  }
-  assert.equal(agentArtwork("DeepSeek", false, "bot")?.tint, null);
-});
-
 test("separate domestic providers keep distinct keys while sharing brand artwork", () => {
   assert.equal(agentArtworkKey("trae"), "trae");
   assert.equal(agentArtworkKey("trae-cn"), "trae-cn");

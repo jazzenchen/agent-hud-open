@@ -13,7 +13,6 @@ use std::path::Path;
 
 pub(super) mod approvals;
 mod archive;
-mod consume;
 mod exec;
 pub(super) mod managed;
 pub(crate) mod shared;
@@ -52,18 +51,6 @@ pub(crate) const NO_CHOICES: &str = "A message to a Codex session runs in the se
 
 /// Host injection point for isolated fixtures or a shared native state adapter.
 pub trait CodexTransport: Send + Sync {
-    /// A labelled reply was read by the thread that requested it. Only
-    /// consume an unchanged copy that is still waiting for that thread.
-    fn consume_reply(
-        &self,
-        _data: &Path,
-        _thread: &str,
-        _message_id: &str,
-        _text: &str,
-        _timeout: Duration,
-    ) -> bool {
-        false
-    }
     fn deliver(
         &self,
         data: &Path,
@@ -120,19 +107,6 @@ pub struct NativeCodexTransport {
     pub queue: Option<QueueRoute>,
 }
 impl CodexTransport for NativeCodexTransport {
-    fn consume_reply(
-        &self,
-        data: &Path,
-        thread: &str,
-        message_id: &str,
-        text: &str,
-        timeout: Duration,
-    ) -> bool {
-        self.queue
-            .as_ref()
-            .is_some_and(|route| consume::consume(route, data, thread, message_id, text, timeout))
-    }
-
     fn deliver(
         &self,
         data: &Path,

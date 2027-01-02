@@ -22,8 +22,6 @@ use agent_hud_platform::delivery::{
 pub enum Step {
     /// The call's answer: it sent nothing, or what it sent was known.
     Answer(Result<Value>),
-    /// The requesting Codex thread has read a reply that may still be queued.
-    Consume(Value, Box<SendRequest>),
     /// A delivery it must not overtake is under way: begin again once one ends.
     Wait,
     /// The session it goes to is archived: restore it with the lock let go,
@@ -263,10 +261,6 @@ impl Messaging {
     pub fn call(&mut self, params: &Value, host: &Host<'_>, now: i64) -> Result<Value> {
         match self.begin(params, host, now) {
             Step::Answer(answer) => answer,
-            Step::Consume(answer, request) => {
-                let taken = self.clients.consume_codex_reply(&request);
-                Ok(self.finish_read(answer, &request, taken))
-            }
             Step::Wait => Err("A delivery is still under way".into()),
             Step::Restore(_) => Ok(not_restored(host.snapshot)),
             Step::Deliver(pending) => {
@@ -299,7 +293,6 @@ impl Messaging {
                 Step::Answer(Ok(if sending { handed(answer) } else { answer }))
             }
             Err(error) => Step::Answer(Err(error)),
-            Ok(Prepared::Consume(answer, request)) => Step::Consume(answer, request),
             Ok(Prepared::Wait) => Step::Wait,
             Ok(Prepared::Restore(session)) => Step::Restore(session),
             Ok(Prepared::Deliver(pending)) => {
@@ -403,21 +396,7 @@ impl Messaging {
                 if !message.never_went() {
                     self.drop_old_replies(message.sent_at_ms);
                     if let Some(original) = self.journal.find(parent) {
-                        let queued = match &work {
-                            Work::Send { request, .. }
-                                if state == "queued"
-                                    && request.provider == Provider::Codex
-                                    && request.operation == Operation::Enqueue
-                                    && request.form == PromptForm::Labelled
-                                    && request.request_id == message.id
-                                    && message.request_id == message.id
-                                    && message.reply_to.is_some() =>
-                            {
-                                Some(Box::new(request.clone()))
-                            }
-                            _ => None,
-                        };
-                        self.kept.remember(original, &message, &text, queued);
+                        self.kept.remember(original, &message, &text);
                     }
                 }
             }
@@ -464,7 +443,6 @@ pub fn not_restored(snapshot: &Value) -> Value {
 
 pub(crate) enum Prepared {
     Answer(Value),
-    Consume(Value, Box<SendRequest>),
     Wait,
     Restore(SessionTarget),
     Deliver(Box<Pending>),

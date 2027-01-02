@@ -485,7 +485,7 @@ mod tests {
         let now = std::time::SystemTime::now();
         let session = |id: &str, delivered: &str, state: &str| {
             json!({
-                "id": id, "source": "trae-cn", "state": state, "parentId": null,
+                "id": id, "source": "trae-cn", "state": state, "parentId": null, "project": "shared",
                 "liveFacts": {"delivered": delivered},
                 "hooks": {"pids": [7024, 7023, 5781, 5759], "state": state}
             })

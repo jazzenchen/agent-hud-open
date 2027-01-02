@@ -12,7 +12,7 @@ use std::{
     collections::HashSet,
     fs::{self, File},
     io::{BufReader, Seek, SeekFrom},
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -76,7 +76,7 @@ impl AgentHudCore {
                     .values()
                     .filter(|head| {
                         let origin = head.origin_path.as_ref().unwrap_or(&head.path);
-                        !crate::source_db::account_origin(origin)
+                        origin != Path::new("/account/cursor")
                             && !crate::demo::is_demo(origin)
                             && !self.reads.listing.files.contains_key(origin)
                     })

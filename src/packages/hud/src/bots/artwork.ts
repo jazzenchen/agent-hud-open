@@ -8,7 +8,7 @@ export function loadArtwork(
   key: string,
   light: boolean,
 ): Promise<HTMLCanvasElement | null> {
-  const artwork = agentArtwork(key, light, "bot");
+  const artwork = agentArtwork(key, light);
   if (!artwork) return Promise.resolve(null);
   const url = artwork.url;
   let loading = images.get(url);

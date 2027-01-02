@@ -197,7 +197,7 @@ fn live_answer(live: &Value, message: &Message) -> Option<Found> {
     let saved_id = message.turn.as_ref().and_then(|t| t.id.as_deref());
     let archived = live["answers"]
         .get(message.id.as_str())
-        .filter(|answer| answer.is_object());
+        .filter(|answer| message.to.client == "trae-cn" && answer.is_object());
     let live_id = live["turnId"].as_str().filter(|s| !s.is_empty());
     let matches_saved = saved_id.is_some() && saved_id == live_id;
     // The stop hook that handed the message over names it (`delivered`).

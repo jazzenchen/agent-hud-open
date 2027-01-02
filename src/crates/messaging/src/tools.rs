@@ -100,7 +100,7 @@ impl Messaging {
             tool("send_message", &format!("Send text to another session on this computer with user authorization. For a reply use reply_message. {ask} {steering} A steer always carries Agent HUD's label. {receipt}"), false, send, &["to","text"]),
             tool("start_session", &format!("Start a session with a first message in {names}. Choose a folder and permissions from list_sessions. {ask} {receipt}"), false, start, &["client","text"]),
             tool("reply_message", &format!("Answer a message you received. Agent HUD routes it back to its sender by reply_to. A reply requests no further answer by default. {receipt}"), false, reply, &["reply_to","text"]),
-            tool("get_message", "Check this session's message by id. Reading a reply in Codex also collects its unchanged pending push when possible (delivery taken). Use list_messages for status only. Explicit replies stay in memory for up to one hour. Set again to reread a pickUp reply or wait up to 20 seconds for a new reply.", false, json!({
+            tool("get_message", "Check one of this session's messages by id for delivery state, execution and reply. Explicit reply text is available in memory for up to one hour. A pickUp reply is returned once. Set again to reread it or wait up to 20 seconds for a new reply.", true, json!({
                 "id":{"type":"string","minLength":1},
                 "again":{"type":"boolean"},
                 "wait":{"type":"integer","minimum":0,"maximum":MOST_WAIT_S}

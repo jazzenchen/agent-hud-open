@@ -53,17 +53,9 @@ The app publishes [collaboration tools](https://agenthud.app/docs/en/mcp/messagi
 - Use `get_message({ id })` for delivery, execution and replies. Only confirmed receipt sets `delivered: true`. Queued, held and kept messages remain unconfirmed. A null value means the outcome is uncertain. For pickup, use the original ID and optionally `wait` (up to 20 seconds) or `again: true` for a reread.
 - `list_messages` lists the caller's own metadata for the last week. Choose `direction` of `sent`, `received` or `all`. Listing cannot consume replies. `archive_sessions` proposes a set of sessions for the user to approve.
 
-### Reading a reply in Codex
-
-Match the reply's `replyTo` to the original message's `id`. The originating thread owns the reply. Use `list_messages` to inspect delivery without collecting it.
-
-When that thread reads the reply text with `get_message` (including `wait`), Agent HUD asks Codex to remove the pending push only if the thread, request ID and exact input match a single queued copy. Confirmed removal sets `reply.delivery` to `taken`. The reply stays readable in memory for up to an hour or until Agent HUD exits.
-
-An unread or unconfirmed push can still start a new turn. A turn already under way continues. Check the reply ID before acting on it again.
-
 ### Optional TRAE CN receiver on Windows
 
-The receiver requires the Windows TRAE CN hooks, HUD messaging tools and a matching HUD host. Check the client's rules for your account before enabling automated delivery.
+Only Windows TRAE CN in IDE mode has been tested. The international edition is untested. The receiver requires the Windows TRAE CN hooks, HUD messaging tools and a matching HUD host. Check the client's rules for your account before enabling automated delivery.
 
 1. Use `list_sessions` to identify the exact `trae-cn:` Auto session IDs and their shared trusted local project.
 2. From the repository root, run `./src/tooling/pack-trae-cn.ps1 -Workspace $project -SessionId $id -Destination $output` in PowerShell. For multiple sessions pass `-SessionId @($id1, $id2)`. Choose an absolute `.vsix` path outside the checkout. The archive contains private session IDs and a local path. Keep it local.
