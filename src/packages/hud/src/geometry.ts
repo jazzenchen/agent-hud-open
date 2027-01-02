@@ -14,7 +14,7 @@ import {
   simpleRingSpec,
   usageArcs,
 } from "./usage-meter/arcs.ts";
-import { markWindows } from "./usage-meter/mark-windows.ts";
+import { markItems, type RingItem } from "./usage-meter/mark-windows.ts";
 import { dockCornerRadius } from "./corners.ts";
 import { HUD_FONT } from "./scene/hud-ground.ts";
 
@@ -37,6 +37,8 @@ export const position = (rect: HUDRect): CSSProperties => ({
   height: rect.height,
 });
 export interface StripMetrics {
+  /** The same items drive the logo clearance and the painted marks. */
+  meters?: RingItem[][];
   width: number;
   height: number;
   gap: number;
@@ -80,6 +82,7 @@ export function stripMetrics(
   config: HUDConfig,
   vendors: HUDVendor[],
   display?: QuotaDisplay,
+  now = Date.now(),
 ): StripMetrics {
   const horizontal = config.edge === "top" || config.edge === "bottom";
   const n = vendors.length;
@@ -119,6 +122,18 @@ export function stripMetrics(
     plain = bare || style === "logos",
     ringed = !plain && isRingStyle(style),
     numbers = !plain && writesNumbers(config);
+  const meters =
+    ringed || (!plain && style === "bars")
+      ? vendors.map((v) =>
+          markItems(
+            v,
+            display,
+            config.panelLayout,
+            now,
+            config.hideExhaustedMeters,
+          ),
+        )
+      : undefined;
   // Rings take every mark's logo down to what the agent with the most rings leaves.
   const logo = Math.round(
     ringed && style === "rings"
@@ -126,18 +141,7 @@ export function stripMetrics(
           size,
           usageArcs(
             "rings",
-            Math.max(
-              1,
-              ...vendors.map(
-                (v) =>
-                  markWindows(
-                    v,
-                    config.panelLayout,
-                    Date.now(),
-                    config.hideExhaustedMeters,
-                  ).length,
-              ),
-            ),
+            Math.max(1, ...(meters ?? []).map((items) => items.length)),
             simpleRingSpec(size, config.ringWidth),
           ),
         )
@@ -204,6 +208,7 @@ export function stripMetrics(
     padding,
     radius: Math.min(dockCornerRadius(config), Math.min(width, height) / 2),
     centers,
+    meters,
   };
 }
 

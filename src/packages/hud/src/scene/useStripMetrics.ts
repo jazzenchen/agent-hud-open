@@ -10,9 +10,21 @@ export function useStripMetrics(
   vendors: HUDVendor[],
   display?: QuotaDisplay,
 ) {
+  // A snapshot may outlive a reset. All window decisions change only at
+  // reset boundaries, so ordinary pointer renders can reuse the layout.
+  const now = Date.now();
+  let lastReset = -Infinity;
+  for (const vendor of vendors) {
+    for (const quota of vendor.quotas) {
+      if (!quota.resetAt) continue;
+      const reset = Date.parse(quota.resetAt);
+      if (reset <= now && reset > lastReset) lastReset = reset;
+    }
+  }
   return useMemo(
-    () => stripMetrics(config, vendors, display),
+    () => stripMetrics(config, vendors, display, now),
     [
+      lastReset,
       vendors,
       display,
       config.mode,
