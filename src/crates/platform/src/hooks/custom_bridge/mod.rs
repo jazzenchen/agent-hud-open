@@ -57,6 +57,16 @@ type Closer = Arc<dyn Fn() + Send + Sync>;
 type ChangeCallback = Arc<dyn Fn() + Send + Sync>;
 pub type HudCallHandler = Arc<dyn Fn(&str, &str, Value) -> Result<Value, String> + Send + Sync>;
 
+/// Reverse calls share a journal identity per plugin. It has no conversation
+/// to receive a new turn, so replies are collected by receipt instead.
+pub fn caller_session_id(agent_id: &str) -> String {
+    format!("{agent_id}:bridge")
+}
+
+pub(crate) fn is_bridge_caller(client: &str, session: &str) -> bool {
+    custom::valid_id(client) && session == caller_session_id(client)
+}
+
 pub const HUD_CALL_METHODS: &[&str] = &[
     "list_sessions",
     "send_message",

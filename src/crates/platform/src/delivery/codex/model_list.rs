@@ -1,10 +1,73 @@
 //! Codex's models, as its app-server lists them, and the model a new thread
 //! starts in.
 use super::*;
+use crate::delivery::models::{ModelParameter, ModelParameters, ParameterOption, RequestedModel};
 use serde_json::{json, Value};
 
 /// How many pages of `model/list` are read at most.
 const PAGES: usize = 5;
+
+const TIER: &str = "serviceTier";
+
+// Codex lists extra tiers per model. "default" explicitly requests standard
+// speed, whereas omitting serviceTier inherits the thread or client setting.
+fn speeds(row: &Value, configured: Option<&str>) -> Option<ModelParameters> {
+    let mut options = vec![ParameterOption {
+        value: "default".into(),
+        name: "Standard".into(),
+        increases_model_cost: false,
+    }];
+    for tier in row["serviceTiers"].as_array()? {
+        let Some(value) = models::text(&tier["id"]) else {
+            continue;
+        };
+        if options.iter().any(|option| option.value == value) {
+            continue;
+        }
+        options.push(ParameterOption {
+            name: models::text(&tier["name"]).unwrap_or_else(|| value.clone()),
+            value,
+            increases_model_cost: false,
+        });
+    }
+    if options.len() == 1 {
+        return None;
+    }
+    let default = configured
+        .into_iter()
+        .chain(row["defaultServiceTier"].as_str())
+        .find(|id| options.iter().any(|option| option.value == *id))
+        .unwrap_or("default");
+    Some(ModelParameters {
+        fields: vec![ModelParameter {
+            id: TIER.into(),
+            name: "Speed".into(),
+            default: default.into(),
+            options,
+        }],
+        combinations: Vec::new(),
+    })
+}
+
+fn speed(model: Option<&RequestedModel>) -> Option<&str> {
+    model?.parameters()?.get(TIER).map(String::as_str)
+}
+
+// An app-server can accept a thread but drop a tier the account no longer
+// has. Do not submit a turn in a different tier from the one chosen.
+pub(in crate::delivery) fn confirm_speed(
+    model: Option<&RequestedModel>,
+    reply: &Value,
+) -> Result<()> {
+    if let Some(tier) = speed(model) {
+        if reply[TIER] != tier {
+            return Err(Failure::Rejected(format!(
+                "Codex did not confirm service tier {tier}"
+            )));
+        }
+    }
+    Ok(())
+}
 
 /// What `thread/start` asks for: the folder, and the model when one is named.
 /// `thread/start` for `request` in `folder`. In a Codex Desktop project the
@@ -23,7 +86,7 @@ pub(crate) fn thread_start(
     }
     thread_options(
         &mut params,
-        request.model.as_deref(),
+        request.model.as_ref(),
         request.reasoning_effort.as_deref(),
         request.permission.as_deref(),
     );
@@ -32,12 +95,15 @@ pub(crate) fn thread_start(
 
 pub(super) fn thread_options(
     params: &mut Value,
-    model: Option<&str>,
+    model: Option<&RequestedModel>,
     effort: Option<&str>,
     permission: Option<&str>,
 ) {
     if let Some(model) = model {
-        params["model"] = json!(model);
+        params["model"] = json!(&**model);
+    }
+    if let Some(tier) = speed(model) {
+        params[TIER] = json!(tier);
     }
     if let Some(effort) = effort {
         params["config"] = json!({"model_reasoning_effort":effort});
@@ -106,6 +172,15 @@ pub(crate) fn models(config: &StartConfig) -> Result<models::Models> {
         Duration::from_secs(20),
     )?;
     let settings = server.request("config/read", json!({})).ok();
+    let result = catalog(&mut server, settings.as_ref());
+    server.end();
+    result
+}
+
+pub(super) fn catalog(
+    server: &mut process::StdioServer,
+    settings: Option<&Value>,
+) -> Result<models::Models> {
     let mut pages = Vec::new();
     let mut cursor = Value::Null;
     for _ in 0..PAGES {
@@ -116,11 +191,11 @@ pub(crate) fn models(config: &StartConfig) -> Result<models::Models> {
             break;
         }
     }
-    server.end();
-    Ok(listed(settings.as_ref(), &pages))
+    Ok(listed(settings, &pages))
 }
 
 fn listed(settings: Option<&Value>, pages: &[Value]) -> models::Models {
+    let configured = settings.and_then(|value| value["config"]["service_tier"].as_str());
     let rows = pages
         .iter()
         .flat_map(|page| page["data"].as_array().cloned().unwrap_or_default())
@@ -150,7 +225,7 @@ fn listed(settings: Option<&Value>, pages: &[Value]) -> models::Models {
                 id,
                 quota: None,
                 supported_reasoning_efforts: efforts,
-                parameters: None,
+                parameters: speeds(row, configured),
                 default_reasoning_effort: models::text(&row["defaultReasoningEffort"]),
             })
         })
@@ -219,6 +294,52 @@ mod tests {
     }
 
     #[test]
+    fn speed_follows_the_model_catalog_and_the_current_client_preference() {
+        let page = json!({"data":[
+            {"id":"sol","serviceTiers":[{"id":"priority","name":"Fast"},{"id":"ultrafast","name":"Ultrafast"}]},
+            {"id":"astra","serviceTiers":[{"id":"priority","name":"Fast"}],"defaultServiceTier":"priority"},
+            {"id":"regular","serviceTiers":[]}
+        ]});
+        let settings = json!({"config":{"service_tier":"ultrafast"}});
+        let list = listed(Some(&settings), &[page]);
+        let sol = &list.models[0].parameters.as_ref().unwrap().fields[0];
+        assert_eq!(sol.id, "serviceTier");
+        assert_eq!(sol.default, "ultrafast");
+        assert_eq!(
+            sol.options
+                .iter()
+                .map(|o| o.name.as_str())
+                .collect::<Vec<_>>(),
+            ["Standard", "Fast", "Ultrafast"]
+        );
+        let astra = &list.models[1].parameters.as_ref().unwrap().fields[0];
+        assert_eq!(astra.default, "priority");
+        assert_eq!(astra.options.len(), 2);
+        assert!(list.models[2].parameters.is_none());
+        for tier in ["default", "priority", "ultrafast"] {
+            let model: RequestedModel =
+                serde_json::from_value(json!({"id":"sol", "parameters":{"serviceTier":tier}}))
+                    .unwrap();
+            let values = model.parameters().unwrap();
+            assert!(list.check_parameters("sol", values).is_ok());
+            assert_eq!(
+                list.check_parameters("astra", values).is_ok(),
+                tier != "ultrafast"
+            );
+            let mut params = json!({});
+            thread_options(&mut params, Some(&model), Some("high"), None);
+            assert_eq!(
+                params,
+                json!({"model":"sol","serviceTier":tier,"config":{"model_reasoning_effort":"high"}})
+            );
+            confirm_speed(Some(&model), &json!({"serviceTier":tier})).unwrap();
+            assert!(confirm_speed(Some(&model), &json!({"serviceTier":null})).is_err());
+        }
+        let unsupported = [("fast".into(), "true".into())].into();
+        assert!(list.check_parameters("sol", &unsupported).is_err());
+    }
+
+    #[test]
     fn a_new_thread_names_its_model_only_when_asked() {
         let mut request = StartRequest {
             images: Vec::new(),
@@ -236,6 +357,9 @@ mod tests {
             .get("model")
             .is_none());
         request.model = Some("gpt-6-luna".into());
+        assert!(thread_start(&std::env::temp_dir(), &request, None)
+            .get("serviceTier")
+            .is_none());
         assert_eq!(
             thread_start(&std::env::temp_dir(), &request, None)["model"],
             "gpt-6-luna"

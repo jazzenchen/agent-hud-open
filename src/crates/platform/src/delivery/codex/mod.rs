@@ -32,10 +32,10 @@ mod model_list;
 mod projects;
 mod queue;
 mod route;
-pub(super) use model_list::{models, persist_started_thread, thread_start};
+pub(super) use model_list::{confirm_speed, models, persist_started_thread, thread_start};
 pub(super) use projects::remote_project;
-#[cfg(windows)]
-pub(super) use projects::{project_for_folder, projects};
+#[cfg(any(windows, test))]
+pub(super) use projects::{project_for_folder, read_catalog};
 #[cfg(all(test, unix))]
 pub(super) use queue::enqueue_through;
 pub(super) use route::queue_order;
@@ -210,8 +210,11 @@ pub(super) fn deliver(
         route,
         data,
         thread,
-        &request.text,
-        &message_id,
+        Submission {
+            text: &request.text,
+            message_id: &message_id,
+            server: None,
+        },
         timeout,
     )?;
     let channel = Some(handed.channel());
@@ -277,6 +280,15 @@ fn app_here(route: &QueueRoute) -> bool {
     desktop_installed(&route.applications) && super::codex_pinned() != Some(Kind::Cli)
 }
 
+/// A local server and the exact executable chosen for it.
+pub(super) type WarmServer = (std::path::PathBuf, process::StdioServer);
+
+pub(super) struct Submission<'a> {
+    pub text: &'a str,
+    pub message_id: &'a str,
+    pub server: Option<WarmServer>,
+}
+
 /// Hands `text` to `thread` by [`way`]: queued, and the thread woken in
 /// the desktop app where nothing holds it; or run in `codex exec resume`.
 pub(super) fn hand(
@@ -284,18 +296,29 @@ pub(super) fn hand(
     route: &QueueRoute,
     data: &Path,
     thread: &str,
-    text: &str,
-    message_id: &str,
+    submission: Submission<'_>,
     timeout: Duration,
 ) -> Result<Handed> {
     let app = app_here(route);
+    let Submission {
+        text,
+        message_id,
+        mut server,
+    } = submission;
+    // Release the creator's writer lock before checking whether another
+    // client owns the thread. Desktop always queues, even without a holder.
+    if !app {
+        if let Some((_, mut creator)) = server.take() {
+            creator.finish();
+        }
+    }
     match way(app, thread_open(data, thread)) {
         Way::Exec => {
             exec::run_resumed(runner, route, data, thread, text, &[])?;
             Ok(Handed::Running)
         }
         Way::Queue => {
-            queue::enqueue_stdio(route, data, thread, text, message_id, timeout)?;
+            queue::enqueue_stdio(route, data, thread, text, message_id, timeout, server)?;
             Ok(Handed::Queued(queue::queued_reason(
                 runner, data, thread, app,
             )))
@@ -362,9 +385,12 @@ fn deliver_own_in(
     if let Some(cwd) = folder {
         params["cwd"] = serde_json::json!(cwd);
     }
+    if let Some(models::RequestedModel::Configured { id, parameters }) = &request.model {
+        model_list::catalog(&mut server, None)?.check_parameters(id, parameters)?;
+    }
     model_list::thread_options(
         &mut params,
-        request.model.as_deref(),
+        request.model.as_ref(),
         request.reasoning_effort.as_deref(),
         request.permission.as_deref(),
     );
@@ -372,6 +398,7 @@ fn deliver_own_in(
     if resumed["thread"]["id"] != thread {
         return Err(Failure::Rejected("staleThread".into()));
     }
+    confirm_speed(request.model.as_ref(), &resumed)?;
     let turn = managed::start_in(server, data, thread, &request.text, requests, folder)?;
     Ok(Receipt {
         channel: Some(agent_hud_agents::brand::Means::Run),

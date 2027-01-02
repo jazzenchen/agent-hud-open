@@ -265,3 +265,32 @@ mod standings {
         assert!(!proven(&data, KIMI, now), "{:?}", standing(&data, KIMI));
     }
 }
+
+#[test]
+fn concurrent_subagents_have_distinct_slots_and_each_stop_replaces_its_start() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("data");
+    let at = now_ms();
+    let event = |name: &str, id: &str, offset| {
+        agent_hud_agents::parse_event(
+            "claude",
+            "--session-origin-hook",
+            &json!({"hook_event_name":name,"session_id":"s","agent_id":id}),
+            at + offset,
+        )
+        .unwrap()
+        .unwrap()
+    };
+    let first = event("SubagentStart", "a", 0);
+    let second = event("SubagentStart", "b", 0);
+    let stop = event("SubagentStop", "a", 1);
+    for e in [&first, &second, &stop, &first] {
+        record_event(&data, e).unwrap();
+    }
+    for e in [&stop, &second] {
+        let path = data
+            .join("hooks/inbox")
+            .join(format!("{}.json", key(e)));
+        assert_eq!(read(&path).unwrap().0.data, e.data);
+    }
+}

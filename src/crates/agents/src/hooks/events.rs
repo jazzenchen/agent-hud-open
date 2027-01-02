@@ -92,6 +92,28 @@ pub fn parse_event(
                 }
                 return Ok(Some(event(source, session, now_ms, "origin", data)));
             }
+            let name = text(&payload["hook_event_name"]).unwrap_or_default();
+            if super::configuration::thread_events(source).contains(&name) {
+                let Some(session) = text(&payload["session_id"]) else {
+                    return Ok(None);
+                };
+                let child = text(&payload["agent_id"]);
+                if name.starts_with("Subagent") && child.is_none() {
+                    return Ok(None);
+                }
+                return Ok(Some(event(
+                    source,
+                    session,
+                    now_ms,
+                    "thread",
+                    json!({
+                        "eventName":name,
+                        "agentId":child,
+                        "agentType":payload["agent_type"].as_str(),
+                        "turnId":payload["turn_id"].as_str()
+                    }),
+                )));
+            }
             if !matches!(
                 payload["hook_event_name"].as_str(),
                 Some("SessionStart" | "UserPromptSubmit")
@@ -105,13 +127,12 @@ pub fn parse_event(
             let Some(session) = session else {
                 return Ok(None);
             };
-            Ok(Some(event(
-                source,
-                &session,
-                now_ms,
-                "origin",
-                json!({"eventName":payload["hook_event_name"],"cwd":payload["cwd"].as_str()}),
-            )))
+            let mut data =
+                json!({"eventName":payload["hook_event_name"],"cwd":payload["cwd"].as_str()});
+            if let Some(turn) = text(&payload["turn_id"]) {
+                data["turnId"] = json!(turn);
+            }
+            Ok(Some(event(source, &session, now_ms, "origin", data)))
         }
         "--compaction-hook" => Ok(None),
         "--completion-hook" => {

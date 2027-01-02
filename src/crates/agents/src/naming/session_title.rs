@@ -8,9 +8,8 @@ const LABEL_PREFIX: &str = "[Agent HUD · ";
 
 /// The title a prompt gives its session: its first line, trimmed, at most 60
 /// characters. Slash-command or meta prompts (`<…>`) and interruption notices
-/// give none. A message Agent HUD delivered or started a session with opens
-/// with its label line (`[Agent HUD · from … · m-…]`): the words after it
-/// name the session, as they name a Codex thread Agent HUD starts.
+/// give none. Skip a leading Agent HUD label on older messages, steers and
+/// slash-prefixed text. Ordinary deliveries now put the task first.
 ///
 /// Better than Open: a Windows `\r\n` ends the first line too. Swift treats
 /// `\r\n` as one character, so Open kept the whole prompt.

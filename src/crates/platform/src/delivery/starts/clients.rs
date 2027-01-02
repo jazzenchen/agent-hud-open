@@ -151,6 +151,7 @@ impl SessionStarts {
                     request_id: request.request_id.clone(),
                     session_id: Some(id),
                     thread_id: None,
+                    turn_id: None,
                     state: "started".into(),
                     reason: None,
                     job_id: None,
@@ -214,6 +215,7 @@ impl SessionStarts {
                     request_id: request.request_id.clone(),
                     session_id: Some(id.into()),
                     thread_id: None,
+                    turn_id: None,
                     state: "started".into(),
                     reason: None,
                     job_id: Some(job.into()),
@@ -232,6 +234,7 @@ impl SessionStarts {
         project: Option<&codex::Project>,
         parent: Option<&str>,
         register_project: bool,
+        catalog_server: Option<codex::WarmServer>,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
         let executable = self
@@ -239,17 +242,31 @@ impl SessionStarts {
             .codex()
             .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
         let managed = request.app == Some(StartApp::Cli);
-        let open = if managed {
-            StdioServer::for_turn
+        // A queued message loses the model when Desktop resumes it. Keep the
+        // shared connection through turn/start, without claiming CLI ownership.
+        let shared_start =
+            !managed && (request.model.is_some() || request.reasoning_effort.is_some());
+        let reuse_queue = cfg!(windows) || catalog_server.is_some();
+        let warm =
+            catalog_server.filter(|(path, _)| !managed && !shared_start && path == &executable);
+        let mut server = if let Some((_, server)) = warm {
+            server
+        } else if shared_start {
+            codex::shared::for_turn(&self.config.codex_data, DELIVERY_TIMEOUT)
+                .ok_or_else(|| Failure::Unavailable("Codex sharing is off".into()))??
         } else {
-            StdioServer::open
+            let open = if managed {
+                StdioServer::for_turn
+            } else {
+                StdioServer::open
+            };
+            open(
+                &executable,
+                &self.config.codex_data,
+                &environment(&self.config),
+                DELIVERY_TIMEOUT,
+            )?
         };
-        let mut server = open(
-            &executable,
-            &self.config.codex_data,
-            &environment(&self.config),
-            DELIVERY_TIMEOUT,
-        )?;
         let registered = if register_project {
             codex::remote_project(&mut server, folder)?
         } else {
@@ -257,6 +274,7 @@ impl SessionStarts {
         };
         let params = codex_params(folder, request, registered.as_ref().or(project), parent);
         let value = server.mutation("thread/start", params)?;
+        codex::confirm_speed(request.model.as_ref(), &value)?;
         let id = value["thread"]["id"]
             .as_str()
             .filter(|id| valid_uuid(id))
@@ -267,8 +285,10 @@ impl SessionStarts {
             codex::persist_started_thread(&id, &title, &value, |method, params| {
                 server.mutation(method, params)
             })?;
-            if managed {
-                driver::record::write(&self.receipts, Provider::Codex, &id)?;
+            if managed || shared_start {
+                if managed {
+                    driver::record::write(&self.receipts, Provider::Codex, &id)?;
+                }
                 if let Err(error) = codex::managed::start(
                     server,
                     &self.config.codex_data,
@@ -276,16 +296,29 @@ impl SessionStarts {
                     &request.text,
                     self.codex_requests.clone(),
                 ) {
-                    driver::record::remove(&self.receipts, Provider::Codex, &id);
+                    if managed {
+                        driver::record::remove(&self.receipts, Provider::Codex, &id);
+                    }
                     return Err(error);
+                }
+                if shared_start {
+                    // The turn is already accepted even if Desktop cannot open.
+                    let _ = self.runner.open(&format!("codex://threads/wake/{id}"));
                 }
                 return Ok(codex::Handed::Running);
             }
-            server.finish();
-            let mut route = self
-                .config
-                .codex_queue()
-                .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
+            let creator = if reuse_queue {
+                Some((executable, server))
+            } else {
+                server.finish();
+                None
+            };
+            let Some(mut route) = self.config.codex_queue() else {
+                if let Some((_, mut server)) = creator {
+                    server.finish();
+                }
+                return Err(Failure::Unavailable("Codex executable".into()));
+            };
             if let Some(folders) = &self.applications {
                 route.applications = folders.clone();
             }
@@ -294,8 +327,11 @@ impl SessionStarts {
                 &route,
                 &self.config.codex_data,
                 &id,
-                &request.text,
-                &message_id,
+                codex::Submission {
+                    text: &request.text,
+                    message_id: &message_id,
+                    server: creator,
+                },
                 DELIVERY_TIMEOUT,
             )
         })();
@@ -307,6 +343,7 @@ impl SessionStarts {
             request_id: request.request_id.clone(),
             session_id: Some(id.clone()),
             thread_id: Some(id),
+            turn_id: None,
             state: if result.is_ok() {
                 "started"
             } else {
@@ -390,11 +427,7 @@ impl SessionStarts {
 
 impl SessionStarts {
     /// Whether a new session of `provider` can start in a named model here.
-    /// Only desktop starts run in the model of whichever
-    /// Codex takes it from the queue, so none is named. Claude
-    /// Code's background job runs the first turn in it, but the desktop app
-    /// then takes the session in (`handoff`) and runs every later turn in
-    /// the model chosen in the app.
+    /// Codex Desktop can name a model only through its shared server.
     pub fn model_at_start(&self, provider: Provider) -> bool {
         self.model_at_start_in(provider, self.default_desktop(provider))
     }

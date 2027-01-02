@@ -20,6 +20,8 @@ use agent_hud_platform::delivery::{Receipt, StartOffer};
 pub enum Step {
     /// The call's answer: it sent nothing, or what it sent was known.
     Answer(Result<Value>),
+    /// Discovery needs no journal access. Run after releasing the message lock.
+    Read(Box<Read>),
     /// A delivery it must not overtake is under way: begin again once one ends.
     Wait,
     /// The session it goes to is archived: restore it with the lock let go,
@@ -185,6 +187,7 @@ impl Messaging {
     pub fn call(&mut self, params: &Value, host: &Host<'_>, now: i64) -> Result<Value> {
         match self.begin(params, host, now) {
             Step::Answer(answer) => answer,
+            Step::Read(read) => read.run(host),
             Step::Wait => Err("A delivery is still under way".into()),
             Step::Restore(_) => Ok(not_restored(host.snapshot)),
             Step::Deliver(pending) => {
@@ -210,6 +213,12 @@ impl Messaging {
             if self.flying.iter().any(|(c, _)| c.as_deref() == Some(call)) {
                 return Step::Wait;
             }
+        }
+        // Publish this call's settings before a read leaves the lock. Its
+        // completion must never restore older preferences over a later call.
+        self.preferences = Preferences::read(&host.snapshot["settings"]);
+        if let Some(read) = self.prepare_read(name, params, host) {
+            return Step::Read(Box::new(read));
         }
         let sending = sends_message(name);
         match self.answer(params, host, now) {

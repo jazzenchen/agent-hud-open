@@ -4,7 +4,7 @@ use crate::transcript::{
     at,
     items::{Items, Line, LineItem, LineKind, ToolCall},
     live::{Activity, Call, Work},
-    n, text,
+    n, native, text,
     turns::{TurnStart, Turns},
 };
 use crate::{Log, Usage};
@@ -77,8 +77,31 @@ pub static TURNS: Turns = Turns {
             || crate::transcript::turns::has(line, b"blocked stop: ")
     },
 };
+fn outcome(update: &Value) -> Option<&'static str> {
+    match update["stop_reason"].as_str()? {
+        "end_turn" => Some("completed"),
+        "cancelled" | "interrupted" => Some("interrupted"),
+        _ => None,
+    }
+}
+
 pub static ITEMS: Items = Items {
-    native: crate::transcript::native::LINES,
+    native: native::Provider {
+        ended: |v| {
+            let u = update(v)?;
+            if u["sessionUpdate"] != "turn_completed" {
+                return None;
+            }
+            // Like the live reader, close the current turn. The completion's
+            // prompt_id can differ from the eventId used by the transcript.
+            Some(native::End {
+                turn: text(&v["params"]["_meta"]["promptId"]),
+                outcome: outcome(u)?,
+                at_ms: timestamp(v),
+            })
+        },
+        ..native::LINES
+    },
     read: |v, offset| item(v, offset).into_iter().collect(),
 };
 
@@ -281,19 +304,7 @@ impl Log {
         self.source_state["turn"] = Value::Null;
         self.source_state["index"] = Value::Null;
         self.source_state["submitted"] = Value::Null;
-        self.live.observe_source(
-            &turn,
-            false,
-            None,
-            at,
-            if u["stop_reason"] == "end_turn" {
-                Some("completed")
-            } else if u["stop_reason"] == "cancelled" {
-                Some("interrupted")
-            } else {
-                None
-            },
-        );
+        self.live.observe_source(&turn, false, None, at, outcome(u));
         if self.source_state["hasInference"] == true {
             return;
         }

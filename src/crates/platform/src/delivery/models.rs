@@ -90,6 +90,30 @@ pub(super) fn valid_model_id(asked: &str) -> bool {
 }
 
 impl Models {
+    /// Validate against the fields of this exact model, including when two
+    /// clients advertise different options under the same display name.
+    pub(super) fn check_parameters(&self, id: &str, values: &ParameterValues) -> Result<()> {
+        let fields = self
+            .models
+            .iter()
+            .find(|model| model.id == id)
+            .and_then(|model| model.parameters.as_ref());
+        for (key, value) in values {
+            let supported = fields.is_some_and(|f| {
+                f.fields.iter().any(|field| {
+                    field.id == *key && field.options.iter().any(|option| option.value == *value)
+                })
+            });
+            if !supported {
+                return Err(Failure::InvalidInput(format!(
+                    "{} does not offer {key}={value} for {id}",
+                    self.provider.as_str()
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// The id `asked` names: an id, else a name, either in any case. With
     /// aliases, anything that looks like a model name passes as it is.
     pub fn resolve(&self, asked: &str) -> Option<String> {

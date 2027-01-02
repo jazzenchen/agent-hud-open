@@ -30,6 +30,8 @@ pub struct Execution<'a> {
 }
 
 pub struct Provider {
+    /// A terminal record can be its own line or part of a whole native turn.
+    pub ended: fn(&Value) -> Option<End<'_>>,
     /// Prefer process records over shell tool results when the log has both.
     pub execution: Option<fn(&Value) -> Option<Execution<'_>>>,
     pub source: Source,
@@ -37,10 +39,19 @@ pub struct Provider {
     pub confirms: fn(&Confirmation<'_>) -> bool,
 }
 
+pub struct End<'a> {
+    /// None when the log closes its current turn by position.
+    pub turn: Option<&'a str>,
+    pub outcome: &'a str,
+    pub at_ms: Option<i64>,
+}
+
 pub struct Confirmation<'a> {
     pub prompt: Option<&'a str>,
     pub reply: Option<&'a str>,
     pub native_prompt: Option<&'a str>,
+    /// Individual user messages added to the same turn after its prompt.
+    pub native_insertions: &'a [&'a str],
     pub native_replies: &'a [&'a str],
 }
 
@@ -48,15 +59,20 @@ impl Confirmation<'_> {
     pub fn exact(&self) -> bool {
         self.prompt
             .is_none_or(|p| Some(p.trim()) == self.native_prompt.map(str::trim))
-            && self.reply.is_none_or(|text| {
-                self.native_replies
-                    .last()
-                    .is_some_and(|s| s.trim() == text.trim())
-            })
+            && self.reply_matches()
+    }
+
+    pub(crate) fn reply_matches(&self) -> bool {
+        self.reply.is_none_or(|text| {
+            self.native_replies
+                .last()
+                .is_some_and(|s| s.trim() == text.trim())
+        })
     }
 }
 
 pub const LINES: Provider = Provider {
+    ended: |_| None,
     execution: None,
     source: Source::Lines,
     confirms: |c| c.exact(),

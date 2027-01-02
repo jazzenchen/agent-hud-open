@@ -124,6 +124,7 @@ impl SessionStarts {
             request_id: request.request_id.clone(),
             session_id: session,
             thread_id: None,
+            turn_id: None,
             state: state.into(),
             reason,
             job_id: None,

@@ -8,7 +8,17 @@ use serde_json::{json, Map, Value};
 
 /// Keys every handler of this hook carries. A hooks-only file's client
 /// (`Layout::Events`) runs its hooks one way and takes no `async`.
-fn fixed(hooks: &Hooks, flag: &str) -> Map<String, Value> {
+fn fixed(source: &str, hooks: &Hooks, flag: &str, event: &str) -> Map<String, Value> {
+    // Codex caps both callbacks at three seconds and runs SessionEnd synchronously.
+    if source == "codex"
+        && flag == "--session-origin-hook"
+        && matches!(event, "SessionEnd" | "Interrupt")
+    {
+        return Map::from_iter([
+            ("timeout".into(), json!(3)),
+            ("async".into(), json!(event == "Interrupt")),
+        ]);
+    }
     if flag == "--rewake-hook" {
         return hooks
             .rewake
@@ -28,9 +38,9 @@ fn fixed(hooks: &Hooks, flag: &str) -> Map<String, Value> {
     }
 }
 
-fn new_group(hooks: &Hooks, flag: &str, command: &str) -> Value {
+fn new_group(hooks: &Hooks, flag: &str, command: &str, fields: Map<String, Value>) -> Value {
     let mut handler = json!({"type":"command","command":command,"timeout":timeout(hooks, flag)});
-    for (key, value) in fixed(hooks, flag) {
+    for (key, value) in fields {
         handler[&key] = value;
     }
     let mut group = json!({"hooks":[handler]});
@@ -61,7 +71,7 @@ fn new_group(hooks: &Hooks, flag: &str, command: &str) -> Value {
 }
 fn setting_handlers(
     handlers: Vec<Value>,
-    (source, hooks, flag): (&str, &Hooks, &str),
+    (source, hooks, flag, event): (&str, &Hooks, &str, &str),
     key: &str,
     command: Option<&str>,
     placed: &mut bool,
@@ -79,14 +89,14 @@ fn setting_handlers(
             let mut fields = handler.as_object()?.clone();
             *placed = true;
             fields.insert(key.into(), json!(command));
-            fields.extend(fixed(hooks, flag));
+            fields.extend(fixed(source, hooks, flag, event));
             Some(Value::Object(fields))
         })
         .collect()
 }
 fn setting_groups(
     groups: Vec<Value>,
-    (source, hooks, flag): (&str, &Hooks, &str),
+    (source, hooks, flag, event): (&str, &Hooks, &str, &str),
     command: Option<&str>,
 ) -> Vec<Value> {
     let mut placed = false;
@@ -102,7 +112,7 @@ fn setting_groups(
         };
         let kept = setting_handlers(
             handlers.clone(),
-            (source, hooks, flag),
+            (source, hooks, flag, event),
             "command",
             command,
             &mut placed,
@@ -117,7 +127,12 @@ fn setting_groups(
     }
     if let Some(command) = command {
         if !placed {
-            result.push(new_group(hooks, flag, command));
+            result.push(new_group(
+                hooks,
+                flag,
+                command,
+                fixed(source, hooks, flag, event),
+            ));
         }
     }
     result
@@ -172,7 +187,7 @@ pub fn patch_configuration(
     if let Layout::Events { .. } = hooks.layout {
         for event in &desc.events {
             let groups = optional_array(&root, event)?;
-            let result = setting_groups(groups, (source, hooks, flag), command);
+            let result = setting_groups(groups, (source, hooks, flag, event), command);
             if result.is_empty() {
                 root.remove(event);
             } else {
@@ -193,8 +208,13 @@ pub fn patch_configuration(
         for event in &desc.events {
             let handlers = optional_array(&hooks_object, event)?;
             let mut placed = false;
-            let mut result =
-                setting_handlers(handlers, (source, hooks, flag), key, command, &mut placed);
+            let mut result = setting_handlers(
+                handlers,
+                (source, hooks, flag, event),
+                key,
+                command,
+                &mut placed,
+            );
             if let Some(command) = command {
                 if !placed {
                     let mut new = Map::new();
@@ -227,7 +247,7 @@ pub fn patch_configuration(
     };
     for event in &desc.events {
         let groups = optional_array(&events, event)?;
-        let result = setting_groups(groups, (source, hooks, flag), command);
+        let result = setting_groups(groups, (source, hooks, flag, event), command);
         if result.is_empty() {
             events.remove(event);
         } else {

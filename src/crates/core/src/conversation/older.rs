@@ -1,7 +1,7 @@
 //! What was said in a session of any age, read from its agent's log when a
 //! person opens it and kept nowhere: the conversation store keeps the last
-//! days alone. A stretch at a time, the latest first, each from where a turn
-//! starts to where the next stretch begins.
+//! days alone. Read the latest stretch first. Codex can repeat one turn ID
+//! across many stretches, with the cursor at the first identified row.
 use super::{
     replay::{Reading, Stretch},
     turn_start_before,
@@ -112,11 +112,13 @@ pub(super) fn file(
     let mut span = SPAN;
     loop {
         let from = to.saturating_sub(span);
-        // A compressed log is decoded from its start, so it is not looked
-        // back through: its stretch begins at the first turn after `from`.
+        // Codex repeats the turn ID throughout a rollout. Start at the first
+        // identified row in this window and leave the prefix for the next
+        // page instead of searching up to 128 MiB for every 2 MiB of text.
+        // Compressed logs also have to be read forwards.
         let start = match from {
             0 => Some(0),
-            _ if compressed::is_archive(path) => None,
+            _ if source == "codex" || compressed::is_archive(path) => None,
             _ => turn_start_before(source, path, from),
         };
         let mut reading = Reading::default();
@@ -125,6 +127,23 @@ pub(super) fn file(
         if start == Some(0) {
             stretch.first = None;
             return Ok(stretch);
+        }
+        // Older rollouts may only name the turn at its start. Recover it
+        // once if even the widest window has words but no turn marker.
+        if source == "codex"
+            && span >= MOST
+            && stretch.first.is_none()
+            && !compressed::is_archive(path)
+            && stretch
+                .facts
+                .iter()
+                .any(|f| matches!(f, Fact::Item(item) if item.kind == Kind::Text))
+        {
+            if let Some(at) = turn_start_before(source, path, from) {
+                let mut reading = Reading::default();
+                reading.read(source, path, Some(at), from, to)?;
+                stretch = reading.end(log);
+            }
         }
         if stretch.first.is_some() || span >= MOST {
             stretch.first = stretch.first.or(Some(from));

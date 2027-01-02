@@ -6,6 +6,174 @@ use std::fs;
 
 const ID: &str = "8ebb5a2f-355f-4bde-bbd5-b19724c71d6e";
 
+#[test]
+fn grok_build_replays_the_host_turn_even_when_the_export_has_no_ids() {
+    // The host stores protobuf references in the current root, even when
+    // the JSONL export and the model's prompt history have no turn metadata.
+    fn bytes(field: u8, value: &[u8]) -> Vec<u8> {
+        let mut out = ms(field, value.len() as i64);
+        out[0] |= 2;
+        out.extend(value);
+        out
+    }
+    fn ms(field: u8, mut v: i64) -> Vec<u8> {
+        let mut out = if field < 16 {
+            vec![field << 3]
+        } else {
+            vec![(field << 3) | 128, field >> 4]
+        };
+        while v > 127 {
+            out.push((v as u8) | 128);
+            v >>= 7;
+        }
+        out.push(v as u8);
+        out
+    }
+    let root = tempfile::tempdir().unwrap();
+    let host = root.path().join("agent-host-daemon");
+    let sessions = host.join("sessions");
+    let folder = sessions.join(ID);
+    let export = host.join("projects/repo/agent-transcripts").join(ID);
+    fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&export).unwrap();
+    let now = chrono::Utc::now().timestamp_millis();
+    let meta = json!({"schemaVersion":1,"sessionId":ID,"origin":"host-native","workspacePaths":["/repo"],"title":"hihi","updatedAtMs":now});
+    fs::write(folder.join("meta.json"), meta.to_string()).unwrap();
+    fs::write(export.join(format!("{ID}.jsonl")),
+        format!("{}\n",json!({"role":"user","message":{"content":[{"type":"text","text":"<user_query>hihi</user_query>"}]}}))).unwrap();
+    let db = Connection::open(folder.join("session.sqlite")).unwrap();
+    db.execute_batch(
+        "CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE cursorDiskKV (key TEXT PRIMARY KEY, value BLOB);",
+    )
+    .unwrap();
+    let put = |key: &str, data: Vec<u8>| {
+        db.execute(
+            "INSERT INTO cursorDiskKV VALUES (?1, ?2)",
+            rusqlite::params![key, data],
+        )
+        .unwrap();
+    };
+    let blob = |n: u8, data: Vec<u8>| {
+        put(
+            &format!("agentKv:blob:{}", format!("{n:02x}").repeat(32)),
+            data,
+        );
+        [n; 32]
+    };
+    let user = blob(
+        1,
+        [bytes(1, b"hihi"), bytes(2, b"sent-id"), ms(25, now - 500)].concat(),
+    );
+    let thought = blob(2, bytes(3, &bytes(1, b"private")));
+    let reply = blob(
+        3,
+        bytes(
+            1,
+            &[
+                bytes(1, b"Hello"),
+                ms(2, now - 100),
+                ms(3, now - 20),
+                bytes(4, b"reply-id"),
+            ]
+            .concat(),
+        ),
+    );
+    let run = [bytes(1, b"turn-id"), ms(2, 2), ms(4, now - 10)].concat();
+    let turn = [
+        bytes(1, &user),
+        bytes(2, &thought),
+        bytes(2, &reply),
+        bytes(3, b"turn-id"),
+        bytes(17, &run),
+    ]
+    .concat();
+    blob(4, bytes(1, &turn));
+    let root_at = |n: u8, turns: [u64; 2], last: u8| {
+        let index = json!({"version":1,"turns":turns,"lastTurn":format!("{last:02x}").repeat(32)})
+            .to_string();
+        blob(
+            n,
+            [
+                (index.len() as u32).to_le_bytes().as_slice(),
+                index.as_bytes(),
+            ]
+            .concat(),
+        );
+        let manifest = json!({"sessionId":ID,"manifestVersion":2,
+            "listHeads":{"turns":turns[1],"prompt":0},"latestRootBlobIdHex":format!("{n:02x}").repeat(32)});
+        db.execute(
+            "INSERT OR REPLACE INTO ItemTable VALUES ('agentHost:sessionManifest', ?1)",
+            [manifest.to_string()],
+        )
+        .unwrap();
+    };
+    root_at(5, [0, 0], 4);
+    let mut core = AgentHudCore::new(
+        vec![SourceRoot {
+            provider: "cursor",
+            path: sessions,
+        }],
+        root.path().join("hud"),
+    );
+    assert_eq!(list(&mut core)[0]["clientId"], "grok-build");
+    let id = format!("cursor:{ID}");
+    let detail = core
+        .request("session_detail", json!({"id":id,"messageTail":true}))
+        .unwrap();
+    let rows = &detail["messages"];
+    assert_eq!(rows[0]["turnId"], "turn-id", "{rows}");
+    assert_eq!(rows[0]["id"], "sent-id");
+    assert_eq!(rows[0]["text"], "hihi");
+    assert_eq!(rows[1]["turnId"], "turn-id");
+    assert_eq!(rows[1]["id"], "reply-id");
+    assert_eq!(rows[1]["text"], "Hello");
+    assert_eq!(rows.as_array().unwrap().len(), 2);
+    let transcript = core
+        .request("session_transcript", json!({"source":"cursor","id":id}))
+        .unwrap();
+    let facts = &transcript["facts"];
+    assert_eq!(facts[0]["TurnStarted"]["at_ms"], now - 500, "{facts}");
+    assert_eq!(facts[1]["Item"]["turn"], "turn-id");
+    assert_eq!(facts[1]["Item"]["at_ms"], now - 100);
+    assert_eq!(facts[2]["TurnEnded"]["at_ms"], now - 10);
+    assert_eq!(facts[2]["TurnEnded"]["outcome"], "completed");
+    assert_eq!(facts.as_array().unwrap().len(), 3);
+
+    // A new turn seals the previous one. Only references in the new
+    // root count, even though all previous roots remain in the database.
+    put("agentHost:turns:000000000002", vec![4; 32]);
+    let next = blob(6, [bytes(1, b"again"), ms(25, now)].concat());
+    let next_turn = |n, status| {
+        let run = [bytes(1, b"resumed"), ms(2, status), ms(4, now + 30)].concat();
+        let turn = [bytes(1, &next), bytes(3, b"original"), bytes(17, &run)].concat();
+        blob(n, bytes(1, &turn));
+    };
+    next_turn(7, 1);
+    root_at(8, [2, 3], 7);
+    use agent_hud_agents::transcript::{items, native::Source};
+    let path = folder.join("session.sqlite");
+    let Source::Database(read) = items::for_path("cursor", &path).native.source else {
+        panic!()
+    };
+    let tail = read(&path, &id, None, 1).unwrap();
+    assert!(tail.complete && tail.earlier);
+    assert_eq!(tail.lines.len(), 1);
+    assert_eq!(tail.lines[0].1["turnId"], "resumed");
+    assert!(tail.lines[0].1["outcome"].is_null());
+    let older = read(&path, &id, Some(0), 1).unwrap();
+    assert!(!older.complete && !older.earlier);
+    assert_eq!(older.lines[0].1["turnId"], "turn-id");
+    assert_eq!(older.lines[0].1["turnMessages"][1]["content"], "Hello");
+    for (n, status, outcome) in [(9, 3, "failed"), (11, 4, "interrupted")] {
+        next_turn(n, status);
+        root_at(n + 1, [2, 3], n);
+        let latest = read(&path, &id, Some(older.next), 1).unwrap();
+        assert_eq!(latest.lines[0].1["outcome"], outcome);
+    }
+    assert!(read(&path, "cursor:another", None, 1).is_err());
+}
+
 fn list(core: &mut AgentHudCore) -> Vec<Value> {
     core.request("refresh", json!({})).unwrap();
     for _ in 0..8 {

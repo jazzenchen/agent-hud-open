@@ -39,6 +39,7 @@ impl HookEvidence {
             .values_mut()
             .flat_map(|sessions| sessions.values_mut())
         {
+            entry.threads.retain(|_, event| valid(event, now, DAY));
             for (slot, retention) in [
                 (&mut entry.attention, DAY),
                 (&mut entry.compaction, COMPACTION),
@@ -56,7 +57,8 @@ impl HookEvidence {
         }
         self.sessions.retain(|_, sessions| {
             sessions.retain(|_, s| {
-                s.origin.is_some()
+                !s.threads.is_empty()
+                    || s.origin.is_some()
                     || s.delivery.is_some()
                     || s.attention.is_some()
                     || s.compaction.is_some()
@@ -81,6 +83,12 @@ impl HookEvidence {
             // What each client's hooks report, from its descriptor.
             let hooks = agent_hud_agents::hooks::hooks_by_id(&event.source);
             let supported = match event.kind.as_str() {
+                "thread" => {
+                    event.data["eventName"].as_str().is_some_and(|name| {
+                        agent_hud_agents::hooks::configuration::thread_events(&event.source)
+                            .contains(&name)
+                    }) && valid(event, now, DAY)
+                }
                 "origin" => hooks.is_some_and(|hooks| hooks.origin.is_some()),
                 "delivery" => agent_hud_agents::by_id(&event.source).is_some(),
                 "session-observation" | "session-forget" => {
@@ -120,6 +128,19 @@ impl HookEvidence {
                 .entry(event.session_id.clone())
                 .or_default();
             changed |= match event.kind.as_str() {
+                "thread" => {
+                    let id = event.data["agentId"].as_str().unwrap_or_default();
+                    if entry.threads.get(id).is_some_and(|old| {
+                        old.at_ms > event.at_ms
+                            || (old.at_ms == event.at_ms
+                                && (old.data == event.data
+                                    || old.data["eventName"] != "SubagentStart"))
+                    }) {
+                        continue;
+                    }
+                    entry.threads.insert(id.to_owned(), event.clone());
+                    true
+                }
                 "origin" => newer(&mut entry.origin, event),
                 "delivery" => newer(&mut entry.delivery, event),
                 "attention" => newer(&mut entry.attention, event),

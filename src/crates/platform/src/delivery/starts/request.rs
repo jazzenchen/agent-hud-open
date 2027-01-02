@@ -178,6 +178,9 @@ pub struct StartReceipt {
     pub request_id: String,
     pub session_id: Option<String>,
     pub thread_id: Option<String>,
+    /// The native acknowledgement of the first prompt, when the host names its turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_id: Option<String>,
     pub state: String,
     pub reason: Option<String>,
     pub job_id: Option<String>,
@@ -205,6 +208,7 @@ impl StartReceipt {
             request_id,
             session_id: None,
             thread_id: None,
+            turn_id: None,
             state: String::new(),
             reason: None,
             job_id: None,

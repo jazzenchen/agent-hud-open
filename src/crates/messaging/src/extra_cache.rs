@@ -77,6 +77,10 @@ impl ExtraCache {
             (session.is_object() && session["source"] == source).then(|| session.clone())
         });
         if let Ok(mut cache) = self.details.lock() {
+            // A detached listing may finish after a newer delivery lookup.
+            if cache.get(&key).is_some_and(|(_, at, _)| *at > mono) {
+                return value;
+            }
             if cache.len() >= 256 {
                 cache
                     .retain(|_, (_, at, _)| mono.saturating_duration_since(*at) < EXTRA_DETAIL_TTL);
@@ -104,7 +108,9 @@ impl ExtraCache {
             find_in(snapshot, "codex", id).is_some()
         });
         if let Ok(mut cache) = self.codex_open.lock() {
-            *cache = Some((rev, mono, ids.clone()));
+            if cache.as_ref().is_none_or(|(_, at, _)| *at <= mono) {
+                *cache = Some((rev, mono, ids.clone()));
+            }
         }
         ids
     }
@@ -119,6 +125,38 @@ mod tests {
 
     fn head(title: &str) -> Value {
         json!({"session": {"id": ID, "source": "codex", "title": title}})
+    }
+
+    #[test]
+    fn a_late_listing_cannot_replace_a_newer_delivery_lookup() {
+        let cache = ExtraCache::default();
+        let start = Instant::now();
+        let later = start + Duration::from_millis(1);
+        let current = Host {
+            snapshot: &json!({"sessionsRevision": 2}),
+            query: &|_, _| Ok(head("current")),
+            conversations: None,
+        };
+        let slow = Host {
+            snapshot: &json!({"sessionsRevision": 1}),
+            query: &|_, _| {
+                cache.session_detail(&current, "codex", ID, later, None);
+                Ok(head("old"))
+            },
+            conversations: None,
+        };
+        let old = cache
+            .session_detail(&slow, "codex", ID, start, None)
+            .unwrap();
+        assert_eq!(old["title"], "old");
+        let cached = Host {
+            query: &|_, _| panic!("lost newer cache entry"),
+            ..current
+        };
+        let result = cache
+            .session_detail(&cached, "codex", ID, later, None)
+            .unwrap();
+        assert_eq!(result["title"], "current");
     }
 
     #[test]

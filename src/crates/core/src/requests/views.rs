@@ -145,6 +145,24 @@ impl Requests {
             .native_waiting
             .clone()
     }
+    /// Only callbacks actually blocked here. Desktop suggestions and async
+    /// questions live in the native card queue, not in a permission hook.
+    pub(crate) fn held_hooks(&self) -> HashSet<(String, String, String)> {
+        let state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state
+            .pending
+            .iter()
+            .filter_map(|pending| match &pending.content {
+                Content::Hook(r) => Some((
+                    r.source.clone(),
+                    r.session_id.clone(),
+                    r.agent_id.clone().unwrap_or_default(),
+                )),
+                Content::Native(_) => None,
+            })
+            .collect()
+    }
+
     /// Small per-snapshot index: presentation never locks this owner once for
     /// every historical transcript, or clones tool payloads just to sort sessions.
     pub fn session_attention(&self) -> HashMap<String, HashMap<String, Vec<Value>>> {

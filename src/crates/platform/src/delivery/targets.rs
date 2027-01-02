@@ -163,18 +163,39 @@ impl LocalClients {
                 .asleep(session, SystemTime::now())
     }
     pub fn targets(&self, now: SystemTime) -> Vec<ReachableTarget> {
+        self.targets_for(now, |_| true)
+    }
+    /// Check just the requested clients. Reading plugin check-ins must
+    /// not also inspect every terminal session on the machine.
+    pub fn targets_for(
+        &self,
+        now: SystemTime,
+        include: impl Fn(Provider) -> bool,
+    ) -> Vec<ReachableTarget> {
+        let selected: Vec<_> = self
+            .targets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .filter(|target| target.parent_id.is_none() && include(target.provider))
+            .cloned()
+            .collect();
+        self.check_targets(now, selected)
+    }
+
+    /// Evaluate one caller's snapshot without replacing the targets used by deliveries.
+    pub fn check_targets(
+        &self,
+        now: SystemTime,
+        selected: Vec<SessionTarget>,
+    ) -> Vec<ReachableTarget> {
         let loaded = ClaudeChannel::new(self.paths.claude_channel.clone()).loaded(now);
         let harness = self
             .deepseek
             .as_ref()
             .map(|channel| channel.loaded(now))
             .unwrap_or_default();
-        self.targets
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .filter(|target| target.parent_id.is_none())
-            .cloned()
+        selected.into_iter()
             .map(|target| {
                 let closed = closed_for_all(
                     self.access,

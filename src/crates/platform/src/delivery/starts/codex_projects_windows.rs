@@ -39,12 +39,12 @@ impl ProjectCatalog {
     /// project. A cold `codex app-server` on Windows can take well over five
     /// seconds to answer (#242), so the read waits as long as the start's
     /// own requests do.
-    fn read(&self, config: &StartConfig) -> CatalogResult {
+    fn read(&self, config: &StartConfig, server: &mut Option<codex::WarmServer>) -> CatalogResult {
         #[cfg(test)]
         if let Some(result) = &self.fixture {
             return result.clone();
         }
-        read_into(&self.cache, config)
+        read_into(&self.cache, config, server)
     }
 
     /// The last catalog read, at once. One older than `OFFER_AGE`, or none,
@@ -67,7 +67,7 @@ impl ProjectCatalog {
             let (cache, refreshing, config) =
                 (self.cache.clone(), self.refreshing.clone(), config.clone());
             std::thread::spawn(move || {
-                let _ = read_into(&cache, &config);
+                let _ = read_into(&cache, &config, &mut None);
                 refreshing.store(false, Ordering::Release);
             });
         }
@@ -118,6 +118,7 @@ impl SessionStarts {
         &self,
         folder: &Path,
         request: &StartRequest,
+        server: &mut Option<codex::WarmServer>,
     ) -> Result<Option<codex::Project>> {
         // start_linked already validates model and effort against the
         // selected route. Only the desktop queue lacks these options.
@@ -132,35 +133,24 @@ impl SessionStarts {
         // The project that covers the folder, so the thread shows under it in
         // Codex Desktop; where none does, `thread/start` with only `cwd`, as
         // Codex Desktop itself starts a thread outside its projects (#237).
-        let projects = self.codex_projects.read(&self.config)?;
+        let projects = self.codex_projects.read(&self.config, server)?;
         Ok(codex::project_for_folder(&projects, folder)?.cloned())
     }
 }
 
 /// Reads the catalog and keeps it, without holding the cache while Codex
 /// answers.
-fn read_into(cache: &Mutex<Cached>, config: &StartConfig) -> CatalogResult {
-    let result = read_catalog(config).map_err(|error| {
+fn read_into(
+    cache: &Mutex<Cached>,
+    config: &StartConfig,
+    server: &mut Option<codex::WarmServer>,
+) -> CatalogResult {
+    let result = codex::read_catalog(config, server).map_err(|error| {
         Failure::Unavailable(format!("Could not list Codex Desktop projects: {error}"))
     });
     *cache
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) =
         Some((std::time::Instant::now(), result.clone()));
-    result
-}
-
-fn read_catalog(config: &StartConfig) -> CatalogResult {
-    let route = config
-        .codex_queue()
-        .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
-    let mut server = process::StdioServer::open(
-        &route.program()?,
-        &config.codex_data,
-        &route.environment,
-        Duration::from_secs(20),
-    )?;
-    let result = codex::projects(&mut server);
-    server.end();
     result
 }

@@ -22,9 +22,14 @@ fn a_kept_folder_is_offered_to_codex_wherever_it_is() {
     assert!(folders(&offers, Provider::Claude).is_empty());
 }
 
-/// A stand-in `codex app-server` at the fixture's Codex: it starts a thread
-/// and queues a message, logging each request it is sent.
-fn codex_app_server(fixture: &StartFixture) -> PathBuf {
+impl StartFixture {
+    /// A local model catalog and a stand-in for starting and resuming a thread.
+    pub(in crate::delivery) fn codex_app_server(&self) -> PathBuf {
+        codex_server(self, json!({"id":"q1"}), true)
+    }
+}
+
+fn codex_server(fixture: &StartFixture, receipt: Value, confirm_tier: bool) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let log = fixture.root.join("app-server.log");
     let script = fixture.root.join("bin/codex");
@@ -42,6 +47,11 @@ for line in sys.stdin:
     log.flush()
     if message["method"] in ("thread/start", "thread/resume"):
         reply = {{"result": {{"thread": {{"id": "{THREAD}"}}}}}}
+        reply["result"]["serviceTier"] = message["params"].get("serviceTier") if {confirm} else None
+    elif message["method"] == "model/list":
+        tiers = [dict(id="priority", name="Fast"), dict(id="ultrafast", name="Ultrafast")]
+        model = dict(id="model", serviceTiers=tiers, supportedReasoningEfforts=[dict(reasoningEffort="low")])
+        reply = dict(result=dict(data=[model]))
     elif message["method"] == "project/list":
         rows = [dict(id="parent", roots=[dict(path={parent:?})])]
         for item in map(json.loads, open(log.name)):
@@ -58,13 +68,14 @@ for line in sys.stdin:
         print(json.dumps({{"method":"turn/completed","params":{{"threadId":"{THREAD}","turn":{{"id":"live","status":"interrupted"}}}}}}),flush=True)
         reply = {{"result": {{}}}}
     elif message["method"] == "thread/queue/add":
-        reply = {{"result": {{"queuedSubmission": {{"id": "q1"}}}}}}
+        reply = {{"result": {{"queuedSubmission": {receipt}}}}}
     else:
         reply = {{"result": {{}}}}
     reply["id"] = message["id"]
     print(json.dumps(reply), flush=True)
 "#,
             log = log.to_string_lossy(),
+            confirm = if confirm_tier { "True" } else { "False" },
             parent = fixture.home().join("project").to_string_lossy(),
         ),
     )
@@ -72,7 +83,99 @@ for line in sys.stdin:
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     log
 }
+#[test]
+fn desktop_start_reuses_the_catalog_server_until_the_first_message_is_confirmed() {
+    let fixture = StartFixture::new();
+    let log = fixture.codex_app_server();
+    fixture.install("Codex.app", false, true);
+    let starts = fixture.starts();
+    let folder = fixture.home().join("project");
+    let request = StartRequest {
+        provider: Provider::Codex,
+        app: Some(StartApp::Desktop),
+        folder: starts.written(&folder),
+        ..fixture.request()
+    };
+    let mut warm = None;
+    let catalog = codex::read_catalog(&starts.config, &mut warm).unwrap();
+    let project = codex::project_for_folder(&catalog, &folder).unwrap();
+    let receipt = starts
+        .start_codex(&folder, &request, project, None, false, warm)
+        .unwrap();
+    assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
+    assert_eq!(requests(&log, "initialize").len(), 1);
+    assert_eq!(requests(&log, "project/list").len(), 1);
+    assert_eq!(
+        requests(&log, "thread/start")[0]["params"]["projectId"],
+        "parent"
+    );
+    assert_eq!(requests(&log, "thread/name/set").len(), 1);
+    let queued = requests(&log, "thread/queue/add");
+    assert_eq!(queued.len(), 1);
+    assert_eq!(queued[0]["params"]["input"][0]["text"], request.text);
+    assert_eq!(
+        queued[0]["params"]["clientUserMessageId"],
+        format!("agent-hud:{}", request.request_id)
+    );
+    assert_eq!(
+        fixture.fake.opened(),
+        [format!("codex://threads/wake/{THREAD}")]
+    );
+}
+
+#[test]
+fn a_named_thread_without_a_confirmed_first_prompt_is_not_woken_or_reported_started() {
+    let fixture = StartFixture::new();
+    let log = codex_server(&fixture, json!({"clientUserMessageId":"other"}), true);
+    fixture.install("Codex.app", false, true);
+    let starts = fixture.starts();
+    let folder = fixture.home().join("project");
+    let request = StartRequest {
+        provider: Provider::Codex,
+        app: Some(StartApp::Desktop),
+        folder: starts.written(&folder),
+        ..fixture.request()
+    };
+    let mut warm = None;
+    let catalog = codex::read_catalog(&starts.config, &mut warm).unwrap();
+    let project = codex::project_for_folder(&catalog, &folder).unwrap();
+    let receipt = starts
+        .start_codex(&folder, &request, project, None, false, warm)
+        .unwrap();
+    assert_eq!(receipt.thread_id.as_deref(), Some(THREAD));
+    assert_eq!(receipt.state, "uncertain");
+    assert!(receipt.channel.is_none());
+    assert_eq!(requests(&log, "initialize").len(), 1);
+    assert_eq!(requests(&log, "thread/queue/add").len(), 1);
+    assert!(fixture.fake.opened().is_empty());
+}
+
 const THREAD: &str = "11111111-2222-4333-8444-555555555555";
+
+#[test]
+fn a_dropped_speed_never_submits_the_first_message() {
+    let fixture = StartFixture::new();
+    let log = codex_server(&fixture, json!({"id":"q1"}), false);
+    let mut starts = fixture.starts();
+    starts.update_offers(&[json!({"source":"codex","cwd":"~/project"})]);
+    let request = StartRequest {
+        provider: Provider::Codex,
+        app: Some(StartApp::Cli),
+        folder: String::new(),
+        model: Some(
+            serde_json::from_value(json!({"id":"model","parameters":{"serviceTier":"priority"}}))
+                .unwrap(),
+        ),
+        ..fixture.request()
+    };
+    let receipt = starts.start(request).unwrap();
+    assert_eq!(receipt.state, "rejected");
+    assert!(receipt.reason.as_deref().unwrap().contains("priority"));
+    assert!(receipt.session_id.is_none());
+    assert_eq!(requests(&log, "thread/start").len(), 1);
+    assert!(requests(&log, "turn/start").is_empty());
+    assert!(requests(&log, "thread/queue/add").is_empty());
+}
 
 fn requests(log: &Path, method: &str) -> Vec<Value> {
     fs::read_to_string(log)
@@ -91,7 +194,7 @@ fn requests(log: &Path, method: &str) -> Vec<Value> {
 fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
     for (app, managed) in [(false, false), (true, false), (false, true)] {
         let fixture = StartFixture::new();
-        let log = codex_app_server(&fixture);
+        let log = fixture.codex_app_server();
         fixture.install("Codex.app", false, true);
         let mut starts = fixture.starts();
         let offers = starts.update_offers(&[json!({"source":"codex", "cwd":"~/project"})]);
@@ -102,7 +205,13 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
             } else {
                 app.then_some(StartApp::Desktop)
             },
-            model: (!app).then(|| "model".into()),
+            model: (!app).then(|| {
+                serde_json::from_value(
+                    json!({"id":"model","parameters":{"serviceTier":"ultrafast"}}),
+                )
+                .unwrap()
+            }),
+            reasoning_effort: (!app).then(|| "low".into()),
             folder: if managed {
                 "~/project".into()
             } else {
@@ -132,6 +241,11 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
         assert_eq!(started[0]["params"]["sandbox"], "workspace-write");
         if !app {
             assert_eq!(started[0]["params"]["model"], "model");
+            assert_eq!(started[0]["params"]["serviceTier"], "ultrafast");
+            assert_eq!(
+                started[0]["params"]["config"]["model_reasoning_effort"],
+                "low"
+            );
         }
         let launches = fixture.fake.launches();
         let queued = requests(&log, "thread/queue/add");
@@ -185,7 +299,12 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
             let mut next = request.clone();
             next.operation = Operation::Automatic;
             next.expected_turn_id = None;
-            next.model = Some("model".into());
+            next.model = Some(
+                serde_json::from_value(
+                    json!({"id":"model","parameters":{"serviceTier":"priority"}}),
+                )
+                .unwrap(),
+            );
             next.reasoning_effort = Some("low".into());
             next.permission = Some("read-only".into());
             let receipt = codex::deliver_own(data, &target, &next, Some(&route), None).unwrap();
@@ -194,6 +313,7 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
             assert_eq!(params["sandbox"], "read-only");
             assert_eq!(params["approvalPolicy"], "on-request");
             assert_eq!(params["model"], "model");
+            assert_eq!(params["serviceTier"], "priority");
             assert_eq!(params["config"]["model_reasoning_effort"], "low");
             codex::managed::control(data, &request).unwrap();
             assert_eq!(
@@ -207,7 +327,7 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
 #[test]
 fn codex_registers_only_normal_remote_projects_and_reuses_the_exact_root() {
     let fixture = StartFixture::new();
-    let log = codex_app_server(&fixture);
+    let log = fixture.codex_app_server();
     fixture.install("Codex.app", false, true);
     let starts = fixture.starts();
     let child = fixture.home().join("project/.claude/worktrees/新项目");

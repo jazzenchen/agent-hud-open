@@ -54,6 +54,10 @@ fn grok_build_requires_a_turn_ack_and_keeps_the_created_id_on_failure() {
         assert_eq!(receipt.provider, Provider::Cursor);
         assert_eq!(receipt.channel, Some(Means::AgentHost));
         assert_eq!(receipt.session_id, Some(format!("cursor:{id}")));
+        assert_eq!(
+            receipt.turn_id.as_deref(),
+            ack.as_ref().ok().and_then(|a| a["turnId"].as_str())
+        );
         assert_eq!(receipt.state, state);
         assert_eq!(receipt.reason.is_none(), state == "started");
     }

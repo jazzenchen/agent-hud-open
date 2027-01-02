@@ -2,6 +2,8 @@ use super::*;
 use crate::delivery::{codex::managed, PromptForm};
 use tungstenite::Message;
 
+static SHARE_TEST: Mutex<()> = Mutex::new(());
+
 const THREAD: &str = "0194ce37-d060-719a-9242-5063f9c304ab";
 
 #[test]
@@ -180,6 +182,7 @@ fn shared_codex_bidirectional_fixture() {
 /// login environment change, or real Codex profile participates.
 #[test]
 fn desktop_only_shared_turn_accepts_remote_steer_and_stop_without_takeover() {
+    let _serial = SHARE_TEST.lock().unwrap();
     use std::os::unix::net::UnixListener;
     let temp = tempfile::tempdir_in("/private/tmp").unwrap();
     let home = temp.path().join("profile");
@@ -242,18 +245,7 @@ fn desktop_only_shared_turn_accepts_remote_steer_and_stop_without_takeover() {
         seen: Mutex::new(seen),
         published: false,
     });
-    struct Guard;
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            SHARING.lock().unwrap().active = None;
-        }
-    }
-    {
-        let mut state = SHARING.lock().unwrap();
-        assert!(state.active.is_none());
-        state.active = Some(shared.clone());
-    }
-    let _guard = Guard;
+    let _guard = activate(shared.clone());
     let clients = LocalClients::new(
         LocalClientPaths {
             claude_channel: temp.path().join("claude"),
@@ -309,5 +301,101 @@ fn desktop_only_shared_turn_accepts_remote_steer_and_stop_without_takeover() {
     assert_eq!(
         clients.turn_controls(Provider::Codex, THREAD),
         TurnControls::default()
+    );
+}
+
+struct ShareGuard;
+impl Drop for ShareGuard {
+    fn drop(&mut self) {
+        SHARING.lock().unwrap().active = None;
+    }
+}
+fn activate(shared: Arc<Share>) -> ShareGuard {
+    let mut state = SHARING.lock().unwrap();
+    assert!(state.active.is_none());
+    state.active = Some(shared);
+    ShareGuard
+}
+
+#[test]
+fn desktop_model_starts_one_turn_on_the_shared_socket() {
+    use crate::delivery::{fixtures::StartFixture, StartApp};
+    use std::os::unix::net::UnixListener;
+    let _serial = SHARE_TEST.lock().unwrap();
+    let fixture = StartFixture::new();
+    fixture.codex_app_server();
+    fixture.install("Codex.app", false, true);
+    let home = fixture.config().codex_data;
+    let mut starts = fixture.starts();
+    starts.update_offers(&[json!({"source":"codex","cwd":"~/project"})]);
+    assert!(!starts.model_at_start_in(Provider::Codex, true));
+    let path = socket(&home);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let listener = UnixListener::bind(path).unwrap();
+    let _guard = activate(Arc::new(Share {
+        data: home,
+        seen: Mutex::default(),
+        published: false,
+    }));
+    assert!(starts.model_at_start_in(Provider::Codex, true));
+    assert!(starts.effort_at_start_in(Provider::Codex, true));
+    let serving = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(TIMEOUT)).unwrap();
+        let mut ws = tungstenite::accept(stream).unwrap();
+        let mut calls = vec![];
+        while let Ok(Message::Text(text)) = ws.read() {
+            let req: Value = serde_json::from_str(&text).unwrap();
+            let method = req["method"].as_str().unwrap();
+            let result = match method {
+                "initialize" => json!({}),
+                "initialized" => continue,
+                "thread/start" => {
+                    assert_eq!(req["params"]["model"], "model");
+                    assert_eq!(req["params"]["serviceTier"], "priority");
+                    assert_eq!(req["params"]["config"]["model_reasoning_effort"], "low");
+                    json!({"thread":{"id":THREAD},"serviceTier":"priority"})
+                }
+                "thread/name/set" => json!({}),
+                "turn/start" => {
+                    assert_eq!(req["params"]["threadId"], THREAD);
+                    json!({"turn":{"id":"shared-start"}})
+                }
+                other => panic!("unexpected RPC: {other}"),
+            };
+            calls.push(method.to_owned());
+            ws.send(Message::Text(
+                json!({"id":req["id"],"result":result}).to_string().into(),
+            ))
+            .unwrap();
+            if method == "turn/start" {
+                break;
+            }
+        }
+        calls
+    });
+    let mut request = fixture.request();
+    request.provider = Provider::Codex;
+    request.folder.clear();
+    request.app = Some(StartApp::Desktop);
+    request.model = Some(
+        serde_json::from_value(json!({"id":"model","parameters":{"serviceTier":"priority"}}))
+            .unwrap(),
+    );
+    request.reasoning_effort = Some("low".into());
+    let receipt = starts.start(request).unwrap();
+    assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
+    assert_eq!(
+        serving.join().unwrap(),
+        [
+            "initialize",
+            "thread/start",
+            "thread/name/set",
+            "turn/start"
+        ]
+    );
+    assert_eq!(
+        fixture.fake.opened(),
+        [format!("codex://threads/wake/{THREAD}")]
     );
 }

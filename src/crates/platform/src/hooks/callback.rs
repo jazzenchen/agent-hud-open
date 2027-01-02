@@ -81,7 +81,7 @@ pub(crate) fn handed_event(source: &str, payload: &serde_json::Value) -> Option<
     let (id, _) = agent_hud_agents::hooks::hooks_of(source).ok()?;
     let reported = matches!(
         event.kind.as_str(),
-        "origin" | "attention" | "compaction" | "completion" | "session-observation"
+        "origin" | "thread" | "attention" | "compaction" | "completion" | "session-observation"
     );
     (event.source == id && reported).then_some(event)
 }

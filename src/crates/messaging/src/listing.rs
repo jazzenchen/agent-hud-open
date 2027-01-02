@@ -5,16 +5,35 @@ impl Messaging {
     /// The Claude Code and DeepSeek Harness sessions whose plugin checked in
     /// lately.
     pub(crate) fn loaded(&self) -> std::collections::BTreeSet<String> {
-        self.clients
-            .targets(std::time::SystemTime::now())
-            .into_iter()
-            .filter(|row| {
-                matches!(row.target.provider, Provider::Claude | Provider::DeepSeek)
-                    && row.reachable == Some(true)
-            })
-            .map(|row| row.target.session_id)
-            .collect()
+        loaded_plugins(&self.clients, None)
     }
+}
+
+/// A delivery uses the current targets. A detached listing checks only its
+/// snapshot and never publishes those targets back to the senders.
+pub(super) fn loaded_plugins(
+    clients: &LocalClients,
+    snapshot: Option<Vec<SessionTarget>>,
+) -> std::collections::BTreeSet<String> {
+    let now = std::time::SystemTime::now();
+    let plugin = |p| matches!(p, Provider::Claude | Provider::DeepSeek);
+    let rows = match snapshot {
+        None => clients.targets_for(now, plugin),
+        Some(targets) => clients.check_targets(
+            now,
+            targets
+                .into_iter()
+                .filter(|target| target.parent_id.is_none() && plugin(target.provider))
+                .collect(),
+        ),
+    };
+    rows.into_iter()
+        .filter(|row| row.reachable == Some(true))
+        .map(|row| row.target.session_id)
+        .collect()
+}
+
+impl Discovery {
     pub(super) fn start_folders(&self, host: &Host<'_>) -> serde_json::Map<String, Value> {
         // The clients `start_session` starts; the phone and the person's own
         // window also start Pi and OpenCode (`Starts::Person`).
@@ -56,6 +75,21 @@ impl Messaging {
         }
         folders
     }
+}
+
+/// Listing and delivery use the same checks, with the settings of their own call.
+pub(crate) trait Routes {
+    fn clients(&self) -> &LocalClients;
+    fn preferences(&self) -> &Preferences;
+    fn places(&self) -> &Places;
+
+    fn never_reached(&self, client: &str, id: &str, language: Language) -> Option<String> {
+        if Provider::parse(client).is_none() {
+            return Some(words::other_client(language));
+        }
+        let agy = client == "antigravity" && self.clients().antigravity_out_of_reach(id, By::Agent);
+        agy.then(|| words::antigravity_command_line(language))
+    }
 
     /// Whether a message sent with `delivery: steer` would go into a turn of
     /// `id` in progress now: only a client that takes one
@@ -64,7 +98,7 @@ impl Messaging {
     /// Claude Code or DeepSeek Harness session whose plugin checked in and
     /// takes one. Read from the snapshot, so a send still finds out for
     /// itself (a headless Harness, for one, refuses it then).
-    pub(crate) fn steerable(
+    fn steerable(
         &self,
         client: &str,
         id: &str,
@@ -81,14 +115,14 @@ impl Messaging {
             _ => {}
         }
         let enabled = match provider {
-            Provider::Claude => self.preferences.claude && loaded.contains(id),
-            Provider::DeepSeek => self.preferences.deepseek && loaded.contains(id),
+            Provider::Claude => self.preferences().claude && loaded.contains(id),
+            Provider::DeepSeek => self.preferences().deepseek && loaded.contains(id),
             _ => true,
         };
         let open = enabled
-            && self.preferences.takes_agents(client)
+            && self.preferences().takes_agents(client)
             && self
-                .clients
+                .clients()
                 .turn_controls_for(provider, id, By::Agent)
                 .steer;
         if open {
@@ -102,42 +136,36 @@ impl Messaging {
     /// tools to reply with, while agents message each other: a DeepSeek
     /// Harness session whose host's entry for them is turned off, failed or
     /// never connected.
-    pub(crate) fn without_tools(&self, client: &str, id: &str) -> bool {
+    fn without_tools(&self, client: &str, id: &str) -> bool {
         client == "deepseek"
-            && self.preferences.enabled
-            && self.preferences.deepseek
-            && self.clients.deepseek_without_tools(id)
+            && self.preferences().enabled
+            && self.preferences().deepseek
+            && self.clients().deepseek_without_tools(id)
     }
 
     /// Why Agent HUD does not use `client` for `what` when `by` asks, where
     /// it has closed that (`delivery::Access`). `client` is the session's own
     /// source, so TRAE and TRAE CN are told apart.
-    pub(crate) fn closed(
-        &self,
-        client: &str,
-        what: Use,
-        by: By,
-        language: Language,
-    ) -> Option<String> {
+    fn closed(&self, client: &str, what: Use, by: By, language: Language) -> Option<String> {
         // Another agent's message, wake or start: by the brand's own rule
         // and what the person chose for it.
         let between = matches!(what, Use::Messages | Use::Wake | Use::Starts);
         let agent = agent_hud_platform::brand::agent_of(client);
-        if by == By::Agent && between && !self.preferences.takes_agents(agent) {
+        if by == By::Agent && between && !self.preferences().takes_agents(agent) {
             return Some(words::agents_off(language, client));
         }
         let asked = Asked {
             by,
             agent: Some(client),
         };
-        let access = self.clients.access();
+        let access = self.clients().access();
         delivery::closed(access, Provider::parse(client)?, what, asked)
             .map(|rule| words::closed(language, access.why(rule), what, client))
     }
 
     /// Whether the session takes a message from `by` now, and why not or how.
     /// `rows` is the session's snapshot row and the snapshot itself.
-    pub(crate) fn reachable(
+    fn reachable(
         &self,
         (client, id): (&str, &str),
         by: By,
@@ -150,7 +178,7 @@ impl Messaging {
     }
 
     /// Discovery and sending share the same refusal and routing checks.
-    pub(super) fn route(
+    fn route(
         &self,
         (client, id): (&str, &str),
         by: By,
@@ -162,7 +190,7 @@ impl Messaging {
             return (json!(false), reason::CLOSED, reason);
         }
         if client == "antigravity"
-            && self.clients.antigravity_refusal(id)
+            && self.clients().antigravity_refusal(id)
                 == Some(delivery::undelivered::LANGUAGE_SERVER_OFF)
         {
             return (json!(false), delivery::undelivered::LANGUAGE_SERVER_OFF, agent_hud_core::l10n::tr_in(language, "Interacting with Antigravity Desktop or IDE requires Language Server. Enable it in Settings → Agents → Antigravity."));
@@ -170,7 +198,7 @@ impl Messaging {
         // One engine alone chosen, which cannot take it: as a send says.
         let engine = rows.0["clientId"].as_str();
         let chosen =
-            Provider::parse(client).and_then(|p| self.clients.refused_by_choice(p, id, engine));
+            Provider::parse(client).and_then(|p| self.clients().refused_by_choice(p, id, engine));
         if let Some(why) = chosen {
             return (
                 json!(false),
@@ -196,25 +224,25 @@ impl Messaging {
         language: Language,
     ) -> (Value, String) {
         match client {
-            "cursor" if self.clients.grok_build_session(id) => (json!(true), "Grok Build".into()),
-            "grok-cli" => match self.clients.grok_route(id) {
+            "cursor" if self.clients().grok_build_session(id) => (json!(true), "Grok Build".into()),
+            "grok-cli" => match self.clients().grok_route(id) {
                 Some(agent_hud_platform::brand::model::Means::Hooks) => (json!(true), words::hook_running(language)),
                 Some(_) => (json!(true), "Grok CLI · ACP".into()),
                 None => (json!(false), words::grok_unavailable(language)),
             },
-            "gemini" => (json!(self.clients.takes_words(Provider::Gemini,id)), "Gemini Desktop Chat · macOS Accessibility".into()),
-            "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
+            "gemini" => (json!(self.clients().takes_words(Provider::Gemini,id)), "Gemini Desktop Chat · macOS Accessibility".into()),
+            "claude" if !self.preferences().claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),
             // The person's own message takes it over first.
-            "claude" if by != By::Agent && self.clients.would_take_over(Provider::Claude, id) => {
+            "claude" if by != By::Agent && self.clients().would_take_over(Provider::Claude, id) => {
                 (json!(true), words::claude_ready(language))
             }
-            "claude" if self.clients.asleep(Provider::Claude, id) => (
+            "claude" if self.clients().asleep(Provider::Claude, id) => (
                 Value::Null,
                 agent_hud_core::l10n::tr_in(language, "Claude Desktop is waiting for your first message in this session. Queued messages will follow it."),
             ),
             "claude" => (json!(false), words::claude_not_loaded(language)),
-            "deepseek" if !self.preferences.deepseek => {
+            "deepseek" if !self.preferences().deepseek => {
                 (json!(false), DEEPSEEK_MESSAGES_OFF.into())
             }
             // Words go in, but no tool is there to reply with.
@@ -229,19 +257,19 @@ impl Messaging {
             }
             "deepseek" if loaded.contains(id) => (json!(true), words::deepseek_ready(language)),
             "deepseek" => (json!(false), words::deepseek_not_loaded(language)),
-            "antigravity" if self.clients.gemini_antigravity(id) => {
+            "antigravity" if self.clients().gemini_antigravity(id) => {
                 (json!(true), "Gemini Desktop · Antigravity · macOS Accessibility".into())
             }
-            "antigravity" if self.clients.antigravity_out_of_reach(id, by) => {
+            "antigravity" if self.clients().antigravity_out_of_reach(id, by) => {
                 (json!(false), words::antigravity_command_line(language))
             }
-            "antigravity" if by != By::Agent && self.clients.would_take_over(Provider::Antigravity, id) => {
+            "antigravity" if by != By::Agent && self.clients().would_take_over(Provider::Antigravity, id) => {
                 (json!(true), "Antigravity CLI · ACP".into())
             }
             // One Agent HUD started goes to its agy server, whatever the
             // language server's switch says.
-            "antigravity" if self.clients.to_server(Provider::Antigravity, id) => {
-                let ready = self.clients.managed_antigravity_ready(id);
+            "antigravity" if self.clients().to_server(Provider::Antigravity, id) => {
+                let ready = self.clients().managed_antigravity_ready(id);
                 let reason = match ready {
                     Some(false) => agent_hud_core::l10n::tr_in(
                         language,
@@ -253,14 +281,14 @@ impl Messaging {
             }
             // On its command line's route only its ACP server can say
             // whether it started the session.
-            "antigravity" if self.clients.to_started_alone(Provider::Antigravity) => {
+            "antigravity" if self.clients().to_started_alone(Provider::Antigravity) => {
                 (Value::Null, words::antigravity_started(language))
             }
             "antigravity" => (Value::Null, words::antigravity_waits(language)),
             // Pi and OpenCode: Agent HUD's observer in the client takes it.
             _ if Provider::parse(client).is_some_and(Provider::uses_observer) => {
                 let name = words::client_name(client);
-                if Provider::parse(client).is_some_and(|p| self.clients.hook_waiting(p, id)) {
+                if Provider::parse(client).is_some_and(|p| self.clients().hook_waiting(p, id)) {
                     (json!(true), words::observer_ready(language, name))
                 } else {
                     (Value::Null, words::observer_closed(language, name))
@@ -268,17 +296,17 @@ impl Messaging {
             }
             _ if Provider::parse(client).is_some_and(Provider::uses_hook_channel) => {
                 let provider = provider(client);
-                let waiting = self.clients.hook_waiting(provider, id);
+                let waiting = self.clients().hook_waiting(provider, id);
                 let prompted = wake::prompted(rows.0);
                 let opens = wake::idle_folder(rows.0).is_some()
-                    && self.clients.may_wake(provider, id, &prompted, by);
-                let over_kap = self.clients.over_kap(provider);
+                    && self.clients().may_wake(provider, id, &prompted, by);
+                let over_kap = self.clients().over_kap(provider);
                 let way = opens.then_some(if over_kap { Way::Kap } else { Way::Acp });
                 let (reachable, reason) = hook_reachable(client, rows, waiting, way, language);
                 // Over KAP, what stops it is the route or a Kimi Code that
                 // does not run, whoever asks.
                 if over_kap {
-                    return match self.clients.kap_off(provider) {
+                    return match self.clients().kap_off(provider) {
                         Some(off) if reachable.is_null() => {
                             let off = words::kap_off(language, off);
                             (reachable, words::acp_off(language, "Kimi Code", &off))
@@ -288,26 +316,26 @@ impl Messaging {
                 }
                 // Closed to whoever asks, it is not for a proof or the
                 // helper to open: the message waits for the next turn's end.
-                let closed = self.clients.wake_closed(provider, by);
+                let closed = self.clients().wake_closed(provider, by);
                 if !provider.over_acp() || !reachable.is_null() || closed {
                     return (reachable, reason);
                 }
                 // Idle, and not opened over ACP: the session is not proven
                 // to be one that may be, or it cannot be now.
                 let name = delivery::acp::name(provider);
-                let client = self.clients.proven_client(provider, id, &prompted);
-                match (client, self.clients.acp_off(provider)) {
+                let client = self.clients().proven_client(provider, id, &prompted);
+                match (client, self.clients().acp_off(provider)) {
                     (delivery::Client::Cli, Some(off)) => {
                         (reachable, words::acp_off(language, name, &off))
                     }
-                    (delivery::Client::Other, None) if self.clients.wakes_over_acp(provider) => {
+                    (delivery::Client::Other, None) if self.clients().wakes_over_acp(provider) => {
                         (reachable, words::acp_unproven(language, name))
                     }
                     _ => (reachable, reason),
                 }
             }
             // Codex.
-            _ => self.codex_reachable(id, rows.0, language),
+            _ => self.places().codex_reachable(id, rows.0, language),
         }
     }
 }

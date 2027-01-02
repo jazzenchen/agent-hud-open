@@ -4,6 +4,92 @@ use super::*;
 use std::time::Duration;
 
 const ANTIGRAVITY_SENDS: (&str, &str) = ("antigravity", ANTIGRAVITY);
+const BRIDGE: (&str, &str) = ("custom-pi-example", "custom-pi-example:bridge");
+
+#[test]
+fn bridge_picks_up_its_own_reply_without_a_return_turn() {
+    let mut world = World::on();
+    let sent = world.raw(
+        Some(BRIDGE),
+        "send_message",
+        json!({"to":CODEX,"text":"Review this","require_reply":true}),
+    );
+    assert_queued(&sent);
+    let id = &sent["id"];
+    let reply = world.raw(
+        Some(("codex", CODEX)),
+        "reply_message",
+        json!({"reply_to":id,"text":"Looks right"}),
+    );
+    assert_eq!(reply["state"], "kept", "{reply}");
+    assert_eq!(sent["replies"], "pickUp");
+    let other = world.raw(
+        Some(("custom-other", "custom-other:bridge")),
+        "get_message",
+        json!({"id":id}),
+    );
+    assert!(!other.to_string().contains("Looks right"));
+    let read = world.raw(Some(BRIDGE), "get_message", json!({"id":id}));
+    assert_eq!(read["reply"]["replies"][0]["text"], "Looks right");
+    let again = world.raw(Some(BRIDGE), "get_message", json!({"id":id}));
+    assert_eq!(again["reply"]["state"], "read");
+    assert_eq!(world.codex.0.lock().unwrap().len(), 1);
+    assert!(world.messaging.held.rows().is_empty());
+}
+
+#[test]
+fn bridge_matches_out_of_order_replies_by_receipt() {
+    let mut world = World::on();
+    let send = |world: &mut World, text: &str| {
+        world.raw(
+            Some(BRIDGE),
+            "send_message",
+            json!({"to":CODEX,"text":text,"require_reply":true}),
+        )
+    };
+    let first = send(&mut world, "First");
+    let second = send(&mut world, "Second");
+    assert_queued(&first);
+    assert_queued(&second);
+    assert_ne!(first["id"], second["id"]);
+    for (sent, text) in [(&second, "Second answer"), (&first, "First answer")] {
+        let reply = world.raw(
+            Some(("codex", CODEX)),
+            "reply_message",
+            json!({"reply_to":sent["id"],"text":text}),
+        );
+        assert_eq!(reply["state"], "kept", "{reply}");
+    }
+    for (sent, text) in [(&first, "First answer"), (&second, "Second answer")] {
+        let read = world.raw(Some(BRIDGE), "get_message", json!({"id":sent["id"]}));
+        let replies = read["reply"]["replies"].as_array().unwrap();
+        assert_eq!(replies.len(), 1);
+        assert_eq!(replies[0]["text"], text);
+    }
+}
+
+#[test]
+fn bridge_start_uses_pickup_only_when_asking_for_a_reply() {
+    let mut world = World::on();
+    let start = world.raw(
+        Some(BRIDGE),
+        "start_session",
+        json!({"client":"claude","text":"Begin","require_reply":true}),
+    );
+    assert_eq!(start["replies"], "pickUp", "{start}");
+    world.snapshot["settings"]["agentMessagesReplies"] = json!("never");
+    let sent = world.raw(
+        Some(BRIDGE),
+        "send_message",
+        json!({"to":CODEX,"text":"FYI","require_reply":true}),
+    );
+    assert_queued(&sent);
+    assert!(sent["replies"].is_null(), "{sent}");
+    assert!(world
+        .messaging
+        .takes_replies(BRIDGE.0, "custom-pi-example:task"));
+    assert!(world.messaging.takes_replies("codex", "codex:bridge"));
+}
 
 /// "Ask for replies" is Always in this world: Antigravity, closed, asks all
 /// the same, and Codex's reply waits for it here instead of going in.

@@ -188,3 +188,43 @@ fn codex_asking_for_folders_or_the_network_reads_as_its_reason_and_what_it_wants
     }));
     assert_eq!(entries["detail"], "write: /Users/a/dist");
 }
+
+#[test]
+fn codex_exit_limits_apply_to_new_and_existing_origin_handlers_only() {
+    use serde_json::json;
+    let install = |current: &Value| {
+        configuration::patch_configuration(
+            "codex",
+            "--session-origin-hook",
+            current,
+            Some("hud --session-origin-hook codex"),
+        )
+        .unwrap()
+    };
+    let fresh = install(&json!({}));
+    let mut old = fresh.clone();
+    for event in ["SessionEnd", "Interrupt"] {
+        let handler = &fresh["hooks"][event][0]["hooks"][0];
+        assert_eq!(handler["timeout"], 3);
+        assert_eq!(handler["async"], event == "Interrupt");
+        let old_handler = &mut old["hooks"][event][0]["hooks"][0];
+        old_handler["async"] = json!(true);
+        old_handler["timeout"] = json!(5);
+    }
+    let foreign = json!({"type":"command","command":"other","async":true,"timeout":9});
+    old["hooks"]["SessionEnd"][0]["hooks"]
+        .as_array_mut()
+        .unwrap()
+        .push(foreign.clone());
+    old["hooks"]["Stop"][0]["hooks"][0]["timeout"] = json!(4);
+    let updated = install(&old);
+    assert_eq!(updated["hooks"]["SessionEnd"][0]["hooks"][1], foreign);
+    assert_eq!(updated["hooks"]["Stop"], old["hooks"]["Stop"]);
+    for event in ["SessionEnd", "Interrupt"] {
+        assert_eq!(
+            updated["hooks"][event][0]["hooks"][0],
+            fresh["hooks"][event][0]["hooks"][0]
+        );
+    }
+    assert_eq!(install(&updated), updated);
+}

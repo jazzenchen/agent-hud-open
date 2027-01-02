@@ -202,3 +202,112 @@ fn completed_observation_keeps_its_recorded_outcome_after_heartbeat_age() {
     assert_eq!(rows[0]["liveFacts"]["outcome"], "completed");
     assert_eq!(rows[0]["liveFacts"]["endedAt"], iso(at));
 }
+
+fn thread(source: &str, id: &str, name: &str, child: Option<&str>, at: i64) -> HookEvent {
+    agent_hud_agents::parse_event(source,"--session-origin-hook",&json!({"session_id":id,"hook_event_name":name,"agent_id":child,"agent_type":"Explore","turn_id":"one"}),at).unwrap().unwrap()
+}
+
+#[test]
+fn a_completed_answer_with_a_next_step_is_not_a_running_or_blocked_hook() {
+    let mut evidence = HookEvidence::default();
+    let at = 1_792_470_000_000;
+    let mut rows = [
+        json!({"source":"claude","id":"s","state":"waiting","liveFacts":{"outcome":"completed","endedAt":iso(at+1)}}),
+    ];
+    let requests = crate::requests::Requests::default();
+    let _card=requests.register_native("suggestion".into(),json!({"source":"claude","sessionId":"s","kind":"question","toolName":"mcp__ccd_turn__wrap_up"}),at).unwrap();
+    let start = thread("claude", "s", "UserPromptSubmit", None, at);
+    evidence.ingest(&[start], at);
+    evidence.mark_activity(
+        &mut rows,
+        at + 2,
+        requests.held_hooks(),
+        &Default::default(),
+    );
+    assert!(rows[0]["hookActivity"].is_null());
+    assert_eq!(requests.views(at + 2).len(), 1);
+}
+
+#[test]
+fn hook_badges_follow_the_turn_and_not_a_stale_or_async_question() {
+    let at = 1_792_470_000_000;
+    for (source, end) in [
+        ("codex", "Stop"),
+        ("codex", "Interrupt"),
+        ("claude", "StopFailure"),
+        ("claude", "SessionEnd"),
+    ] {
+        let mut evidence = HookEvidence::default();
+        let badge = |e: &HookEvidence, now| {
+            let mut rows = [
+                json!({"source":source,"id":"s","state":"waiting","liveFacts":{"requests":[{"isBlocking":false}]}}),
+            ];
+            e.mark_activity(&mut rows, now, HashSet::new(), &Default::default());
+            rows[0]["hookActivity"]["state"].clone()
+        };
+        evidence.ingest(&[thread(source, "s", "SessionStart", None, at)], at);
+        assert!(badge(&evidence, at).is_null());
+        evidence.ingest(
+            &[thread(source, "s", "UserPromptSubmit", None, at + 1)],
+            at + 1,
+        );
+        assert_eq!(badge(&evidence, at + 2), "running");
+        assert!(badge(&evidence, at + 1 + ASKED).is_null());
+        evidence.ingest(&[thread(source, "s", end, None, at + 3)], at + 3);
+        assert!(badge(&evidence, at + 4).is_null());
+    }
+}
+
+#[test]
+fn a_grandchild_and_a_blocked_sibling_belong_to_one_root() {
+    let at = 1_792_470_000_000;
+    let mut e = HookEvidence::default();
+    let mut rows = [
+        json!({"source":"codex","id":"root","state":"idle"}),
+        json!({"source":"codex","id":"mid","parentId":"root"}),
+        json!({"source":"codex","id":"leaf","title":"Tests","parentId":"mid"}),
+    ];
+    e.ingest(
+        &[
+            thread("codex", "root", "UserPromptSubmit", None, at),
+            thread("codex", "root", "Stop", None, at + 1),
+            thread("codex", "mid", "SubagentStart", Some("leaf"), at),
+            thread("codex", "root", "SubagentStart", Some("other"), at),
+        ],
+        at + 1,
+    );
+    let requests = crate::requests::Requests::default();
+    let ticket=requests.register(agent_hud_agents::parse_request("codex",&json!({"session_id":"root","agent_id":"other","tool_name":"Bash","tool_input":{"command":"pwd"}})).unwrap().unwrap(),at);
+    e.mark_activity(
+        &mut rows,
+        at + 2,
+        requests.held_hooks(),
+        &Default::default(),
+    );
+    assert!(rows[0]["hookActivity"]["state"].is_null());
+    let children = &rows[0]["hookActivity"]["children"];
+    assert_eq!(children.as_array().unwrap().len(), 2);
+    assert_eq!(children[0]["name"], "Tests");
+    assert_eq!(children[0]["state"], "running");
+    assert_eq!(children[1]["state"], "waiting");
+    assert!(rows[1]["hookActivity"].is_null() && rows[2]["hookActivity"].is_null());
+    requests.cancel(&ticket.id);
+    e.ingest(
+        &[
+            thread("codex", "mid", "SubagentStop", Some("leaf"), at + 3),
+            thread("codex", "root", "SubagentStop", Some("other"), at + 3),
+        ],
+        at + 3,
+    );
+    let mut next = rows.map(|mut r| {
+        r.as_object_mut().unwrap().remove("hookActivity");
+        r
+    });
+    e.mark_activity(
+        &mut next,
+        at + 4,
+        requests.held_hooks(),
+        &Default::default(),
+    );
+    assert!(next[0]["hookActivity"].is_null());
+}

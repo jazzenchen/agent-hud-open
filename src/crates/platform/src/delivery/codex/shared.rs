@@ -101,6 +101,10 @@ fn active(data: &Path) -> Option<Arc<Share>> {
         .cloned()
 }
 
+pub(in crate::delivery) fn enabled(data: &Path) -> bool {
+    active(data).is_some()
+}
+
 fn open(data: &Path, timeout: Duration) -> Result<StdioServer> {
     StdioServer::connected(host::frames(data, timeout)?, timeout)
 }

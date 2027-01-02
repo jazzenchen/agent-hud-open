@@ -28,6 +28,7 @@ impl LocalClients {
         match client {
             "antigravity" => self.antigravity_takes_replies(id),
             "gemini" => !id.starts_with("gemini:mcp:"),
+            _ if crate::hooks::custom_bridge::is_bridge_caller(client, id) => false,
             _ => true,
         }
     }

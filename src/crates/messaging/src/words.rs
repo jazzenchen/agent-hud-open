@@ -68,15 +68,9 @@ fn reply_tool(language: Language, client: &str) -> String {
     )
 }
 
-/// The words delivered. Labelled: a first line naming the sender and the
-/// message, and the commit the sender's folder was at when it is in a git
-/// work tree, the text, and a last line saying how to reply: with reply_message
-/// and reply_to, as the recipient's client names that tool, so the reply comes
-/// back as a message; the sender reads nothing else. The line has no
-/// condition in it: asked, the recipient always answers when it finishes,
-/// even if only to say done, so the sender never waits on a judgement call.
-/// Without `ask`, the last line is left out: the sender needs no reply. As
-/// the user's own: the text alone.
+/// Keep the task first for clients that name a conversation from its opening
+/// line. The sender label carries the message id, optional parent and commit.
+/// A requested reply gets its own final instruction. Own messages stay bare.
 pub fn compose(
     language: Language,
     form: PromptForm,
@@ -145,14 +139,22 @@ pub fn compose(
         }
         None => label,
     };
+    // A leading slash can be rejected or interpreted as a client command.
+    let mut words = if text.trim_start().starts_with('/') {
+        format!("{label}\n\n{text}")
+    } else {
+        format!("{text}\n\n{label}")
+    };
     if !ask || to_client == "gemini" {
-        return format!("{label}\n\n{text}");
+        return words;
     }
     let footer = fill(
         &footer,
         &[("tool", &tool), ("id", &id), ("parent", &parent)],
     );
-    format!("{label}\n\n{text}\n\n{footer}")
+    words.push_str("\n\n");
+    words.push_str(&footer);
+    words
 }
 
 pub fn off(language: Language) -> String {

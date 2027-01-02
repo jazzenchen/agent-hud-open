@@ -28,6 +28,7 @@ mod pass;
 mod pick_up;
 mod preferences;
 mod reach;
+mod read;
 mod replaces;
 mod send;
 mod send_checks;
@@ -53,6 +54,7 @@ pub use held::{HeldStep, HELD};
 pub use journal::Party;
 pub use pick_up::{replies_settled, replies_wait, MOST_WAIT_S};
 pub use preferences::{Preferences, Replies, Steering, DEFAULT_LIMIT};
+pub use read::Read;
 pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
 pub use user::UserTarget;
@@ -75,7 +77,9 @@ use flights::{flight, person_flight};
 pub use flights::{Flight, PERSON};
 use held::{Draft, HeldStore, ToldStore};
 use journal::{Journal, Kind, Message};
+use listing::Routes;
 use outcome::*;
+use read::Discovery;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use snapshot::*;
@@ -170,7 +174,7 @@ pub struct Messaging {
     /// told its agent nothing was sent, so they send nothing. Newest last.
     given_up: std::collections::VecDeque<String>,
     /// Cached `session_detail` lookups for live sessions outside the snapshot.
-    extra_cache: ExtraCache,
+    extra_cache: Arc<ExtraCache>,
     /// Deliveries under way with the lock let go: the relay's call, and the
     /// session the words go into (none for a new one).
     flying: Vec<(Option<String>, Option<(String, String)>)>,
@@ -211,7 +215,7 @@ impl Messaging {
             fly,
             calling: None,
             given_up: Default::default(),
-            extra_cache: ExtraCache::default(),
+            extra_cache: Default::default(),
             flying: Vec::new(),
             wakes: Default::default(),
             held: HeldStore::load(directory.join("messaging/held")),
@@ -229,15 +233,6 @@ impl Messaging {
         self
     }
 
-    pub(crate) fn custom_bridge_sendable(&self, client: &str) -> bool {
-        client.starts_with("custom-")
-            && self
-                .custom_bridge
-                .as_ref()
-                .and_then(|hub| hub.agent_info(client))
-                .is_some_and(|info| info.capabilities.send)
-    }
-
     /// What acts on a session in its own agent, for the host's one entry to
     /// that (`sessions`).
     pub fn drivers(&self) -> Arc<SessionDrivers> {
@@ -245,18 +240,9 @@ impl Messaging {
     }
 
     fn answer(&mut self, params: &Value, host: &Host<'_>, now: i64) -> Result<Prepared> {
-        self.preferences = Preferences::read(&host.snapshot["settings"]);
         let caller = serde_json::from_value::<Caller>(params["caller"].clone()).ok();
         let arguments = &params["arguments"];
         let name = params["name"].as_str().unwrap_or("");
-        if !self.preferences.enabled
-            && name == "list_sessions"
-            && host.snapshot["settings"]["hudTools"] == true
-        {
-            return self
-                .list(caller.as_ref(), arguments, host, &[])
-                .map(Prepared::Answer);
-        }
         if !self.preferences.enabled {
             let mut answer = refused_as(
                 delivery::undelivered::MESSAGES_OFF,
@@ -308,12 +294,6 @@ impl Messaging {
         self.sync_targets(host, &extras);
         let caller = caller.map(|caller| self.canonical_caller(host.snapshot, &extras, caller));
         match name {
-            "list_sessions" => self
-                .list(caller.as_ref(), arguments, host, &extras)
-                .map(Prepared::Answer),
-            "list_models" => self
-                .models(arguments, language(host.snapshot))
-                .map(Prepared::Answer),
             name if sends_message(name) => {
                 let Some(caller) = caller else {
                     return Ok(Prepared::Answer(refused(&words::no_caller(language(

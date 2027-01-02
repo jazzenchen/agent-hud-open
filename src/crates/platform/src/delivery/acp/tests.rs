@@ -524,6 +524,7 @@ mod wake {
             request_id: "r-1".into(),
             session_id: Some(SESSION.into()),
             thread_id: None,
+            turn_id: None,
             state: state.into(),
             reason: None,
             job_id: None,

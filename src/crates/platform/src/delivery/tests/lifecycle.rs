@@ -22,6 +22,56 @@ fn turn(text: &str, id: &str, outcome: &str) -> [Fact; 2] {
 }
 
 #[test]
+fn grok_build_start_keeps_the_acknowledged_turn_through_restart() {
+    let f = Fixture::new();
+    let clients = f.service(Provider::Cursor);
+    let a = StartFixture::new();
+    let starts = a.starts();
+    let session = format!("cursor:{SESSION}");
+    let path = super::super::starts::start::receipt_path(&a.receipts(), Provider::Grok, REQUEST);
+    let receipt = StartReceipt {
+        channel: Some(agent_hud_agents::brand::Means::AgentHost),
+        state: "started".into(),
+        session_id: Some(session.clone()),
+        turn_id: Some(THREAD.into()),
+        ..StartReceipt::blank(Provider::Cursor, REQUEST.into())
+    };
+    let trace = super::super::lifecycle::Trace::new("same", None, millis(SystemTime::now()));
+    private_dir(&a.receipts()).unwrap();
+    atomic_json(&path, &json!({"receipt":receipt,"trace":trace})).unwrap();
+    let progress = || starts.start_progress(Provider::Cursor, REQUEST).unwrap();
+    assert_eq!(progress()["state"], "running");
+    let tracker = Lifecycle::install(&clients, &a.receipts());
+    assert!(tracker.interested("cursor", &session));
+    tracker.observe(
+        "cursor",
+        &session,
+        &turn("same", "other", "failed"),
+        &|_| None,
+    );
+    tracker.maintain(&clients, &starts, |_, _| None);
+    assert_eq!(progress()["state"], "running");
+    let resumed = Lifecycle::install(&clients, &a.receipts());
+    // No text match is required when the host already returned an id.
+    resumed.observe(
+        "cursor",
+        &session,
+        &turn("native", THREAD, "completed"),
+        &|_| None,
+    );
+    resumed.maintain(&clients, &starts, |_, _| None);
+    let done = progress();
+    assert_eq!(done["turnId"], THREAD);
+    assert_eq!(done["state"], "completed");
+    assert!(done["startedAtMs"].is_number());
+    assert!(done["endedAtMs"].is_number());
+    assert_eq!(starts.start_progress(Provider::Grok, REQUEST), Some(done));
+    let row: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert!(row["trace"].get("turn").is_none());
+    assert!(!Lifecycle::install(&clients, &a.receipts()).interested("cursor", &session));
+}
+
+#[test]
 fn lifecycle_start_and_uncertain_send_follow_only_their_own_turn() {
     let f = Fixture::new();
     let a = StartFixture::new();

@@ -71,6 +71,7 @@ impl Provider {
         Self::Codex,
         Self::Antigravity,
         Self::DeepSeek,
+        Self::Grok,
         Self::Cursor,
         Self::Trae,
         Self::WorkBuddy,
@@ -80,7 +81,6 @@ impl Provider {
         Self::Pi,
         Self::OpenCode,
         Self::Gemini,
-        Self::Grok,
     ];
     /// What the client can do with Agent HUD's messages. Where its clients
     /// differ it is the command line's row, and whoever asks for a session
@@ -354,16 +354,16 @@ mod tests {
             Codex => 1,
             Antigravity => 2,
             DeepSeek => 3,
-            Cursor => 4,
-            Trae => 5,
-            WorkBuddy => 6,
-            ZCode => 7,
-            Qoder => 8,
-            Kimi => 9,
-            Pi => 10,
-            OpenCode => 11,
-            Gemini => 12,
-            Grok => 13,
+            Grok => 4,
+            Cursor => 5,
+            Trae => 6,
+            WorkBuddy => 7,
+            ZCode => 8,
+            Qoder => 9,
+            Kimi => 10,
+            Pi => 11,
+            OpenCode => 12,
+            Gemini => 13,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);
@@ -409,15 +409,13 @@ mod tests {
             [Claude, Antigravity, DeepSeek, Grok]
         );
         assert_eq!(with(Provider::over_acp), [Kimi]);
-        let mut agents = vec![Claude, Codex, Antigravity, DeepSeek, Kimi];
+        let mut agents = vec![Claude, Codex, Antigravity, DeepSeek, Grok, Kimi];
         let mut started = agents.clone();
         started.extend([Pi, OpenCode]);
         if crate::GEMINI_DESKTOP {
             agents.push(Gemini);
             started.push(Gemini);
         }
-        agents.push(Grok);
-        started.push(Grok);
         assert_eq!(with(|p| p.abilities().starts == Starts::Agents), agents);
         assert_eq!(super::super::starts::started().collect::<Vec<_>>(), started);
     }

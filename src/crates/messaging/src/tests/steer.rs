@@ -479,7 +479,10 @@ fn a_reply_whose_waiting_turn_just_ended_is_queued_instead() {
     let queued = left
         .iter()
         .filter_map(|prompt| prompt["text"].as_str())
-        .find(|text| text.contains("Looks fine") && !text.contains("into your current turn"));
+        .find(|text| {
+            text.starts_with("Looks fine\n\n[Agent HUD · ")
+                && !text.contains("into your current turn")
+        });
     assert!(queued.is_some(), "the reply was queued: {left:?}");
 }
 

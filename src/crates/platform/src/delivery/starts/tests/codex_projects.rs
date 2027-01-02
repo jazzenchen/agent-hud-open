@@ -72,7 +72,7 @@ fn desktop_project_offers_and_lookup_choose_a_unique_deepest_root() {
         };
         assert_eq!(
             starts
-                .codex_start_project(&nested, &request)
+                .codex_start_project(&nested, &request, &mut None)
                 .unwrap()
                 .as_ref()
                 .map(codex::Project::id),
@@ -83,7 +83,7 @@ fn desktop_project_offers_and_lookup_choose_a_unique_deepest_root() {
             ..request
         };
         assert!(matches!(
-            starts.codex_start_project(&parent, &parent_request),
+            starts.codex_start_project(&parent, &parent_request, &mut None),
             Err(Failure::Unavailable(reason)) if reason.contains("More than one Codex Desktop project")
         ));
     }
@@ -116,7 +116,10 @@ fn stale_project_offers_and_explicit_models_are_refused_before_recording_a_start
         folder: starts.written(&folder),
         ..request.clone()
     };
-    assert_eq!(starts.codex_start_project(&folder, &unprojected), Ok(None));
+    assert_eq!(
+        starts.codex_start_project(&folder, &unprojected, &mut None),
+        Ok(None)
+    );
     starts
         .codex_projects
         .set_fixture(Err(Failure::Unavailable("catalog unavailable".into())));
@@ -132,7 +135,10 @@ fn stale_project_offers_and_explicit_models_are_refused_before_recording_a_start
         folder: String::new(),
         ..request
     };
-    assert_eq!(starts.codex_start_project(&folder, &independent), Ok(None));
+    assert_eq!(
+        starts.codex_start_project(&folder, &independent, &mut None),
+        Ok(None)
+    );
     let offers = starts.offers_for(&[]);
     let codex = offers
         .iter()
@@ -204,7 +210,10 @@ fn a_folder_codex_ran_in_starts_with_no_project_where_none_covers_it() {
         ..fixture.request()
     };
     // No project: `thread/start` gets only the folder as `cwd`.
-    assert_eq!(starts.codex_start_project(&checkout, &request), Ok(None));
+    assert_eq!(
+        starts.codex_start_project(&checkout, &request, &mut None),
+        Ok(None)
+    );
     // The mirror itself still starts in its project.
     let in_mirror = StartRequest {
         folder: starts.written(&mirror),
@@ -212,7 +221,7 @@ fn a_folder_codex_ran_in_starts_with_no_project_where_none_covers_it() {
     };
     assert_eq!(
         starts
-            .codex_start_project(&mirror, &in_mirror)
+            .codex_start_project(&mirror, &in_mirror, &mut None)
             .unwrap()
             .as_ref()
             .map(codex::Project::id),

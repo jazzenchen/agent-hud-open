@@ -12,6 +12,12 @@ import { noButtonChrome, palette, tabular, type Logo } from "./theme";
 import { useGround } from "../ground";
 import { useT } from "@agent-hud/ui/format-context";
 import { useListedSessions } from "./listed-sessions";
+import {
+  activityOf,
+  hasActivity,
+  panelSessions,
+  sessionKey,
+} from "./session-activity";
 import { noSessionsMatch } from "./session-filters";
 
 /** One line of text that shortens with an ellipsis where it does not fit. */
@@ -67,12 +73,13 @@ export function SourceSessions({
     active,
   );
   const colors = palette(useGround(light));
-  // Snapshot rows provide a first paint only; the complete-index query owns
-  // ordering and totals. Both list the newest last message first and look
-  // at no session state (owner, 2026-10-26).
+  // Keep the same source/project filters for live and historical rows.
+  const ids = new Set(snapshot.sessions.map(sessionKey));
   const fallback = snapshot.sessions
     .filter(
       (session) =>
+        (!session.parentId ||
+          !ids.has(session.source + "\0" + session.parentId)) &&
         (!selectedSources ||
           selectedSources.includes(sourceID(snapshot, session.source))) &&
         (!layout.projects?.length ||
@@ -85,7 +92,13 @@ export function SourceSessions({
         Date.parse(b.lastMessageAt ?? b.updatedAt) -
         Date.parse(a.lastMessageAt ?? a.updatedAt),
     );
-  const sessions = query.data?.items ?? fallback.slice(0, limit);
+  const sessions = panelSessions(
+    query.data?.items ?? fallback,
+    fallback,
+    limit,
+    services?.sources,
+    snapshot.settings.liveStatus,
+  );
   const total = query.data?.total ?? fallback.length;
   // A filter of the layout that keeps none of the sessions there are says
   // so, and the header then names no window it leaves them out of.
@@ -148,60 +161,119 @@ export function SourceSessions({
           {status}
         </span>
       </button>
-      {sessions.slice(0, limit).map((session) => (
-        // The whole row opens the session's page, as its heading opens the list.
-        <button
-          key={session.id}
-          disabled={!onStats && !listed}
-          title={`${session.title}\n${t("Show session details")}`}
-          onClick={() =>
-            listed
-              ? openSessions(session.id)
-              : services?.selectSession
-                ? services.selectSession(session)
-                : onStats?.()
-          }
-          style={{
-            ...noButtonChrome,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            width: "100%",
-            color: colors.secondary,
-            lineHeight: "15px",
-            minHeight: 15,
-          }}
-        >
-          <span
+      {sessions.map((session) => {
+        const activity = activityOf(
+          session,
+          services?.sources,
+          snapshot.settings.liveStatus,
+        );
+        const running = hasActivity(activity, "running");
+        const waiting = hasActivity(activity, "waiting");
+        const label = (s: "running" | "waiting") =>
+          s === "running" ? t("Running") : t("Waiting for an answer");
+        const details = [
+          session.title,
+          ...(activity?.state ? [label(activity.state)] : []),
+          ...(activity?.children.map((c) => c.name + " · " + label(c.state)) ??
+            []),
+          t("Show session details"),
+        ];
+        return (
+          // The whole row opens the session's page, as its heading opens the list.
+          <button
+            key={sessionKey(session)}
+            disabled={!onStats && !listed}
+            title={details.join("\n")}
+            aria-label={activity ? details.join(", ") : undefined}
+            onClick={() =>
+              listed
+                ? openSessions(session.id)
+                : services?.selectSession
+                  ? services.selectSession(session)
+                  : onStats?.()
+            }
             style={{
-              display: "block",
-              width: 14,
-              height: 14,
-              flex: "0 0 14px",
+              ...noButtonChrome,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              width: "100%",
+              color: colors.secondary,
+              lineHeight: "15px",
+              minHeight: 15,
             }}
           >
-            <Logo
-              source={sessionArtworkSource(session)}
-              size={14}
-              light={light}
+            <span
+              style={{
+                display: "block",
+                width: 14,
+                height: 14,
+                flex: "0 0 14px",
+              }}
+            >
+              <Logo
+                source={sessionArtworkSource(session)}
+                size={14}
+                light={light}
+              />
+            </span>
+            <RowTitle
+              parts={sessionTitleParts(session.title, session.cwd)}
+              untitled={t("(untitled session)")}
             />
-          </span>
-          <RowTitle
-            parts={sessionTitleParts(session.title, session.cwd)}
-            untitled={t("(untitled session)")}
-          />
-          <span
-            style={{
-              ...tabular,
-              fontSize: 12,
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-            }}
-          >
-            {tokensShort(session.tokens)} tok
-          </span>
-        </button>
-      ))}
+            <span
+              style={{
+                ...tabular,
+                fontSize: 12,
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+              }}
+            >
+              {running || waiting ? (
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    color: colors.text,
+                  }}
+                >
+                  {running && (
+                    <span
+                      aria-hidden
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: "50%",
+                        background: colors.ok,
+                      }}
+                    />
+                  )}
+                  {waiting && (
+                    <span
+                      aria-hidden
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: "50%",
+                        background: colors.warning,
+                      }}
+                    />
+                  )}
+                  {label(waiting ? "waiting" : "running")}
+                  {activity?.children.length ? (
+                    <span style={{ color: colors.secondary }}>
+                      ↳ {activity.children.length}
+                    </span>
+                  ) : null}
+                </span>
+              ) : (
+                tokensShort(session.tokens) + " tok"
+              )}
+            </span>
+          </button>
+        );
+      })}
       {!sessions.length && (
         <span style={{ color: colors.secondary, lineHeight: "15px" }}>
           {noneMatch ? t("No sessions match") : t("No sessions yet")}

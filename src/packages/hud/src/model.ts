@@ -203,6 +203,7 @@ export interface HUDVendor {
   /** The last reading's tightest window while every window waits on a failed read; null while `used` stands (`heldUsed`). */
   heldUsed: number | null;
   level: "normal" | "warning" | "critical" | "stale";
+  liveStatus?: boolean;
   working: number;
   waiting: number;
   balance: string | null;
@@ -258,6 +259,7 @@ export function vendorsFromSnapshot(
         balance?.level ??
         "stale",
       // In flight, as Open counts working: running or waiting on a request.
+      liveStatus: snapshot.settings.liveStatus,
       working: sessions.filter(
         (s) => s.state === "running" || s.state === "waiting",
       ).length,

@@ -279,6 +279,10 @@ impl AgentMessages {
         let mut restored = false;
         loop {
             match messaging.begin(params, &host, now) {
+                Step::Read(read) => {
+                    drop(messaging);
+                    return read.run(&host);
+                }
                 Step::Answer(mut answer) => {
                     if params["name"] == "list_messages" {
                         if let Ok(ref mut value) = answer {

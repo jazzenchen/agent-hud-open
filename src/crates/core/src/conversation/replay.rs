@@ -70,6 +70,18 @@ impl Reading {
         let turn = &self.turn;
         self.gathered
             .entries(source, &entries, turn, here, at_ms, starts);
+        if let Some((turn, end)) = turn
+            .as_ref()
+            .zip((provider.native.ended)(value))
+            .filter(|(turn, end)| end.turn.is_none_or(|id| id == turn.as_str()))
+        {
+            self.ended = true;
+            self.gathered.facts.push(Fact::TurnEnded {
+                turn: turn.clone(),
+                at_ms: end.at_ms.or(at_ms),
+                outcome: Some(end.outcome.into()),
+            });
+        }
         if let Some(run) = provider
             .native
             .execution
@@ -96,21 +108,7 @@ impl Reading {
     }
 
     fn codex(&mut self, value: &Value, here: u64, at_ms: Option<i64>) {
-        use agent_hud_agents::codex::transcript;
         let payload = &value["payload"];
-        if value["type"] == "event_msg" {
-            if let Some((turn, outcome)) = transcript::ended(value) {
-                if self.turn.as_deref() == Some(turn) {
-                    self.ended = true;
-                    self.gathered.facts.push(Fact::TurnEnded {
-                        turn: turn.into(),
-                        at_ms,
-                        outcome: Some(outcome.into()),
-                    });
-                }
-            }
-            return;
-        }
         if value["type"] != "response_item" {
             return;
         }
@@ -243,6 +241,41 @@ mod tests {
         assert_eq!(item.turn.as_ref(), Some(turn));
         assert_eq!(item.at_ms, Some(at + 1));
         assert_eq!(item.text, "insert");
+    }
+
+    #[test]
+    fn grok_cli_ends_the_logged_turn_before_the_next_message() {
+        // The user chunk has only an eventId. The completed update names
+        // the request submitted to the CLI, a different identifier.
+        let mut reading = Reading::default();
+        let at = 1_798_826_366_099_i64;
+        for (i, (reason, expected)) in [
+            ("cancelled", "interrupted"),
+            ("end_turn", "completed"),
+            ("interrupted", "interrupted"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let start = at + 10_000 * i as i64;
+            let written = start * 1000;
+            let before = json!({"method":"session/update", "timestamp_us":written, "params":{
+                "_meta":{"eventId":"event-5","agentTimestampMs":start},
+                "update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"ask"}}}});
+            reading.line("grok-cli", &before, 200 * i as u64);
+            assert!(matches!(&reading.take()[..], [Fact::TurnStarted { .. }]));
+            let done = json!({"method":"_x.ai/session/update","params":{
+                "_meta":{"eventId":"event-9","agentTimestampMs":start+100},
+                "update":{"sessionUpdate":"turn_completed","prompt_id":"another-id","stop_reason":reason}}});
+            reading.line("grok-cli", &done, 200 * i as u64 + 100);
+            reading.finish(None);
+            let facts = reading.take();
+            assert!(
+                matches!(&facts[..], [Fact::TurnEnded {turn, outcome:Some(s), at_ms:Some(t)}]
+                if *turn == format!("event-5@{written}") && s == expected && *t == start + 100),
+                "{facts:?}"
+            );
+        }
     }
 
     #[test]

@@ -11,9 +11,15 @@ struct Start {
 impl Watch {
     pub(super) fn read(path: &Path, fresh: bool) -> Option<Self> {
         if path.file_name()?.to_str()?.starts_with("start-") {
-            let Start { trace, receipt: r } = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+            let Start {
+                mut trace,
+                receipt: r,
+            } = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
             if trace.outcome.is_some() || !matches!(r.state.as_str(), "started" | "uncertain") {
                 return None;
+            }
+            if let Some(turn) = r.turn_id {
+                trace.turn = Some(turn);
             }
             return Some(Self {
                 provider: r.provider,
@@ -64,7 +70,11 @@ impl Watch {
             let _guard = start_guard();
             let mut value: Value = serde_json::from_slice(&fs::read(path)?)
                 .map_err(|e| Failure::Protocol(e.to_string()))?;
-            value["trace"] = serde_json::json!(self.trace);
+            let mut trace = self.trace.clone();
+            if value["receipt"]["turnId"].is_string() {
+                trace.turn = None;
+            }
+            value["trace"] = serde_json::json!(trace);
             atomic_json(path, &value)?;
             changed(path, self.provider, &self.session);
             if let (Some(turn), Ok(receipt)) = (

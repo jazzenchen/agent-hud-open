@@ -39,10 +39,11 @@ mod tests {
                 assert_eq!(external.options.contains(&OptionKind::Slash), claude);
                 assert_eq!(external.options.contains(&OptionKind::Effort), claude);
                 let start = brand.start_way(kind);
-                assert_eq!(start.is_some_and(|w| w.can(StartModel)), kind == Kind::Cli);
+                let selectable = !claude || kind == Kind::Cli;
+                assert_eq!(start.is_some_and(|w| w.can(StartModel)), selectable);
                 assert_eq!(
                     start.is_some_and(|w| w.options.contains(&OptionKind::StartEffort)),
-                    kind == Kind::Cli
+                    selectable
                 );
                 for what in [Model, Steer, Stop] {
                     let ask = |ours| {

@@ -106,10 +106,12 @@ pub fn answer<R: Record>(
         .ok()
         .filter(Cursor::valid);
     let scope = Scope::of(&request);
-    let mut cache = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    // Host routes (including file previews) need no snapshot. A refresh
+    // must not hold them up while it replaces the published records.
+    let read_cache = || cache.lock().unwrap_or_else(PoisonError::into_inner);
     match (method, path) {
         ("GET", "/v1/snapshot") if scope.list || scope.light => {
-            let Some(mut snapshot) = cache.snapshot() else {
+            let Some(mut snapshot) = read_cache().snapshot() else {
                 return status(503);
             };
             if request["etag"].as_str() == Some(snapshot.revision.as_str()) {
@@ -123,13 +125,14 @@ pub fn answer<R: Record>(
             if scope.session.is_none() {
                 return status(400);
             }
-            let Some(mut snapshot) = cache.snapshot() else {
+            let Some(mut snapshot) = read_cache().snapshot() else {
                 return status(503);
             };
             snapshot.records.retain(|record| scope.turn_of(record));
             plain(json!({"id":id,"status":200,"etag":snapshot.revision,"body":snapshot}))
         }
         ("GET", "/v1/snapshot") => {
+            let mut cache = read_cache();
             let Some(head) = cache.head() else {
                 return status(503);
             };
@@ -152,6 +155,7 @@ pub fn answer<R: Record>(
             let Some(cursor) = cursor else {
                 return status(400);
             };
+            let cache = read_cache();
             match (cache.head(), cache.changes(&cursor)) {
                 (Some(head), Some(mut changes)) => {
                     scope.shape(&mut changes.records);
@@ -176,7 +180,6 @@ pub fn answer<R: Record>(
             Subscription::Ended,
         ),
         _ => {
-            drop(cache);
             let body = serde_json::to_vec(&request["body"]).unwrap_or_default();
             match host(method, path, &body) {
                 Some((status, Some(body))) => plain(json!({"id":id,"status":status,"body":body})),

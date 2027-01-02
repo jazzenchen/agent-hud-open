@@ -93,6 +93,12 @@ impl crate::AgentHudCore {
         for session in &mut sessions {
             self.agent_projects.mark(session);
         }
+        self.hook_events.mark_activity(
+            &mut sessions,
+            now,
+            self.requests.held_hooks(),
+            &self.claude_desktop.processes,
+        );
         self.mark_replies_seen(&mut sessions);
         presentation::sort_sessions(&mut sessions);
         sessions

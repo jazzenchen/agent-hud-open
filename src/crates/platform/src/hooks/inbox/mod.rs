@@ -24,6 +24,12 @@ pub(super) fn prepare(directory: &Path) -> Result<(), String> {
     crate::os::channel_directory(directory)
 }
 pub(super) fn key(event: &HookEvent) -> String {
+    // Concurrent children share the session id. Each start/stop pair owns one slot.
+    if event.kind == "thread" {
+        if let Some(id) = event.data["agentId"].as_str() {
+            return key_for(event, &format!("thread/{id}"));
+        }
+    }
     key_for(event, &event.kind)
 }
 
@@ -59,7 +65,7 @@ pub(super) fn valid(event: &HookEvent, now: i64) -> bool {
         return false;
     }
     let retention = match event.kind.as_str() {
-        "attention" => 86_400_000,
+        "attention" | "thread" => 86_400_000,
         "compaction" => 300_000,
         "completion" | "account" | "session-observation" | STANDING => 30 * 86_400_000,
         "origin" | "delivery" => i64::MAX,

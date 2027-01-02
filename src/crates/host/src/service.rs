@@ -193,7 +193,7 @@ impl Service {
                     "arguments": arguments,
                     "caller": {
                         "client": agent_id,
-                        "sessionId": format!("{agent_id}:bridge"),
+                        "sessionId": agent_hud_runtime::hooks::custom_bridge::caller_session_id(agent_id),
                         "turnId": null,
                     },
                 });

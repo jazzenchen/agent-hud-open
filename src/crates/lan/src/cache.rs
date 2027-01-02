@@ -95,6 +95,11 @@ impl<R: Record> SnapshotCache<R> {
     pub fn signal(&self) -> Arc<Signal> {
         self.signal.clone()
     }
+
+    /// Read published facts without cloning the snapshot or hashing its body.
+    pub fn records(&self) -> impl Iterator<Item = &R> + Clone {
+        self.previous.values()
+    }
     /// Publishes `records` as the next version when any of them differs from
     /// what is published. An unchanged record keeps the copy, JSON and
     /// modification time already published; only new and changed ones are

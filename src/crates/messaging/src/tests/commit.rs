@@ -1,4 +1,4 @@
-//! The commit the sender's folder was at, in the first line (#105).
+//! The commit the sender's folder was at, in the sender label (#105).
 use super::*;
 
 /// `name` called by Claude Code session CLAUDE, with `extra` added to the
@@ -20,13 +20,17 @@ fn call_with(world: &mut World, name: &str, arguments: Value, extra: Value) -> V
         .unwrap()
 }
 
-fn first_line(world: &World) -> String {
+fn sender_label(world: &World) -> String {
     let words = world.codex.0.lock().unwrap().last().unwrap().text.clone();
-    words.lines().next().unwrap().to_owned()
+    words
+        .lines()
+        .find(|line| line.starts_with("[Agent HUD · "))
+        .unwrap()
+        .to_owned()
 }
 
 #[test]
-fn the_first_line_ends_with_the_commit_and_says_when_files_had_changed() {
+fn the_sender_label_ends_with_the_commit_and_says_when_files_had_changed() {
     let mut world = World::on();
     let sent = call_with(
         &mut world,
@@ -35,7 +39,7 @@ fn the_first_line_ends_with_the_commit_and_says_when_files_had_changed() {
         json!({"senderCommit":{"head":"882cfc85","dirty":true}}),
     );
     assert_queued(&sent);
-    let line = first_line(&world);
+    let line = sender_label(&world);
     assert!(
         line.ends_with(" · at commit 882cfc85, with uncommitted changes]"),
         "{line}"
@@ -46,7 +50,7 @@ fn the_first_line_ends_with_the_commit_and_says_when_files_had_changed() {
         json!({"to":CODEX,"text":"And the lexer"}),
         json!({"senderCommit":{"head":"882cfc85","dirty":false}}),
     );
-    assert!(first_line(&world).ends_with(" · at commit 882cfc85]"));
+    assert!(sender_label(&world).ends_with(" · at commit 882cfc85]"));
     // A sender whose folder is no repository: the line says nothing of it.
     call_with(
         &mut world,
@@ -54,7 +58,7 @@ fn the_first_line_ends_with_the_commit_and_says_when_files_had_changed() {
         json!({"to":CODEX,"text":"And the docs"}),
         json!({}),
     );
-    assert!(!first_line(&world).contains("commit"));
+    assert!(!sender_label(&world).contains("commit"));
 }
 
 #[test]

@@ -26,7 +26,7 @@ pub fn follow_up(
     let text = fill(&text, &[("parent", &parent), ("tool", &tool)]);
     let words = format!("{label}\n\n{text}");
     if steer {
-        super::steered(language, words)
+        super::steered(language, words, &text)
     } else {
         words
     }

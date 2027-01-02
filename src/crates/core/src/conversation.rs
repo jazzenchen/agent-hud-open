@@ -97,7 +97,7 @@ impl Context {
                 return None;
             }
             let mut stop = chunk.len();
-            while let Some(newline) = chunk[..stop].iter().rposition(|b| *b == b'\n') {
+            while let Some(newline) = memchr::memrchr(b'\n', &chunk[..stop]) {
                 if !oversized {
                     let mut line = chunk[newline + 1..stop].to_vec();
                     line.extend_from_slice(&rest);

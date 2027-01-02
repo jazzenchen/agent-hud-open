@@ -43,6 +43,7 @@ impl SessionStarts {
         &self,
         _folder: &Path,
         _request: &StartRequest,
+        _server: &mut Option<codex::WarmServer>,
     ) -> Result<Option<codex::Project>> {
         Ok(None)
     }

@@ -122,17 +122,15 @@ pub fn project_directory(cwd: &str) -> Option<String> {
     Some(dir)
 }
 
-/// A daemon can finish a turn before the Agents Window writes a transcript.
-/// Read one source at a time, preferring the complete exported conversation.
+/// Build's export can lag the daemon and omits turn identities and clocks.
+/// Older migrations may have only that export.
 pub fn conversation(path: &Path, cwd: Option<&str>) -> Option<PathBuf> {
-    if let Some(text) = transcript(path, cwd) {
-        return Some(text);
-    }
     identity(path)?;
     let db = path.with_file_name("session.sqlite");
     db.symlink_metadata()
-        .is_ok_and(|m| m.is_file())
+        .is_ok_and(|m| m.is_file() && m.len() != 0)
         .then_some(db)
+        .or_else(|| transcript(path, cwd))
 }
 
 pub(crate) fn database(path: &Path) -> Option<&'static Items> {
@@ -166,12 +164,33 @@ fn prompt(v: &Value) -> bool {
         })
 }
 pub static TURNS: Turns = Turns {
-    start: |v| prompt(v).then(|| TurnStart::whole(None, v.get("timestamp"))),
+    start: |v| {
+        let turn = text(&v["turnId"]);
+        (turn.is_some() || prompt(v))
+            .then(|| TurnStart::whole(turn.map(str::to_owned), v.get("timestamp")))
+    },
     may_name: |line| crate::transcript::turns::has(line, b"user"),
 };
 pub static ITEMS: Items = Items {
-    native: native::LINES,
-    read: |v, offset| items::message(v, &v["message"], offset, prompt(v)),
+    native: native::Provider {
+        ended: |v| {
+            Some(native::End {
+                turn: Some(text(&v["turnId"])?),
+                outcome: text(&v["outcome"])?,
+                at_ms: v["finishedAtMs"].as_i64(),
+            })
+        },
+        ..native::LINES
+    },
+    read: |v, offset| {
+        if let Some(messages) = v["turnMessages"].as_array() {
+            return messages
+                .iter()
+                .flat_map(|m| items::message(m, m, offset, m["role"] == "user"))
+                .collect();
+        }
+        items::message(v, &v["message"], offset, prompt(v))
+    },
 };
 
 #[test]

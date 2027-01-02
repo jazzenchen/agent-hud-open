@@ -99,6 +99,7 @@ fn another_messages_receipt_never_confirms_or_requeues_this_message() {
         &temp.path().join("data"),
         json!({"threadId": THREAD, "clientUserMessageId":"agent-hud:mine", "input":[]}),
         Duration::from_secs(10),
+        None,
     );
     assert_eq!(result, Err(Failure::AcceptanceUncertain));
     assert_eq!(fs::read_to_string(&log).unwrap(), "other\n");
@@ -122,6 +123,7 @@ fn a_codex_without_a_queue_gives_way_to_the_next_copy() {
             &data,
             params.clone(),
             Duration::from_secs(10),
+            None,
         )
     };
 
@@ -163,6 +165,7 @@ fn a_codex_that_does_not_start_gives_way_to_the_next_copy() {
             &data,
             json!({"threadId": "t", "input": []}),
             Duration::from_secs(10),
+            None,
         )
     };
 
@@ -482,4 +485,37 @@ for line in sys.stdin:
     wait_for("initial\none\ntwo\nthree\n");
     fs::write(data.join("three"), "").unwrap();
     assert_eq!(send("three"), DeliveryState::Started);
+}
+
+#[test]
+fn a_warm_queue_falls_back_only_if_the_method_is_missing() {
+    for (answer, expected) in [
+        (NO_QUEUE, "first\nnext\n"),
+        ("dict(result=dict())", "first\n"),
+        ("sys.exit(0)", "first\n"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("log");
+        let first = stand_in(dir.path(), "first", answer, &log);
+        let next = stand_in(dir.path(), "next", QUEUED, &log);
+        let env = codex_stub_environment();
+        let timeout = Duration::from_secs(5);
+        let data = dir.path().join("data");
+        let server = process::StdioServer::open(&first, &data, &env, timeout).unwrap();
+        fs::remove_file(&first).unwrap();
+        let result = codex::enqueue_through(
+            &[first, next],
+            &env,
+            &data,
+            json!({"threadId": THREAD, "clientUserMessageId":"agent-hud:mine", "input":[]}),
+            timeout,
+            Some(server),
+        );
+        if answer == NO_QUEUE {
+            result.unwrap();
+        } else {
+            assert_eq!(result, Err(Failure::AcceptanceUncertain));
+        }
+        assert_eq!(fs::read_to_string(log).unwrap(), expected);
+    }
 }

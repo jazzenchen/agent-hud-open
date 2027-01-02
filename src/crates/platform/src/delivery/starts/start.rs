@@ -167,12 +167,12 @@ impl SessionStarts {
                     request.provider.as_str()
                 ))
             })?;
-        if way.means != agent_hud_agents::brand::Means::AgentHost
-            && request
-                .model
-                .as_ref()
-                .is_some_and(|m| m.parameters().is_some())
-        {
+        let agent_host = way.means == agent_hud_agents::brand::Means::AgentHost;
+        let configured = request
+            .model
+            .as_ref()
+            .is_some_and(|model| model.parameters().is_some());
+        if configured && !agent_host && request.provider != Provider::Codex {
             return Err(Failure::Unsupported(
                 "This client does not take model parameters".into(),
             ));
@@ -219,16 +219,24 @@ impl SessionStarts {
                     "reasoningEffort must be a non-empty string".into(),
                 ));
             }
-            // AgentHost validates the selection and resolves the native parameter
-            // names from the same catalog before creating the session.
-            if way.means != agent_hud_agents::brand::Means::AgentHost {
-                let selected = self
-                    .models_in(request.provider, request.app)?
-                    .select(request.model.as_deref(), Some(effort))
-                    .map_err(Failure::InvalidInput)?;
+        }
+        // AgentHost resolves its own native parameters. For other clients,
+        // validating the effort must not discard a chosen speed tier.
+        if !agent_host && (configured || request.reasoning_effort.is_some()) {
+            let listed = self.models_in(request.provider, request.app)?;
+            let selected = listed
+                .select(
+                    request.model.as_deref(),
+                    request.reasoning_effort.as_deref(),
+                )
+                .map_err(Failure::InvalidInput)?;
+            if let Some(models::RequestedModel::Configured { id, parameters }) = &mut request.model
+            {
+                listed.check_parameters(id, parameters)?;
+            } else {
                 request.model = selected.model.map(Into::into);
-                request.reasoning_effort = selected.reasoning_effort;
             }
+            request.reasoning_effort = selected.reasoning_effort;
         }
         let offer = offers
             .iter()
@@ -286,8 +294,9 @@ impl SessionStarts {
                 "The client's workspace trust no longer accepts this folder".into(),
             ));
         }
+        let mut catalog_server = None;
         let codex_project = if request.provider == Provider::Codex && !register_project {
-            self.codex_start_project(&folder, &request)?
+            self.codex_start_project(&folder, &request, &mut catalog_server)?
         } else {
             None
         };
@@ -348,6 +357,7 @@ impl SessionStarts {
                 codex_project.as_ref(),
                 parent,
                 register_project,
+                catalog_server,
             ),
             Provider::Grok if desktop => grok::build::start(&self.config, &folder, &request),
             Provider::Grok => self.start_over_acp(&folder, &request),

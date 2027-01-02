@@ -54,6 +54,7 @@ impl SessionStarts {
             request_id: request.request_id.clone(),
             session_id: Some(session),
             thread_id: None,
+            turn_id: None,
             state: "started".into(),
             reason: None,
             job_id: None,

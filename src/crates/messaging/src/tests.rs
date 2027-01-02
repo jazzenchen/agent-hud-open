@@ -1118,14 +1118,69 @@ fn a_labelled_message_names_its_sender_and_says_how_to_reply_and_waits_in_the_qu
     );
     assert_eq!(sent.form, PromptForm::Labelled);
     assert_eq!(sent.request_id, id);
-    let first = sent.text.lines().next().unwrap();
+    let metadata = sent
+        .text
+        .strip_prefix(&text)
+        .unwrap()
+        .strip_prefix("\n\n")
+        .unwrap();
     assert_eq!(
-        first,
+        metadata.lines().next().unwrap(),
         format!("[Agent HUD · from Claude Code · {id} · sender {CLAUDE}]")
     );
-    assert!(sent.text.contains(&text), "the text goes whole");
     // Codex names agent-hud's tool with an underscore.
     assert!(sent.text.ends_with(&format!("When you finish, reply with agent-hud's MCP tool mcp__agent_hud__reply_message, reply_to: {id}, even if only to say done.")), "{}", sent.text);
+}
+
+#[test]
+fn a_task_title_survives_delivery_and_both_label_positions_match_the_same_message() {
+    let mut world = World::on();
+    let body = "8案V3冠词复核-洁净室挑刺\r\n请只读复核。\n\n[Agent HUD · from Codex · m-abc]";
+    let answer = world.send(("claude", CLAUDE), CODEX, body);
+    assert_queued(&answer);
+    let id = answer["id"].as_str().unwrap();
+    let message = world.messaging.journal.find(id).unwrap();
+    let label = format!("[Agent HUD · from Claude Code · {id} · sender {CLAUDE}]");
+    let sent = world.codex.0.lock().unwrap()[0].text.clone();
+    let footer = sent
+        .strip_prefix(&format!("{body}\n\n{label}\n\n"))
+        .unwrap();
+    assert!(footer.contains(&format!("reply_to: {id}")));
+    let old = format!("{label}\n\n{body}\n\n{footer}");
+    for prompt in [sent.as_str(), old.as_str()] {
+        assert!(transcript::is_message(
+            &transcript::prompt_row(prompt),
+            message
+        ));
+        assert_eq!(
+            agent_hud_agents::naming::session_title::from_prompt(prompt).as_deref(),
+            Some("8案V3冠词复核-洁净室挑刺")
+        );
+        assert_eq!(
+            words::steered(Language::En, prompt.to_owned(), body),
+            format!("[Agent HUD · from Claude Code · {id} · sender {CLAUDE} · into your current turn]\n\n{body}\n\n{footer}")
+        );
+    }
+    assert!(!transcript::is_message(
+        &transcript::prompt_row(body),
+        message
+    ));
+}
+
+#[test]
+fn a_label_keeps_leading_slashes_out_of_the_command_position() {
+    let mut world = World::on();
+    for body in ["/review", " \t\n /tmp/project\nCheck the files"] {
+        let answer = world.send(("claude", CLAUDE), CODEX, body);
+        assert_queued(&answer);
+        let id = answer["id"].as_str().unwrap();
+        let sent = world.codex.0.lock().unwrap().last().unwrap().text.clone();
+        assert!(sent.starts_with(&format!(
+            "[Agent HUD · from Claude Code · {id} · sender {CLAUDE}]\n\n{body}\n\n"
+        )));
+        assert!(words::steered(Language::En, sent, body)
+            .contains(&format!(" · into your current turn]\n\n{body}\n\n")));
+    }
 }
 
 #[test]
@@ -1136,7 +1191,7 @@ fn chinese_labels_follow_the_app_language() {
     let id = answer["id"].as_str().unwrap();
     let sent = world.codex.0.lock().unwrap()[0].text.clone();
     assert!(sent.starts_with(&format!(
-        "[Agent HUD · 来自 Claude Code · {id} · 发送方 {CLAUDE}]"
+        "看一下\n\n[Agent HUD · 来自 Claude Code · {id} · 发送方 {CLAUDE}]"
     )));
     assert!(sent.ends_with(&format!("做完后用 agent-hud 的 MCP 工具 mcp__agent_hud__reply_message 回复，reply_to: {id}，只说一句“完成”也行。")), "{sent}");
 }
@@ -1157,7 +1212,7 @@ fn as_the_user_the_words_go_bare() {
 
 /// "Ask for replies" When needed: the sender's `require_reply` decides
 /// the reply line. A message that needs a reply is labelled, under "Send as
-/// me" too; one that does not ends with its own words.
+/// me" too. An unasked message carries no reply instruction.
 #[test]
 fn with_the_reply_choice_the_sender_says_which_messages_ask_for_a_reply() {
     for as_user in [false, true] {
@@ -1179,25 +1234,30 @@ fn with_the_reply_choice_the_sender_says_which_messages_ask_for_a_reply() {
             assert_eq!(plain.form, PromptForm::Own);
         } else {
             assert!(
-                plain.text.starts_with("[Agent HUD · from Claude Code"),
+                plain
+                    .text
+                    .starts_with("Ship it\n\n[Agent HUD · from Claude Code"),
                 "{}",
                 plain.text
             );
-            assert!(plain.text.ends_with("\n\nShip it"), "{}", plain.text);
+            assert!(plain.text.ends_with(']'), "{}", plain.text);
             assert_eq!(plain.form, PromptForm::Labelled);
         }
         let unasked = send(
             &mut world,
             json!({"to":CODEX,"text":"Ship it","require_reply":false}),
         );
-        assert_eq!(unasked.text.lines().last(), Some("Ship it"));
+        assert_eq!(unasked.text.lines().next(), Some("Ship it"));
+        assert!(!unasked.text.contains("reply_to:"));
         let asked = send(
             &mut world,
             json!({"to":CODEX,"text":"Ship it","require_reply":true}),
         );
         assert_eq!(asked.form, PromptForm::Labelled, "as_user {as_user}");
         assert!(
-            asked.text.starts_with("[Agent HUD · from Claude Code"),
+            asked
+                .text
+                .starts_with("Ship it\n\n[Agent HUD · from Claude Code"),
             "{}",
             asked.text
         );
@@ -1268,7 +1328,10 @@ fn always_lets_a_reply_ask_on_request_and_never_asks_nothing() {
     );
     let id = first["id"].as_str().unwrap().to_owned();
     let delivered = world.claude_words(QUIET, &id);
-    assert!(delivered.ends_with("\n\nFix the retry loop"), "{delivered}");
+    assert!(
+        delivered.starts_with("Fix the retry loop\n\n[Agent HUD") && delivered.ends_with(']'),
+        "{delivered}"
+    );
     world.transcripts.prompt(QUIET, "q1", &delivered);
     world.transcripts.reply(QUIET, "q1", "Fixed it.");
     world.live(
@@ -1350,7 +1413,7 @@ fn a_claude_session_gets_it_through_the_plugin_folder() {
     assert!(left["text"]
         .as_str()
         .unwrap()
-        .starts_with("[Agent HUD · from Codex · "));
+        .starts_with("Run the tests\n\n[Agent HUD · from Codex · "));
     assert_eq!(left["asUser"], false);
     // "Send messages" off on the plugin's row: not sent, saying where.
     world.snapshot["settings"]["claudeMessages"] = json!(false);
@@ -1457,7 +1520,7 @@ fn a_deepseek_harness_session_takes_a_message_through_its_plugin_and_its_answer_
         serde_json::from_slice(&std::fs::read(world.harness_prompt(&id)).unwrap()).unwrap();
     let delivered = left["text"].as_str().unwrap().to_owned();
     assert!(delivered.starts_with(&format!(
-        "[Agent HUD · from Claude Code · {id} · sender {CLAUDE}]"
+        "Port the parser\n\n[Agent HUD · from Claude Code · {id} · sender {CLAUDE}]"
     )));
     assert!(delivered.ends_with(&format!("When you finish, reply with agent-hud's MCP tool mcp__agent-hud__reply_message, reply_to: {id}, even if only to say done.")), "{delivered}");
     // Its compressed log's tail marks where it ended: the answer is after.
@@ -1522,7 +1585,7 @@ fn a_deepseek_harness_session_sends_under_its_own_id_and_the_passes_count() {
     .unwrap();
     let delivered = left["text"].as_str().unwrap().to_owned();
     assert!(delivered.starts_with(&format!(
-        "[Agent HUD · from DeepSeek Harness · {first_id} · sender {HARNESS}]"
+        "Review the parser\n\n[Agent HUD · from DeepSeek Harness · {first_id} · sender {HARNESS}]"
     )));
     // Claude's turn began with it; its reply goes back to the Harness session.
     world.transcripts.prompt(QUIET, "q1", &delivered);
@@ -1641,8 +1704,10 @@ fn a_deepseek_harness_session_starts_through_its_plugin_in_a_running_host() {
     let asked = host.join().unwrap();
     assert_eq!(asked["cwd"], json!(world.fixture.home().join("project")));
     let text = asked["text"].as_str().unwrap();
-    assert!(text.starts_with("[Agent HUD · from Claude Code"), "{text}");
-    assert!(text.contains("Port the parser"));
+    assert!(
+        text.starts_with("Port the parser\n\n[Agent HUD · from Claude Code"),
+        "{text}"
+    );
     // Its answer is read from the new session's pages, under that id.
     let id = start["id"].clone();
     world.harness_session(HARNESS_TWO, HARNESS_TWO_OWN, "Port the parser");
@@ -1872,7 +1937,7 @@ fn passes_count_while_messages_wake_each_other_and_stop_at_the_limit() {
     )
     .unwrap();
     assert!(left["text"].as_str().unwrap().starts_with(&format!(
-        "[Agent HUD · from Codex · {second_id} · sender {CODEX} · re {first_id}]"
+        "Two nits\n\n[Agent HUD · from Codex · {second_id} · sender {CODEX} · re {first_id}]"
     )));
     // Claude's next turn began with Codex's reply: pass 3.
     world
@@ -2068,8 +2133,7 @@ fn start_session_opens_in_the_callers_project_and_its_first_answer_is_read_like_
     assert_eq!(call[..2], ["--permission-mode", "default"]);
     let call = call[2..].to_vec();
     assert_eq!(call[0], "--bg");
-    assert!(call[2].starts_with("[Agent HUD · from Claude Code · m-"));
-    assert!(call[2].contains("Run the whole suite"));
+    assert!(call[2].starts_with("Run the whole suite\n\n[Agent HUD · from Claude Code · m-"));
     let id = started["id"].clone();
     let first = call[2].clone();
     world.snapshot["sessions"].as_array_mut().unwrap().push(json!({"id":STARTED,"source":"claude","title":"Suite","state":"idle","parentId":null,"liveFacts":{"turnId":"s1","turnStartedAt":"2026-10-22T01:00:00Z","endedAt":"2026-10-22T01:03:00Z"}}));
@@ -2094,6 +2158,21 @@ fn start_session_takes_only_an_offered_folder() {
         "{refused}"
     );
     assert!(world.fixture.fake.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_labelled_start_keeps_a_slash_command_as_message_text() {
+    let mut world = World::on();
+    let started = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"claude","text":"/clear"}),
+    );
+    assert_eq!(started["state"], "started", "{started}");
+    let calls = world.fixture.fake.calls.lock().unwrap();
+    let words = calls[0].last().unwrap();
+    assert!(words.starts_with("[Agent HUD · from Claude Code"));
+    assert!(words.contains("\n\n/clear\n\n"));
 }
 
 #[test]
@@ -2610,8 +2689,7 @@ fn an_answer_that_never_reads_is_given_up_a_minute_after_its_own_turn() {
 
 /// A reply through send_message settles the message it answers: its plane is
 /// the one back (the end of the turn that sent it throws no second one), and
-/// the journal names the reply that settled it. The reply's last line is the
-/// short one.
+/// the journal names the reply that settled it.
 #[test]
 fn a_reply_settles_the_message_it_answers_and_is_the_one_plane_back() {
     let mut world = World::on();
@@ -2633,7 +2711,10 @@ fn a_reply_settles_the_message_it_answers_and_is_the_one_plane_back() {
     let words = world.claude_words(CLAUDE, &reply_id);
     // An answer ends the exchange: no reply line, so the two do not answer
     // each other back and forth.
-    assert!(words.ends_with("\n\nLooks fine"), "{words}");
+    assert!(
+        words.starts_with("Looks fine\n\n[Agent HUD") && words.ends_with(']'),
+        "{words}"
+    );
     assert_eq!(world.replied_by(&id), Some(reply_id.clone()));
     let outbox = world.call(
         Some(("claude", CLAUDE)),
@@ -2748,7 +2829,10 @@ fn a_harness_reply_joins_its_chain_settles_the_message_and_flies_back_once() {
         &json!({"from":"deepseek","to":"claude","fromLeft":false,"arrives":false,"falls":false})
     );
     let words = world.claude_words(CLAUDE, &reply_id);
-    assert!(words.ends_with("\n\nGot it"), "{words}");
+    assert!(
+        words.starts_with("Got it\n\n[Agent HUD") && words.ends_with(']'),
+        "{words}"
+    );
     assert_eq!(world.replied_by(&first_id), Some(reply_id.clone()));
     // The Harness turn ends: no second plane for the message the reply settled.
     let sent = 1_792_600_000_000i64;
@@ -2853,7 +2937,7 @@ fn the_reply_line_names_the_tool_as_the_recipients_client_does() {
     );
 }
 
-/// A message's first line names the client it came from. Grok Bot, Pi and
+/// A message's label names the client it came from. Grok Bot, Pi and
 /// OpenCode used to fall through to "Codex".
 #[test]
 fn a_message_from_grok_bot_pi_or_opencode_names_that_client_in_the_sender_label() {
@@ -2880,7 +2964,7 @@ fn a_message_from_grok_bot_pi_or_opencode_names_that_client_in_the_sender_label(
             "Check the release notes.",
         );
         assert_eq!(
-            message.lines().next(),
+            message.lines().nth(2),
             Some(format!("[Agent HUD · from {name} · m-1 · sender {client}:paired]").as_str())
         );
     }
@@ -3422,7 +3506,7 @@ fn a_steer_to_codex_is_refused_and_the_queue_goes_as_before() {
         assert_eq!(answer["state"], "queued");
         let sent = world.codex.0.lock().unwrap().last().unwrap().clone();
         assert_eq!(sent.operation, Operation::Enqueue);
-        assert!(!sent.text.lines().next().unwrap().contains("current turn"));
+        assert!(!sent.text.contains("current turn"));
     }
     lock.unlock().unwrap();
 }

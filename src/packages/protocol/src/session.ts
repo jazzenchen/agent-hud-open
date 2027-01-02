@@ -55,6 +55,12 @@ export interface Session {
   /** From Core, for its own work, agents and the phone; no list, filter or
    * label shows it (owner, 2026-10-26). */
   state: SessionState;
+  /** Snapshot only. Hook-confirmed threads grouped under the listed root.
+   * A null root state means only descendants are active. */
+  hookActivity?: {
+    state: "running" | "waiting" | null;
+    children: { id: string; name: string; state: "running" | "waiting" }[];
+  };
   /** From Core: the session's tokens with its sub-agents' at any depth (decided 2026-10-21, as Open); a sub-agent's own row still counts once in every total. */
   tokens: number;
   turnCount?: number | null;

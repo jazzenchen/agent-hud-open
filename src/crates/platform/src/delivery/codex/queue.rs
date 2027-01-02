@@ -24,10 +24,20 @@ pub(super) fn enqueue_stdio(
     text: &str,
     message_id: &str,
     timeout: Duration,
+    server: Option<WarmServer>,
 ) -> Result<()> {
     let params = serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,
         "input":[{"type":"text","text":text,"text_elements":[]}]});
-    enqueue_through(&route.programs(), &route.environment, data, params, timeout)
+    let programs = route.programs();
+    let warm = server.and_then(|(program, mut server)| {
+        if programs.first() == Some(&program) {
+            Some(server)
+        } else {
+            server.finish();
+            None
+        }
+    });
+    enqueue_through(&programs, &route.environment, data, params, timeout, warm)
 }
 
 /// [`enqueue_stdio`] with `programs` tried in turn ([`route::queue_order`]):
@@ -40,11 +50,16 @@ pub(in crate::delivery) fn enqueue_through(
     data: &Path,
     params: Value,
     timeout: Duration,
+    mut warm: Option<process::StdioServer>,
 ) -> Result<()> {
     let mut without_queue = Vec::new();
     let mut unstarted = None;
     for program in programs {
-        let mut server = match process::StdioServer::open(program, data, environment, timeout) {
+        let opened = match warm.take() {
+            Some(server) => Ok(server),
+            None => process::StdioServer::open(program, data, environment, timeout),
+        };
+        let mut server = match opened {
             Ok(server) => server,
             Err(Failure::TimedOut) => return Err(Failure::TimedOut),
             Err(failure) => {

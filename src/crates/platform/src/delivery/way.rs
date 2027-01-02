@@ -202,6 +202,7 @@ impl Route {
             .ok_or_else(|| super::Failure::Unsupported(pick.told()))?;
         if !super::MessageChoices::for_way(way).allows(request)
             || (way.means != Means::AgentHost
+                && !(request.provider == Provider::Codex && way.means == Means::Run)
                 && request
                     .model
                     .as_ref()

@@ -5,13 +5,27 @@ use agent_hud_core::l10n::{fill, tr_in, Language};
 /// The words delivered, marked on their first line as going into the turn
 /// in progress, so the recipient reads them as a correction to the work at
 /// hand and not as a task of its own. A steer always carries the label.
-pub fn steered(language: Language, delivered: String) -> String {
-    let (label, rest) = delivered.split_once('\n').unwrap_or((&delivered, ""));
+pub fn steered(language: Language, delivered: String, body: &str) -> String {
+    // Split at the known body boundary, never at a label quoted by the sender.
+    // Slash-prefixed messages, follow-ups and older held drafts already lead
+    // with their label.
+    let (label, text, footer) = if let Some(tail) = delivered
+        .strip_prefix(body)
+        .and_then(|s| s.strip_prefix("\n\n"))
+    {
+        let (label, footer) = tail.split_at(tail.find('\n').unwrap_or(tail.len()));
+        (label, body, footer)
+    } else {
+        let Some((label, rest)) = delivered.split_once("\n\n") else {
+            return delivered;
+        };
+        (label, rest, "")
+    };
     let Some(label) = label.strip_suffix(']') else {
         return delivered;
     };
     let mark = tr_in(language, "into your current turn");
-    format!("{label} · {mark}]\n{rest}")
+    format!("{label} · {mark}]\n\n{text}{footer}")
 }
 /// With "Let agents decide when to steer", a steer's last line: it asks for
 /// no reply, which would stop the turn it went into, since what it changes

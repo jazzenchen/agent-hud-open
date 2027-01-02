@@ -32,8 +32,10 @@ pub const QUEUE_FROM: &str = "0.149.0";
 /// Codex's queue, written by the copy of Codex the desktop app carries,
 /// which is always new enough; the app runs it. A new thread starts with
 /// the approval policy and sandbox its permission level names.
-static APP_QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start])
+/// Model and effort require a live shared server to run the first turn directly.
+static APP_QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start, StartModel])
     .options(&[
+        OptionKind::StartEffort,
         OptionKind::RegisterProject,
         OptionKind::StartTurn,
         OptionKind::Enqueue,

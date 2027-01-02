@@ -183,24 +183,8 @@ pub(super) fn requested(
         }
     }
     if let Some(values) = asked.and_then(RequestedModel::parameters) {
-        let fields = listed
-            .models
-            .iter()
-            .find(|m| m.id == id)
-            .and_then(|m| m.parameters.as_ref());
-        for (key, value) in values {
-            let supported = fields.is_some_and(|f| {
-                f.fields
-                    .iter()
-                    .any(|p| p.id == *key && p.options.iter().any(|option| option.value == *value))
-            });
-            if !supported {
-                return Err(Failure::InvalidInput(format!(
-                    "Grok Build does not offer {key}={value} for {id}"
-                )));
-            }
-            changes.insert(key.clone(), value.clone());
-        }
+        listed.check_parameters(&id, values)?;
+        changes.extend(values.clone());
     }
     if let Some(level) = selection.reasoning_effort {
         let key = effort_parameter(row)

@@ -14,6 +14,28 @@ pub struct HookConfiguration {
     pub relative_path: String,
     pub events: Vec<String>,
 }
+/// Additional callbacks sharing the origin handler. The prompt event is
+/// already installed there and reports both the host and the turn start.
+pub fn thread_events(source: &str) -> &'static [&'static str] {
+    match source {
+        "claude" => &[
+            "SubagentStart",
+            "SubagentStop",
+            "Stop",
+            "SessionEnd",
+            "StopFailure",
+        ],
+        "codex" => &[
+            "SubagentStart",
+            "SubagentStop",
+            "Stop",
+            "SessionEnd",
+            "Interrupt",
+        ],
+        _ => &[],
+    }
+}
+
 pub fn configuration(source_name: &str, flag: &str) -> Result<HookConfiguration, String> {
     let (source, hooks) = hooks_of(source_name)?;
     let events: Vec<&str> = match flag {
@@ -38,7 +60,9 @@ pub fn configuration(source_name: &str, flag: &str) -> Result<HookConfiguration,
             if matches!(hooks.layout, Layout::OwnedEntry) {
                 vec!["SessionStart", "PreInvocation"]
             } else {
-                vec!["SessionStart", "UserPromptSubmit"]
+                let mut events = vec!["SessionStart", "UserPromptSubmit"];
+                events.extend_from_slice(thread_events(source));
+                events
             }
         }
         "--rewake-hook" => match &hooks.rewake {

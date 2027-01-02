@@ -26,7 +26,7 @@ struct Filters {
     offset: usize,
 }
 
-impl Messaging {
+impl Discovery {
     pub(super) fn list(
         &self,
         caller: Option<&Caller>,
@@ -47,7 +47,10 @@ impl Messaging {
         let source = engine.map(|e| e.source()).or(requested);
         let prioritize = filters.agent_prioritized.unwrap_or(true);
         let language = language(host.snapshot);
-        let loaded = self.loaded();
+        let loaded = listing::loaded_plugins(
+            &self.clients,
+            Some(sessions_targets_with(host.snapshot, extras)),
+        );
         let hosts = self.clients.session_hosts();
         let row = |session: &Value| {
             let id = session["id"].as_str()?;

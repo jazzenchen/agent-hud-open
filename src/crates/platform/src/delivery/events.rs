@@ -200,7 +200,7 @@ pub(super) fn starting(
             // A Codex thread can exist while its initial prompt is only queued.
             "started" if channel != Some(agent_hud_agents::brand::Means::Queue) => {
                 MessagePhase::Delivered {
-                    turn: None,
+                    turn: receipt.turn_id.as_deref(),
                     channel,
                 }
             }

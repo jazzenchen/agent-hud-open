@@ -150,7 +150,7 @@ impl Messaging {
                 &row.text,
             ),
         };
-        words::steered(language, labelled)
+        words::steered(language, labelled, &row.text)
     }
 
     /// What became of the person's send: it is in, its channel has it, or

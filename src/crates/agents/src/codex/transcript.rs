@@ -5,14 +5,21 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 /// Explicit end markers also occur in the middle of an older transcript page.
-pub fn ended(value: &Value) -> Option<(&str, &'static str)> {
+fn ended(value: &Value) -> Option<crate::transcript::native::End<'_>> {
+    if value["type"] != "event_msg" {
+        return None;
+    }
     let payload = &value["payload"];
     let outcome = match payload["type"].as_str()? {
         "task_complete" => super::live::completion(&payload["error"]),
         "turn_aborted" if payload["reason"] == "interrupted" => "interrupted",
         _ => return None,
     };
-    Some((payload["turn_id"].as_str()?, outcome))
+    Some(crate::transcript::native::End {
+        turn: Some(payload["turn_id"].as_str()?),
+        outcome,
+        at_ms: None,
+    })
 }
 
 /// Use actual process completions. A Desktop script can define a helper
@@ -168,14 +175,20 @@ pub fn response_items(value: &Value, offset: u64) -> Option<Vec<LineItem>> {
 /// nothing.
 pub static ITEMS: Items = Items {
     native: crate::transcript::native::Provider {
+        ended,
         execution: Some(execution),
         confirms: |c| {
-            c.exact()
-                || (c.reply.is_some()
-                    && c.native_replies.len() > 1
-                    && c.prompt
-                        .is_none_or(|p| Some(p.trim()) == c.native_prompt.map(str::trim))
-                    && c.reply.map(str::trim) == Some(c.native_replies.join("\n\n").trim()))
+            // The first submit hook seen after a restart may be a steer.
+            let submitted = c.prompt.is_none_or(|prompt| {
+                c.native_prompt
+                    .into_iter()
+                    .chain(c.native_insertions.iter().copied())
+                    .any(|words| words.trim() == prompt.trim())
+            });
+            submitted
+                && (c.reply_matches()
+                    || (c.native_replies.len() > 1
+                        && c.reply.map(str::trim) == Some(c.native_replies.join("\n\n").trim())))
         },
         ..crate::transcript::native::LINES
     },
@@ -204,3 +217,31 @@ pub static TURNS: crate::transcript::turns::Turns = crate::transcript::turns::Tu
     },
     may_name: |line| crate::transcript::turns::has(line, b"\"turn_id\""),
 };
+
+#[cfg(test)]
+mod tests {
+    use super::ITEMS;
+    use crate::transcript::native::{Confirmation, LINES};
+
+    #[test]
+    fn only_a_whole_codex_submit_and_complete_reply_confirm_the_hook() {
+        let mut evidence = Confirmation {
+            prompt: Some("second"),
+            reply: Some("final"),
+            native_prompt: Some("first"),
+            native_insertions: &["second\n", "third"],
+            native_replies: &["progress", "final"],
+        };
+        let confirms = ITEMS.native.confirms;
+        assert!(confirms(&evidence));
+        assert!(!(LINES.confirms)(&evidence));
+        evidence.reply = Some("progress");
+        assert!(!confirms(&evidence));
+        evidence.reply = Some("progress\n\nfinal");
+        assert!(confirms(&evidence));
+        for prompt in ["second\n\nthird", "sec", "progress"] {
+            evidence.prompt = Some(prompt);
+            assert!(!confirms(&evidence));
+        }
+    }
+}

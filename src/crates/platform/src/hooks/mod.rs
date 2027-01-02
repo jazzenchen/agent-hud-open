@@ -299,7 +299,7 @@ impl Hooks {
                 .and_then(serde_json::Value::as_str)
             {
                 let flag = match event.kind.as_str() {
-                    "origin" => "--session-origin-hook",
+                    "origin" | "thread" => "--session-origin-hook",
                     "attention" => "--attention-hook",
                     "compaction" => "--compaction-hook",
                     "completion" => "--completion-hook",

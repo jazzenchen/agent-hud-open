@@ -1,5 +1,7 @@
 import type { MutableRefObject } from "react";
-import { quotaDisplayLabel } from "@agent-hud/ui/format";
+import { usePanelServices } from "../PanelContext";
+import { activityOf, hasActivity } from "../panel/session-activity";
+import { quotaDisplayLabel, translate } from "@agent-hud/ui/format";
 import { useFormat } from "@agent-hud/ui/format-context";
 import { BotMark } from "../BotMark";
 import { botState, facingFromEdge, isAttention } from "../bots/bot-state";
@@ -77,6 +79,13 @@ export function AgentMark({
 }) {
   const format = useFormat();
   const { quotaDisplay } = format;
+  const prefs = usePanelServices()?.sources;
+  const running = vendor.sessions.filter((s) =>
+    hasActivity(activityOf(s, prefs, vendor.liveStatus), "running"),
+  ).length;
+  const runningLabel = running
+    ? " · " + translate(format.language, "Running") + " " + running
+    : "";
   // A ring's figure is text: on a see-through ground, its level's see-through shade.
   const figureColor = useMarkLevelText(light);
   const parts =
@@ -113,7 +122,10 @@ export function AgentMark({
     <button
       type="button"
       className="hud-agent-mark"
-      aria-label={`${vendor.name}, ${meterLabel(vendor, quotaDisplay)} ${markUsed(vendor) == null ? "" : quotaDisplayLabel(quotaDisplay, format.language)}`}
+      aria-label={
+        `${vendor.name}, ${meterLabel(vendor, quotaDisplay)} ${markUsed(vendor) == null ? "" : quotaDisplayLabel(quotaDisplay, format.language)}` +
+        runningLabel
+      }
       onPointerEnter={() => {
         if (hovered !== vendor.key) {
           setHovered(vendor.key);
@@ -235,6 +247,27 @@ export function AgentMark({
               : undefined
           }
         />
+        {running > 0 && (
+          <span
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              top: -2,
+              right: -2,
+              background: "#197447",
+              color: "white",
+              borderRadius: 10,
+              minWidth: 13,
+              height: 13,
+              font: "600 10px/13px system-ui",
+              textAlign: "center",
+              boxShadow:
+                "0 0 0 1px " + (ground ?? (light ? "#f8f8fa" : "#000")),
+            }}
+          >
+            {running > 9 ? "9+" : running}
+          </span>
+        )}
         {vendor.waiting > 0 && (
           <span
             aria-hidden="true"

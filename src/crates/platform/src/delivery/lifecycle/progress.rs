@@ -2,11 +2,17 @@
 //! a channel, load a transcript, or expose the prompt fingerprint here.
 use super::*;
 
-fn progress(path: PathBuf, start: bool) -> Option<Value> {
-    let record: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+fn read(path: PathBuf) -> Option<Value> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+fn progress(record: Value, start: bool) -> Option<Value> {
     let trace = record.get("trace")?;
     let receipt = &record["receipt"];
-    let turn = trace.get("turn").unwrap_or(&receipt["turnId"]);
+    let turn = receipt
+        .get("turnId")
+        .filter(|v| v.is_string())
+        .unwrap_or(&trace["turn"]);
     let state = if let Some(outcome) = trace["outcome"].as_str() {
         outcome
     } else if turn.is_string() && matches!(receipt["state"].as_str(), Some("started" | "steered")) {
@@ -34,7 +40,7 @@ fn progress(path: PathBuf, start: bool) -> Option<Value> {
 
 impl LocalClients {
     pub fn send_progress(&self, provider: Provider, session: &str, request: &str) -> Option<Value> {
-        progress(self.attempt_path(provider, session, request), false)
+        progress(read(self.attempt_path(provider, session, request))?, false)
     }
 }
 impl SessionStarts {
@@ -42,9 +48,18 @@ impl SessionStarts {
         if !valid_uuid(request) {
             return None;
         }
-        progress(
-            starts::start::receipt_path(&self.receipts, provider, request),
-            true,
-        )
+        // Starts are journalled under the offer, while the outbox follows
+        // the actual session. Only a Build receipt may cross this boundary.
+        let find = |source| read(starts::start::receipt_path(&self.receipts, source, request));
+        let record = find(provider).or_else(|| {
+            if provider != Provider::Cursor {
+                return None;
+            }
+            let record = find(Provider::Grok)?;
+            let receipt = &record["receipt"];
+            (receipt["provider"] == provider.as_str() && receipt["channel"] == "agentHost")
+                .then_some(record)
+        })?;
+        progress(record, true)
     }
 }

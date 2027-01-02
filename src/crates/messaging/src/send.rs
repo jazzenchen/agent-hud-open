@@ -228,10 +228,13 @@ impl Messaging {
         let plain = delivered.clone();
         let queued = itself.then(|| delivered.clone());
         let delivered = match (steer, own_steer) {
-            (true, true) => {
-                words::steer_last_line(language, client, &id, words::steered(language, delivered))
-            }
-            (true, false) => words::steered(language, delivered),
+            (true, true) => words::steer_last_line(
+                language,
+                client,
+                &id,
+                words::steered(language, delivered, text),
+            ),
+            (true, false) => words::steered(language, delivered, text),
             _ => delivered,
         };
         // Where the recipient's transcript ends now: its answer is after this.

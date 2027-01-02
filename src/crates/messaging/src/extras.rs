@@ -29,20 +29,7 @@ impl Messaging {
     /// Their lookups wait for the application's data for `EXTRAS_WAIT` in
     /// all, so a long collection pass never holds up the call for long.
     pub(crate) fn live_extras(&self, host: &Host<'_>) -> Vec<Value> {
-        let now = SystemTime::now();
-        let mono = Instant::now();
-        let deadline = mono + EXTRAS_WAIT;
-        let channel = self.clients.deepseek_channel();
-        let cache = &self.extra_cache;
-        let mut extras = deepseek_extras(channel.as_ref(), host, cache, now, mono, deadline);
-        extras.extend(codex_extras(
-            &self.places.codex_data,
-            host,
-            cache,
-            mono,
-            deadline,
-        ));
-        extras
+        live(&self.clients, &self.places, &self.extra_cache, host)
     }
 
     /// Resolves a journaled Codex sender for `reply_to` when it is absent from
@@ -141,24 +128,54 @@ impl Messaging {
         &self,
         snapshot: &Value,
         extras: &[Value],
-        mut caller: Caller,
+        caller: Caller,
     ) -> Caller {
-        if let Some(session_id) = find_in_any(snapshot, extras, &caller.client, &caller.session_id)
-            .and_then(|s| s["id"].as_str())
-        {
-            caller.session_id = session_id.to_owned();
-        } else if caller.client == "deepseek"
-            && !caller.session_id.starts_with("deepseek:")
-            && self
-                .clients
-                .deepseek_channel()
-                .as_ref()
-                .is_some_and(|ch| ch.runs(&caller.session_id, SystemTime::now()))
-        {
-            caller.session_id = format!("deepseek:{}", caller.session_id);
-        }
-        caller
+        canonical(&self.clients, snapshot, extras, caller)
     }
+}
+
+pub(super) fn live(
+    clients: &LocalClients,
+    places: &Places,
+    cache: &ExtraCache,
+    host: &Host<'_>,
+) -> Vec<Value> {
+    let now = SystemTime::now();
+    let mono = Instant::now();
+    let deadline = mono + EXTRAS_WAIT;
+    let channel = clients.deepseek_channel();
+
+    let mut extras = deepseek_extras(channel.as_ref(), host, cache, now, mono, deadline);
+    extras.extend(codex_extras(
+        &places.codex_data,
+        host,
+        cache,
+        mono,
+        deadline,
+    ));
+    extras
+}
+
+pub(super) fn canonical(
+    clients: &LocalClients,
+    snapshot: &Value,
+    extras: &[Value],
+    mut caller: Caller,
+) -> Caller {
+    if let Some(session_id) = find_in_any(snapshot, extras, &caller.client, &caller.session_id)
+        .and_then(|s| s["id"].as_str())
+    {
+        caller.session_id = session_id.to_owned();
+    } else if caller.client == "deepseek"
+        && !caller.session_id.starts_with("deepseek:")
+        && clients
+            .deepseek_channel()
+            .as_ref()
+            .is_some_and(|ch| ch.runs(&caller.session_id, SystemTime::now()))
+    {
+        caller.session_id = format!("deepseek:{}", caller.session_id);
+    }
+    caller
 }
 
 /// Snapshot targets plus any live extra sessions outside the 24-hour snapshot.

@@ -19,8 +19,8 @@ use std::{
 use tungstenite::{protocol::Role, Message, WebSocket};
 
 /// How long a link stays open with nothing heard from its reader, which
-/// pings every 25 seconds: three of those missed.
-const SILENCE: Duration = Duration::from_secs(90);
+/// pings every minute. Allow three missed intervals.
+const SILENCE: Duration = Duration::from_secs(180);
 /// How often the connection looks for the reader's next message; a feed's
 /// event waits at most this long.
 const LOOK: Duration = Duration::from_millis(100);

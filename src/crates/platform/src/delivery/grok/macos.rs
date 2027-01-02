@@ -193,15 +193,18 @@ fn create(
     };
     // Creation succeeded even if the first turn did not. Keep the native
     // id so the person can return to that same session in Agent HUD.
-    if let Err(error) = send_turn(&id, &request.request_id, &request.text, model, call) {
-        receipt.state = if error == Failure::AcceptanceUncertain {
-            "uncertain"
-        } else {
-            "rejected"
+    match send_turn(&id, &request.request_id, &request.text, model, call) {
+        Ok(turn) => receipt.turn_id = Some(turn),
+        Err(error) => {
+            receipt.state = if error == Failure::AcceptanceUncertain {
+                "uncertain"
+            } else {
+                "rejected"
+            }
+            .into();
+            receipt.words = Some(crate::delivery::starts::failure_words(&error));
+            receipt.reason = Some(error.to_string());
         }
-        .into();
-        receipt.words = Some(crate::delivery::starts::failure_words(&error));
-        receipt.reason = Some(error.to_string());
     }
     Ok(receipt)
 }

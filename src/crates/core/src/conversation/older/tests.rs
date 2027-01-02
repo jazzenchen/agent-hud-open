@@ -99,6 +99,41 @@ fn a_long_session_is_read_back_a_stretch_at_a_time_and_whole() {
 }
 
 #[test]
+fn codex_pages_split_a_long_turn_at_a_named_row_without_replaying_its_start() {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().join("rollout.jsonl");
+    let message = |id: &str, text: &str| {
+        json!({"type":"response_item","payload":{"type":"message","role":"assistant",
+            "id":id,"content":[{"type":"output_text","text":text}]}})
+    };
+    let mut log = String::new();
+    writeln!(
+        log,
+        "{}",
+        json!({"timestamp":"2027-01-01T21:05:00Z","type":"event_msg",
+        "payload":{"type":"task_started","turn_id":"long"}})
+    )
+    .unwrap();
+    writeln!(log, "{}", message("one", "early")).unwrap();
+    writeln!(log, "{}", "x".repeat(super::SPAN as usize + 50)).unwrap();
+    let boundary = log.len() as u64;
+    writeln!(
+        log,
+        "{}",
+        json!({"type":"turn_context","payload":{"turn_id":"long"}})
+    )
+    .unwrap();
+    writeln!(log, "{}", message("two", "late")).unwrap();
+    fs::write(&path, log).unwrap();
+    let latest = super::file(&path, u64::MAX, "codex", None).unwrap();
+    assert_eq!(latest.first, Some(boundary));
+    assert_eq!(words(&json!({"facts":latest.facts})), ["late"]);
+    let previous = super::file(&path, boundary, "codex", None).unwrap();
+    assert_eq!(previous.first, None);
+    assert_eq!(words(&json!({"facts":previous.facts})), ["early"]);
+}
+
+#[test]
 fn a_log_its_agent_took_away_is_said_to_be_gone() {
     let home = tempfile::tempdir().unwrap();
     let file = log(home.path(), 2, 10);

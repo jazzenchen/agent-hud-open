@@ -16,6 +16,28 @@ impl Project {
     }
 }
 
+/// Windows checks project identity before claiming a start. Keep that process
+/// only for this request. Background offers drop it immediately.
+#[cfg(any(windows, test))]
+pub(in crate::delivery) fn read_catalog(
+    config: &StartConfig,
+    warm: &mut Option<WarmServer>,
+) -> Result<Vec<Project>> {
+    let route = config
+        .codex_queue()
+        .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
+    let program = route.program()?;
+    let mut server = process::StdioServer::open(
+        &program,
+        &config.codex_data,
+        &route.environment,
+        DELIVERY_TIMEOUT,
+    )?;
+    let projects = projects(&mut server)?;
+    *warm = Some((program, server));
+    Ok(projects)
+}
+
 pub(crate) fn projects(server: &mut process::StdioServer) -> Result<Vec<Project>> {
     read_projects(|cursor| server.request("project/list", json!({"cursor":cursor,"limit":100})))
 }

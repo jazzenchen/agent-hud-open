@@ -234,6 +234,9 @@ impl SessionStarts {
             .closed(provider.as_str(), Use::Models, by)
             .is_none()
             && way.can(Can::StartModel)
+            && (provider != Provider::Codex
+                || !desktop
+                || codex::shared::enabled(&self.config.codex_data))
             && !(desktop && way.options.contains(&OptionKind::DesktopHandoff))
             && (provider != Provider::DeepSeek || !crate::delivery::deepseek::no_session_selector())
     }

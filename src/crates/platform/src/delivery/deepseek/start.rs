@@ -89,6 +89,7 @@ impl DeepSeekChannel {
             request_id: request.request_id.clone(),
             session_id: session.map(|session| format!("deepseek:{session}")),
             thread_id: None,
+            turn_id: None,
             state: state.into(),
             reason,
             job_id: None,

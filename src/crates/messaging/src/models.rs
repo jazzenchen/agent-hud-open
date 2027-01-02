@@ -17,7 +17,7 @@ fn listed(client: &str) -> bool {
     agent_hud_platform::brand::lists_models(client).unwrap_or(false)
 }
 
-impl Messaging {
+impl Discovery {
     pub(crate) fn models(&self, arguments: &Value, language: Language) -> Result<Value> {
         let clients = match arguments["client"].as_str() {
             None => clients()

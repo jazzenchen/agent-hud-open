@@ -9,6 +9,7 @@ use chrono::DateTime;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
+mod activity;
 mod custom;
 mod ingest;
 mod overlay;
@@ -31,6 +32,8 @@ pub(crate) struct HookEvidence {
 #[derive(Default)]
 struct Evidence {
     origin: Option<HookEvent>,
+    // Empty key is the main turn. Subagents can outlive their parent's turn.
+    threads: HashMap<String, HookEvent>,
     /// A prompt Agent HUD itself sent the session (`naming::surfaces`).
     delivery: Option<HookEvent>,
     attention: Option<HookEvent>,
@@ -109,6 +112,9 @@ impl HookEvidence {
     pub(crate) fn next_change(&self, now: i64) -> Option<i64> {
         let mut times = Vec::new();
         for evidence in self.sessions.values().flat_map(HashMap::values) {
+            for event in evidence.active_starts() {
+                times.push(event.at_ms.saturating_add(ASKED));
+            }
             if let Some(event) = &evidence.observation {
                 if matches!(event.data["state"].as_str(), Some("running" | "waiting")) {
                     times.push(event.at_ms.saturating_add(PI_HEARTBEAT));
@@ -141,6 +147,9 @@ impl HookEvidence {
                 source.hash(&mut hash);
                 id.hash(&mut hash);
                 evidence.origin.is_some().hash(&mut hash);
+                for event in evidence.active_starts() {
+                    valid(event, now, ASKED).hash(&mut hash);
+                }
                 evidence
                     .observation
                     .as_ref()

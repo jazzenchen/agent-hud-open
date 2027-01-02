@@ -3,7 +3,7 @@
 use super::*;
 use agent_hud_platform::brand::model::{Kind, Reason};
 
-impl Messaging {
+impl Places {
     pub(crate) fn codex_reachable(
         &self,
         id: &str,
@@ -11,7 +11,7 @@ impl Messaging {
         language: Language,
     ) -> (Value, String) {
         let pinned = delivery::codex_pinned();
-        let desktop = delivery::codex_desktop_installed(&self.places.applications);
+        let desktop = delivery::codex_desktop_installed(&self.applications);
         // Only the desktop app chosen, and it is not here.
         if pinned == Some(Kind::Desktop) && !desktop {
             let why = Reason::NothingReady.words_for(Some(Kind::Desktop));
@@ -19,12 +19,12 @@ impl Messaging {
         }
         // Without a Codex to run, nothing can queue it, even into a thread
         // an app has open.
-        if !self.places.codex_command {
+        if !self.codex_command {
             return (json!(false), words::codex_no_command(language));
         }
         // Both ways through the queue below say so where it may be held.
         let stopped = || codex_stopped(session).map(|_| words::codex_stopped(language));
-        if delivery::codex_thread_open(&self.places.codex_data, id) {
+        if delivery::codex_thread_open(&self.codex_data, id) {
             let how = stopped().unwrap_or_else(|| words::codex_open(language));
             return (json!(true), how);
         }

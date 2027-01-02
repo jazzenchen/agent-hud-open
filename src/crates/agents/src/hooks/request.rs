@@ -13,6 +13,8 @@ pub struct Request {
     pub session_id: String,
     pub kind: String,
     pub turn_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_id: Option<String>,
     /// Codex's policy is insufficient evidence: the host must independently
     /// confirm this exact turn has approvals_reviewer == user before holding it.
     pub requires_user_reviewer: bool,
@@ -308,6 +310,7 @@ pub fn parse_request(source_name: &str, payload: &Value) -> Result<Option<Reques
         }
         .into(),
         turn_id: payload["turn_id"].as_str().map(str::to_owned),
+        agent_id: text(&payload["agent_id"]).map(str::to_owned),
         requires_user_reviewer: permission.reviewer_gate,
         tool_name: tool.map(str::to_owned),
         summary: questions
