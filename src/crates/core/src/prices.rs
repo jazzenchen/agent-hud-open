@@ -204,6 +204,12 @@ mod tests {
                 json!({"key": "relayMultipliers", "value": {"x.example.com": 0}})
             )
             .is_err());
+        assert!(core
+            .request(
+                "set_setting",
+                json!({"key": "customPrices", "value": {"claude-opus-4-5#localhost:4000": {"currency": "USD", "input": 1e305, "output": 10.0}}})
+            )
+            .is_err());
     }
 
     /// An API has one price, its own platform's, wherever it is shown: once

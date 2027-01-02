@@ -19,8 +19,8 @@ pub(super) struct Activity<'a> {
     previous_sessions: BTreeSet<SessionKey<'a>>,
     sessions: BTreeSet<SessionKey<'a>>,
     column_sessions: Vec<BTreeSet<SessionKey<'a>>>,
-    /// By model, in each of `CURRENCIES`.
-    column_costs: Vec<BTreeMap<&'a str, [f64; 2]>>,
+    /// By model, in each of `CURRENCIES`, in pico units.
+    column_costs: Vec<BTreeMap<&'a str, [i128; 2]>>,
     client_last: BTreeMap<&'a str, i64>,
     session_last: BTreeMap<SessionKey<'a>, i64>,
     /// Each log's session, where it is a sub-agent's or worker's log: its
@@ -78,7 +78,7 @@ impl<'a> Activity<'a> {
         if let Some(cost) = cost {
             for (sum, currency) in costs.iter_mut().zip(CURRENCIES) {
                 if cost.currency == currency {
-                    *sum += cost.amount_pico as f64 / 1e12;
+                    *sum = sum.saturating_add(cost.amount_pico);
                 }
             }
         }
@@ -123,18 +123,27 @@ impl<'a> Activity<'a> {
     /// priced in yuan.
     pub(super) fn write_column(&self, column: usize, bucket: &mut Value) {
         let costs = &self.column_costs[column];
-        let rounded = |value: f64| (value * 1e6).round() / 1e6;
+        let rounded = |pico: i128| {
+            let micro = if pico >= 0 {
+                pico.saturating_add(500_000) / 1_000_000
+            } else {
+                pico.saturating_sub(500_000) / 1_000_000
+            };
+            micro as f64 / 1e6
+        };
         bucket["sessions"] = json!(self.column_sessions[column].len());
         for (index, currency) in CURRENCIES.into_iter().enumerate() {
             let models = costs
                 .iter()
-                .filter(|(_, value)| value[index] > 0.0)
+                .filter(|(_, value)| value[index] > 0)
                 .map(|(id, value)| (*id, rounded(value[index])))
                 .collect::<BTreeMap<_, _>>();
             if index > 0 && models.is_empty() {
                 continue;
             }
-            let sum = costs.values().map(|value| value[index]).sum::<f64>();
+            let sum = costs
+                .values()
+                .fold(0_i128, |acc, value| acc.saturating_add(value[index]));
             bucket[format!("cost{currency}")] = json!(rounded(sum));
             bucket[format!("modelCosts{currency}")] = json!(models);
         }

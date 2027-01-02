@@ -100,7 +100,7 @@ pub(crate) fn cost_in_tier(
     tier: Option<usize>,
 ) -> Option<ModelCost> {
     match quote(&format!("{source}-model:{model}"), region_of(source, model))?.1 {
-        Quote::Flat(currency, rates) => Some(route_cost(&currency, rates, tokens)),
+        Quote::Flat(currency, rates) => route_cost(&currency, rates, tokens),
         Quote::Listed(listing, times) => {
             let amount = listing.price.rates(tier).amount(KindTokens::from(tokens))?;
             Some(ModelCost::new(
@@ -140,9 +140,11 @@ pub(crate) fn kind_cost_at(
             };
             let mut picos = [0_i128; 5];
             for (index, kind) in KINDS.into_iter().enumerate() {
-                picos[index] = i128::try_from(kinds.0[index])
-                    .ok()?
-                    .checked_mul(rate(kind))?;
+                let rate = rate(kind);
+                if rate < 0 {
+                    return None;
+                }
+                picos[index] = i128::try_from(kinds.0[index]).ok()?.checked_mul(rate)?;
             }
             Some(KindCost { currency, picos })
         }
@@ -173,7 +175,7 @@ pub fn consumer_cost(
     at_ms: Option<i64>,
 ) -> Option<ModelCost> {
     let (listing, times) = match quote(consumer, region)?.1 {
-        Quote::Flat(currency, rates) => return Some(route_cost(&currency, rates, tokens)),
+        Quote::Flat(currency, rates) => return route_cost(&currency, rates, tokens),
         Quote::Listed(listing, times) => (listing, times),
     };
     let kinds = KindTokens::from(tokens);

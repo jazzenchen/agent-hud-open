@@ -16,9 +16,9 @@ mod quote;
 mod regions;
 pub(crate) use cost::{context_window, cost_at, cost_in_tier, kind_cost_at, tier_of, tier_starts};
 pub(crate) use overrides::{
-    claude_route, counts_toward_plan, is_local_route, is_subscription_route, set_regions,
-    set_route_prices, set_subscription_routes, set_user_prices, user_prices_from, RoutePrices,
-    UserPrices,
+    claude_route, counts_toward_plan, is_local_route, is_subscription_route, per_million_to_pico,
+    set_regions, set_route_prices, set_subscription_routes, set_user_prices, user_prices_from,
+    RoutePrices, UserPrices,
 };
 pub(crate) use quote::{price_quote, Origin};
 pub use regions::PriceRegions;

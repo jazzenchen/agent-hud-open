@@ -257,7 +257,9 @@ impl crate::AgentHudCore {
                         && prices.iter().all(|(model, price)| {
                             let rate = |key: &str| {
                                 price[key].is_null()
-                                    || price[key].as_f64().is_some_and(|v| v >= 0.0)
+                                    || price[key].as_f64().is_some_and(|v| {
+                                        crate::pricing::per_million_to_pico(v).is_some()
+                                    })
                             };
                             !model.is_empty()
                                 && model.len() <= 300
