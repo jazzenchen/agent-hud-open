@@ -16,7 +16,6 @@ impl AgentHudCore {
         if records.is_empty() || self.database.is_none() {
             return Ok(());
         }
-        let origin = Path::new("/account/cursor");
         let mut logs = HashMap::<PathBuf, Log>::new();
         let mut superseded = HashSet::<PathBuf>::new();
         let mut mappings = Vec::<(String, String, PathBuf, Option<String>)>::new();
@@ -24,11 +23,32 @@ impl AgentHudCore {
             let source: &'static str = match row["source"].as_str() {
                 Some("cursor") => "cursor",
                 Some("grok-bot") => "grok-bot",
+                Some("trae-cn") => "trae-cn",
                 _ => continue,
+            };
+            let origin = if source == "trae-cn" {
+                Path::new("/account/trae-cn")
+            } else {
+                Path::new("/account/cursor")
             };
             let Some(id) = row["id"].as_str() else {
                 continue;
             };
+            if source == "trae-cn" {
+                let native = id.strip_prefix("trae-cn:").unwrap_or("");
+                let hex = native.len() == 24
+                    && native
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+                let known = self.hook_events.has_evidence("trae-cn", id)
+                    || self.hook_events.has_evidence("trae-cn", native)
+                    || self
+                        .known_sessions()
+                        .contains(&("trae-cn".to_owned(), id.to_owned()));
+                if !hex || !known {
+                    continue;
+                }
+            }
             let Some(event_key) = row["key"].as_str() else {
                 continue;
             };
@@ -73,6 +93,27 @@ impl AgentHudCore {
             if let Some(fallback) = row["titleFallback"].as_str() {
                 log.naming.fallback(fallback);
             }
+            if source == "trae-cn" {
+                // An account session is the same HUD hook session: keep the
+                // original hook title and project (cwd) beside its metering so
+                // it stays visible under its project and hook-backed state.
+                let native = id.strip_prefix("trae-cn:").unwrap_or(id);
+                let hook = self
+                    .hook_events
+                    .extra_sessions(chrono::Utc::now().timestamp_millis(), 30, &HashSet::new())
+                    .into_iter()
+                    .find(|row| {
+                        row["source"] == "trae-cn" && (row["id"] == id || row["id"] == native)
+                    });
+                if let Some(hook) = hook {
+                    if let Some(title) = hook["title"].as_str().filter(|t| !t.trim().is_empty()) {
+                        log.naming.name(0, Some(title));
+                    }
+                    if log.cwd.is_none() {
+                        log.cwd = hook["cwd"].as_str().map(str::to_owned);
+                    }
+                }
+            }
             log.observed = true;
             log.clock(at);
             let clean_model = model.split('#').next().unwrap_or(model).to_owned();
@@ -115,6 +156,20 @@ impl AgentHudCore {
                 &log.meter_events.values().cloned().collect::<Vec<_>>(),
             )
             .map_err(|_| "Could not write account usage ledger")?;
+            if log.source == "trae-cn" {
+                // Each fetched turn is one prompt mark so the session detail
+                // draws per-turn bars; replay ignores marks already recorded.
+                let marks = log
+                    .meter_events
+                    .values()
+                    .map(|event| metering::Mark {
+                        at: event.at,
+                        kind: agent_hud_agents::transcript::metering::MarkKind::Prompt,
+                    })
+                    .collect::<Vec<_>>();
+                metering::write_marks(&transaction, log_path.as_ref(), &marks)
+                    .map_err(|_| "Could not write account turn marks")?;
+            }
             let head =
                 serde_json::to_string(head).map_err(|_| "Could not encode account session head")?;
             checkpoints::upsert_log(&transaction, log_path.as_ref(), payload, &head, now_ms)

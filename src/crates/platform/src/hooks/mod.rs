@@ -64,6 +64,28 @@ pub use install::{apply_plan, install_plans, InstallContext, InstallPlan};
 pub(crate) use install::{target as settings_target, write_contents as write_settings};
 pub use statusline::account_reports;
 
+/// Session ids the HUD's own hook inbox still holds for `source`. Account
+/// readers use this existing evidence to refuse logs of unknown sessions.
+pub fn known_sessions(data: &Path, source: &str) -> Vec<String> {
+    let now = now_ms();
+    let mut ids = std::collections::BTreeSet::new();
+    let Ok(entries) = std::fs::read_dir(data.join("hooks/inbox")) else {
+        return Vec::new();
+    };
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if !inbox::is_record(&path) {
+            continue;
+        }
+        let Some((event, _)) = inbox::read(&path) else {
+            continue;
+        };
+        if event.source == source && inbox::valid(&event, now) && !event.session_id.is_empty() {
+            ids.insert(event.session_id);
+        }
+    }
+    ids.into_iter().collect()
+}
+
 pub const PAYLOAD_LIMIT: usize = 1024 * 1024;
 pub type Wake = Arc<dyn Fn() + Send + Sync>;
 
