@@ -527,3 +527,6 @@ fn codex_sharing_defaults_on_only_where_supported_and_respects_saved_choices() {
         Os::Linux
     ));
 }
+
+#[cfg(windows)]
+mod windows;

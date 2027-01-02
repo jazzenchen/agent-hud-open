@@ -30,7 +30,7 @@ Deliberate differences:
 - Next keeps its own settings and database, reads legacy preferences once and never writes Open's database. The one-time import of quota history reads `usage-ledger.sqlite` from the Application Support folder named by the `AgentHUDDataDirectory` key in the Info.plist of the installed `Agent HUD.app` (in `/Applications` or `~/Applications`); with no such key it reads Agent HUD Open's folder. An in-place update replaces that bundle with the app built on Next, so a product that updates an earlier app in place must declare the same key, or the import misses the earlier app's ledger.
 - Demo mode only through `--demo`.
 - The LAN token-usage and session service, which Open does not have.
-- The Windows and Linux adapters.
+- The Windows and Linux adapters. Windows can also [send manual text to an existing MiniMax Code session](../agent-messages.md#minimax-code-continue-a-local-session-on-windows) through its own ACP server from the Sessions page.
 - Optional Gemini Web quota on Windows. The usage page works without an open
   Gemini Desktop window and has no session access. It shares the serial page
   reader with Muse. See [account usage](../accounts.md#gemini-web-usage-on-windows).

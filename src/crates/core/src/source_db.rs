@@ -49,6 +49,7 @@ pub(crate) fn accepts(path: &Path, source: &str) -> bool {
             path.extension().is_some_and(|e| e == "db") && name != "conversation_summaries.db"
         }
         "zcode" => name == "db.sqlite",
+        "minimax-code" => name == "runtime-state.sqlite",
         "devin" | "goose" => name == "sessions.db",
         "gemini" => name == "ChatInfo2.store",
         "alma" => name == "chat_threads.db",
@@ -96,6 +97,9 @@ pub(crate) fn reader_version(path: &Path, source: &str) -> u16 {
         // 2: a deleted session is told from an archived one.
         // 3: backfill older session headers, including sessions without calls.
         3
+    } else if source == "minimax-code" {
+        // 2: discover session metadata even without usage records.
+        2
     } else {
         1
     }

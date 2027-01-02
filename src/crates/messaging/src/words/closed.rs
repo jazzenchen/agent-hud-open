@@ -53,6 +53,10 @@ pub fn closed(language: Language, why: Why, what: Use, which: &str) -> String {
         Why::Rule(basis) => basis,
     };
     let words = match (basis, what) {
+        (Basis::LocalOnly, _) => tr_in(
+            language,
+            "Agent HUD only sends to existing {{client}} sessions by hand on this computer.",
+        ),
         (Basis::Terms, _) => tr_in(
             language,
             "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.",

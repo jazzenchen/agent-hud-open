@@ -271,6 +271,7 @@ impl SessionStarts {
             Provider::Antigravity => self.config.antigravity_executable.clone(),
             Provider::Gemini
             | Provider::DeepSeek
+            | Provider::MiniMaxCode
             | Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy
@@ -334,6 +335,7 @@ pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
         | Provider::ZCode
         | Provider::Qoder
         | Provider::Kimi
+        | Provider::MiniMaxCode
         | Provider::Pi
         | Provider::OpenCode => return false,
     };

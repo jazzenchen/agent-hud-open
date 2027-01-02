@@ -56,6 +56,11 @@ impl LocalClients {
                     .ok_or_else(|| Failure::InvalidInput("identity".into()))?;
                 self.hook_channel().cancel(&key, request_id)?
             }
+            Provider::MiniMaxCode => {
+                return Err(Failure::Unsupported(
+                    "MiniMax Code messages are not queued by Agent HUD".into(),
+                ));
+            }
             Provider::Gemini | Provider::Codex | Provider::Antigravity => {
                 return Err(Failure::Unsupported("Accepted Codex input cannot be withdrawn; interrupt its exact current turn with a new request identity".into()));
             }

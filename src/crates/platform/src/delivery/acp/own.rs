@@ -76,11 +76,20 @@ impl AcpDriver {
     /// run as it is: nothing is looked for, and it is not asked whether it
     /// is the client's own (`agents::acp::Acp::command_line`), which is for
     /// what Agent HUD finds by name. Whoever takes the path tells the
-    /// person what it looks like. Today only Antigravity's can be named: in
+    /// person what it looks like. Antigravity's can be named in
     /// the start configuration, and by the path the person set for it in
     /// Settings, which the install record gives as its one copy
     /// (`installs::Source::Manual`).
     pub(super) fn named(&self, provider: Provider) -> Option<PathBuf> {
+        if provider == Provider::MiniMaxCode {
+            let env = std::env::vars().collect();
+            let program = agent_hud_agents::minimax_code::AGENT.program?;
+            return crate::installs::programs(&self.config.home, &env, program)
+                .found
+                .into_iter()
+                .find(|one| one.source == crate::installs::Source::Manual)
+                .map(|one| one.path);
+        }
         if provider != Provider::Antigravity {
             return None;
         }

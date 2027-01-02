@@ -9,6 +9,7 @@
 mod cards;
 mod found;
 mod left;
+mod minimax;
 mod modes;
 mod own;
 mod queue;

@@ -231,7 +231,26 @@ impl Route {
                 && permitted(access, self.brand.id, by, Use::Messages, way)
                 && (!model || access.closed(self.brand.id, Use::Models, by).is_none())
         };
-        here.pick(self.brand, ask, &live)
+        let picked = here.pick(self.brand, ask, &live);
+        if picked.took.is_some() || !matches!(op, Operation::Automatic | Operation::Enqueue) {
+            return picked;
+        }
+        // A plain send goes to a way that only hands an idle session a
+        // message too: nothing queues behind it (the composer takes no send
+        // during a turn, and a busy session refuses one at its driver), so
+        // the message goes now.
+        let what = [Can::Idle, Can::Model];
+        let ask = Ask {
+            what: &what[..if model { 2 } else { 1 }],
+            engine: None,
+            ours: self.ours,
+        };
+        let live_now = |_: &_, way: &Way| {
+            (!bound || way.own)
+                && permitted(access, self.brand.id, by, Use::Messages, way)
+                && (!model || access.closed(self.brand.id, Use::Models, by).is_none())
+        };
+        here.pick(self.brand, ask, &live_now)
     }
 }
 

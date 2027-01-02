@@ -176,16 +176,16 @@ fn an_approved_client_is_allowed_at_once_with_no_card() {
 /// A client whose idle sessions are woken over ACP (`Abilities::acp`) has a
 /// definition that is driven on some system. Antigravity's is driven too,
 /// for its starts and for messages to what it started alone: its other
-/// sessions are not the server's, so the table wakes none of its.
+/// sessions are not the server's. MiniMax Code only takes a manual continuation.
 #[test]
-fn every_client_the_table_drives_over_acp_is_driven_somewhere_and_antigravity_beside() {
+fn every_client_the_table_drives_over_acp_is_driven_somewhere() {
     let mut beside = Vec::new();
     for provider in Provider::ALL {
         let driven = defined(provider.as_str()).is_some_and(|(_, acp)| driven_anywhere(acp));
         assert!(driven || !provider.over_acp(), "{provider:?}");
         beside.extend((driven && !provider.over_acp()).then_some(provider));
     }
-    assert_eq!(beside, [Provider::Antigravity]);
+    assert_eq!(beside, [Provider::Antigravity, Provider::MiniMaxCode]);
     assert_eq!(name(Provider::Kimi), "Kimi Code CLI");
     assert_eq!(name(Provider::Cursor), "cursor");
 }
@@ -219,6 +219,11 @@ fn a_command_is_what_the_clients_definition_says() {
 mod closed;
 
 mod antigravity;
+
+/// Where a way exists on one system only: MiniMax Code's send way is declared
+/// for Windows, so its scenario runs there and nowhere else.
+#[cfg(windows)]
+mod windows;
 
 mod wake {
     use super::super::AcpDriver;

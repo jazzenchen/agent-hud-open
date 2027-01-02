@@ -74,6 +74,9 @@ impl AgentHudCore {
                 "gemini" => agent_hud_agents::gemini::read(&reader.connection, path, cursor),
                 "alma" => agent_hud_agents::alma::transcript::read(&reader.connection, cursor),
                 "goose" => agent_hud_agents::goose::transcript::read(&reader.connection, cursor),
+                "minimax-code" => {
+                    agent_hud_agents::minimax_code::transcript::read(&reader.connection, cursor)
+                }
                 "cursor" => agent_hud_agents::cursor::sessions::read(&reader.connection, cursor),
                 "copilot" => agent_hud_agents::copilot::store::read(&reader.connection, cursor),
                 "qoder-cn" => agent_hud_agents::qoder::legacy::read(&reader.connection, cursor),

@@ -69,6 +69,31 @@ fn answer(app: &tauri::AppHandle, method: &str, params: &Value) -> Result<Value,
             return Ok(shortcut::status());
         }
         "send" => return send(app, &params["target"]),
+        "send_minimax_text" => {
+            let session_id = params["sessionId"]
+                .as_str()
+                .ok_or("Missing MiniMax Code session.")?;
+            let text = params["text"].as_str().ok_or("Missing message text.")?;
+            let target = UserTarget::Session {
+                client: "minimax-code".into(),
+                session_id: session_id.into(),
+                permission: None,
+            };
+            let now = chrono::Utc::now().timestamp_millis();
+            return messages(app)?
+                .as_user(|messaging, host| messaging.user_send(&target, text, host, now))?;
+        }
+        // Whether the message card for one of MiniMax Code's sessions may
+        // show: its command line must be drivable now, and why not when it
+        // is not.
+        "minimax_send_ready" => {
+            let status = messages(app)?.acp_status("minimax-code");
+            let ready = status.as_ref().is_some_and(|status| status.ready);
+            let note = status
+                .as_ref()
+                .and_then(|status| status.server.clone().or_else(|| status.helper.clone()));
+            return Ok(serde_json::json!({"ready": ready, "note": note}));
+        }
         _ => return Err("Unknown clipboard window request".into()),
     }
     Ok(inspect.view())

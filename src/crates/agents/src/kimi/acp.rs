@@ -94,7 +94,7 @@ mod tests {
             [Os::MacOs, Os::Linux, Os::Windows].into_iter().any(on)
         });
         let driven = driven.map(|agent| agent.id).collect::<Vec<_>>();
-        assert_eq!(driven, ["antigravity", "kimi"]);
+        assert_eq!(driven, ["antigravity", "kimi", "minimax-code"]);
         for agent in ALL.iter().filter(|agent| agent.acp.is_some()) {
             assert!(agent.program.is_some(), "{}", agent.id);
         }
