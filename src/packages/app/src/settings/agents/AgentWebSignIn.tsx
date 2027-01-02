@@ -26,28 +26,38 @@ export function AgentWebSignIn({
 }) {
   const web = source.accountStatus?.webSignIn;
   if (!web?.sites.length) return null;
+  const blocked =
+    web.provider === "workbuddy-intl" &&
+    (!source.enabled || source.quotaReading?.level === "off");
+  const sites = blocked ? web.sites.filter((site) => site.signedIn) : web.sites;
+  if (!sites.length) return null;
   const ended = source.accountStatus?.failure === "signedOut";
   return (
     <Section
       title={t("Quota sign-in")}
-      footer={t(
-        "This quota is shown only on the vendor's site. Sign in there in Agent HUD's own window; Agent HUD keeps that sign-in on this computer and never reads your browser's. Google may refuse to sign in inside such a window; another way the site offers works.",
-      )}
+      footer={
+        !blocked &&
+        t(
+          "This quota is shown only on the vendor's site. Sign in there in Agent HUD's own window; Agent HUD keeps that sign-in on this computer and never reads your browser's. Google may refuse to sign in inside such a window; another way the site offers works.",
+        )
+      }
     >
-      {web.sites.map((site) => (
+      {sites.map((site) => (
         <Row
           key={site.host}
           title={site.name}
           subtitle={
-            site.signedIn
-              ? ended
-                ? t("Sign-in ended; sign in again")
-                : t("Signed in on {{host}}", { host: site.host })
-              : t("Not signed in on {{host}}", { host: site.host })
+            blocked
+              ? null
+              : site.signedIn
+                ? ended
+                  ? t("Sign-in ended; sign in again")
+                  : t("Signed in on {{host}}", { host: site.host })
+                : t("Not signed in on {{host}}", { host: site.host })
           }
         >
           <div style={{ display: "flex", gap: 6 }}>
-            {(!site.signedIn || ended) && (
+            {!blocked && (!site.signedIn || ended) && (
               <Button
                 size="sm"
                 disabled={pending || !isTauri()}

@@ -331,6 +331,7 @@ mod tests {
             found["workbuddy"],
             ["client-storage", "local-session-files"]
         );
+        assert_eq!(found["workbuddy-intl"], ["client-storage"]);
         assert!(found["codebuddy"].is_empty());
     }
 

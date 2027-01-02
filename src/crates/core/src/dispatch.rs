@@ -65,6 +65,18 @@ impl AgentHudCore {
                 } else {
                     self.apply_setting(key, value)?;
                 }
+                if key == agent_hud_agents::account::quota_reading::SETTING {
+                    use agent_hud_agents::account::{quota_reading, QuotaReading};
+                    for facts in agent_hud_agents::ACCOUNTS
+                        .iter()
+                        .filter(|p| p.live_web_only)
+                    {
+                        if quota_reading::level(&self.settings[key], facts.id) == QuotaReading::Off
+                        {
+                            self.forget_live_web(facts.id);
+                        }
+                    }
+                }
                 self.render_snapshot()
             }
             // The picture behind the app's windows is a file beside settings;
@@ -105,6 +117,9 @@ impl AgentHudCore {
                     self.meters.view = None;
                 }
                 self.save()?;
+                if !enabled {
+                    self.forget_live_web(id);
+                }
                 // A request never reads sources; the next collection pass
                 // reads a newly enabled client's logs.
                 self.render_snapshot()

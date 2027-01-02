@@ -81,7 +81,7 @@ export function collections(snapshot: Snapshot): Collections {
       amount: balance.amount,
       currency: balance.currency,
       level: balance.level ?? "normal",
-      cost: typeof day?.cost === "number" ? day.cost : null,
+      cost: day?.cost?.amount ?? null,
       runsOutAt: day?.runsOutAt ?? null,
     };
   });

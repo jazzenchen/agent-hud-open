@@ -76,6 +76,9 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
         .flatten()
         .filter_map(|saved| {
             let facts = readers.iter().find(|facts| saved["provider"] == facts.id)?;
+            if facts.live_web_only {
+                return None;
+            }
             // A crash can leave a copy written before consent was removed.
             if facts
                 .usage_page
@@ -146,7 +149,10 @@ pub(super) fn copy(
         .filter_map(|entry| {
             let checked_at = entry.checked_at.as_ref()?;
             let reading = &entry.reading;
-            if local_record(reading) {
+            if local_record(reading)
+                || agent_hud_agents::account_provider(reading.provider)
+                    .is_some_and(|p| p.live_web_only)
+            {
                 return None;
             }
             Some(json!({

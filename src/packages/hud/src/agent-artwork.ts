@@ -20,6 +20,7 @@ export const ORIGINAL_ARTWORK_FILES = {
   CodeBuddy: "codebuddy",
   "CodeBuddy CN": "codebuddy",
   WorkBuddy: "workbuddy",
+  "WorkBuddy International": "workbuddy",
   Qwen: "qwen",
   Qoder: "qoder",
   "Qoder-dark": "qoder-dark",
@@ -60,6 +61,7 @@ const vendors: Readonly<Record<string, OriginalVendor>> = {
   codebuddy: "CodeBuddy",
   "codebuddy-cn": "CodeBuddy CN",
   workbuddy: "WorkBuddy",
+  "workbuddy-intl": "WorkBuddy International",
   qwen: "Qwen",
   qoder: "Qoder",
   "qoder-cn": "Qoder CN",
@@ -112,6 +114,7 @@ const aliases: Readonly<Record<string, string>> = {
   "opencode-dark": "opencode",
   qoderwork: "qoder-work",
   "qoder-dark": "qoder",
+  "workbuddy-international": "workbuddy-intl",
 };
 /** Migrated sessions keep the Cursor address. Only the mark follows the client. */
 export function sessionArtworkSource(session: {

@@ -147,6 +147,11 @@ export function planPrices(
   return prices;
 }
 
+/** A partial first day costs one day on both the overview and the plan tile. */
+export function planPriceForDays(monthly: number, days: number): number {
+  return (monthly * Math.max(1, days)) / 30;
+}
+
 export interface PlanReturn {
   value: number;
   price: number;
@@ -174,6 +179,6 @@ export function planReturn(
     partial ||= plan.partial;
   }
   if (!monthly) return null;
-  const price = (monthly * Math.max(span.to - span.from, DAY)) / (30 * DAY);
+  const price = planPriceForDays(monthly, (span.to - span.from) / DAY);
   return { value, price, ratio: value / price, partial };
 }

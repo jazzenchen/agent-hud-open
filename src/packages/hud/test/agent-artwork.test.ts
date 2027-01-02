@@ -96,3 +96,16 @@ test("Grok Build keeps Cursor addresses but uses its own mark in lists and detai
   for (const client of ["grok-cli", "grok-build"])
     assert.equal(agentArtworkKey(client), "grok");
 });
+
+test("WorkBuddy International keeps its own name and key while sharing WorkBuddy's artwork", () => {
+  assert.equal(agentVendorName("workbuddy"), "WorkBuddy");
+  assert.equal(agentVendorName("workbuddy-intl"), "WorkBuddy International");
+  assert.equal(agentArtworkKey("workbuddy"), "workbuddy");
+  assert.equal(agentArtworkKey("workbuddy-intl"), "workbuddy-intl");
+  assert.notEqual(
+    agentArtworkKey("workbuddy-intl"),
+    agentArtworkKey("workbuddy"),
+  );
+  assert.equal(agentArtwork("workbuddy-intl")?.file, "workbuddy");
+  assert.equal(agentArtwork("WorkBuddy International")?.file, "workbuddy");
+});
