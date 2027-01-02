@@ -276,7 +276,7 @@ impl AgentHudCore {
             );
         }
         if self.client_on(agent_hud_agents::split::CLAUDE_DESKTOP) {
-            rows.extend(self.claude_project_rows());
+            rows.extend(self.claude_project_rows(now));
         }
         rows.into_iter()
             .map(|row| {

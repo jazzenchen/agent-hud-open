@@ -246,20 +246,53 @@ impl Presentation<'_> {
             .max();
         at.into_iter().chain(pending).max()
     }
+    pub(super) fn effective_activity_at(&self, log: &LogHead, child: Option<i64>) -> Option<i64> {
+        LogHead::plausible_at(self.activity_at(log, child), self.now).or_else(|| {
+            let base = log.plausible_activity_at(self.now, child);
+            let at = if self.hooks.has_evidence(&log.source, &log.id) {
+                self.hooks.presentation_activity_at(
+                    &log.source,
+                    &log.id,
+                    base,
+                    matches!(
+                        log.live.session_state(self.now, &log.source, child),
+                        "running" | "waiting"
+                    ),
+                    LogHead::plausible_at(log.updated_at, self.now),
+                    self.now,
+                )
+            } else {
+                base
+            };
+            let pending = self
+                .pending(&log.source, &log.id)
+                .into_iter()
+                .flatten()
+                .filter_map(|row| {
+                    LogHead::plausible_at(row["at"].as_str().and_then(metering::date_ms), self.now)
+                })
+                .max();
+            at.into_iter().chain(pending).max()
+        })
+    }
+    pub(super) fn within_window(&self, log: &LogHead, child: Option<i64>, days: i64) -> bool {
+        LogHead::within_recent_days(self.effective_activity_at(log, child), self.now, days)
+    }
     pub(super) fn recent(&self, log: &LogHead, days: i64, child: Option<i64>) -> bool {
         self.pending(&log.source, &log.id).is_some()
             || self.native_waiting(&log.source, &log.id)
             || log.listed_recent(self.now, days, child)
-            || self
-                .activity_at(log, child)
-                .is_some_and(|at| at >= self.now - days * 86_400_000)
+            || self.within_window(log, child, days)
     }
 }
-pub(super) fn sort_sessions(sessions: &mut [Value]) {
+pub(super) fn sort_sessions(sessions: &mut [Value], now: i64) {
+    let rank = |row: &Value| {
+        LogHead::plausible_at(row["updatedAt"].as_str().and_then(metering::date_ms), now)
+    };
     sessions.sort_unstable_by(|a, b| {
-        b["updatedAt"]
-            .as_str()
-            .cmp(&a["updatedAt"].as_str())
+        rank(b)
+            .cmp(&rank(a))
+            .then_with(|| b["updatedAt"].as_str().cmp(&a["updatedAt"].as_str()))
             .then_with(|| a["source"].as_str().cmp(&b["source"].as_str()))
             .then_with(|| a["id"].as_str().cmp(&b["id"].as_str()))
     });

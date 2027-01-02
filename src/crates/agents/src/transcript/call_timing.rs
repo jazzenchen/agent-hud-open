@@ -22,7 +22,9 @@ impl RecentCall {
     /// How long the response took, from its request to its last line.
     pub fn took(&self) -> Option<u64> {
         let end = self.ended.unwrap_or(self.at);
-        u64::try_from(end - self.started?).ok().filter(|ms| *ms > 0)
+        end.checked_sub(self.started?)
+            .and_then(|ms| u64::try_from(ms).ok())
+            .filter(|ms| *ms > 0)
     }
 }
 
@@ -42,8 +44,8 @@ pub struct CallTiming {
 impl CallTiming {
     /// The time from the newest request-side line of `chain` to `end`.
     pub fn since_request(&self, chain: usize, end: i64) -> Option<u64> {
-        u64::try_from(end - self.request_at[chain]?)
-            .ok()
+        end.checked_sub(self.request_at[chain]?)
+            .and_then(|ms| u64::try_from(ms).ok())
             .filter(|ms| *ms > 0)
     }
 }

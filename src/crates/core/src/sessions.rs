@@ -12,9 +12,24 @@ pub(crate) mod search;
 /// A log as the session list shows it, before its head is written. The
 /// session view needs core's projects and demo, so it lives in core.
 pub(crate) fn log_session(log: &Log, now: i64, subagents_at: Option<i64>) -> Value {
-    let updated = log
-        .live
-        .activity_at(metering::date_ms(&log.updated), subagents_at)
+    let updated_at = metering::date_ms(&log.updated);
+    let raw_activity = log.live.activity_at(updated_at, subagents_at);
+    let updated = LogHead::plausible_at(raw_activity, now)
+        .or_else(|| {
+            log.live
+                .plausible_last_event(now)
+                .into_iter()
+                .chain(LogHead::plausible_at(subagents_at, now))
+                .max()
+        })
+        .or_else(|| {
+            log.live
+                .last_event()
+                .is_none()
+                .then(|| LogHead::plausible_at(updated_at, now))
+                .flatten()
+        })
+        .or(raw_activity)
         .and_then(DateTime::<Utc>::from_timestamp_millis)
         .map(|at| at.to_rfc3339())
         .unwrap_or_else(|| log.updated.clone());

@@ -11,7 +11,7 @@ import { noButtonChrome, palette, tabular, type Logo } from "./theme";
 import { useGround } from "../ground";
 import { useT } from "@agent-hud/ui/format-context";
 import { useListedSessions } from "./listed-sessions";
-import { noSessionsMatch } from "./session-filters";
+import { compareFallbackSessions, noSessionsMatch } from "./session-filters";
 
 /** One line of text that shortens with an ellipsis where it does not fit. */
 const clipped: CSSProperties = {
@@ -69,6 +69,7 @@ export function SourceSessions({
   // Snapshot rows provide a first paint only; the complete-index query owns
   // ordering and totals. Both list the newest last message first and look
   // at no session state (owner, 2026-10-26).
+  const referenceNow = Date.parse(snapshot.generatedAt);
   const fallback = snapshot.sessions
     .filter(
       (session) =>
@@ -79,11 +80,7 @@ export function SourceSessions({
             session.project ?? session.cwd ?? "unassigned",
           )),
     )
-    .sort(
-      (a, b) =>
-        Date.parse(b.lastMessageAt ?? b.updatedAt) -
-        Date.parse(a.lastMessageAt ?? a.updatedAt),
-    );
+    .sort((a, b) => compareFallbackSessions(a, b, referenceNow));
   const sessions = query.data?.items ?? fallback.slice(0, limit);
   const total = query.data?.total ?? fallback.length;
   // A filter of the layout that keeps none of the sessions there are says

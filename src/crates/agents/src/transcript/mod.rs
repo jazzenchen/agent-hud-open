@@ -26,6 +26,7 @@ mod call_timing_tests;
 
 pub use live::LiveLog;
 pub use log::{Log, RecentCall};
+pub use session_state::MAX_FUTURE_SKEW_MS;
 pub use usage::{number, TimelineBucket, Usage};
 
 pub const MAX_TURNS: usize = 128;
