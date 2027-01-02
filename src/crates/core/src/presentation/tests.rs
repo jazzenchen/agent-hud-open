@@ -611,3 +611,142 @@ fn anomalous_future_session_timestamp_does_not_outrank_current_sessions_or_pin_a
         .collect();
     assert_eq!(active2_ids, vec![current_id.as_str(), mixed_id.as_str()]);
 }
+
+#[test]
+fn old_session_with_newer_updated_at_keeps_existing_timestamp_precedence() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let now_dt = Utc::now();
+    let now = now_dt.timestamp_millis();
+    let nine_days_ago_dt = now_dt - chrono::Duration::days(9);
+    let nine_days_ago = nine_days_ago_dt.timestamp_millis();
+    let two_days_ago_dt = now_dt - chrono::Duration::days(2);
+    let two_days_ago = two_days_ago_dt.timestamp_millis();
+    let future = now + 30 * 86_400_000;
+
+    // Direct LogHead unit check matching the maintainer reproduction:
+    // live.last_event = 9 days ago, updated_at = today, child = None.
+    let mut log = crate::Log::new(home.join("old-session.jsonl"), "claude");
+    log.updated = now_dt.to_rfc3339();
+    log.live.last_event = Some(nine_days_ago);
+    let head = crate::LogHead::from_log(&log);
+    assert_eq!(head.updated_at, Some(now));
+    assert_eq!(head.activity_at(None), Some(nine_days_ago));
+    assert_eq!(head.plausible_activity_at(now, None), Some(nine_days_ago));
+    assert_eq!(head.plausible_message_at(now), Some(nine_days_ago));
+    assert!(!head.listed_recent(now, 1, None));
+    assert!(!head.listed_recent(now, 7, None));
+
+    // Even when a future spike poisons live.last_event, an earlier plausible
+    // live timestamp still takes precedence over today's updated_at fallback.
+    let mut spiked = head.clone();
+    spiked.live.started_at = Some(nine_days_ago);
+    spiked.live.last_event = Some(future);
+    assert_eq!(spiked.plausible_activity_at(now, None), Some(nine_days_ago));
+
+    // A non-lifecycle log (`live.last_event() == None`) still falls back to its
+    // plausible `updated_at`, even if a corrupted child timestamp is discarded.
+    let mut fallback_only = crate::Log::new(home.join("db-session.jsonl"), "antigravity");
+    fallback_only.updated = two_days_ago_dt.to_rfc3339();
+    let fallback_head = crate::LogHead::from_log(&fallback_only);
+    assert_eq!(
+        fallback_head.plausible_activity_at(now, None),
+        Some(two_days_ago)
+    );
+    assert_eq!(
+        fallback_head.plausible_activity_at(now, Some(future)),
+        Some(two_days_ago)
+    );
+
+    // End-to-end HUD snapshot and session lists: a 9-day-old Codex rollout whose
+    // `updated` stamp advances to today via a non-lifecycle `turn_context` record
+    // (leaving `live.last_event` at 9 days ago) must not enter the 1-day HUD or
+    // 7-day recent list, nor outrank a 2-day-old session.
+    let old_id = session_id();
+    let recent_id = session_id();
+    let old_iso = nine_days_ago_dt.to_rfc3339();
+    let recent_iso = two_days_ago_dt.to_rfc3339();
+    let today_iso = now_dt.to_rfc3339();
+
+    let old_path = home
+        .join(".codex/sessions/2026/12/20")
+        .join(format!("rollout-{old_id}.jsonl"));
+    fs::create_dir_all(old_path.parent().unwrap()).unwrap();
+    fs::write(
+        &old_path,
+        [
+            json!({"timestamp":&old_iso,"type":"session_meta","payload":{"id":&old_id,"timestamp":&old_iso,"cwd":"/w/repo","source":"cli","originator":"codex_cli_rs"}}).to_string(),
+            json!({"timestamp":&old_iso,"type":"event_msg","payload":{"type":"user_message","message":"Nine days ago prompt"}}).to_string(),
+            json!({"timestamp":&old_iso,"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":10,"output_tokens":5}}}}).to_string(),
+            json!({"timestamp":&old_iso,"type":"event_msg","payload":{"type":"task_complete"}}).to_string(),
+            // Non-lifecycle metadata line written today: advances `log.updated` to
+            // today while leaving `live.last_event` at 9 days ago.
+            json!({"timestamp":&today_iso,"type":"turn_context","payload":{"cwd":"/w/repo"}}).to_string(),
+        ]
+        .join("\n")
+            + "\n",
+    )
+    .unwrap();
+
+    let recent_path = home
+        .join(".claude/projects/work")
+        .join(format!("{recent_id}.jsonl"));
+    fs::create_dir_all(recent_path.parent().unwrap()).unwrap();
+    fs::write(
+        &recent_path,
+        [
+            json!({"sessionId":&recent_id,"timestamp":&recent_iso,"type":"user","uuid":"u-rec","entrypoint":"cli","message":{"role":"user","content":"Two days ago prompt"}}).to_string(),
+            json!({"sessionId":&recent_id,"timestamp":&recent_iso,"type":"assistant","entrypoint":"cli","message":{"id":"m-rec","role":"assistant","model":"claude-sonnet-4-6","content":[{"type":"text","text":"Two days ago reply"}],"stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":5}}}).to_string(),
+        ]
+        .join("\n")
+            + "\n",
+    )
+    .unwrap();
+
+    let mut core = core(home);
+    core.provider_roots
+        .push((home.join(".codex/sessions"), "codex"));
+    let snapshot = core.request("snapshot", json!({})).unwrap();
+    let ingested = core.logs.get(&old_path).expect("old codex head ingested");
+    assert_eq!(ingested.live.last_event, Some(nine_days_ago));
+    assert_eq!(ingested.updated_at, Some(now));
+    let snap_ids: Vec<&str> = snapshot["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert!(
+        !snap_ids.contains(&old_id.as_str()),
+        "9-day-old session touched today must not jump into the 1-day HUD snapshot"
+    );
+
+    let active = core
+        .request("sessions", json!({"scope": "active"}))
+        .unwrap();
+    assert!(active["items"].as_array().unwrap().is_empty());
+
+    let recent = core
+        .request("sessions", json!({"scope": "recent"}))
+        .unwrap();
+    let recent_ids: Vec<&str> = recent["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert_eq!(recent_ids, vec![recent_id.as_str()]);
+
+    let all = core.request("sessions", json!({"scope": "all"})).unwrap();
+    let all_ids: Vec<&str> = all["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert_eq!(
+        all_ids,
+        vec![recent_id.as_str(), old_id.as_str()],
+        "2-day-old session must stay ahead of 9-day-old session even when old file updated today"
+    );
+}

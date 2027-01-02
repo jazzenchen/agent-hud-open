@@ -22,6 +22,10 @@ impl LiveLog {
     /// recovering valid earlier turn, message or tool timestamps when a single
     /// record carries an anomalous future date.
     pub fn plausible_last_event(&self, now: i64) -> Option<i64> {
+        let raw = self.last_event()?;
+        if plausible(raw, now) {
+            return Some(raw);
+        }
         let turns = self
             .turns
             .iter()

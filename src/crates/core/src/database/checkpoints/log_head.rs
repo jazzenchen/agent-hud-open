@@ -371,25 +371,37 @@ impl LogHead {
     }
 
     pub(crate) fn plausible_activity_at(&self, now: i64, child: Option<i64>) -> Option<i64> {
-        let bucket = self
-            .buckets
-            .keys()
-            .rev()
-            .map(|sec| sec.saturating_mul(1000))
-            .find(|at| Self::plausible_at(Some(*at), now).is_some());
+        if let Some(at) = Self::plausible_at(self.activity_at(child), now) {
+            return Some(at);
+        }
+        let live = self.live.plausible_last_event(now).or_else(|| {
+            let bucket = self
+                .buckets
+                .keys()
+                .rev()
+                .map(|sec| sec.saturating_mul(1000))
+                .find(|at| Self::plausible_at(Some(*at), now).is_some());
+            Self::plausible_at(self.prompted.at, now)
+                .into_iter()
+                .chain(Self::plausible_at(self.prompted.desktop_at, now))
+                .chain(bucket)
+                .max()
+        });
+        let primary = live.into_iter().chain(Self::plausible_at(child, now)).max();
+        if primary.is_some() {
+            return primary;
+        }
+        // Mirror `LiveLog::activity_at`: only fall back to `updated_at` when
+        // the log carries no `live.last_event()` of its own.
         self.live
-            .plausible_last_event(now)
-            .into_iter()
-            .chain(Self::plausible_at(child, now))
-            .chain(Self::plausible_at(self.prompted.at, now))
-            .chain(Self::plausible_at(self.prompted.desktop_at, now))
-            .chain(Self::plausible_at(self.updated_at, now))
-            .chain(bucket)
-            .max()
+            .last_event()
+            .is_none()
+            .then(|| Self::plausible_at(self.updated_at, now))
+            .flatten()
     }
 
     pub(crate) fn plausible_message_at(&self, now: i64) -> Option<i64> {
-        Self::plausible_at(self.live.last_message_at, now)
+        Self::plausible_at(self.last_message_at(), now)
             .or_else(|| self.plausible_activity_at(now, None))
     }
 
