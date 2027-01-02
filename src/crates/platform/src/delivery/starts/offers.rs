@@ -93,7 +93,8 @@ impl SessionStarts {
         let mut offers = self.client_offers(by);
         for offer in &mut offers {
             let provider = offer.provider;
-            if provider == Provider::Gemini {
+            // Gemini has no project and the TRAE CN receiver binds exactly one.
+            if matches!(provider, Provider::Gemini | Provider::Trae) {
                 continue;
             }
             let name = provider.as_str();
@@ -191,6 +192,12 @@ impl SessionStarts {
                 permissions,
             });
         }
+        // TRAE CN has no static start way. It is offered only when the local
+        // receiver declares a fresh, explicitly enabled capability bound to
+        // exactly one project, and only the bound project is selectable.
+        if let Some(offer) = self.trae_offer(by) {
+            offers.push(offer);
+        }
         offers
     }
     /// Whether `provider` can start a session here now. Each only where it
@@ -199,6 +206,7 @@ impl SessionStarts {
     /// OpenCode's are.
     pub(super) fn can_start(&self, provider: Provider) -> bool {
         match provider {
+            Provider::Trae => self.trae_capability().is_some(),
             Provider::Gemini => crate::delivery::gemini::available(None),
             Provider::DeepSeek => self.starts_deepseek(),
             Provider::Antigravity if !self.antigravity_service() => self.agy().is_ok(),

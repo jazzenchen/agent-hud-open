@@ -195,12 +195,16 @@ impl ClaudeChannel {
         by: By,
         now: SystemTime,
     ) -> Result<DeliveryState> {
-        self.0.leave_with(
+        let mut fields = vec![("by", serde_json::json!(by))];
+        if request.provider == Provider::Trae && request.session_id.starts_with("trae-cn:") {
+            fields.push(("targetSession", serde_json::json!(request.session_id)));
+        }
+        self.0.leave_all(
             key,
             &request.request_id,
             &request.text,
             request.form == PromptForm::Own,
-            Some(("by", serde_json::json!(by))),
+            fields,
             now,
         )?;
         Ok(DeliveryState::Waiting)

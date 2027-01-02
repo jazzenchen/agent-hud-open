@@ -53,6 +53,19 @@ The app publishes [collaboration tools](https://agenthud.app/docs/en/mcp/messagi
 - Use `get_message({ id })` for delivery, execution and replies. Only confirmed receipt sets `delivered: true`. Queued, held and kept messages remain unconfirmed. A null value means the outcome is uncertain. For pickup, use the original ID and optionally `wait` (up to 20 seconds) or `again: true` for a reread.
 - `list_messages` lists the caller's own metadata for the last week. Choose `direction` of `sent`, `received` or `all`. Listing cannot consume replies. `archive_sessions` proposes a set of sessions for the user to approve.
 
+### Optional TRAE CN receiver on Windows
+
+Only Windows TRAE CN in IDE mode has been tested. The international edition is untested. The receiver requires the Windows TRAE CN hooks, HUD messaging tools and a matching HUD host. Check the client's rules for your account before enabling automated delivery.
+
+1. Use `list_sessions` to identify the exact `trae-cn:` Auto session IDs and their shared trusted local project.
+2. From the repository root, run `./src/tooling/pack-trae-cn.ps1 -Workspace $project -SessionId $id -Destination $output` in PowerShell. For multiple sessions pass `-SessionId @($id1, $id2)`. Choose an absolute `.vsix` path outside the checkout. The archive contains private session IDs and a local path. Keep it local.
+3. Install the archive through TRAE CN's local extension installer. Select the same Auto session in the IDE window and leave it idle in the background with no editor text selected. In TRAE CN 3.4.46 the receiver stays inactive in the Agent window because its send command can target a separate chat.
+4. Wait for `delivery.status: available` in `list_sessions` before relying on immediate tray delivery. Check execution with `get_message`. Removing the extension restores ordinary delivery at the next turn's completion hook.
+
+By default, the receiver wakes only bound sessions. Add `-AllowStart` when packaging to allow one new Auto task per explicit start request in this project. An uncertain send or failed start is never retried automatically.
+
+The extension sends a random reference valid for 30 seconds. Only a matching `UserPromptSubmit` hook can redeem it. The host checks the client, session, workspace, message ID, cancellation and expiry. For parallel sessions in one process chain, `reply_message` requires exactly one active session whose hook identifies the original delivery. Ambiguous or missing matches are refused.
+
 ### Other computers
 
 When the host provides [device routing](../../crates/host/src/tools/devices.rs), call `list_devices` and pass the exact `device` ID to `list_sessions`. Keep that ID on subsequent session, model and message queries, including `get_message` when collecting the reply. A remote `start_session` or `send_message` also needs a unique `requestId` per task. Reuse it only when retrying that same request. Remote starts use the target client's default permissions. Omit both fields for local work.

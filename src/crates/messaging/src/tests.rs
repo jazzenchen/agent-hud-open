@@ -517,6 +517,7 @@ impl World {
                     .with_deepseek_channel(clients.deepseek_channel())
                     .with_acp(clients.acp())
                     .with_kap(clients.kap())
+                    .with_trae_channel(Some(clients.data().join("hook-channel")))
                     .with_access(access)
             },
             Arc::new(move |receipt| follow.lock().unwrap().push(receipt)),
@@ -2078,6 +2079,132 @@ fn start_session_opens_in_the_callers_project_and_its_first_answer_is_read_like_
     let done = world.read(&id);
     assert_eq!(done["state"], "done", "{done}");
     assert_eq!(done["answer"], "All 312 tests pass");
+}
+
+#[test]
+fn trae_start_session_lists_trae_cn_and_sends_only_the_new_task_a_journal_linked_first_message() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let mut world = World::on();
+    let channel = world.clients.data().join("hook-channel");
+    let start = channel.join("trae-start");
+    let requests = start.join("requests");
+    agent_hud_platform::delivery::private_dir(&start).unwrap();
+    let workspace = world.fixture.home().join("project");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    std::fs::write(
+        start.join("capability.json"),
+        serde_json::to_vec(&json!({
+            "version": 1, "client": "trae-cn", "allowStart": true,
+            "workspace": workspace.to_string_lossy(), "sessions": ["trae-cn:oldtask"], "at": now
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let thread_stop = stop.clone();
+    let thread_channel = channel.clone();
+    let thread_workspace = workspace.clone();
+    let thread_requests = requests.clone();
+    let extension = std::thread::spawn(move || {
+        for _ in 0..600 {
+            if let Ok(entries) = std::fs::read_dir(&thread_requests) {
+                for file in entries.flatten().map(|entry| entry.path()) {
+                    if file.extension().and_then(|ext| ext.to_str()) != Some("json") {
+                        continue;
+                    }
+                    let Ok(bytes) = std::fs::read(&file) else {
+                        continue;
+                    };
+                    let Ok(asked) = serde_json::from_slice::<Value>(&bytes) else {
+                        continue;
+                    };
+                    let Some(request_id) = asked["requestId"].as_str() else {
+                        continue;
+                    };
+                    let result = thread_channel
+                        .join("trae-start/results")
+                        .join(format!("{request_id}.json"));
+                    if result.exists()
+                        || asked["workspace"].as_str()
+                            != Some(thread_workspace.to_string_lossy().as_ref())
+                    {
+                        continue;
+                    }
+                    std::fs::create_dir_all(result.parent().unwrap()).unwrap();
+                    let body = serde_json::to_vec(&json!({
+                        "version": 1, "requestId": request_id, "ok": true,
+                        "workspace": thread_workspace.to_string_lossy(),
+                        "sessionId": "trae-cn:newtask000000000000000000",
+                        "auto": true, "at": now
+                    }))
+                    .unwrap();
+                    let tmp = result.with_extension("json.tmp");
+                    std::fs::write(&tmp, body).unwrap();
+                    std::fs::rename(&tmp, &result).unwrap();
+                }
+            }
+            if thread_stop.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    });
+    let listed = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
+    assert_eq!(
+        listed["startFolders"]["trae-cn"]["folders"],
+        json!(["~/project"]),
+        "{listed}"
+    );
+    assert!(
+        listed["startFolders"]["trae"].is_null(),
+        "never the international id: {listed}"
+    );
+    let wrong = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"trae","text":"Must never start the international edition"}),
+    );
+    assert_eq!(wrong["state"], "refused", "{wrong}");
+    let text = "Start only the new TRAE CN task";
+    let started = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"trae-cn","text":text}),
+    );
+    stop.store(true, Ordering::SeqCst);
+    extension.join().unwrap();
+    assert_eq!(started["state"], "started", "{started}");
+    assert_eq!(started["sessionId"], "trae-cn:newtask000000000000000000");
+    let id = started["id"].as_str().unwrap();
+    let kept = world.messaging.journal.find(id).unwrap();
+    assert_eq!(kept.to.client, "trae-cn");
+    assert_eq!(kept.to.session_id, "trae-cn:newtask000000000000000000");
+    assert_eq!(kept.state, "started");
+    let envelope: Value = serde_json::from_slice(
+        &std::fs::read(
+            channel
+                .join("prompts/trae--newtask000000000000000000")
+                .join(format!("{id}.json")),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(envelope["id"], id, "hook request id is the HUD journal id");
+    assert_eq!(envelope["targetSession"], started["sessionId"]);
+    assert!(envelope["text"].as_str().unwrap().contains(text));
+    let old = channel.join("prompts/trae--oldtask");
+    assert!(
+        !old.exists() || std::fs::read_dir(&old).unwrap().next().is_none(),
+        "the bound old task never receives the new task's first message"
+    );
+    assert_eq!(
+        std::fs::read_dir(&requests).unwrap().count(),
+        1,
+        "only the accepted trae-cn call reached the start channel"
+    );
 }
 
 #[test]

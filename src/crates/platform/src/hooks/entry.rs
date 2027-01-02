@@ -171,6 +171,23 @@ pub(super) fn handle_around(
         .unwrap_or("")
         .to_owned();
     let called = (source.as_str(), session.as_str());
+    // A wake contains a one-use reference, never the sender's instructions.
+    // Do not treat a mismatched or rejected reference as a running turn. The
+    // reference is answered by the platform's own channel (`transport`).
+    if let Some(reply) = super::transport::wake_reference(
+        data,
+        source,
+        flag,
+        &payload,
+        called,
+        home.as_deref(),
+        &env,
+        parents,
+    ) {
+        let _ = serde_json::to_writer(&mut *output, &reply);
+        let _ = output.write_all(b"\n");
+        return 0;
+    }
     // Another client running this one's hooks from its own import of them
     // (TRAE or Devin running Claude Code's) is no session of this client: no
     // opinion, nothing recorded.

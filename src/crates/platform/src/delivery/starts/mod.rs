@@ -33,6 +33,7 @@ mod remote;
 mod request;
 mod runs;
 pub(super) mod start;
+mod trae;
 mod trust;
 #[cfg(any(test, feature = "fixtures"))]
 pub(in crate::delivery) use trust::claude_key;
@@ -162,6 +163,9 @@ pub struct SessionStarts {
     /// Kimi Code's KAP server, shared with sends (`LocalClients::kap`);
     /// where it is set, Kimi starts through it and never over ACP.
     kap: Option<super::kap::KapDriver>,
+    /// Agent HUD's shared hook channel; none, and TRAE CN is never offered or
+    /// started. A fresh explicit receiver capability is checked on each use.
+    trae_channel: Option<PathBuf>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
 }
@@ -205,6 +209,7 @@ impl SessionStarts {
             acp: None,
             codex_requests: None,
             kap: None,
+            trae_channel: None,
             access: Access::BUILT_IN,
         })
     }
@@ -212,6 +217,12 @@ impl SessionStarts {
     /// shares with the app (`LocalClients::deepseek_channel`).
     pub fn with_deepseek_channel(mut self, channel: Option<DeepSeekChannel>) -> Self {
         self.deepseek = channel;
+        self
+    }
+    /// The hook channel the local TRAE CN receiver watches. Its explicit
+    /// capability, scoped to one bound project, gates offers and starts.
+    pub fn with_trae_channel(mut self, channel: Option<PathBuf>) -> Self {
+        self.trae_channel = channel;
         self
     }
     /// What the session drivers share with the starts: the clients' places,

@@ -37,6 +37,11 @@ struct Evidence {
     compaction: Option<HookEvent>,
     completion: Option<HookEvent>,
     observation: Option<HookEvent>,
+    /// Ended turns whose Stop named the message that produced them, so a
+    /// hand-over cannot lose an earlier message's answer.
+    answers: Vec<HookEvent>,
+    /// Only a TRAE hand-over exposes the archived answer, never an ordinary stop.
+    handoff: bool,
 }
 fn date(value: &Value) -> Option<i64> {
     value
@@ -162,6 +167,10 @@ impl HookEvidence {
                     .as_ref()
                     .is_some_and(|e| valid(e, now, 30 * DAY))
                     .hash(&mut hash);
+                for answer in &evidence.answers {
+                    answer.at_ms.hash(&mut hash);
+                    answer.data.hash(&mut hash);
+                }
                 result = result.wrapping_add(hash.finish());
             }
         }
@@ -197,7 +206,15 @@ impl HookEvidence {
                     result.push(event.data.clone());
                     continue;
                 }
-                let cwd = event.data["workspace"].as_str();
+                let cwd = event.data["workspace"].as_str().or_else(|| {
+                    if source != "trae-cn" {
+                        return None;
+                    }
+                    evidence
+                        .completion
+                        .as_ref()
+                        .and_then(|completion| completion.data["workspace"].as_str())
+                });
                 let mut naming = TitleEvidence::default();
                 naming.name(0, event.data["title"].as_str());
                 let label =

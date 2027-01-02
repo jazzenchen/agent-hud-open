@@ -111,7 +111,9 @@ impl SessionStarts {
                 "This launch cannot be managed by Agent HUD".into(),
             ));
         }
-        if request.provider.abilities().starts == crate::delivery::Starts::Nobody {
+        if request.provider != Provider::Trae
+            && request.provider.abilities().starts == crate::delivery::Starts::Nobody
+        {
             return Err(Failure::Unsupported(format!(
                 "Agent HUD does not start {} sessions",
                 request.provider.as_str()
@@ -366,6 +368,7 @@ impl SessionStarts {
             }
             Provider::Pi => self.start_pi(&folder, &request, parent),
             Provider::OpenCode => self.start_opencode(&folder, &request),
+            Provider::Trae => self.start_trae(&folder, &request),
             provider if self.kap_drives(provider).is_some() => {
                 let kap = self.kap_drives(provider).cloned();
                 let kap = kap.ok_or_else(|| Failure::Unavailable("Kimi Code".into()))?;
@@ -373,7 +376,6 @@ impl SessionStarts {
             }
             provider if provider.over_acp() => self.start_over_acp(&folder, &request),
             Provider::Cursor
-            | Provider::Trae
             | Provider::WorkBuddy
             | Provider::ZCode
             | Provider::Qoder

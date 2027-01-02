@@ -5,7 +5,11 @@
 //! forbid sending it prompts. TRAE CN's user agreement (5.2, 2026-11-25)
 //! forbids automated programs that reach its service.
 use crate::brand::hooked::{agents_switch, FITTINGS_WITH_TOOLS, STOP};
-use crate::brand::{Brand, Engine, Kind, Sessions, Switch};
+use crate::brand::{Brand, Can, Engine, Kind, Means, Sessions, Switch, Way};
+
+/// Only a live, opted-in CN receiver offers this route. Neither IDE's
+/// ordinary stop hook can start a session.
+pub static CN_RECEIVER_START: Way = Way::new(Means::Hooks, &[Can::Start]);
 
 pub static AGENTS: Switch = agents_switch!("trae.agents", "TRAE", unclear, None);
 pub static AGENTS_CN: Switch = agents_switch!(

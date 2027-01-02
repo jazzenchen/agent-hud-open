@@ -111,7 +111,8 @@ impl AgentMessages {
             .map_err(|error| error.to_string())?
             .with_deepseek_channel(delivery.clients.deepseek_channel())
             .with_acp(delivery.clients.acp())
-            .with_kap(delivery.clients.kap());
+            .with_kap(delivery.clients.kap())
+            .with_trae_channel(Some(delivery.directory.join("hook-channel")));
         let clients = delivery.clients.clone();
         let messaging = Messaging::new(
             &delivery.directory,
@@ -188,7 +189,7 @@ impl AgentMessages {
                 start["inputSchema"]["properties"]["client"] = json!({
                     "type": "string",
                     "minLength": 1,
-                    "description": format!("Built-in client (claude, codex, antigravity, deepseek, kimi, gemini) {custom_hint}.")
+                    "description": format!("Built-in client (claude, codex, antigravity, deepseek, kimi, gemini; trae-cn only when its explicit start capability is active and list_sessions.startFolders names it) {custom_hint}.")
                 });
                 if let Some(desc) = start["description"].as_str() {
                     start["description"] = json!(format!(

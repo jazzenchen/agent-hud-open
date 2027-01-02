@@ -232,7 +232,7 @@ impl LocalClients {
                         "Known cascade; local language server availability is verified at submission",
                     ),
                     provider
-                        if provider.uses_observer()
+                        if (provider.uses_observer() || provider == Provider::Trae)
                             && self.hook_waiting(provider, &target.session_id) =>
                     {
                         Cow::Borrowed("Agent HUD's observer in the session hands it over at once, even while the session is idle")
@@ -273,6 +273,13 @@ impl LocalClients {
     /// client then takes a message at once, even while the session is idle.
     pub fn hook_waiting(&self, provider: Provider, session_id: &str) -> bool {
         let data = self.deliveries.as_deref().unwrap_or(&self.paths.receipts);
+        if provider == Provider::Trae {
+            let client = agent_hud_agents::trae::TRAE_CN.id;
+            return session_id
+                .split_once(':')
+                .is_some_and(|(source, _)| source == client)
+                && crate::hooks::mailbox::standing(data, client, session_id, SystemTime::now());
+        }
         if provider.uses_observer() {
             return crate::hooks::mailbox::standing(
                 data,
@@ -346,6 +353,46 @@ mod tests {
     use agent_hud_agents::Os;
 
     const POSIX_HOOK_PROVIDERS: [Provider; 1] = [Provider::Kimi];
+
+    #[test]
+    fn trae_ide_presence_is_scoped_to_its_live_cn_session() {
+        let temp = tempfile::tempdir().unwrap();
+        // A folder of the test's own inside the tempdir, not the tempdir
+        // itself: on Windows an elevated runner leaves that one to
+        // Administrators, and the client paths below are the person's.
+        let root = temp.path().join("data");
+        std::fs::create_dir_all(&root).unwrap(); // plain directory
+        let paths = LocalClientPaths {
+            claude_channel: root.join("claude"),
+            codex_data: root.join("codex"),
+            receipts: root.join("receipts"),
+        };
+        let service = LocalClients::new(paths, Vec::new())
+            .unwrap()
+            .recording_deliveries(Some(root.to_owned()));
+        let file = root.join("hook-channel/observers/one.json");
+        let present = |at, sessions: Vec<&str>| {
+            crate::delivery::atomic_json(
+                &file,
+                &serde_json::json!({
+                    "client":"trae-cn", "at":at, "pid":std::process::id(), "sessions":sessions
+                }),
+            )
+            .unwrap();
+        };
+        let now = crate::hooks::now_ms();
+        let ready = |id| service.hook_waiting(Provider::Trae, id);
+        assert!(!ready("trae-cn:a"));
+        present(now, vec!["a"]);
+        assert!(ready("trae-cn:a"));
+        assert!(!ready("trae:a"));
+        assert!(!ready("a"));
+        assert!(!ready("trae-cn:b"));
+        present(now, vec![]);
+        assert!(!ready("trae-cn:a"));
+        present(now - 76_000, vec!["a"]);
+        assert!(!ready("trae-cn:a"));
+    }
 
     #[test]
     fn hook_capabilities_match_hook_launch_support_on_every_os() {

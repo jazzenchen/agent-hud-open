@@ -3,6 +3,9 @@
 use super::{valid, HookEvidence, COMPACTION, DAY, FUTURE};
 use agent_hud_agents::{HookEvent, COMPLETION_SOURCES};
 
+const ANSWERS: usize = 2;
+const ANSWER_KEEP_MS: i64 = 2 * 3_600_000 + 10 * 60_000;
+
 fn newer(slot: &mut Option<HookEvent>, event: &HookEvent) -> bool {
     if slot.as_ref().is_some_and(|old| {
         old.at_ms > event.at_ms || (old.at_ms == event.at_ms && old.data == event.data)
@@ -19,7 +22,25 @@ fn newer_observation(slot: &mut Option<HookEvent>, event: &HookEvent) -> bool {
             || event.data["turnId"].is_null()
             || old.data["turnId"].is_null();
         if same_turn {
-            for key in ["prompt", "message", "turnId", "startedAtMs"] {
+            // A fresh prompt (or a hand-over delivery) starts new attribution:
+            // only the folder carries over, never the previous message's id,
+            // words or answer.
+            let fresh = !merged.data["prompt"].is_null() || !merged.data["delivered"].is_null();
+            let keys: &[&str] = if event.source != "trae-cn" {
+                &["prompt", "message", "turnId", "startedAtMs"]
+            } else if fresh {
+                &["workspace"]
+            } else {
+                &[
+                    "prompt",
+                    "message",
+                    "turnId",
+                    "startedAtMs",
+                    "delivered",
+                    "workspace",
+                ]
+            };
+            for key in keys {
                 if merged.data[key].is_null() && !old.data[key].is_null() {
                     merged.data[key] = old.data[key].clone();
                 }
@@ -124,8 +145,83 @@ impl HookEvidence {
                 "delivery" => newer(&mut entry.delivery, event),
                 "attention" => newer(&mut entry.attention, event),
                 "compaction" => newer(&mut entry.compaction, event),
-                "completion" => newer(&mut entry.completion, event),
-                "session-observation" => newer_observation(&mut entry.observation, event),
+                "completion" if event.source != "trae-cn" => newer(&mut entry.completion, event),
+                "completion" => {
+                    let mut completion = event.clone();
+                    if let Some(observed) = entry
+                        .observation
+                        .as_ref()
+                        .filter(|observed| observed.at_ms <= event.at_ms)
+                    {
+                        for key in ["delivered", "prompt", "startedAtMs", "workspace"] {
+                            if completion.data[key].is_null() && !observed.data[key].is_null() {
+                                completion.data[key] = observed.data[key].clone();
+                            }
+                        }
+                    }
+                    let completed_id = completion.data["delivered"]
+                        .as_str()
+                        .filter(|id| !id.is_empty())
+                        .map(str::to_owned);
+                    let duplicate = completed_id.as_ref().is_some_and(|id| {
+                        entry
+                            .answers
+                            .iter()
+                            .any(|answer| answer.data["delivered"].as_str() == Some(id))
+                    });
+                    let mut added = if duplicate {
+                        false
+                    } else {
+                        newer(&mut entry.completion, &completion)
+                    };
+                    if !duplicate {
+                        entry
+                            .answers
+                            .retain(|answer| answer.at_ms > now.saturating_sub(ANSWER_KEEP_MS));
+                        if completed_id.is_some()
+                            && completion.data["message"]
+                                .as_str()
+                                .is_some_and(|text| !text.trim().is_empty())
+                        {
+                            // The first Stop answer for a delivery is final;
+                            // a repeated Stop never rewrites it (or the
+                            // live completion it belongs to).
+                            entry.answers.push(completion);
+                            entry.answers.sort_by_key(|answer| answer.at_ms);
+                            if entry.answers.len() > ANSWERS {
+                                let extra = entry.answers.len() - ANSWERS;
+                                entry.answers.drain(0..extra);
+                            }
+                            added = true;
+                        }
+                    }
+                    added
+                }
+                "session-observation" => {
+                    let mut added = false;
+                    if event.source == "trae-cn"
+                        && event.data["prompt"]
+                            .as_str()
+                            .is_some_and(|text| !text.trim().is_empty())
+                        && event.data["delivered"]
+                            .as_str()
+                            .is_some_and(|id| !id.is_empty())
+                    {
+                        let previous = entry
+                            .observation
+                            .as_ref()
+                            .and_then(|old| old.data["delivered"].as_str())
+                            .map(str::to_owned);
+                        if previous.is_some()
+                            && previous.as_deref() != event.data["delivered"].as_str()
+                        {
+                            entry.handoff = true;
+                            added = true;
+                        }
+                    }
+                    added |= newer_observation(&mut entry.observation, event);
+                    added
+                }
                 "session-forget"
                     if entry
                         .observation

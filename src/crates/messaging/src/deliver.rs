@@ -14,7 +14,9 @@
 use super::*;
 use agent_hud_core::naming::surfaces::Surface;
 use agent_hud_platform::delivery::acp::standing::Prompted;
-use agent_hud_platform::delivery::{Receipt, StartOffer};
+use agent_hud_platform::delivery::{
+    DeliveryState, Operation, Receipt, SendRequest, SessionTarget, StartOffer,
+};
 
 /// What a call's first step leaves to do.
 pub enum Step {
@@ -149,14 +151,88 @@ impl Pending {
                 request,
                 offers,
             } => {
-                let receipt = starts
+                let mut receipt = starts
                     .start_linked(request.clone(), offers, By::Agent, Some(&self.message.id))
                     .map_err(|e| e.to_string());
+                let mut first_error = None;
                 if let Ok(receipt) = &receipt {
                     clients.started(receipt, &self.surface, now);
                     if receipt.handoff_pending {
                         follow(receipt.clone());
                     }
+                    // TRAE CN's start created and registered a new idle task;
+                    // its body goes only through the ordinary HUD delivery, to
+                    // exactly that id. The envelope id is this start's message
+                    // id, so the real hook's `delivered` links back to it.
+                    if receipt.provider == Provider::Trae
+                        && receipt.state == "started"
+                        && request.provider == Provider::Trae
+                    {
+                        if let Some(session) = receipt.session_id.clone() {
+                            clients.add_targets(vec![SessionTarget {
+                                provider: Provider::Trae,
+                                session_id: session.clone(),
+                                thread_id: None,
+                                parent_id: None,
+                            }]);
+                            let first = SendRequest {
+                                provider: Provider::Trae,
+                                session_id: session,
+                                request_id: self.message.id.clone(),
+                                text: request.text.clone(),
+                                form: self.message.form,
+                                operation: Operation::Automatic,
+                                expected_turn_id: None,
+                                model: None,
+                                reasoning_effort: None,
+                                permission: None,
+                                images: Vec::new(),
+                            };
+                            match send(clients, &first) {
+                                Ok(sent) => {
+                                    clients.delivered(&sent, &self.surface, now);
+                                    // Ordinary sends return a receipt even when
+                                    // the queue refused or the outcome is uncertain.
+                                    match sent.state {
+                                        DeliveryState::Failed
+                                        | DeliveryState::Refused
+                                        | DeliveryState::Cancelled
+                                        | DeliveryState::Expired
+                                        | DeliveryState::Interrupted => {
+                                            first_error = Some(format!(
+                                                "New TRAE CN task {} was created, but its first message was refused: {}",
+                                                receipt.session_id.as_deref().unwrap_or(""),
+                                                sent.reason.as_deref().unwrap_or("not accepted")
+                                            ));
+                                        }
+                                        DeliveryState::Uncertain => {
+                                            first_error = Some(format!(
+                                                "New TRAE CN task {} was created, but its first message outcome is uncertain: {}",
+                                                receipt.session_id.as_deref().unwrap_or(""),
+                                                sent.reason.as_deref().unwrap_or("no confirmation")
+                                            ));
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                                Err(error) => {
+                                    // The native task exists and was registered:
+                                    // never create another or guess a session.
+                                    first_error = Some(format!(
+                                        "New TRAE CN task {} was created, but its first message was not accepted: {error}",
+                                        receipt.session_id.as_deref().unwrap_or("")
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+                // A first message that could not be queued never erases the
+                // already created and registered session, and never starts a
+                // second one. Keep that id and its journal record as uncertain.
+                if let (Some(error), Ok(started)) = (first_error, &mut receipt) {
+                    started.state = "uncertain".into();
+                    started.reason = Some(error);
                 }
                 Delivered::Started(receipt)
             }
