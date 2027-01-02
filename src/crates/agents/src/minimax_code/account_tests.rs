@@ -550,3 +550,58 @@ fn profile_http_400_does_not_hide_a_credit_balance() {
         HttpFailure::Status(400).message()
     );
 }
+
+#[test]
+fn reads_the_nested_user_info_shape() {
+    let ok = |body: serde_json::Value| Ok(body);
+    let host = signed_in("cn")
+        .answer_for(
+            PLAN_CN,
+            "Bearer plan-token",
+            ok(json!({"base_resp": {"status_code": 2062, "status_msg": "no plan"}})),
+        )
+        .answer_for(
+            "https://agent.minimax.cn/v1/api/user/info",
+            "Bearer plan-token",
+            ok(json!({
+                "data": {"userInfo": {
+                    "name": "MiniMax Dev",
+                    "userID": "123456789012",
+                    "realUserID": "572252440422465542",
+                    "email": ""
+                }},
+                "statusInfo": {"code": 0, "message": "成功"}
+            })),
+        )
+        .answer_for(
+            "https://agent.minimax.cn/matrix/api/v1/user/get_user_extra_info",
+            "Bearer plan-token",
+            ok(json!({
+                "workspaces": [{"workspace_id": 0, "workspace_type": 0}],
+                "base_resp": {"status_code": 0}
+            })),
+        )
+        .answer_for(
+            "https://agent.minimax.cn/matrix/api/v1/commerce/get_membership_info",
+            "Bearer plan-token",
+            ok(json!({
+                "subscription_type": "none",
+                "op_credit_summary": {
+                    "total_remaining_amount": "0.849",
+                    "purchased_remaining_amount": "0",
+                    "free_remaining_amount": "0.849"
+                },
+                "base_resp": {"status_code": 0}
+            })),
+        );
+
+    let reading = read(&host).unwrap();
+    assert!(reading.quotas.is_empty());
+    assert_eq!(reading.billing[0]["amount"], 0.85);
+    let account = reading.account.unwrap();
+    assert_eq!(account["label"], "MiniMax Dev");
+    assert_eq!(
+        account["id"],
+        account_id("minimax-code", &["cn", "572252440422465542"])
+    );
+}
