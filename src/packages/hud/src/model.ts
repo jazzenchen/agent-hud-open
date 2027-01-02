@@ -1,9 +1,11 @@
+import { projectVisible } from "./panel/session-filters.ts";
 import hudDefaults from "@agent-hud/protocol/hud-defaults.json" with { type: "json" };
 import type {
   HUDSurface,
   PanelLayout,
   PanelSurface,
   RequestDecision,
+  Session,
   Snapshot,
 } from "@agent-hud/protocol";
 import { agentArtworkKey, agentVendorName } from "./agent-artwork.ts";
@@ -91,6 +93,7 @@ export interface HUDConfig {
   separatesAgents: boolean;
   /** Whether a Simple dock hides against its edge while nothing needs it. */
   autoHide: boolean;
+  keepVisibleWhileWorking: boolean;
   /** What an auto-hidden dock leaves at its edge: its logos alone, a bar, or
    * nothing the eye sees. */
   restStyle: RestStyle;
@@ -221,6 +224,26 @@ export function vendorKey(source: string): string {
 
 export { clientID, restingAgents, sourceID } from "./resting-agents.ts";
 
+/** A session works while its turn runs, or waits on a request: the same
+ * working state the dock's marks count. */
+export function sessionWorking(session: Pick<Session, "state">): boolean {
+  return session.state === "running" || session.state === "waiting";
+}
+
+export function keepDockVisible(
+  sessions: readonly Session[],
+  config: Pick<HUDConfig, "keepVisibleWhileWorking" | "panelLayout">,
+): boolean {
+  return (
+    Boolean(config.keepVisibleWhileWorking) &&
+    sessions.some(
+      (s) =>
+        sessionWorking(s) &&
+        projectVisible(s, config.panelLayout.sessions?.projects),
+    )
+  );
+}
+
 const vendorProjections = new WeakMap<Snapshot, Map<HUDMode, HUDVendor[]>>();
 
 export function vendorsFromSnapshot(
@@ -258,9 +281,7 @@ export function vendorsFromSnapshot(
         balance?.level ??
         "stale",
       // In flight, as Open counts working: running or waiting on a request.
-      working: sessions.filter(
-        (s) => s.state === "running" || s.state === "waiting",
-      ).length,
+      working: sessions.filter(sessionWorking).length,
       waiting: snapshot.approvals.filter((a) => vendorKey(a.source) === key)
         .length,
       balance: balanceText(

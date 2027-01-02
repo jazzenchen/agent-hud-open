@@ -1,4 +1,14 @@
-import type { PanelLayout } from "@agent-hud/protocol";
+import type { PanelLayout, Session } from "@agent-hud/protocol";
+
+export function projectVisible(
+  session: Pick<Session, "project" | "cwd">,
+  projects?: readonly string[],
+) {
+  return (
+    !projects?.length ||
+    projects.includes(session.project ?? session.cwd ?? "unassigned")
+  );
+}
 
 /** Whether the panel's empty Sessions section says that no session matches
  * rather than that there are none yet (Open's PanelSessionRows.noneMatch):

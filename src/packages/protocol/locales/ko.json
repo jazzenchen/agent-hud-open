@@ -1586,6 +1586,7 @@
   "Read just now": "방금 읽음",
   "Glow": "글로우",
   "Show glow": "글로우 표시",
+  "Keep visible while tasks in shown projects are working": "표시된 프로젝트의 작업이 진행 중일 때 계속 표시",
   "Hide when idle": "유휴 시 숨기기",
   "Round the HUD, and what it leaves at its edge when it hides: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD와 숨겨질 때 가장자리에 남는 것의 둘레: 에이전트마다 사용량에 따라 제 색, 70%부터 노랑, 90%부터 빨강, 작업 중에는 더 빠르게 숨 쉽니다.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "이 메시지는 진행 중인 턴에 들어갑니다. 지금 하는 작업에 반영하고, 따로 답장하지 마세요. 바뀐 점은 이 턴의 결과에 담으세요. 질문을 받은 경우에만 {{tool}}(reply_to: {{id}})로 답하세요.",

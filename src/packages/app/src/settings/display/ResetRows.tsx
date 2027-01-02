@@ -41,6 +41,7 @@ const styleKeys = [
   "shortestWindowFirst",
   "separatesAgents",
   "autoHide",
+  "keepVisibleWhileWorking",
   "restStyle",
   "restBarLength",
   "restBarThickness",

@@ -714,6 +714,7 @@
   "Hide HUD": "Скрыть HUD",
   "Hide comments": "Скрыть комментарии",
   "Hide in full screen": "Скрывать в полноэкранном режиме",
+  "Keep visible while tasks in shown projects are working": "Не скрывать, пока в видимых проектах есть активные задачи",
   "Hide when idle": "Скрывать при простое",
   "Hides when idle": "Скрывается при простое",
   "Highest {{window}}: {{share}}%": "Макс. {{window}}: {{share}}%",

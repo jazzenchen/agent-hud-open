@@ -1618,6 +1618,7 @@
   "Read just now": "Az önce okundu",
   "Glow": "Parıltı",
   "Show glow": "Parıltıyı göster",
+  "Keep visible while tasks in shown projects are working": "Görünen projelerde görevler çalışırken görünür tut",
   "Hide when idle": "Boştayken gizle",
   "Round the HUD, and what it leaves at its edge when it hides: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD'un ve gizlendiğinde kenarda bıraktığının çevresinde: her ajan kullanımına göre kendi renginde, %70'ten sarı, %90'dan kırmızı; biri çalışırken daha hızlı nefes alır.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "Bu, mevcut turunuza girer: ayrı bir yanıt vermeden elinizdeki işe dahil edin. Değiştirdikleri bu turun sonucuna aittir. Yalnızca size bir şey soruyorsa {{tool}} ile yanıt verin, reply_to: {{id}}.",

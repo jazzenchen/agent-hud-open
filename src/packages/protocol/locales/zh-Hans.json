@@ -1586,6 +1586,7 @@
   "Read just now": "刚刚读取",
   "Glow": "光晕",
   "Show glow": "显示光晕",
+  "Keep visible while tasks in shown projects are working": "可见项目有任务运行或等待时保持显示",
   "Hide when idle": "空闲时隐藏",
   "Round the HUD, and what it leaves at its edge when it hides: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "显示在 HUD 及其隐藏后保留部分的周围。颜色随各智能体用量变化，70% 起为黄色，90% 起为红色；智能体工作时呼吸加快。",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "这段话进入你当前这一轮：照着调整手上的工作，不用单独回复。它带来的改变写进这一轮的结果里。只有它向你提了问题时，才用 {{tool}} 回复，reply_to: {{id}}。",

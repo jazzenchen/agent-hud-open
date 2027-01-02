@@ -1,8 +1,8 @@
 // A Simple dock at rest. While nothing needs it, it can step back against
 // its edge: down to its logos, into a bar, or out of sight. A zone flush
 // against the edge stays live for the pointer, so reaching the edge there
-// brings the dock back, as does anything that wants the person: a request,
-// a message, a card. Pure, so the tests run it in Node.
+// brings the dock back. A visible task (when enabled), request, message or card
+// also brings it back. Pure, so the tests run it in Node.
 import type { HUDRect, StripMetrics } from "../geometry.ts";
 import type { HUDConfig, HUDEdge, RestStyle } from "../model.ts";
 import { darkensWithSee, hudGround, surfaceGlass } from "./hud-ground.ts";
@@ -38,6 +38,8 @@ export interface RestGate {
   /** A request or message is on show, or a request or session waits for
    * an answer. */
   alert: boolean;
+  /** A visible project has work and the person opted to keep it in view. */
+  working: boolean;
   /** One of the dock's ends holds something, shows its panel, or has a
    * card flying to it. */
   ends: boolean;
@@ -50,14 +52,15 @@ export interface RestGate {
   typing: boolean;
 }
 
-/** Whether the dock may fold now: nothing is out, nothing waits, and the
- * pointer is away. */
+/** The dock may fold when no work holds it open, nothing needs attention
+ * and the pointer is away. */
 export function mayRest(gate: RestGate): boolean {
   return !(
     gate.open ||
     gate.pointerInside ||
     gate.cardVisible ||
     gate.alert ||
+    gate.working ||
     gate.ends ||
     gate.flying ||
     gate.dragging ||
