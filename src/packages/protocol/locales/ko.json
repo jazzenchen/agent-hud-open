@@ -1,4 +1,7 @@
 {
+  "Dots between segments": "구간 사이에 점 표시",
+  "Hide exhausted windows": "소진된 한도 숨기기",
+  "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.": "다른 한도에 잔여량이 있으면 소진된 한도의 링, 구간 또는 막대를 숨깁니다. 숫자와 알림은 그대로 유지됩니다.",
   "External local quota file": "외부 로컬 할당량 파일",
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "외부 Claude 할당량 파일이 없거나 유효하지 않거나 너무 오래되었습니다. 네트워크로 대체하지 않습니다.",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "외부 Claude 할당량이 오래되었습니다. 로컬 데이터 제공자를 기다리며 네트워크로 대체하지 않습니다.",

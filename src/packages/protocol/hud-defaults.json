@@ -29,6 +29,8 @@
   "simpleGapScale": 0.45,
   "ringWidth": 1.5,
   "simpleStyle": "segments",
+  "segmentDots": false,
+  "hideExhaustedMeters": false,
   "showsNumbers": true,
   "greyNumbers": false,
   "greyNumberOpacity": 1,

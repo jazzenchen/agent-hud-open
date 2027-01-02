@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import { markTrack, type RingItem } from "./mark-windows";
 import { UsageBars } from "./UsageBars";
 import { UsageRing } from "./UsageRing";
-import { simpleRingSpec, type RingStyle } from "./arcs";
+import { simpleRingSpec, simpleSegmentSpec, type RingStyle } from "./arcs";
 
 export {
   markTrack,
@@ -20,6 +20,7 @@ export {
 export function MarkRing({
   style,
   items,
+  showDots = false,
   size,
   ringWidth,
   light,
@@ -28,6 +29,7 @@ export function MarkRing({
 }: {
   style: RingStyle;
   items: RingItem[];
+  showDots?: boolean;
   size: number;
   ringWidth: number;
   light: boolean;
@@ -41,7 +43,11 @@ export function MarkRing({
       items={
         items.length ? items : [{ percent: null, color: markTrack(light) }]
       }
-      spec={simpleRingSpec(size, ringWidth)}
+      spec={
+        showDots && style === "segments" && items.length > 1
+          ? simpleSegmentSpec(size, ringWidth)
+          : simpleRingSpec(size, ringWidth)
+      }
       track={markTrack(light)}
       reduceMotion={reduceMotion}
       styles={styles}

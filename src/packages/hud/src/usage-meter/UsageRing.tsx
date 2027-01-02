@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { HUD_METRICS } from "../model";
 import {
   arcPath,
   isWholeRing,
+  segmentDots,
   usageArcs,
   type RingSpec,
   type RingStyle,
@@ -11,6 +12,14 @@ import {
 import { itemShare, type RingItem } from "./mark-windows";
 
 export type { RingItem } from "./mark-windows";
+
+// Separators identify boundaries, independently of the quota status colors.
+const tones = [
+  ["#B9E2EB", "#6CC3D3", "#3DA1B2"],
+  ["#D9D5F6", "#B3AAE7", "#9187C7"],
+  ["#EFCFE4", "#D99EC7", "#B77BA5"],
+  ["#CDDEFA", "#81A8ED", "#5D86CA"],
+];
 
 interface Drawn extends UsageArc {
   percent: number;
@@ -50,6 +59,23 @@ export function UsageRing({
   }));
   const frame = useTween(target, reduceMotion);
   const center = spec.size / 2;
+  const id = useId();
+  // A rearrangement can temporarily close a gap. Keep its dot off the
+  // moving arcs. A change of percentage alone never moves a separator.
+  const settled =
+    style === "segments" &&
+    spec.dotDiameter &&
+    frame.length === target.length &&
+    frame.every((arc, i) => {
+      const next = target[i];
+      return (
+        Math.abs(arc.start - next.start) < 0.001 &&
+        Math.abs(arc.end - next.end) < 0.001 &&
+        Math.abs(arc.radius - next.radius) < 0.001 &&
+        Math.abs(arc.width - next.width) < 0.001
+      );
+    });
+  const dots = settled ? segmentDots(target, spec) : [];
   return (
     <svg
       viewBox={`0 0 ${spec.size} ${spec.size}`}
@@ -92,6 +118,26 @@ export function UsageRing({
           </g>
         );
       })}
+      {dots.length > 0 && (
+        <defs>
+          {dots.map((_, i) => (
+            <radialGradient
+              key={i}
+              id={`${id}-dot-${i}`}
+              cx="32%"
+              cy="26%"
+              r="78%"
+            >
+              <stop offset="0%" stopColor={tones[i][0]} />
+              <stop offset="46%" stopColor={tones[i][1]} />
+              <stop offset="100%" stopColor={tones[i][2]} />
+            </radialGradient>
+          ))}
+        </defs>
+      )}
+      {dots.map((dot, i) => (
+        <circle key={i} {...dot} fill={`url(#${id}-dot-${i})`} />
+      ))}
     </svg>
   );
 }

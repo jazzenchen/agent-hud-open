@@ -1,4 +1,7 @@
 {
+  "Dots between segments": "在分段之間顯示圓點",
+  "Hide exhausted windows": "隱藏已用盡的額度",
+  "Hide spent rings, segments or bars while another window has quota left. Numbers and alerts stay the same.": "同一帳號還有其他可用額度時，隱藏已用盡的圓環、分段或進度條。數字和提醒維持不變。",
   "External local quota file": "外部本機額度檔案",
   "External Claude quota file is missing, invalid or too old. No network fallback is used.": "外部 Claude 額度檔案不存在、無效或過舊。不會回退至網路查詢。",
   "External Claude quota is stale. Waiting for the local producer; no network fallback is used.": "外部 Claude 額度已過期。等待本機採集程式，不會回退至網路查詢。",

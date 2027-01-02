@@ -27,6 +27,7 @@ export function markWindows(
   vendor: { quotas: readonly Quota[] },
   layout?: PanelLayout,
   now = Date.now(),
+  hideExhausted = false,
 ): Quota[] {
   const shown = shownRows(vendor.quotas, layout);
   if (!shown.length) return [];
@@ -40,10 +41,24 @@ export function markWindows(
   );
   const account = quotaAccountKey(tightest ?? shown[0]);
   const rows = shown.filter((q) => quotaAccountKey(q) === account);
-  return blockRows(rows, layout?.blocks?.[rows[0].vendor]).slice(
-    0,
-    MAX_USAGE_ITEMS,
-  );
+  const ordered = blockRows(rows, layout?.blocks?.[rows[0].vendor]);
+  // Pick the account and respect its hidden rows first. Filter before the
+  // four-item cap so a fifth, still usable window can take a spent one's place.
+  // An unknown, stale or past-reset reading cannot establish exhaustion.
+  if (hideExhausted) {
+    const current = (q: Quota) =>
+      liveWindow(q, now) && Number.isFinite(q.usedPercent);
+    if (
+      ordered.some(
+        (q) => current(q) && q.usedPercent! >= 0 && q.usedPercent! < 100,
+      )
+    ) {
+      return ordered
+        .filter((q) => !current(q) || q.usedPercent! < 100)
+        .slice(0, MAX_USAGE_ITEMS);
+    }
+  }
+  return ordered.slice(0, MAX_USAGE_ITEMS);
 }
 
 /** Each window as a ring draws it: its share as the panel shows shares, in
@@ -54,8 +69,9 @@ export function markItems(
   display: QuotaDisplay | undefined,
   layout?: PanelLayout,
   now = Date.now(),
+  hideExhausted = false,
 ): RingItem[] {
-  return markWindows(vendor, layout, now).map((q) => ({
+  return markWindows(vendor, layout, now, hideExhausted).map((q) => ({
     percent: resetPassed(q, now) ? null : quotaPercent(q.usedPercent, display),
     color: statusColor(q.status),
   }));

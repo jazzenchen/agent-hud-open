@@ -84,6 +84,8 @@ export interface HUDConfig {
   /** How a Simple mark draws its usage: rings, a segmented ring, bars, the
    * number alone, or none, its logo alone. */
   simpleStyle: UsageStyle;
+  segmentDots: boolean;
+  hideExhaustedMeters: boolean;
   showsNumbers: boolean;
   greyNumbers: boolean;
   greyNumberOpacity: number;

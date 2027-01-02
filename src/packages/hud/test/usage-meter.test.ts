@@ -5,6 +5,8 @@ import {
   arcPath,
   simpleLogoSize,
   simpleRingSpec,
+  simpleSegmentSpec,
+  segmentDots,
   usageArcs,
 } from "../src/usage-meter/arcs.ts";
 import { markWindows, markItems } from "../src/usage-meter/mark-windows.ts";
@@ -17,6 +19,42 @@ import {
 } from "../src/model.ts";
 
 const spec = { size: 60, width: 5, hole: 30, gap: 3 };
+
+test("Simple separators share the arcs' centreline without touching their round caps", () => {
+  for (let size = 12; size <= 60; size++) {
+    for (let width = 1; width <= 4; width += 0.5) {
+      const box = simpleSegmentSpec(size, width);
+      const center = size / 2;
+      for (const n of [1, 2, 3, 4]) {
+        const arcs = usageArcs("segments", n, box);
+        const dots = segmentDots(arcs, box);
+        assert.equal(dots.length, n === 1 ? 0 : n);
+        for (const [i, dot] of dots.entries()) {
+          const arc = arcs[i];
+          const radius = Math.hypot(dot.cx - center, dot.cy - center);
+          assert.ok(Math.abs(radius - arc.radius) < 1e-8);
+          assert.ok(radius + dot.r <= center + 1e-8);
+          assert.ok(arc.end > arc.start);
+          for (const degrees of [arc.start, arcs[(i + n - 1) % n].end]) {
+            const t = (degrees * Math.PI) / 180;
+            const distance = Math.hypot(
+              dot.cx - center - radius * Math.sin(t),
+              dot.cy - center + radius * Math.cos(t),
+            );
+            assert.ok(distance > dot.r + arc.width / 2 + 0.3);
+          }
+        }
+        if (n === 3) {
+          assert.ok(Math.abs(dots[2].cx - center) < 1e-8);
+          assert.equal(dots[2].cy, center + arcs[2].radius);
+        }
+      }
+    }
+  }
+  assert.equal(simpleSegmentSpec(22, 1.5).dotDiameter, 2.15);
+  assert.equal(simpleSegmentSpec(38, 1.5).dotDiameter, 2.65);
+  assert.deepEqual(segmentDots(usageArcs("segments", 3, spec), spec), []);
+});
 
 test("segments split one ring: halves, thirds with one on top, quarters", () => {
   const centres = (n: number) =>
@@ -111,6 +149,60 @@ test("a mark draws the windows of the account nearest its limit, in the panel's 
     ["b/5h", "b/week", "b/sonnet"],
   );
   assert.deepEqual(markWindows({ quotas: [] }), []);
+});
+
+test("hiding exhausted meters changes only live, fully spent rows of the chosen account", () => {
+  const now = Date.parse("2026-10-01T00:00:00Z");
+  const spent = row("spent", "a", 100, "critical");
+  const open = row("open", "a", 44);
+  const quotas = [spent, open, row("other", "b", 5)];
+  const items = (display: "consumed" | "remaining", hide = false) =>
+    markItems({ quotas }, display, undefined, now, hide).map(
+      (item) => item.percent,
+    );
+  assert.deepEqual(items("remaining"), [0, 56]);
+  assert.deepEqual(items("remaining", true), [56]);
+  assert.deepEqual(items("consumed", true), [44]);
+  assert.deepEqual(items("consumed"), [100, 44]);
+  const visible = (rows: Quota[]) =>
+    markWindows({ quotas: rows }, undefined, now, true);
+  // A different account, a hidden sibling or an uncertain reading must
+  // never cause the last live limit to disappear.
+  assert.deepEqual(visible([spent, quotas[2]]), [spent]);
+  const layout = { blocks: { claude: { hiddenRows: ["open"] } } };
+  assert.deepEqual(markWindows({ quotas }, layout, now, true), [spent]);
+  const uncertain = [
+    row("unknown", "a", null),
+    row("held", "a", 100, "stale"),
+    { ...spent, id: "past", resetAt: "2020-01-01T00:00:00Z" },
+  ];
+  assert.deepEqual(visible([spent, ...uncertain]), [spent, ...uncertain]);
+  assert.deepEqual(visible([spent, ...uncertain, open]), [...uncertain, open]);
+  const almost = row("almost", "a", 99.9999, "critical");
+  assert.deepEqual(visible([almost, open]), [almost, open]);
+  assert.deepEqual(visible([spent, { ...spent, id: "also" }]).length, 2);
+  const more = ["a", "b", "c", "d"].map((id) => row(id, "a", 20));
+  assert.deepEqual(visible([spent, ...more]), more);
+  assert.deepEqual(visible([{ ...spent, usedPercent: 0 }, open]).length, 2);
+});
+
+test("ring sizing uses the same visible window count as the mark", () => {
+  const quotas = [row("a", "a", 100), row("b", "a", 100), row("c", "a", 25)];
+  const metrics = (hideExhaustedMeters: boolean) =>
+    stripMetrics(
+      {
+        ...defaultHUDConfig,
+        mode: "simple",
+        simpleStyle: "rings",
+        simpleSize: 22,
+        ringWidth: 1.5,
+        showsNumbers: false,
+        hideExhaustedMeters,
+      },
+      [{ quotas }] as HUDVendor[],
+    );
+  assert.ok(metrics(false).logo < metrics(true).logo);
+  assert.equal(metrics(true).logo, Math.round(22 * 0.55));
 });
 
 test("stale marks keep their arc in grey while passed resets draw an empty ring", () => {

@@ -42,6 +42,7 @@ export interface RingSpec {
   width: number;
   hole: number;
   gap: number;
+  dotDiameter?: number;
 }
 
 /** Segment spans for 2, 3 and 4 items: halves top and bottom, thirds with one
@@ -88,9 +89,11 @@ export function usageArcs(
       end: 360,
     }));
   }
-  const width = spec.width,
-    radius = half - width / 2;
-  if (n === 1) return [{ radius, width, start: 0, end: 360 }];
+  const width = spec.width;
+  if (n === 1) return [{ radius: half - width / 2, width, start: 0, end: 360 }];
+  // Share one centreline, allowing the larger of the stroke and the dot
+  // to touch the edge of the mark without clipping either one.
+  const radius = half - Math.max(width, spec.dotDiameter ?? 0) / 2;
   const inset = ((spec.gap + width) / 2 / radius) * (180 / Math.PI);
   return SPANS[n].map(([start, end]) => ({
     radius,
@@ -138,6 +141,36 @@ export function simpleRingSpec(size: number, width: number): RingSpec {
     hole: size * 0.55,
     gap: Math.max(1, size * 0.068),
   };
+}
+
+/** Only the resting Simple mark and its settings preview get separators.
+ * Interpolate between the 22 and 38 pt marks; leave room for four short
+ * sweeps even at the smallest size. */
+export function simpleSegmentSpec(size: number, width: number): RingSpec {
+  const spec = simpleRingSpec(size, width);
+  const scale = (size - 22) / 16;
+  const dotDiameter = Math.min(
+    size * 0.15,
+    Math.max(spec.width, 2.15 + 0.5 * scale),
+  );
+  const space = Math.min(1.27, 0.92 + 0.35 * scale);
+  return { ...spec, dotDiameter, gap: dotDiameter + 2 * space };
+}
+
+/** Midpoint of the gap before each arc, clockwise from twelve o'clock. */
+export function segmentDots(arcs: UsageArc[], spec: RingSpec) {
+  const diameter = spec.dotDiameter;
+  if (!diameter || arcs.length < 2) return [];
+  const center = spec.size / 2;
+  return arcs.map((arc, i) => {
+    const end = i ? arcs[i - 1].end : arcs[arcs.length - 1].end - 360;
+    const angle = ((end + arc.start) * Math.PI) / 360;
+    return {
+      cx: center + Math.sin(angle) * arc.radius,
+      cy: center - Math.cos(angle) * arc.radius,
+      r: diameter / 2,
+    };
+  });
 }
 
 /** The logo a Simple mark keeps inside `arcs`: 55% of the mark, smaller where
