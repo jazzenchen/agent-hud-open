@@ -15,6 +15,7 @@ mod codex_archive;
 #[cfg(unix)]
 mod codex_queue;
 mod codex_way;
+mod gemini_way;
 mod known;
 mod lifecycle;
 mod live_agy;
