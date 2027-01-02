@@ -119,6 +119,103 @@ fn workbuddy_ceilings_metering_and_account_session_records() {
 }
 
 #[test]
+fn trae_cn_two_turns_replay_without_doubling_and_feed_detail_and_filtered_statistics() {
+    let home = tempfile::tempdir().unwrap();
+    let native = "0102030405060708090a0b0c";
+    let id = format!("trae-cn:{native}");
+    let now = Utc::now().timestamp_millis();
+    let mut core = AgentHudCore::new(vec![], home.path().join("app"));
+    core.ingest_hook_events(vec![agent_hud_agents::HookEvent {
+        source: "trae-cn".into(),
+        session_id: id.clone(),
+        at_ms: now,
+        kind: "completion".into(),
+        data: json!({"turnId":"synthetic-turn","message":"done","title":"Synthetic TRAE CN title","workspace":"/synthetic/project"}),
+    }]);
+    let record = |key: &str, at: i64, input: u64, output: u64, read: u64| {
+        json!({"source":"trae-cn","id":id.as_str(),"model":"Unknown","key":key,"at":at,
+               "input":input,"output":output,"read":read,"write":0})
+    };
+    let records = vec![
+        record("trae-usage:u1", now - 2_000, 120, 30, 7),
+        record("trae-usage:u2", now - 1_000, 240, 60, 13),
+        // Not named by HUD hook evidence: refused even when shaped correctly.
+        json!({"source":"trae-cn","id":"trae-cn:ffffffffffffffffffffffff","model":"Unknown",
+               "key":"trae-usage:foreign","at":now - 500,"input":9_999,"output":0,"read":0,"write":0}),
+    ];
+    let total = |core: &mut AgentHudCore| {
+        core.request("snapshot", json!({})).unwrap()["totals"]["total"]
+            .as_u64()
+            .unwrap()
+    };
+    core.set_account_projection(AccountProjection {
+        session_records: records.clone(),
+        ..Default::default()
+    });
+    assert_eq!(total(&mut core), 470);
+    // The same session's two turns replayed into account ingestion keep one
+    // event per message id; no turn or token is added twice.
+    for _ in 0..3 {
+        core.ingest_account_sessions(&records).unwrap();
+        assert_eq!(total(&mut core), 470);
+    }
+    let detail = core.request("session_detail", json!({"id": id})).unwrap();
+    assert_eq!(detail["usage"]["total"], 470);
+    assert_eq!(detail["session"]["title"], "Synthetic TRAE CN title");
+    assert_eq!(detail["session"]["cwd"], "/synthetic/project");
+    let turns = detail["turns"].as_array().unwrap();
+    assert_eq!(turns.len(), 2);
+    assert_eq!(
+        turns
+            .iter()
+            .map(|t| t["input"].as_u64().unwrap())
+            .sum::<u64>(),
+        360
+    );
+    assert_eq!(
+        turns
+            .iter()
+            .map(|t| t["cache"].as_u64().unwrap())
+            .sum::<u64>(),
+        20
+    );
+    // The metered session is in the actual list under its hook title and
+    // project, with its hook evidence still present for delivery.
+    let list = core
+        .request("sessions", json!({"scope":"all","sources":["trae-cn"]}))
+        .unwrap();
+    assert_eq!(list["total"], 1);
+    let row = &list["items"][0];
+    assert_eq!(row["id"], id);
+    assert_eq!(row["title"], "Synthetic TRAE CN title");
+    assert_eq!(row["cwd"], "/synthetic/project");
+    assert!(row["hooks"].is_object(), "{row:#}");
+    let project = crate::projects::project_id(Some("/synthetic/project")).unwrap();
+    assert!(
+        list["projects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|value| value == &json!(project)),
+        "{:#}",
+        list["projects"]
+    );
+    let query = json!({
+        "from": (Utc::now() - chrono::Duration::days(1)).to_rfc3339(),
+        "to": (Utc::now() + chrono::Duration::minutes(1)).to_rfc3339(),
+        "timeZone": "UTC",
+        "tokenKinds": ["input", "output", "cacheRead", "cacheWrite"],
+        "providers": ["trae-cn"],
+    });
+    let stats = core.request("statistics", query).unwrap();
+    assert_eq!(stats["totals"]["selectedTokens"], 470);
+    let providers = stats["providers"].as_array().unwrap();
+    assert_eq!(providers.len(), 1);
+    assert_eq!(providers[0]["id"], "trae-cn");
+    assert_eq!(providers[0]["selectedTokens"], 470);
+}
+
+#[test]
 fn an_unwritten_workbuddy_transcript_is_neither_counted_nor_listed() {
     let temp = tempfile::tempdir().unwrap();
     let projects = temp.path().join(".workbuddy/projects/folder");

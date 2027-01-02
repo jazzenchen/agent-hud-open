@@ -20,6 +20,8 @@ pub struct FakeHost {
     pub env: HashMap<String, String>,
     pub account_homes: HashMap<String, Vec<PathBuf>>,
     pub account_reports: HashMap<String, Vec<Value>>,
+    /// Session ids HUD's hook evidence knows, by agent.
+    pub known_sessions: HashMap<String, Vec<String>>,
     pub files: HashMap<PathBuf, Answer<Vec<u8>>>,
     /// Every file and database read, by path, and safe storage, by app.
     pub read: RefCell<Vec<PathBuf>>,
@@ -96,6 +98,7 @@ impl FakeHost {
             env: HashMap::new(),
             account_homes: HashMap::new(),
             account_reports: HashMap::new(),
+            known_sessions: HashMap::new(),
             files: HashMap::new(),
             read: RefCell::new(vec![]),
             canonical_paths: HashMap::new(),
@@ -170,6 +173,9 @@ impl Host for FakeHost {
     }
     fn account_reports(&self, agent: &str) -> Vec<Value> {
         self.account_reports.get(agent).cloned().unwrap_or_default()
+    }
+    fn known_sessions(&self, agent: &str) -> Vec<String> {
+        self.known_sessions.get(agent).cloned().unwrap_or_default()
     }
     fn os(&self) -> Os {
         self.os
